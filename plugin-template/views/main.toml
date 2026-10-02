@@ -1,0 +1,34 @@
+# What your screen looks like. A description, not a drawing: Podlibre builds the
+# widgets and sends back what the user typed.
+#
+# A string starting with @ is looked up in your own catalogue, in locales/.
+# The full list of widgets is in docs/plugins/surfaces.md.
+
+[[widgets]]
+kind = "heading"
+text = "@screen.heading"
+
+[[widgets]]
+kind = "text"
+text = "@screen.explanation"
+
+[[widgets]]
+kind        = "input"
+id          = "note"          # the name this value arrives under in your command
+label       = "@screen.note_label"
+placeholder = "@screen.note_placeholder"
+
+[[widgets]]
+kind    = "button"
+label   = "@screen.save"
+command = "my_plugin.save"    # one of your @plugin.command functions
+variant = "primary"
+
+[[widgets]]
+kind    = "button"
+label   = "@screen.save_all"
+command = "my_plugin.note_every_episode"
+
+[[widgets]]
+kind = "progress"
+id   = "progress"

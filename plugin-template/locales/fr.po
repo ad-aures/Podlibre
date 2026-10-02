@@ -1,0 +1,49 @@
+# French strings. Your plugin is translated independently of Podlibre, so a
+# translator can help you without touching the application.
+#
+# Podlibre reads .po directly -- you do not need to run msgfmt.
+msgid ""
+msgstr ""
+"Project-Id-Version: my_plugin 0.1.0\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.my_step.title"
+msgstr "Mon étape"
+
+msgid "activity.my_step.hint"
+msgstr "À quoi sert cette étape, en une ligne."
+
+msgid "screen.heading"
+msgstr "Mon extension"
+
+msgid "screen.explanation"
+msgstr "Remplacez ceci par ce que fait réellement votre extension."
+
+msgid "screen.note_label"
+msgstr "Une note"
+
+msgid "screen.note_placeholder"
+msgstr "Ce que vous voulez…"
+
+msgid "screen.save"
+msgstr "Enregistrer"
+
+msgid "screen.save_all"
+msgstr "Enregistrer sur tous les épisodes"
+
+msgid "task.noting"
+msgstr "Annotation de tous les épisodes"
+
+msgid "field.my_note"
+msgstr "Note"
+
+msgid "saved"
+msgstr "Note enregistrée."
+
+msgid "noted"
+msgstr "{count} épisodes annotés."
+
+msgid "stopped"
+msgstr "Arrêté après {count} épisodes."
