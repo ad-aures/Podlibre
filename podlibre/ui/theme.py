@@ -1,0 +1,371 @@
+"""
+Themes: a dozen colours in a small file.
+
+A theme is a palette, not a stylesheet. Someone who wants Podlibre in their own
+colours writes the values below in a TOML file and drops it in a folder; the
+stylesheet is generated from them. That is the whole of "creating themes must be
+easy" — nobody should need to know what a ``QAbstractScrollArea`` is to make a
+dark blue Podlibre.
+
+Two ship: light and dark. Both follow GNOME's shape — flat surfaces, a quiet
+header, one accent used sparingly — because that shape is familiar and because
+restraint survives being themed badly by other people.
+
+The stylesheet is built from the palette with plain string formatting, which
+means the whole of Podlibre's appearance is one readable function rather than
+thousands of lines of QSS nobody dares touch.
+"""
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass, field
+
+#: Every colour a theme must name. A file missing one is refused, with the
+#: missing names listed — a half-defined theme produces unreadable text
+#: somewhere nobody looks until a user complains.
+TOKENS = (
+    "window",        # the window's own background
+    "surface",       # cards, lists, inputs
+    "sunk",          # sidebar, table headers, anything recessed
+    "header",        # the header bar
+    "text",
+    "text_dim",      # secondary text
+    "text_faint",    # labels, placeholders
+    "line",          # borders and separators
+    "accent",
+    "accent_text",   # text on the accent
+    "accent_soft",   # the accent at low strength, for selection
+    "ok",
+    "warn",
+    "crit",
+)
+
+
+class ThemeError(Exception):
+    """A theme file that cannot be used."""
+
+
+@dataclass(frozen=True)
+class Theme:
+    id: str
+    name: str
+    dark: bool = False
+    colours: dict = field(default_factory=dict)
+
+    def __getitem__(self, token: str) -> str:
+        return self.colours[token]
+
+
+def parse(text: str, theme_id: str) -> Theme:
+    try:
+        raw = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise ThemeError(f"{theme_id}: not valid TOML: {exc}") from exc
+
+    info = raw.get("theme", {})
+    colours = raw.get("colours") or raw.get("colors") or {}
+    missing = [t for t in TOKENS if t not in colours]
+    if missing:
+        raise ThemeError(
+            f"{theme_id}: missing colour(s) {', '.join(missing)}. "
+            f"A theme names all {len(TOKENS)}.")
+    unknown = sorted(set(colours) - set(TOKENS))
+    if unknown:
+        raise ThemeError(
+            f"{theme_id}: {', '.join(unknown)} is not a colour Podlibre uses")
+
+    return Theme(id=theme_id, name=info.get("name", theme_id),
+                 dark=bool(info.get("dark", False)),
+                 colours={t: str(colours[t]) for t in TOKENS})
+
+
+def load(path: str) -> Theme:
+    with open(path, "rb") as handle:
+        text = handle.read().decode("utf-8")
+    return parse(text, os.path.splitext(os.path.basename(path))[0])
+
+
+def discover(*directories: str) -> dict[str, Theme]:
+    """Every readable theme in *directories*, later ones winning.
+
+    A broken theme is skipped rather than fatal: one bad file in a user's themes
+    folder must not stop Podlibre starting.
+    """
+    found: dict[str, Theme] = {}
+    problems: list[str] = []
+    for directory in directories:
+        if not directory or not os.path.isdir(directory):
+            continue
+        for name in sorted(os.listdir(directory)):
+            if not name.endswith(".toml") or name.startswith("_"):
+                continue
+            try:
+                theme = load(os.path.join(directory, name))
+            except (ThemeError, OSError) as exc:
+                problems.append(str(exc))
+                continue
+            found[theme.id] = theme
+    discover.problems = problems          # for the Preferences screen to show
+    return found
+
+
+discover.problems = []
+
+
+def _mix(top: str, bottom: str, amount: float) -> str:
+    """*amount* of *top* over *bottom*, as hex.
+
+    Lets a theme name a dozen colours and still get the quiet backgrounds a pill
+    needs. Asking a theme author for ok_soft, warn_soft and crit_soft as well
+    would be three more chances to pick something unreadable.
+    """
+    def parts(value: str) -> tuple[int, int, int]:
+        value = value.lstrip("#")
+        if len(value) == 3:
+            value = "".join(ch * 2 for ch in value)
+        return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
+
+    a, b = parts(top), parts(bottom)
+    return "#" + "".join(f"{round(x * amount + y * (1 - amount)):02x}"
+                         for x, y in zip(a, b))
+
+
+#: The interface font, in order of preference. Cantarell is GNOME's, which is
+#: the shape this follows; the rest are what to fall back to on a machine
+#: without it. The application picks the first one installed, and the stylesheet
+#: names them all, so the two cannot disagree.
+FONT_NAMES = ("Cantarell", "Inter", "Adwaita Sans", "Noto Sans")
+FONT_STACK = ", ".join('"%s"' % name for name in FONT_NAMES) + ", sans-serif"
+
+
+def stylesheet(theme: Theme) -> str:
+    """The whole of Podlibre's appearance, from a dozen colours."""
+    c = dict(theme.colours)
+    surface = c["surface"]
+    # Quiet grounds for the state pills, and a separator that does not cut a
+    # card in half. Derived rather than named, so a theme stays short.
+    c["ok_soft"] = _mix(c["ok"], surface, 0.16)
+    c["warn_soft"] = _mix(c["warn"], surface, 0.16)
+    c["crit_soft"] = _mix(c["crit"], surface, 0.16)
+    c["hairline"] = _mix(c["line"], surface, 0.55)
+    c["font"] = FONT_STACK
+    return f"""
+/* Generated from the {theme.name} palette. */
+/* No background on bare QWidget: it would paint every anonymous container --
+   the box behind a header's title, the holder of a row of buttons -- in a
+   colour that belongs to the window, over whatever it sits on. Containers that
+   need a background say so by name, below. */
+QWidget {{
+    color: {c['text']};
+    font-family: {c['font']};
+    font-size: 10pt;
+}}
+QMainWindow, QDialog {{ background: {c['window']}; }}
+#Content {{ background: {c['window']}; }}
+
+/* --- header bar --- */
+#HeaderBar {{
+    background: {c['header']};
+    border-bottom: 1px solid {c['line']};
+}}
+/* These hold a painted icon, not a word. The ordinary button padding would
+   leave six pixels of usable width and clip the drawing. */
+#HeaderBar QPushButton {{
+    padding: 5px;
+    min-width: 26px;
+    border-radius: 8px;
+}}
+#HeaderTitle {{ font-weight: bold; }}
+#HeaderSubtitle {{ color: {c['text_dim']}; font-size: 9pt; }}
+
+/* --- sidebar --- */
+#Sidebar {{
+    background: {c['sunk']};
+    border-right: 1px solid {c['line']};
+}}
+#Sidebar QPushButton {{
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 10px;
+    text-align: left;
+    color: {c['text']};
+}}
+#Sidebar QPushButton:hover {{ background: {c['surface']}; }}
+/* A chip states a fact and can be clicked to take it back; it is not a
+   command, and should not look like one. */
+#Chip, #ChipOff {{
+    font-size: 8pt;
+    padding: 4px 11px;
+    border-radius: 10px;
+    background: {c['accent_soft']};
+    border: 1px solid {c['accent']};
+    color: {c['accent']};
+}}
+#Chip:hover {{ background: {c['accent']}; color: {c['accent_text']}; }}
+#ChipOff {{
+    background: transparent;
+    border: 1px dashed {c['line']};
+    color: {c['text_faint']};
+}}
+
+#Sidebar QPushButton:checked {{
+    background: {c['accent']};
+    color: {c['accent_text']};
+}}
+#SidebarHeading {{
+    color: {c['text_faint']};
+    font-size: 8pt;
+    font-weight: bold;
+    padding: 10px 9px 3px 9px;
+}}
+
+/* --- content --- */
+#ScreenTitle {{ font-size: 17pt; font-weight: bold; }}
+#WelcomeMark {{
+    font-size: 34pt;
+    color: {c['accent']};
+    background: {c['accent_soft']};
+    border: 1px solid {c['line']};
+    border-radius: 26px;
+}}
+#WelcomeHint {{ color: {c['text_faint']}; font-size: 9pt; }}
+#ScreenSubtitle {{ color: {c['text_dim']}; }}
+#PhaseHeading {{
+    color: {c['text_faint']};
+    font-size: 8pt;
+    font-weight: bold;
+}}
+#Card, QListWidget, QTreeWidget {{
+    background: {c['surface']};
+    border: 1px solid {c['line']};
+    border-radius: 12px;
+    padding: 2px;
+}}
+QListWidget::item {{
+    padding: 0;
+    border: none;
+    border-radius: 7px;
+    color: {c['text']};
+}}
+/* The separator belongs to the row, not to every item: a border on each item
+   draws one under the last row too, doubling up with the card's own edge.
+   Qt's stylesheet has no :last-child, so the row says which it is. */
+#Row {{ border-bottom: 1px solid {c['hairline']}; }}
+#RowLast {{ border: none; }}
+QListWidget::item:selected {{
+    background: {c['accent_soft']};
+    color: {c['text']};
+}}
+QListWidget::item:hover {{ background: {c['accent_soft']}; }}
+QListWidget::item:disabled {{ color: {c['text_faint']}; }}
+
+/* --- buttons --- */
+QPushButton {{
+    background: {c['surface']};
+    border: 1px solid {c['line']};
+    border-radius: 8px;
+    padding: 6px 14px;
+    color: {c['text']};
+}}
+QPushButton:hover {{ border-color: {c['accent']}; background: {c['accent_soft']}; }}
+QPushButton:pressed {{ background: {c['sunk']}; }}
+QPushButton:disabled {{ color: {c['text_faint']}; }}
+QPushButton[variant="primary"] {{
+    background: {c['accent']};
+    color: {c['accent_text']};
+    border-color: {c['accent']};
+}}
+/* Without this a disabled primary button keeps its accent and reads as the
+   thing to press. */
+QPushButton[variant="primary"]:disabled {{
+    background: {c['sunk']};
+    color: {c['text_faint']};
+    border-color: {c['line']};
+}}
+QPushButton[variant="flat"] {{ background: transparent; border-color: transparent; }}
+QPushButton[variant="flat"]:hover {{ background: {c['surface']}; border-color: {c['line']}; }}
+
+/* --- inputs --- */
+QLineEdit, QTextEdit, QComboBox {{
+    background: {c['surface']};
+    border: 1px solid {c['line']};
+    border-radius: 7px;
+    padding: 6px 9px;
+    selection-background-color: {c['accent']};
+    selection-color: {c['accent_text']};
+}}
+QLineEdit:focus, QTextEdit:focus {{ border-color: {c['accent']}; }}
+#PaletteInput {{ font-size: 13pt; border: none; background: transparent; }}
+
+/* --- state pills ---
+   Shape as well as colour: a reader scanning a column of steps should see
+   which are done without reading a word, and colour alone does not do that
+   for everyone. */
+#PillDone, #PillCurrent, #PillReady, #PillBlocked, #PillFailed {{
+    font-size: 8pt;
+    font-weight: bold;
+    padding: 3px 10px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+}}
+#PillDone {{ color: {c['ok']}; background: {c['ok_soft']}; }}
+#PillCurrent {{ color: {c['accent_text']}; background: {c['accent']}; }}
+#PillReady {{
+    color: {c['text_faint']};
+    background: {c['sunk']};
+    border-color: {c['line']};
+    font-weight: normal;
+}}
+#PillBlocked {{ color: {c['warn']}; background: {c['warn_soft']}; }}
+#PillFailed {{ color: {c['crit']}; background: {c['crit_soft']}; }}
+
+/* --- status bar --- */
+#StatusBar {{
+    background: {c['header']};
+    border-top: 1px solid {c['line']};
+    color: {c['text_dim']};
+    font-size: 9pt;
+}}
+
+/* --- the command palette --- */
+#Palette {{
+    background: {c['surface']};
+    border: 1px solid {c['line']};
+    border-radius: 11px;
+}}
+#PaletteSection {{
+    color: {c['text_faint']};
+    font-size: 8pt;
+    font-weight: bold;
+    padding: 8px 12px 2px 12px;
+}}
+
+/* A scroll area and its viewport fall back to Qt's own palette otherwise, which
+   is light whatever the theme says. */
+QScrollArea, QScrollArea > QWidget > QWidget {{
+    background: transparent;
+    border: none;
+}}
+
+/* Thin and inside the margin, so it never sits on a card's border. */
+QScrollBar:vertical {{ background: transparent; width: 12px; margin: 4px 2px; }}
+QScrollBar::handle:vertical {{
+    background: {c['line']};
+    border-radius: 4px;
+    min-height: 32px;
+    margin: 0 4px;
+}}
+QScrollBar::handle:vertical:hover {{ background: {c['text_faint']}; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
+QProgressBar {{
+    background: {c['sunk']};
+    border: none;
+    border-radius: 3px;
+    height: 6px;
+    text-align: center;
+}}
+QProgressBar::chunk {{ background: {c['accent']}; border-radius: 3px; }}
+QSplitter::handle {{ background: {c['line']}; }}
+"""

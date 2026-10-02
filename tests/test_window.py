@@ -1,0 +1,661 @@
+"""Tests for the window.
+
+Every bug in this session came from the interface, and none of them from the
+logic underneath: rows that collapsed to nothing, a list stretched down an empty
+window, text drawn over other text, icons clipped to a corner, a button that
+looked enabled while disabled. Most of those are only visible by looking, and
+these tests do not replace looking.
+
+What they do catch is the other kind: a screen that stops being reachable, a
+command that disappears from the palette, a sidebar that forgets its state, a
+screen that stops being translated. Those are silent, and they are what a test
+is for.
+
+Runs headless; no display needed.
+"""
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtCore import QSettings, Qt                      # noqa: E402
+from PySide6.QtGui import QShortcut                           # noqa: E402
+from PySide6.QtWidgets import QApplication, QPushButton       # noqa: E402
+
+from podlibre import i18n, workflow as W                      # noqa: E402
+from podlibre.commands import Registry                        # noqa: E402
+from podlibre.consent import Consent                          # noqa: E402
+from podlibre.library import Library                          # noqa: E402
+from podlibre.show import Show                                # noqa: E402
+from podlibre.tasks import TaskRegistry                       # noqa: E402
+from podlibre.ui.window import MainWindow                     # noqa: E402
+
+LOCALES = os.path.join(ROOT, "locales")
+
+
+class WindowTestCase(unittest.TestCase):
+    """One QApplication for the module, and settings that go in a temp folder."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+        cls.settings_dir = tempfile.mkdtemp(prefix="podlibre-settings-")
+        QSettings.setDefaultFormat(QSettings.Format.IniFormat)
+        QSettings.setPath(QSettings.Format.IniFormat,
+                          QSettings.Scope.UserScope, cls.settings_dir)
+        cls.app.setOrganizationName("PodlibreTests")
+        cls.app.setApplicationName("PodlibreTests")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.settings_dir, ignore_errors=True)
+
+    def setUp(self):
+        i18n.set_language(LOCALES, "en")
+        QSettings().clear()
+        self.tmp = tempfile.mkdtemp(prefix="podlibre-win-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.library = Library(os.path.join(self.tmp, "library.json"))
+        self.tasks = TaskRegistry()
+        self.consent = Consent(os.path.join(self.tmp, "consent.json"))
+
+    def tearDown(self):
+        i18n.set_language(LOCALES, "en")
+
+    def window(self, with_show: bool = False) -> MainWindow:
+        if with_show:
+            self.library.create(os.path.join(self.tmp, "Ondes Courtes"),
+                                "Ondes Courtes")
+        window = MainWindow(Registry(), library=self.library, tasks=self.tasks,
+                            consent=self.consent)
+        self.addCleanup(window.deleteLater)
+        return window
+
+
+class TestWhatIsReachable(WindowTestCase):
+    def test_every_screen_has_a_page(self):
+        window = self.window()
+        for key in ("welcome", "shows", "workflow", "tasks", "plugins",
+                    "preferences"):
+            self.assertIn(key, window.pages, key)
+
+    def test_each_page_can_be_shown(self):
+        window = self.window()
+        for key in window.pages:
+            window.show_page(key)
+            self.assertEqual(window.stack.currentIndex(), window.pages[key], key)
+
+    def test_an_empty_library_opens_on_welcome(self):
+        """A list of nothing is a worse first impression than a sentence."""
+        window = self.window()
+        self.assertEqual(window.stack.currentIndex(), window.pages["welcome"])
+
+    def test_a_library_with_something_in_it_opens_on_shows(self):
+        window = self.window(with_show=True)
+        self.assertEqual(window.stack.currentIndex(), window.pages["shows"])
+
+    def test_the_sidebar_lists_the_library(self):
+        window = self.window(with_show=True)
+        labels = [b.text() for b in window.sidebar.findChildren(QPushButton)]
+        self.assertIn("Ondes Courtes", labels)
+
+
+class TestTheSidebar(WindowTestCase):
+    def test_it_starts_open(self):
+        self.assertEqual(self.window().sidebar.maximumWidth(),
+                         MainWindow.SIDEBAR_WIDTH)
+
+    def test_toggling_closes_it(self):
+        window = self.window()
+        window.toggle_sidebar()
+        # The animation runs in real time; the target is what matters here.
+        self.assertEqual(window._sidebar_animation.endValue(), 0)
+        self.assertFalse(window.header.sidebar_button.isChecked())
+
+    def test_it_is_remembered(self):
+        window = self.window()
+        window.toggle_sidebar()
+        self.assertEqual(QSettings().value("ui/sidebar"), "closed")
+        self.assertEqual(self.window().sidebar.maximumWidth(), 0)
+
+    def test_it_can_be_closed_without_being_remembered(self):
+        """So a screenshot or a test does not change what the user chose."""
+        window = self.window()
+        window.toggle_sidebar(remember=False)
+        self.assertIsNone(QSettings().value("ui/sidebar"))
+
+
+class TestThePalette(WindowTestCase):
+    def filled(self) -> MainWindow:
+        window = self.window()
+        for command_id, title in (("a.one", "Go to Tasks"),
+                                  ("a.two", "Transcribe automatically"),
+                                  ("a.three", "Export locally")):
+            window.registry.register(command_id, title, lambda: None)
+        return window
+
+    def test_it_opens_and_closes(self):
+        # isVisible() needs the whole window shown; isHidden() is the state the
+        # palette itself toggles, which is what is being tested.
+        window = self.filled()
+        window.open_palette()
+        self.assertFalse(window.palette.isHidden())
+        window.palette.hide()
+        self.assertTrue(window.palette.isHidden())
+
+    def test_it_offers_everything_before_anything_is_typed(self):
+        window = self.filled()
+        window.open_palette()
+        self.assertEqual(window.palette.results.count(), 3)
+
+    def test_typing_narrows_it(self):
+        window = self.filled()
+        window.open_palette()
+        window.palette.input.setText("trans")
+        self.assertEqual(window.palette.results.count(), 1)
+        self.assertIn("Transcribe", window.palette.results.item(0).text())
+
+    def test_accepting_runs_the_command_and_closes(self):
+        window = self.window()
+        ran = []
+        window.registry.register("a.one", "Do it", lambda: ran.append(True))
+        window.open_palette()
+        window.palette.accept()
+        self.assertEqual(ran, [True])
+        self.assertTrue(window.palette.isHidden())
+
+    def test_nothing_matching_runs_nothing(self):
+        window = self.filled()
+        window.open_palette()
+        window.palette.input.setText("zzzz")
+        window.palette.accept()        # must not raise on an empty list
+
+
+class TestTheWorkflowScreen(WindowTestCase):
+    def rows(self):
+        show = Show.create(os.path.join(self.tmp, "Show"), "Show")
+        self.addCleanup(show.close)
+        episode = show.add_episode("Pilot")
+        context = W.Context(show, episode.id)
+        return W.phase_progress(W.FULL_EPISODE, W.registry(), context,
+                                installed={"rss_import"})
+
+    def test_it_draws_a_card_for_every_phase(self):
+        window = self.window()
+        rows = self.rows()
+        window.show_episode("Pilot", "0 of 13", rows, show_name="Show")
+        from PySide6.QtWidgets import QListWidget
+        lists = window.workflow_page.findChildren(QListWidget)
+        self.assertEqual(len(lists), len(rows))
+
+    def test_the_header_says_where_you_are_and_the_page_what_it_is(self):
+        window = self.window()
+        window.show_episode("Pilot", "0 of 13", self.rows(), show_name="Show")
+        self.assertEqual(window.header.title.text(), "Show")
+        self.assertEqual(window.workflow_page.title.text(), "Pilot")
+
+    def test_a_step_nothing_serves_says_so_rather_than_doing_nothing(self):
+        window = self.window()
+        window.remember_activities({})
+        window._open_activity("edit_audio")
+        self.assertEqual(window.status.text(), i18n.t("workflow.needs_plugin"))
+
+    def test_a_step_with_a_plugin_opens_it(self):
+        window = self.window()
+        window.pages["mine"] = window.stack.addWidget(window.workflow_page)
+        window.remember_activities({"edit_audio": "mine"})
+        window._open_activity("edit_audio")
+        self.assertEqual(window.stack.currentIndex(), window.pages["mine"])
+
+
+class TestTheTasksScreen(WindowTestCase):
+    def test_it_shows_what_is_running(self):
+        task = self.tasks.start("Transcribing", total=10, owner="transcription")
+        self.tasks.progress(task.id, 6)
+        window = self.window()
+        window.tasks_page.refresh()
+        text = " ".join(l.text() for l in window.tasks_page.findChildren(
+            type(window.status)))
+        self.assertIn("Transcribing", text)
+        self.assertIn("transcription", text)
+
+    def test_stopping_cancels_the_task(self):
+        task = self.tasks.start("Transcribing", total=10)
+        window = self.window()
+        window.tasks_page.refresh()
+        window._stop_task(task.id)
+        self.assertTrue(self.tasks.get(task.id).cancelled)
+
+    def test_an_empty_registry_says_nothing_is_running(self):
+        window = self.window()
+        window.tasks_page.refresh()
+        text = " ".join(l.text() for l in window.tasks_page.findChildren(
+            type(window.status)))
+        self.assertIn(i18n.t("tasks.nothing"), text)
+
+
+class TestTranslation(WindowTestCase):
+    def test_the_window_retranslates_without_being_rebuilt(self):
+        window = self.window(with_show=True)
+        english = window.shows_page._headings[0].text()
+        i18n.set_language(LOCALES, "fr")
+        window.retranslate()
+        self.assertNotEqual(window.shows_page._headings[0].text(), english)
+        self.assertEqual(window.shows_page._headings[0].text(), "Émissions")
+
+    def test_the_sidebar_follows(self):
+        window = self.window()
+        i18n.set_language(LOCALES, "de")
+        window.retranslate()
+        labels = [b.text() for b in window.sidebar.findChildren(QPushButton)]
+        self.assertIn("Einstellungen", labels)
+
+    def test_no_screen_shows_a_raw_key(self):
+        """A key on screen is the commonest way a missing string shows up."""
+        window = self.window(with_show=True)
+        for key in window.pages:
+            window.show_page(key)
+        from PySide6.QtWidgets import QLabel
+        for label in window.findChildren(QLabel):
+            text = label.text()
+            self.assertFalse(
+                text and "." in text and " " not in text and text.islower()
+                and not text.startswith("/") and not text.startswith("~"),
+                f"{text!r} looks like an unresolved translation key")
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class TestEveryScreenFollowsTheLanguage(WindowTestCase):
+    """The window retranslates whatever is in its stack.
+
+    The list it used to walk named three screens, so Preferences and every
+    plugin screen stayed in the old language; the launcher worked around it by
+    removing the Preferences screen and building a new one. Walking the stack
+    means a screen added later cannot be forgotten.
+    """
+
+    def test_preferences_follows(self):
+        from podlibre.ui.screens import PreferencesScreen
+        from podlibre.ui.theme import Theme
+
+        window = self.window()
+        screen = PreferencesScreen({"light": Theme("light", "Light", {})},
+                                   {"en": "English", "fr": "Français"})
+        window.pages["preferences"] = window.stack.addWidget(screen)
+        english = screen._headings[0].text()
+
+        i18n.set_language(LOCALES, "fr")
+        window.retranslate()
+        self.assertNotEqual(screen._headings[0].text(), english)
+        self.assertEqual(screen._headings[0].text(), i18n.t("prefs.title"))
+
+    def test_a_plugin_screen_follows_through_its_own_catalogue(self):
+        from podlibre.ui.views import PluginScreen, parse
+
+        words = {"en": {"go": "Read the feed", "url": "Feed address"},
+                 "fr": {"go": "Lire le flux", "url": "Adresse du flux"}}
+        spoken = {"code": "en"}
+        screen = PluginScreen("Demo", parse(
+            '[[widgets]]\nkind = "input"\nid = "url"\nlabel = "@url"\n\n'
+            '[[widgets]]\nkind = "button"\nlabel = "@go"\ncommand = "x"'),
+            translate=lambda key: words[spoken["code"]][key])
+
+        window = self.window()
+        window.pages["demo"] = window.stack.addWidget(screen)
+        self.assertEqual(self.button_labels(screen), ["Read the feed"])
+
+        spoken["code"] = "fr"
+        window.retranslate()
+        self.assertEqual(self.button_labels(screen), ["Lire le flux"])
+
+    def test_what_the_user_typed_survives_a_language_change(self):
+        """Retranslating must not throw away the form."""
+        from podlibre.ui.views import PluginScreen, parse
+
+        screen = PluginScreen("Demo", parse(
+            '[[widgets]]\nkind = "input"\nid = "url"\nlabel = "Address"'),
+            translate=lambda key: key)
+        window = self.window()
+        window.pages["demo"] = window.stack.addWidget(screen)
+        screen._fields["url"].setText("https://ondescourtes.fr/feed.xml")
+
+        i18n.set_language(LOCALES, "de")
+        window.retranslate()
+        self.assertEqual(screen.values()["url"],
+                         "https://ondescourtes.fr/feed.xml")
+
+    @staticmethod
+    def button_labels(screen) -> list:
+        return [b.text() for b in screen.findChildren(QPushButton)]
+
+
+class TestEpisodesInThePalette(WindowTestCase):
+    """The palette finds episodes by title, not only commands.
+
+    The sidebar deliberately has no episode tree -- a show can have hundreds --
+    so this is the only way to reach one by name, which makes it part of the
+    shell rather than a convenience.
+    """
+
+    def show_with_episodes(self, *titles):
+        show = Show.create(os.path.join(self.tmp, "Ondes Courtes"), "Ondes Courtes")
+        self.addCleanup(show.close)
+        for title in titles:
+            show.add_episode(title)
+        return show
+
+    def palette_with(self, show) -> MainWindow:
+        window = self.window()
+        window.registry.register("a.one", "Go to Tasks", lambda: None)
+        window.palette.find_episodes = show.find_episodes
+        window.open_palette()
+        return window
+
+    def rows(self, window) -> list:
+        """What is actually offered, headings excluded."""
+        results = window.palette.results
+        return [results.item(n).text() for n in range(results.count())
+                if results.item(n).data(window.palette.PAYLOAD) is not None]
+
+    def test_an_episode_is_offered_by_title(self):
+        window = self.palette_with(
+            self.show_with_episodes("Le son du silence", "Micros de poche"))
+        window.palette.input.setText("micros")
+        self.assertIn("Micros de poche", self.rows(window))
+
+    def test_commands_are_still_offered(self):
+        window = self.palette_with(self.show_with_episodes("Pilot"))
+        window.palette.input.setText("tasks")
+        self.assertIn("Go to Tasks", self.rows(window))
+
+    def test_choosing_an_episode_reports_which_one(self):
+        show = self.show_with_episodes("Le son du silence", "Micros de poche")
+        window = self.palette_with(show)
+        chosen = []
+        window.palette.episode_chosen.connect(chosen.append)
+
+        window.palette.input.setText("micros")
+        window.palette.accept()
+
+        wanted = [e.id for e in show.episodes() if e.title == "Micros de poche"]
+        self.assertEqual(chosen, wanted)
+        self.assertTrue(window.palette.isHidden())
+
+    def test_a_heading_can_never_be_chosen(self):
+        """Arrow keys step over headings; Enter on one must do nothing."""
+        from PySide6.QtGui import QKeyEvent
+        from PySide6.QtCore import QEvent
+
+        window = self.palette_with(self.show_with_episodes("Pilot", "Second"))
+        window.palette.input.setText("")
+        results = window.palette.results
+        headings = [n for n in range(results.count())
+                    if results.item(n).data(window.palette.PAYLOAD) is None]
+        self.assertTrue(headings, "expected both sections to be labelled")
+
+        # Walk the whole list with the down arrow; never land on a heading.
+        for _ in range(results.count() + 2):
+            self.assertNotIn(results.currentRow(), headings)
+            window.palette.keyPressEvent(QKeyEvent(
+                QEvent.Type.KeyPress, Qt.Key.Key_Down, Qt.KeyboardModifier.NoModifier))
+        for _ in range(results.count() + 2):
+            self.assertNotIn(results.currentRow(), headings)
+            window.palette.keyPressEvent(QKeyEvent(
+                QEvent.Type.KeyPress, Qt.Key.Key_Up, Qt.KeyboardModifier.NoModifier))
+
+    def test_one_group_alone_gets_no_heading(self):
+        """A heading over the only group is noise."""
+        window = self.palette_with(self.show_with_episodes("Le son du silence"))
+        window.palette.input.setText("silence")        # matches no command
+        results = window.palette.results
+        self.assertEqual(results.count(), 1)
+        self.assertIsNotNone(results.item(0).data(window.palette.PAYLOAD))
+
+    def test_with_no_show_open_the_palette_still_works(self):
+        window = self.window()
+        window.registry.register("a.one", "Go to Tasks", lambda: None)
+        window.open_palette()
+        self.assertIn("Go to Tasks", self.rows(window))
+
+    def test_a_show_that_cannot_be_read_does_not_break_the_palette(self):
+        """A palette that will not open is worse than one without episodes."""
+        window = self.window()
+        window.registry.register("a.one", "Go to Tasks", lambda: None)
+
+        def angry(_query):
+            raise sqlite3.OperationalError("database is locked")
+
+        window.palette.find_episodes = angry
+        window.open_palette()
+        self.assertIn("Go to Tasks", self.rows(window))
+
+
+class TestBookmarksInTheSidebar(WindowTestCase):
+    """The sidebar's bookmark section, which used to be a permanent placeholder.
+
+    A bookmark lives in the show file so it travels when a show is copied, and
+    it can point at a moment inside an episode rather than only at the episode.
+    """
+
+    def show_with_bookmarks(self):
+        show = Show.create(os.path.join(self.tmp, "Ondes Courtes"), "Ondes Courtes")
+        self.addCleanup(show.close)
+        first = show.add_episode("Le son du silence")
+        second = show.add_episode("Micros de poche")
+        show.add_bookmark(first.id, "Pickup to re-record", at_ms=92_000)
+        show.add_bookmark(second.id, "Finish the edit")
+        return show
+
+    def window_showing(self, show) -> MainWindow:
+        window = self.window()
+        window.find_bookmarks = show.bookmarks
+        window.refresh_sidebar()
+        return window
+
+    def labels(self, window) -> list:
+        return [b.text() for b in window.sidebar.findChildren(QPushButton)]
+
+    def test_they_are_listed(self):
+        window = self.window_showing(self.show_with_bookmarks())
+        self.assertIn("Pickup to re-record", self.labels(window))
+        self.assertIn("Finish the edit", self.labels(window))
+
+    def test_with_none_it_says_so_and_cannot_be_clicked(self):
+        window = self.window()
+        window.refresh_sidebar()
+        placeholder = [b for b in window.sidebar.findChildren(QPushButton)
+                       if b.text() == i18n.t("nav.no_bookmarks")]
+        self.assertEqual(len(placeholder), 1)
+        self.assertFalse(placeholder[0].isEnabled())
+
+    def test_choosing_one_reports_which(self):
+        show = self.show_with_bookmarks()
+        window = self.window_showing(show)
+        chosen = []
+        window.bookmark_chosen.connect(chosen.append)
+
+        wanted = [b for b in show.bookmarks() if b.label == "Finish the edit"][0]
+        button = [b for b in window.sidebar.findChildren(QPushButton)
+                  if b.text() == "Finish the edit"][0]
+        button.click()
+        self.assertEqual(chosen, [wanted.id])
+
+    def test_a_moment_says_where_it_points(self):
+        """A list of bare labels stops meaning anything after a dozen."""
+        show = self.show_with_bookmarks()
+        window = self.window_showing(show)
+        button = [b for b in window.sidebar.findChildren(QPushButton)
+                  if b.text() == "Pickup to re-record"][0]
+        self.assertIn("Le son du silence", button.toolTip())
+        self.assertIn("1:32", button.toolTip())
+
+    def test_a_show_that_cannot_be_read_still_draws_the_sidebar(self):
+        window = self.window()
+
+        def angry():
+            raise sqlite3.OperationalError("database is locked")
+
+        window.find_bookmarks = angry
+        window.refresh_sidebar()            # must not raise
+        self.assertIn(i18n.t("nav.no_bookmarks"), self.labels(window))
+
+    def test_the_window_remembers_which_episode_is_on_screen(self):
+        """So "bookmark this episode" knows what "this" is."""
+        window = self.window()
+        self.assertIsNone(window.current_episode)
+        show = Show.create(os.path.join(self.tmp, "Show"), "Show")
+        self.addCleanup(show.close)
+        episode = show.add_episode("Pilot")
+        context = W.Context(show, episode.id)
+        rows = W.phase_progress(W.FULL_EPISODE, W.registry(), context, set())
+        window.show_episode("Pilot", "0 of 13", rows, show_name="Show",
+                            episode_id=episode.id)
+        self.assertEqual(window.current_episode, episode.id)
+
+
+class TestMakingAndUnmakingBookmarks(WindowTestCase):
+    """Creating one from the keyboard, and taking it back off.
+
+    A bookmark that can be made and never removed is a bookmark people stop
+    making, so both halves are part of the feature rather than one of them
+    being a later nicety.
+    """
+
+    def test_ctrl_d_asks_for_a_bookmark(self):
+        """The brief asks that everything be reachable without a mouse."""
+        window = self.window()
+        bound = {s.key().toString() for s in window.findChildren(QShortcut)}
+        self.assertIn("Ctrl+D", bound)
+
+    def test_the_shortcut_is_what_asks(self):
+        window = self.window()
+        asked = []
+        window.bookmark_requested.connect(lambda: asked.append(True))
+        shortcut = [s for s in window.findChildren(QShortcut)
+                    if s.key().toString() == "Ctrl+D"][0]
+        shortcut.activated.emit()
+        self.assertEqual(asked, [True])
+
+    def test_a_bookmark_offers_a_way_to_remove_it(self):
+        show = Show.create(os.path.join(self.tmp, "Show"), "Show")
+        self.addCleanup(show.close)
+        episode = show.add_episode("Pilot")
+        show.add_bookmark(episode.id, "Finish the edit")
+
+        window = self.window()
+        window.find_bookmarks = show.bookmarks
+        window.refresh_sidebar()
+
+        button = [b for b in window.sidebar.findChildren(QPushButton)
+                  if b.text() == "Finish the edit"][0]
+        self.assertEqual(button.contextMenuPolicy(),
+                         Qt.ContextMenuPolicy.CustomContextMenu)
+
+    def test_removing_one_reports_which(self):
+        show = Show.create(os.path.join(self.tmp, "Show"), "Show")
+        self.addCleanup(show.close)
+        episode = show.add_episode("Pilot")
+        bookmark = show.add_bookmark(episode.id, "Finish the edit")
+
+        window = self.window()
+        window.find_bookmarks = show.bookmarks
+        window.refresh_sidebar()
+        removed = []
+        window.bookmark_removed.connect(removed.append)
+
+        window.sidebar.remove_requested.emit(bookmark.id)
+        self.assertEqual(removed, [bookmark.id])
+
+    def test_the_sidebar_forgets_it_once_the_show_has(self):
+        show = Show.create(os.path.join(self.tmp, "Show"), "Show")
+        self.addCleanup(show.close)
+        episode = show.add_episode("Pilot")
+        bookmark = show.add_bookmark(episode.id, "Finish the edit")
+
+        window = self.window()
+        window.find_bookmarks = show.bookmarks
+        window.refresh_sidebar()
+        self.assertIn("Finish the edit",
+                      [b.text() for b in window.sidebar.findChildren(QPushButton)])
+
+        show.remove_bookmark(bookmark.id)
+        window.refresh_sidebar()
+        labels = [b.text() for b in window.sidebar.findChildren(QPushButton)]
+        self.assertNotIn("Finish the edit", labels)
+        self.assertIn(i18n.t("nav.no_bookmarks"), labels)
+
+
+class TestThePaletteFitsBothGroups(WindowTestCase):
+    """Episodes must not be pushed below the fold by the shell's own commands.
+
+    The shell registers eight, and the list shows nine rows before it scrolls,
+    so without a share reserved for each the episode half of the palette was
+    invisible unless you scrolled -- which nobody does in a palette.
+    """
+
+    def filled(self):
+        show = Show.create(os.path.join(self.tmp, "Show"), "Show")
+        self.addCleanup(show.close)
+        for n in range(8):
+            show.add_episode(f"Episode {n}")
+        window = self.window()
+        for n in range(8):
+            window.registry.register(f"c.{n}", f"Command {n}", lambda: None)
+        window.palette.find_episodes = show.find_episodes
+        window.open_palette()
+        return window
+
+    def kinds(self, window) -> list:
+        results = window.palette.results
+        return [results.item(n).data(window.palette.KIND)
+                for n in range(results.count())
+                if results.item(n).data(window.palette.PAYLOAD) is not None]
+
+    def test_both_kinds_are_offered(self):
+        window = self.filled()
+        kinds = self.kinds(window)
+        self.assertIn("command", kinds)
+        self.assertIn("episode", kinds)
+
+    def test_episodes_are_within_the_visible_rows(self):
+        window = self.filled()
+        palette = window.palette
+        visible = [palette.results.item(n).data(palette.KIND)
+                   for n in range(min(palette.results.count(),
+                                      palette.VISIBLE_ENTRIES))]
+        self.assertIn("episode", visible, "every episode is below the fold")
+
+    def test_commands_keep_a_floor_even_with_many_episodes(self):
+        window = self.filled()
+        commands = [k for k in self.kinds(window) if k == "command"]
+        self.assertGreaterEqual(len(commands), window.palette.MIN_COMMANDS)
+
+    def test_with_no_episodes_the_commands_take_the_room(self):
+        window = self.window()
+        for n in range(8):
+            window.registry.register(f"c.{n}", f"Command {n}", lambda: None)
+        window.open_palette()
+        self.assertEqual(len(self.kinds(window)), 8)
+
+
+class TestTheCommandRegistryCanForgetOne(WindowTestCase):
+    def test_a_command_can_be_removed_by_id(self):
+        """`where` is what the palette prints, so it cannot also be a key."""
+        window = self.window()
+        window.registry.register("bookmark.add", "Bookmark this episode",
+                                 lambda: None, where="Podlibre")
+        window.registry.register("app.quit", "Quit Podlibre", lambda: None,
+                                 where="Podlibre")
+        window.registry.remove("bookmark.add")
+        titles = [c.title for c in window.registry.all()]
+        self.assertNotIn("Bookmark this episode", titles)
+        self.assertIn("Quit Podlibre", titles)

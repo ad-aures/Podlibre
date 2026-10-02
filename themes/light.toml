@@ -1,0 +1,23 @@
+# Podlibre, light.
+#
+# A theme is these thirteen colours. Copy this file, change them, drop it in
+# your themes folder, and Podlibre will offer it in Preferences.
+[theme]
+name = "Light"
+dark = false
+
+[colours]
+window      = "#fafafa"
+surface     = "#ffffff"
+sunk        = "#f2f0f3"
+header      = "#ebe9ec"
+text        = "#22202a"
+text_dim    = "#5f5c6b"
+text_faint  = "#8d8898"
+line        = "#ddd9e1"
+accent      = "#76236a"
+accent_text = "#ffffff"
+accent_soft = "#f6ecf4"
+ok          = "#26734d"
+warn        = "#8a5a00"
+crit        = "#a3232f"

@@ -1,0 +1,23 @@
+# Podlibre, dark.
+#
+# Not the light theme inverted: the accent is lightened so it still reads on a
+# dark ground, and the text stops short of pure white, which glares.
+[theme]
+name = "Dark"
+dark = true
+
+[colours]
+window      = "#1f1d23"
+surface     = "#2a272f"
+sunk        = "#191720"
+header      = "#2e2b33"
+text        = "#f2f0f5"
+text_dim    = "#b6b1c0"
+text_faint  = "#8d8898"
+line        = "#3b3743"
+accent      = "#d9a0cd"
+accent_text = "#2a0f26"
+accent_soft = "#3a2a39"
+ok          = "#7fd0a4"
+warn        = "#e8bd6d"
+crit        = "#f0909b"
