@@ -1,0 +1,451 @@
+"""
+Starting Podlibre.
+
+    python -m podlibre
+
+Builds the window, applies a theme, registers the commands the shell itself
+provides, and opens whatever was open last. Plugins are started by the
+supervisor, in their own processes, and nothing they do happens here.
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QApplication
+
+from . import workflow as W
+from . import i18n, paths
+from .commands import Registry
+from .capabilities import Grant
+from .consent import Consent
+from .library import Library
+from .supervisor import HOST_FLAG
+from .tasks import TaskRegistry
+from .manifest import load as load_manifest
+from .show import Show
+from .ui import theme as theming
+from .ui.runner import PluginRunner
+from .ui.views import load as load_view
+from .ui.window import MainWindow
+
+ORGANISATION = "Ad Aures"
+APPLICATION = "Podlibre"
+
+
+def _use_interface_font(app) -> None:
+    """Cantarell if the machine has it, else the best thing it does have.
+
+    Qt's default is whatever "Sans Serif" resolves to, which is usually a face
+    chosen for documents rather than interfaces and makes the whole application
+    look unconsidered.
+    """
+    from PySide6.QtGui import QFont, QFontDatabase
+    families = set(QFontDatabase.families())
+    for name in theming.FONT_NAMES:
+        if name in families:
+            font = QFont(name)
+            font.setPointSizeF(10.0)
+            app.setFont(font)
+            return
+
+
+def state_dir() -> str:
+    """Where Podlibre keeps what is its own rather than a show's.
+
+    The library of show folders, and the preferences. Shows themselves live
+    wherever the user put them; nothing of theirs is here.
+    """
+    from PySide6.QtCore import QStandardPaths
+    root = QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.AppDataLocation)
+    root = root or os.path.join(os.path.expanduser("~"), ".podlibre")
+    os.makedirs(root, exist_ok=True)
+    return root
+
+
+def locales_dir() -> str:
+    return paths.LOCALES
+
+
+def build_registry(window: MainWindow) -> Registry:
+    """The commands the shell itself provides. Plugins add to this."""
+    registry = window.registry
+    # The keystroke, where the shell binds one, so the palette can say so. A
+    # shortcut nobody is told about is a shortcut nobody uses.
+    for command_id, title, where, key, run in (
+            ("shows.open", "Go to Shows", "Shows", "",
+             lambda: window.show_page("shows")),
+            ("plugins.open", "Go to Plugins", "Plugins", "",
+             lambda: window.show_page("plugins")),
+            ("tasks.open", "Go to Tasks", "Tasks", "",
+             lambda: window.show_page("tasks")),
+            ("preferences.open", "Go to Preferences", "Preferences", "",
+             lambda: window.show_page("preferences")),
+            ("workflow.open", "Go to the episode workflow", "Workflow", "",
+             lambda: window.show_page("workflow")),
+            ("view.sidebar", i18n.t("command.sidebar"), "Podlibre", "Ctrl+B",
+             window.toggle_sidebar),
+            ("app.quit", "Quit Podlibre", "Podlibre", "Ctrl+Q",
+             QApplication.quit)):
+        registry.register(command_id, title, run, where=where, shortcut=key)
+    return registry
+
+
+def show_first_episode(window: MainWindow, show) -> None:
+    """Open a show's first episode in the workflow view."""
+    if show is None:
+        window.header.set_titles(i18n.t("app.name"), i18n.t("header.no_show"))
+        return
+    episodes = show.episodes()
+    if not episodes:
+        window.header.set_titles(show.title, i18n.t("header.no_show"))
+        return
+    open_episode(window, show, episodes[0].id)
+
+
+def open_episode(window: MainWindow, show, episode_id: int) -> None:
+    """Draw one episode's workflow. How the palette opens an episode."""
+    if show is None:
+        return
+    try:
+        episode = show.episode(episode_id)
+    except Exception as exc:                                # noqa: BLE001
+        window.set_status(str(exc))
+        return
+
+    context = W.Context(show, episode.id)
+    known = W.registry()
+    installed = window.installed_plugins()
+    # One traversal: phase_progress already walks every activity, and counting
+    # from its rows is two sums over a list that is already in hand.
+    rows = W.phase_progress(W.FULL_EPISODE, known, context, installed)
+    servable = [state for _phase, _state, entries in rows
+                for _activity, state in entries
+                if state != W.STATE_NEEDS_PLUGIN]
+    done = sum(1 for state in servable if state == W.STATE_DONE)
+    window.show_episode(
+        episode.title,
+        i18n.t("workflow.steps_done", done=done, total=len(servable)),
+        rows, show_name=show.title, episode_id=episode.id)
+
+
+def add_preferences(app, window: MainWindow, themes: dict, theme_id: str) -> None:
+    """The Preferences screen, and what choosing something does."""
+    from .ui.screens import PreferencesScreen
+
+    screen = PreferencesScreen(themes, i18n.LANGUAGES, theme=theme_id,
+                               language="en")
+    window.pages["preferences"] = window.stack.addWidget(screen)
+
+    def use_theme(key: str) -> None:
+        app.setStyleSheet(theming.stylesheet(themes[key]))
+        screen.chose(theme=key)
+        screen.retranslate()
+
+    def use_language(code: str) -> None:
+        i18n.set_language(locales_dir(), code)
+        screen.chose(language=code)
+        # Every screen in the stack redraws its own strings, this one included.
+        window.retranslate()
+
+    screen.theme_chosen.connect(use_theme)
+    screen.language_chosen.connect(use_language)
+
+
+def attach_show(window: MainWindow, show) -> None:
+    """Tell the window which show is open, so it can search and list it.
+
+    Callables rather than the show itself: the palette asks a question and gets
+    episodes back, the sidebar asks for bookmarks, and neither learns what a
+    show is or how to open one.
+    """
+    window.palette.find_episodes = (
+        (lambda query: show.find_episodes(query)) if show is not None else None)
+    window.find_bookmarks = (
+        (lambda: show.bookmarks()) if show is not None else None)
+    # Drop whatever the previously open show connected. Without this, opening a
+    # second show leaves the first one's handler attached too, and choosing an
+    # episode tries to open it in both.
+    try:
+        window.palette.episode_chosen.disconnect()
+    except RuntimeError:
+        pass        # nothing was connected yet
+    window.palette.episode_chosen.connect(
+        lambda episode_id: open_episode(window, show, episode_id))
+
+    try:
+        window.bookmark_chosen.disconnect()
+    except RuntimeError:
+        pass
+    window.bookmark_chosen.connect(
+        lambda bookmark_id: open_bookmark(window, show, bookmark_id))
+
+    for signal in (window.bookmark_requested, window.bookmark_removed):
+        try:
+            signal.disconnect()
+        except RuntimeError:
+            pass
+    if show is not None:
+        window.bookmark_requested.connect(lambda: add_bookmark(window, show))
+        window.bookmark_removed.connect(
+            lambda bookmark_id: remove_bookmark(window, show, bookmark_id))
+
+    window.registry.remove("bookmark.add")
+    if show is not None:
+        window.registry.register(
+            "bookmark.add", i18n.t("command.bookmark_here"),
+            window.bookmark_requested.emit, shortcut="Ctrl+D",
+            where="Podlibre", keywords=("bookmark", "mark", "remember"))
+    window.refresh_sidebar()
+
+
+def remove_bookmark(window: MainWindow, show, bookmark_id: int) -> None:
+    """Take one back off. Cheap to undo by making it again, so nothing asks."""
+    gone = [b for b in show.bookmarks() if b.id == bookmark_id]
+    show.remove_bookmark(bookmark_id)
+    window.refresh_sidebar()
+    if gone:
+        window.set_status(i18n.t("bookmark.gone", label=gone[0].label))
+
+
+def open_bookmark(window: MainWindow, show, bookmark_id: int) -> None:
+    """Go where a bookmark points."""
+    wanted = [b for b in show.bookmarks() if b.id == bookmark_id]
+    if not wanted:
+        window.refresh_sidebar()        # it was deleted underneath us
+        return
+    bookmark = wanted[0]
+    open_episode(window, show, bookmark.episode_id)
+    if bookmark.at_ms is not None:
+        # The editor that can seek to it is Milestone 4. Saying where it points
+        # is honest; silently opening the episode and ignoring the moment is not.
+        window.set_status(i18n.t("bookmark.at", label=bookmark.label,
+                                 episode=bookmark.episode_title))
+
+
+def add_bookmark(window: MainWindow, show) -> None:
+    """Bookmark the episode on screen, from the palette or Ctrl+D."""
+    episode_id = window.current_episode
+    if episode_id is None:
+        window.set_status(i18n.t("bookmark.needs_episode"))
+        return
+    from PySide6.QtWidgets import QInputDialog
+
+    episode = show.episode(episode_id)
+    label, said_yes = QInputDialog.getText(
+        window, i18n.t("bookmark.title"), i18n.t("bookmark.prompt"),
+        text=episode.title)
+    if not said_yes or not label.strip():
+        return
+    show.add_bookmark(episode_id, label)
+    window.refresh_sidebar()
+    window.set_status(i18n.t("bookmark.added", label=label.strip()))
+
+
+def open_show(window: MainWindow, path: str) -> None:
+    """Open a show from the library and show its first episode's workflow."""
+    try:
+        show = Show.open(path)
+    except Exception as exc:                                # noqa: BLE001
+        window.set_status(f"{os.path.basename(path)}: {exc}")
+        return
+    window.library.add(path)
+    window.refresh_sidebar()
+    attach_show(window, show)
+    show_first_episode(window, show)
+
+
+def plugin_directories(extra=()) -> list[tuple[str, bool]]:
+    """``[(path, bundled), …]`` — the plugins to start.
+
+    Bundled ones first, then anything named with --plugin-dir, which is how a
+    plugin author runs the one they are writing. Only bundled plugins may ask
+    for ``native``; one loaded from a folder is an ordinary installed plugin and
+    is held to the same rules as anyone else's.
+    """
+    found = []
+    root = paths.PLUGINS
+    if os.path.isdir(root):
+        for name in sorted(os.listdir(root)):
+            directory = os.path.join(root, name)
+            if os.path.isfile(os.path.join(directory, "plugin.toml")):
+                found.append((directory, True))
+    for directory in extra:
+        if not os.path.isfile(os.path.join(directory, "plugin.toml")):
+            print(f"{directory}: no plugin.toml, so there is no plugin here")
+            continue
+        found.append((directory, False))
+    return found
+
+
+def start_plugins(window: MainWindow, show, tasks=None, consent=None,
+                  extra=()) -> list[PluginRunner]:
+    """Start every bundled plugin, each in a process of its own.
+
+    A plugin that fails to load says so on its screen and costs nothing else:
+    the window is already drawn by the time any of this happens.
+    """
+    runners = []
+    for directory, bundled in plugin_directories(extra):
+        # The plugin's own catalogue, before its manifest: an activity it
+        # declares is named from there, and loading the manifest without it
+        # leaves the name as `activity.<id>.title` wherever it is shown.
+        catalogue = i18n.load(os.path.join(directory, "locales"))
+        try:
+            manifest = load_manifest(directory, bundled=bundled,
+                                     translate=catalogue.get)
+        except Exception as exc:                            # noqa: BLE001
+            print(f"{os.path.basename(directory)}: {exc}")
+            continue
+
+        # Ask about anything new, then start the plugin with exactly what the
+        # user allowed — which may be nothing, and it still loads.
+        asking = consent.needs_asking(manifest) if consent else ()
+        if asking:
+            from .ui.screens import PermissionDialog
+            allowed = set(consent.allowed(manifest.id))
+            allowed.update(PermissionDialog.ask(manifest, asking, window))
+            consent.grant(manifest.id, manifest.version, allowed)
+        grant = Grant(plugin=manifest.id, asked=manifest.permissions,
+                      allowed=frozenset(consent.allowed(manifest.id)
+                                        if consent else
+                                        manifest.permissions.names))
+        runner = PluginRunner(directory, bundled=bundled, show=show, tasks=tasks,
+                              grant=grant, manifest=manifest, parent=window)
+        if window.tasks_page is not None:
+            runner.progressed.connect(
+                lambda *_: window.tasks_page.something_changed())
+        for surface in manifest.surfaces:
+            if surface.kind != "screen" or not surface.view:
+                continue
+            widgets = load_view(manifest.view_path(surface))
+            window.mount_plugin_screen(manifest.id, manifest.name, widgets,
+                                       runner, translate=catalogue.get)
+            window.registry.register(
+                f"{manifest.id}.open", f"Go to {manifest.name}",
+                lambda key=manifest.id: window.show_page(key),
+                where=manifest.name)
+        runner.start()
+        runners.append((manifest, runner))
+
+    if window.plugins_page is not None:
+        window.plugins_page.set_plugins([(m, "running") for m, _ in runners])
+        window.plugins_page.revoke_requested.connect(
+            lambda plugin, capability: _revoke(window, consent, plugin, capability))
+    window.remember_activities({a.id: m.id for m, _ in runners
+                                for a in m.activities})
+    return [runner for _, runner in runners]
+
+
+def _revoke(window, consent, plugin: str, capability: str) -> None:
+    """Take a capability back. It applies the next time the plugin starts."""
+    consent.revoke(plugin, capability)
+    window.plugins_page.refresh()
+    window.set_status(f"{plugin}: {capability} — taken back")
+
+
+USAGE = """podlibre [options] [show folder]
+
+  --plugin-dir PATH   load a plugin from PATH as well as the bundled ones,
+                      which is how you develop one
+  --theme NAME        light or dark, or any theme in themes/
+  --language CODE     en fr de nl it es
+  --help              this
+"""
+
+
+def parse_arguments(argv: list[str]) -> dict:
+    """What was asked for on the command line.
+
+    Hand-written rather than argparse: there are four options and argparse
+    would be more lines than this, with a help message nobody wrote.
+    """
+    options = {"show": None, "plugin_dirs": [], "theme": None, "language": None}
+    rest = list(argv)
+    while rest:
+        argument = rest.pop(0)
+        if argument in ("-h", "--help"):
+            options["help"] = True
+        elif argument == "--plugin-dir" and rest:
+            options["plugin_dirs"].append(os.path.abspath(rest.pop(0)))
+        elif argument == "--theme" and rest:
+            options["theme"] = rest.pop(0)
+        elif argument == "--language" and rest:
+            options["language"] = rest.pop(0)
+        elif argument.startswith("-"):
+            raise SystemExit(f"podlibre: no such option {argument}\n\n{USAGE}")
+        else:
+            options["show"] = os.path.abspath(argument)
+    return options
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+
+    # A frozen Podlibre is also its own plugin host: there is no python in the
+    # bundle to run `-m podlibre.host` with, so the executable re-runs itself
+    # with this flag. It must be the first thing checked -- no window, no theme,
+    # no QApplication, because stdout belongs to the protocol from here on.
+    if argv and argv[0] == HOST_FLAG:
+        from .host import main as host_main
+        return host_main(argv[1:])
+
+    app = QApplication(sys.argv)
+    app.setOrganizationName(ORGANISATION)
+    app.setApplicationName(APPLICATION)
+    # The window, the taskbar and the switcher. An SVG so it is drawn at
+    # whatever size the desktop asks for rather than scaled from one bitmap.
+    if os.path.exists(paths.ICON):
+        app.setWindowIcon(QIcon(paths.ICON))
+
+    options = parse_arguments(argv)
+    if options.get("help"):
+        print(USAGE)
+        return 0
+
+    i18n.set_language(locales_dir(),
+                      options["language"]
+                      or os.environ.get("PODLIBRE_LANGUAGE", "en"))
+    _use_interface_font(app)
+    themes = theming.discover(paths.THEMES)
+    chosen = themes.get(options["theme"]
+                        or os.environ.get("PODLIBRE_THEME", "light")) or next(
+        iter(themes.values()))
+    app.setStyleSheet(theming.stylesheet(chosen))
+
+    library = Library(os.path.join(state_dir(), "library.json"))
+    consent = Consent(os.path.join(state_dir(), "consent.json"))
+    tasks = TaskRegistry()
+    window = MainWindow(library=library, tasks=tasks, consent=consent)
+    build_registry(window)
+
+    show = None
+    if options["show"]:
+        show = Show.open(options["show"])
+        library.add(options["show"])
+        window.refresh_sidebar()
+
+    window.shows_page.opened.connect(lambda path: open_show(window, path))
+    window.welcome_page.create_requested.connect(window.shows_page.create)
+    # Through the activity, not a plugin name: whichever plugin declares
+    # `import_show` serves it, and the window already maps activity -> plugin.
+    window.welcome_page.import_requested.connect(
+        lambda: window.open_activity("import_show",
+                                     fallback=window.shows_page.create))
+    add_preferences(app, window, themes, chosen.id)
+    runners = start_plugins(window, show, tasks, consent,
+                            extra=options["plugin_dirs"])
+    attach_show(window, show)
+    # After the plugins, so the workflow knows which steps anything can serve.
+    show_first_episode(window, show)
+    app.aboutToQuit.connect(lambda: [r.stop() for r in runners])
+
+
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
