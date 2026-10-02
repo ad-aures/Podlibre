@@ -1,0 +1,72 @@
+site_name: Podlibre
+# Served by Codeberg Pages from the `pages` branch of this repository, mapped
+# onto our own domain by two DNS records. Codeberg's own address for it,
+# https://adaures.codeberg.page/Podlibre/, keeps working alongside this one.
+site_url: https://docs.podlibre.org/
+site_description: >-
+  An open-source desktop app for making podcasts, built so that every part of it is a plugin.
+site_author: Ad Aures
+copyright: >-
+  Copyright &copy; 2026 Ad Aures — documentation under
+  <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>,
+  application under
+  <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPLv3</a>
+
+repo_url: https://codeberg.org/adaures/Podlibre
+repo_name: adaures/Podlibre
+# Codeberg runs Forgejo, whose edit route is /_edit/<branch>/<path>.
+edit_uri: _edit/milestone-1/docs/
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - content.action.edit
+    - search.highlight
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      accent: deep purple
+      toggle: { icon: material/weather-night, name: Switch to dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      accent: deep purple
+      toggle: { icon: material/weather-sunny, name: Switch to light mode }
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.details
+  - pymdownx.highlight: { anchor_linenums: true }
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+
+plugins:
+  - search
+
+nav:
+  - Home: index.md
+  - What it looks like: ux/screens.md
+  - Architecture:
+      - Overview: architecture/overview.md
+      - The show file: architecture/show-file.md
+      - The workflow engine: architecture/workflow.md
+      - Language models: architecture/models.md
+      - Transcription: architecture/transcription.md
+  - Writing plugins:
+      - Writing a plugin: plugins/writing-a-plugin.md
+      - Manifest reference: plugins/manifest.md
+      - Surfaces: plugins/surfaces.md
+      - Permissions: plugins/permissions.md
+  - Project:
+      - Milestone 1: project/milestone-1.md
+      - Screencast script: project/plugin-screencast.md
