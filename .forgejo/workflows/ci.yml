@@ -1,9 +1,9 @@
 # Tests on every push, and a binary that is checked rather than assumed.
 #
-# Deliberately plain: official Python images and shell commands, with
-# actions/checkout the only third-party action. A runner can only use the
-# actions its instance mirrors, and depending on more of them is the usual way
-# a first pipeline fails for reasons that have nothing to do with the project.
+# No actions at all, only shell. Every published action here is JavaScript,
+# which Forgejo runs with node inside the job container -- and a Python image
+# has no node, so even actions/checkout fails before anything is tested. git
+# does the same job in four lines and cannot break that way.
 #
 # The apt list is what Qt actually links against, read off `ldd` rather than
 # guessed. Without it PySide6 imports and then fails to build a QApplication,
@@ -25,7 +25,17 @@ jobs:
     container:
       image: python:${{ matrix.python }}-bookworm
     steps:
-      - uses: actions/checkout@v4
+      # Cloned with git rather than actions/checkout. That action is
+      # JavaScript, Forgejo runs it with node *inside this container*, and the
+      # official Python images have no node -- the job dies before a single
+      # test runs. The full bookworm images do ship git, which is all this
+      # needs, and the repository is public so no credentials are involved.
+      - name: Check out
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
 
       - name: Qt's runtime libraries
         run: |
@@ -48,7 +58,17 @@ jobs:
     container:
       image: python:3.13-bookworm
     steps:
-      - uses: actions/checkout@v4
+      # Cloned with git rather than actions/checkout. That action is
+      # JavaScript, Forgejo runs it with node *inside this container*, and the
+      # official Python images have no node -- the job dies before a single
+      # test runs. The full bookworm images do ship git, which is all this
+      # needs, and the repository is public so no credentials are involved.
+      - name: Check out
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
 
       - name: Qt's runtime libraries
         run: |
