@@ -1,0 +1,404 @@
+# English strings for Podlibre.
+# Generated for the first release; edited by hand and by translators after that.
+msgid ""
+msgstr ""
+"Project-Id-Version: podlibre\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+
+msgid "app.name"
+msgstr "Podlibre"
+
+msgid "nav.shows"
+msgstr "Shows"
+
+msgid "nav.bookmarks"
+msgstr "Bookmarks"
+
+
+msgid "nav.plugins"
+msgstr "Plugins"
+
+msgid "nav.tasks"
+msgstr "Tasks"
+
+msgid "nav.preferences"
+msgstr "Preferences"
+
+msgid "nav.no_shows"
+msgstr "No show yet"
+
+msgid "nav.no_bookmarks"
+msgstr "Nothing bookmarked"
+
+msgid "header.find"
+msgstr "Find a command, an episode, anything"
+
+msgid "header.menu"
+msgstr "Main menu"
+
+msgid "header.no_show"
+msgstr "No show open"
+
+msgid "palette.placeholder"
+msgstr "Type a command, or an episode…"
+
+msgid "palette.commands"
+msgstr "COMMANDS"
+
+msgid "shows.title"
+msgstr "Shows"
+
+msgid "shows.subtitle"
+msgstr "A show is a folder. Copy it to another machine and it arrives whole — episodes, transcripts, chapters and all."
+
+msgid "shows.open"
+msgstr "Open"
+
+msgid "shows.new"
+msgstr "New show…"
+
+msgid "shows.add"
+msgstr "Add an existing folder…"
+
+msgid "shows.import"
+msgstr "Import from RSS"
+
+msgid "shows.remove"
+msgstr "Remove from the library"
+
+msgid "shows.remove_hint"
+msgstr "Forgets where it is. Deletes nothing."
+
+msgid "shows.empty"
+msgstr "No shows yet. Make one, or add a folder you already have."
+
+msgid "shows.not_found"
+msgstr "not found"
+
+msgid "shows.where"
+msgstr "Where should the show live?"
+
+msgid "shows.what_called"
+msgstr "What is the show called?"
+
+msgid "shows.which_folder"
+msgstr "Which folder holds the show?"
+
+msgid "shows.not_a_show"
+msgstr "That is not a show"
+
+msgid "tasks.title"
+msgstr "Tasks"
+
+msgid "tasks.subtitle"
+msgstr "Everything slow runs in a process of its own, where you can watch it and stop it. The window never waits for any of it."
+
+msgid "tasks.nothing"
+msgstr "Nothing is running."
+
+msgid "tasks.running"
+msgstr "Running"
+
+msgid "tasks.finished"
+msgstr "Finished"
+
+msgid "tasks.failed"
+msgstr "Failed"
+
+msgid "tasks.stopped"
+msgstr "Stopped"
+
+msgid "tasks.stop"
+msgstr "Stop"
+
+msgid "status.nothing"
+msgstr "Nothing running"
+
+msgid "workflow.done"
+msgstr "Done"
+
+msgid "workflow.current"
+msgstr "Current step"
+
+msgid "workflow.ready"
+msgstr "Ready"
+
+msgid "workflow.needs_plugin"
+msgstr "Needs a plugin"
+
+msgid "workflow.steps_done"
+msgstr "{done} of {total} steps done"
+
+msgid "prefs.title"
+msgstr "Preferences"
+
+msgid "prefs.subtitle"
+msgstr "Appearance and language. Language models arrive with the milestone that funds them."
+
+msgid "prefs.appearance"
+msgstr "Appearance"
+
+msgid "prefs.theme"
+msgstr "Theme"
+
+msgid "prefs.theme_hint"
+msgstr "A theme is {count} colours in a file. Put your own in the themes folder and it appears here."
+
+msgid "prefs.language"
+msgstr "Language"
+
+msgid "prefs.language_hint"
+msgstr "Translations are gettext catalogues; the usual tools work. A language with gaps falls back to English."
+
+msgid "plugins.title"
+msgstr "Plugins"
+
+msgid "plugins.subtitle"
+msgstr "Every feature is a plugin, including the ones Podlibre ships. Each one says what it provides, where it may appear, and what it needs permission to touch."
+
+msgid "activity.create_show.title"
+msgstr "Create a show"
+
+msgid "activity.import_show.title"
+msgstr "Import from RSS"
+
+msgid "activity.create_episode.title"
+msgstr "Create an episode"
+
+msgid "activity.show_metadata.title"
+msgstr "Describe the show"
+
+msgid "activity.import_audio.title"
+msgstr "Import audio"
+
+msgid "activity.reduce_noise.title"
+msgstr "Reduce noise"
+
+msgid "activity.compress_audio.title"
+msgstr "Compress"
+
+msgid "activity.normalise_audio.title"
+msgstr "Normalise"
+
+msgid "activity.transcribe.title"
+msgstr "Transcribe"
+
+msgid "activity.correct_transcript.title"
+msgstr "Correct the transcript"
+
+msgid "activity.edit_audio.title"
+msgstr "Edit audio"
+
+msgid "activity.insert_music.title"
+msgstr "Insert music"
+
+msgid "activity.normalise_loudness.title"
+msgstr "Normalise loudness"
+
+msgid "activity.chapters.title"
+msgstr "Chapters"
+
+msgid "activity.metadata.title"
+msgstr "Metadata"
+
+msgid "activity.export_local.title"
+msgstr "Export locally"
+
+msgid "activity.publish_host.title"
+msgstr "Publish"
+
+msgid "phase.start.title"
+msgstr "Start"
+
+msgid "phase.show.title"
+msgstr "Show"
+
+msgid "phase.prepare.title"
+msgstr "Prepare"
+
+msgid "phase.transcribe.title"
+msgstr "Transcribe"
+
+msgid "phase.edit.title"
+msgstr "Edit"
+
+msgid "phase.enrich.title"
+msgstr "Enrich"
+
+msgid "phase.publish.title"
+msgstr "Publish"
+
+msgid "phase.other.title"
+msgstr "Other"
+
+msgid "plugins.none"
+msgstr "No plugins installed."
+
+msgid "plugins.provides"
+msgstr "provides {steps}"
+
+msgid "plugins.appears"
+msgstr "appears as {where}"
+
+msgid "plugins.adds_fields"
+msgstr "adds {fields}"
+
+msgid "plugins.asks_nothing"
+msgstr "Asks for nothing."
+
+msgid "plugins.review"
+msgstr "Review…"
+
+msgid "plugins.refused"
+msgstr "refused"
+
+msgid "plugins.revoke_hint"
+msgstr "Click to take this back. The plugin keeps working without it."
+
+msgid "plugins.state.running"
+msgstr "Running"
+
+msgid "plugins.state.failed"
+msgstr "Failed to load"
+
+msgid "plugins.state.off"
+msgstr "Off"
+
+msgid "plugins.permission_title"
+msgstr "Permission"
+
+msgid "plugins.permission_asks"
+msgstr "{name} is asking for:"
+
+msgid "plugins.only_hosts"
+msgstr "Only {hosts}, which it named in its manifest."
+
+msgid "plugins.any_host"
+msgstr "Anywhere on the internet. It named no particular host."
+
+msgid "plugins.allow"
+msgstr "Allow"
+
+msgid "plugins.not_now"
+msgstr "Not now"
+
+msgid "surface.screen"
+msgstr "a screen of its own"
+
+msgid "surface.editor_pane"
+msgstr "a pane in the editor"
+
+msgid "surface.side_panel"
+msgstr "a side panel"
+
+msgid "surface.dialog"
+msgstr "a dialog"
+
+msgid "surface.palette"
+msgstr "commands in the palette"
+
+msgid "surface.field_editor"
+msgstr "an editor for a field"
+
+msgid "header.sidebar"
+msgstr "Show or hide the sidebar"
+
+msgid "command.sidebar"
+msgstr "Show or hide the sidebar"
+
+msgid "welcome.title"
+msgstr "Make a podcast, step by step"
+
+msgid "welcome.lede"
+msgstr "Podlibre works through a workflow: import, clean up, transcribe, edit, publish. Start with a show you already publish, or begin a new one."
+
+msgid "welcome.import"
+msgstr "Import from an RSS feed"
+
+msgid "welcome.create"
+msgstr "Create a new show"
+
+msgid "welcome.palette"
+msgstr "Everything else is one keystroke away — Ctrl+K"
+
+msgid "plugins.working"
+msgstr "Working…"
+
+msgid "capability.files.title"
+msgstr "Your files"
+
+msgid "capability.files.hint"
+msgstr "Read and write inside this show's folder, and nowhere else."
+
+msgid "capability.network.title"
+msgstr "The network"
+
+msgid "capability.network.hint"
+msgstr "Fetch things from the internet."
+
+msgid "capability.network.only_hosts"
+msgstr "Fetch things from {hosts}, and nowhere else."
+
+msgid "capability.network.any_host"
+msgstr "Fetch things from anywhere on the internet."
+
+msgid "capability.llm.local.title"
+msgstr "A model on this machine"
+
+msgid "capability.llm.local.hint"
+msgstr "Ask a language model running on your own computer."
+
+msgid "capability.llm.remote.title"
+msgstr "A model somewhere else"
+
+msgid "capability.llm.remote.hint"
+msgstr "Send text to an outside company, on your account and your bill."
+
+msgid "capability.transcription.title"
+msgstr "Transcription"
+
+msgid "capability.transcription.hint"
+msgstr "Use Podlibre's own transcription."
+
+msgid "capability.audio.title"
+msgstr "This show's audio"
+
+msgid "capability.audio.hint"
+msgstr "Decode, filter and mix it."
+
+msgid "capability.native.title"
+msgstr "Code on your machine"
+
+msgid "capability.native.hint"
+msgstr "Run a program outside Podlibre. Only plugins shipped with Podlibre may."
+
+msgid "palette.episodes"
+msgstr "Episodes"
+
+msgid "command.bookmark_here"
+msgstr "Bookmark this episode"
+
+msgid "bookmark.title"
+msgstr "Bookmark"
+
+msgid "bookmark.prompt"
+msgstr "What should this be called?"
+
+msgid "bookmark.added"
+msgstr "Bookmarked “{label}”."
+
+msgid "bookmark.needs_episode"
+msgstr "Open an episode first."
+
+msgid "bookmark.at"
+msgstr "“{label}” points at a moment in {episode}; the editor that can go there arrives in a later milestone."
+
+msgid "bookmark.remove"
+msgstr "Remove this bookmark"
+
+msgid "bookmark.gone"
+msgstr "Removed “{label}”."

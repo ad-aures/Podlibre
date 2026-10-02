@@ -1,0 +1,404 @@
+# Español strings for Podlibre.
+# Generated for the first release; edited by hand and by translators after that.
+msgid ""
+msgstr ""
+"Project-Id-Version: podlibre\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+
+msgid "app.name"
+msgstr ""
+
+msgid "nav.shows"
+msgstr ""
+
+msgid "nav.bookmarks"
+msgstr ""
+
+
+msgid "nav.plugins"
+msgstr ""
+
+msgid "nav.tasks"
+msgstr ""
+
+msgid "nav.preferences"
+msgstr ""
+
+msgid "nav.no_shows"
+msgstr ""
+
+msgid "nav.no_bookmarks"
+msgstr ""
+
+msgid "header.find"
+msgstr ""
+
+msgid "header.menu"
+msgstr ""
+
+msgid "header.no_show"
+msgstr ""
+
+msgid "palette.placeholder"
+msgstr ""
+
+msgid "palette.commands"
+msgstr ""
+
+msgid "shows.title"
+msgstr ""
+
+msgid "shows.subtitle"
+msgstr ""
+
+msgid "shows.open"
+msgstr ""
+
+msgid "shows.new"
+msgstr ""
+
+msgid "shows.add"
+msgstr ""
+
+msgid "shows.import"
+msgstr ""
+
+msgid "shows.remove"
+msgstr ""
+
+msgid "shows.remove_hint"
+msgstr ""
+
+msgid "shows.empty"
+msgstr ""
+
+msgid "shows.not_found"
+msgstr ""
+
+msgid "shows.where"
+msgstr ""
+
+msgid "shows.what_called"
+msgstr ""
+
+msgid "shows.which_folder"
+msgstr ""
+
+msgid "shows.not_a_show"
+msgstr ""
+
+msgid "tasks.title"
+msgstr ""
+
+msgid "tasks.subtitle"
+msgstr ""
+
+msgid "tasks.nothing"
+msgstr ""
+
+msgid "tasks.running"
+msgstr ""
+
+msgid "tasks.finished"
+msgstr ""
+
+msgid "tasks.failed"
+msgstr ""
+
+msgid "tasks.stopped"
+msgstr ""
+
+msgid "tasks.stop"
+msgstr ""
+
+msgid "status.nothing"
+msgstr ""
+
+msgid "workflow.done"
+msgstr ""
+
+msgid "workflow.current"
+msgstr ""
+
+msgid "workflow.ready"
+msgstr ""
+
+msgid "workflow.needs_plugin"
+msgstr ""
+
+msgid "workflow.steps_done"
+msgstr ""
+
+msgid "prefs.title"
+msgstr ""
+
+msgid "prefs.subtitle"
+msgstr ""
+
+msgid "prefs.appearance"
+msgstr ""
+
+msgid "prefs.theme"
+msgstr ""
+
+msgid "prefs.theme_hint"
+msgstr ""
+
+msgid "prefs.language"
+msgstr ""
+
+msgid "prefs.language_hint"
+msgstr ""
+
+msgid "plugins.title"
+msgstr ""
+
+msgid "plugins.subtitle"
+msgstr ""
+
+msgid "activity.create_show.title"
+msgstr ""
+
+msgid "activity.import_show.title"
+msgstr ""
+
+msgid "activity.create_episode.title"
+msgstr ""
+
+msgid "activity.show_metadata.title"
+msgstr ""
+
+msgid "activity.import_audio.title"
+msgstr ""
+
+msgid "activity.reduce_noise.title"
+msgstr ""
+
+msgid "activity.compress_audio.title"
+msgstr ""
+
+msgid "activity.normalise_audio.title"
+msgstr ""
+
+msgid "activity.transcribe.title"
+msgstr ""
+
+msgid "activity.correct_transcript.title"
+msgstr ""
+
+msgid "activity.edit_audio.title"
+msgstr ""
+
+msgid "activity.insert_music.title"
+msgstr ""
+
+msgid "activity.normalise_loudness.title"
+msgstr ""
+
+msgid "activity.chapters.title"
+msgstr ""
+
+msgid "activity.metadata.title"
+msgstr ""
+
+msgid "activity.export_local.title"
+msgstr ""
+
+msgid "activity.publish_host.title"
+msgstr ""
+
+msgid "phase.start.title"
+msgstr ""
+
+msgid "phase.show.title"
+msgstr ""
+
+msgid "phase.prepare.title"
+msgstr ""
+
+msgid "phase.transcribe.title"
+msgstr ""
+
+msgid "phase.edit.title"
+msgstr ""
+
+msgid "phase.enrich.title"
+msgstr ""
+
+msgid "phase.publish.title"
+msgstr ""
+
+msgid "phase.other.title"
+msgstr ""
+
+msgid "plugins.none"
+msgstr ""
+
+msgid "plugins.provides"
+msgstr ""
+
+msgid "plugins.appears"
+msgstr ""
+
+msgid "plugins.adds_fields"
+msgstr ""
+
+msgid "plugins.asks_nothing"
+msgstr ""
+
+msgid "plugins.review"
+msgstr ""
+
+msgid "plugins.refused"
+msgstr ""
+
+msgid "plugins.revoke_hint"
+msgstr ""
+
+msgid "plugins.state.running"
+msgstr ""
+
+msgid "plugins.state.failed"
+msgstr ""
+
+msgid "plugins.state.off"
+msgstr ""
+
+msgid "plugins.permission_title"
+msgstr ""
+
+msgid "plugins.permission_asks"
+msgstr ""
+
+msgid "plugins.only_hosts"
+msgstr ""
+
+msgid "plugins.any_host"
+msgstr ""
+
+msgid "plugins.allow"
+msgstr ""
+
+msgid "plugins.not_now"
+msgstr ""
+
+msgid "surface.screen"
+msgstr ""
+
+msgid "surface.editor_pane"
+msgstr ""
+
+msgid "surface.side_panel"
+msgstr ""
+
+msgid "surface.dialog"
+msgstr ""
+
+msgid "surface.palette"
+msgstr ""
+
+msgid "surface.field_editor"
+msgstr ""
+
+msgid "header.sidebar"
+msgstr ""
+
+msgid "command.sidebar"
+msgstr ""
+
+msgid "welcome.title"
+msgstr ""
+
+msgid "welcome.lede"
+msgstr ""
+
+msgid "welcome.import"
+msgstr ""
+
+msgid "welcome.create"
+msgstr ""
+
+msgid "welcome.palette"
+msgstr ""
+
+msgid "plugins.working"
+msgstr ""
+
+msgid "capability.files.title"
+msgstr ""
+
+msgid "capability.files.hint"
+msgstr ""
+
+msgid "capability.network.title"
+msgstr ""
+
+msgid "capability.network.hint"
+msgstr ""
+
+msgid "capability.network.only_hosts"
+msgstr ""
+
+msgid "capability.network.any_host"
+msgstr ""
+
+msgid "capability.llm.local.title"
+msgstr ""
+
+msgid "capability.llm.local.hint"
+msgstr ""
+
+msgid "capability.llm.remote.title"
+msgstr ""
+
+msgid "capability.llm.remote.hint"
+msgstr ""
+
+msgid "capability.transcription.title"
+msgstr ""
+
+msgid "capability.transcription.hint"
+msgstr ""
+
+msgid "capability.audio.title"
+msgstr ""
+
+msgid "capability.audio.hint"
+msgstr ""
+
+msgid "capability.native.title"
+msgstr ""
+
+msgid "capability.native.hint"
+msgstr ""
+
+msgid "palette.episodes"
+msgstr ""
+
+msgid "command.bookmark_here"
+msgstr ""
+
+msgid "bookmark.title"
+msgstr ""
+
+msgid "bookmark.prompt"
+msgstr ""
+
+msgid "bookmark.added"
+msgstr ""
+
+msgid "bookmark.needs_episode"
+msgstr ""
+
+msgid "bookmark.at"
+msgstr ""
+
+msgid "bookmark.remove"
+msgstr ""
+
+msgid "bookmark.gone"
+msgstr ""

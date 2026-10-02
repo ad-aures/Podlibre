@@ -1,0 +1,404 @@
+# Français strings for Podlibre.
+# Generated for the first release; edited by hand and by translators after that.
+msgid ""
+msgstr ""
+"Project-Id-Version: podlibre\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+
+msgid "app.name"
+msgstr "Podlibre"
+
+msgid "nav.shows"
+msgstr "Émissions"
+
+msgid "nav.bookmarks"
+msgstr "Signets"
+
+
+msgid "nav.plugins"
+msgstr "Extensions"
+
+msgid "nav.tasks"
+msgstr "Tâches"
+
+msgid "nav.preferences"
+msgstr "Préférences"
+
+msgid "nav.no_shows"
+msgstr "Aucune émission"
+
+msgid "nav.no_bookmarks"
+msgstr "Aucun signet"
+
+msgid "header.find"
+msgstr "Chercher une commande, un épisode, n'importe quoi"
+
+msgid "header.menu"
+msgstr "Menu principal"
+
+msgid "header.no_show"
+msgstr "Aucune émission ouverte"
+
+msgid "palette.placeholder"
+msgstr "Tapez une commande, ou un épisode…"
+
+msgid "palette.commands"
+msgstr "COMMANDES"
+
+msgid "shows.title"
+msgstr "Émissions"
+
+msgid "shows.subtitle"
+msgstr "Une émission est un dossier. Copiez-le sur une autre machine et il arrive entier : épisodes, transcriptions, chapitres et tout le reste."
+
+msgid "shows.open"
+msgstr "Ouvrir"
+
+msgid "shows.new"
+msgstr "Nouvelle émission…"
+
+msgid "shows.add"
+msgstr "Ajouter un dossier existant…"
+
+msgid "shows.import"
+msgstr "Importer depuis RSS"
+
+msgid "shows.remove"
+msgstr "Retirer de la bibliothèque"
+
+msgid "shows.remove_hint"
+msgstr "Oublie où elle est. Ne supprime rien."
+
+msgid "shows.empty"
+msgstr "Aucune émission. Créez-en une, ou ajoutez un dossier existant."
+
+msgid "shows.not_found"
+msgstr "introuvable"
+
+msgid "shows.where"
+msgstr "Où placer l'émission ?"
+
+msgid "shows.what_called"
+msgstr "Comment s'appelle l'émission ?"
+
+msgid "shows.which_folder"
+msgstr "Quel dossier contient l'émission ?"
+
+msgid "shows.not_a_show"
+msgstr "Ce n'est pas une émission"
+
+msgid "tasks.title"
+msgstr "Tâches"
+
+msgid "tasks.subtitle"
+msgstr "Tout ce qui est long tourne dans son propre processus, où vous pouvez le suivre et l'arrêter. La fenêtre ne l'attend jamais."
+
+msgid "tasks.nothing"
+msgstr "Rien en cours."
+
+msgid "tasks.running"
+msgstr "En cours"
+
+msgid "tasks.finished"
+msgstr "Terminé"
+
+msgid "tasks.failed"
+msgstr "Échoué"
+
+msgid "tasks.stopped"
+msgstr "Arrêté"
+
+msgid "tasks.stop"
+msgstr "Arrêter"
+
+msgid "status.nothing"
+msgstr "Rien en cours"
+
+msgid "workflow.done"
+msgstr "Fait"
+
+msgid "workflow.current"
+msgstr "Étape en cours"
+
+msgid "workflow.ready"
+msgstr "Prêt"
+
+msgid "workflow.needs_plugin"
+msgstr "Nécessite une extension"
+
+msgid "workflow.steps_done"
+msgstr "{done} étapes sur {total}"
+
+msgid "prefs.title"
+msgstr "Préférences"
+
+msgid "prefs.subtitle"
+msgstr "Apparence et langue. Les modèles de langue arriveront avec le jalon qui les finance."
+
+msgid "prefs.appearance"
+msgstr "Apparence"
+
+msgid "prefs.theme"
+msgstr "Thème"
+
+msgid "prefs.theme_hint"
+msgstr "Un thème, ce sont {count} couleurs dans un fichier. Placez le vôtre dans le dossier themes et il apparaît ici."
+
+msgid "prefs.language"
+msgstr "Langue"
+
+msgid "prefs.language_hint"
+msgstr "Les traductions sont des catalogues gettext ; les outils habituels fonctionnent. Une langue incomplète revient à l'anglais."
+
+msgid "plugins.title"
+msgstr "Extensions"
+
+msgid "plugins.subtitle"
+msgstr "Chaque fonction est une extension, y compris celles fournies avec Podlibre. Chacune déclare ce qu'elle apporte, où elle apparaît, et ce qu'elle demande à toucher."
+
+msgid "activity.create_show.title"
+msgstr "Créer une émission"
+
+msgid "activity.import_show.title"
+msgstr "Importer depuis RSS"
+
+msgid "activity.create_episode.title"
+msgstr "Créer un épisode"
+
+msgid "activity.show_metadata.title"
+msgstr "Décrire l'émission"
+
+msgid "activity.import_audio.title"
+msgstr "Importer l'audio"
+
+msgid "activity.reduce_noise.title"
+msgstr "Réduire le bruit"
+
+msgid "activity.compress_audio.title"
+msgstr "Compresser"
+
+msgid "activity.normalise_audio.title"
+msgstr "Normaliser"
+
+msgid "activity.transcribe.title"
+msgstr "Transcrire"
+
+msgid "activity.correct_transcript.title"
+msgstr "Corriger la transcription"
+
+msgid "activity.edit_audio.title"
+msgstr "Monter l'audio"
+
+msgid "activity.insert_music.title"
+msgstr "Insérer de la musique"
+
+msgid "activity.normalise_loudness.title"
+msgstr "Normaliser le volume"
+
+msgid "activity.chapters.title"
+msgstr "Chapitres"
+
+msgid "activity.metadata.title"
+msgstr "Métadonnées"
+
+msgid "activity.export_local.title"
+msgstr "Exporter localement"
+
+msgid "activity.publish_host.title"
+msgstr "Publier"
+
+msgid "phase.start.title"
+msgstr "Démarrer"
+
+msgid "phase.show.title"
+msgstr "Émission"
+
+msgid "phase.prepare.title"
+msgstr "Préparer"
+
+msgid "phase.transcribe.title"
+msgstr "Transcrire"
+
+msgid "phase.edit.title"
+msgstr "Monter"
+
+msgid "phase.enrich.title"
+msgstr "Enrichir"
+
+msgid "phase.publish.title"
+msgstr "Publier"
+
+msgid "phase.other.title"
+msgstr "Autre"
+
+msgid "plugins.none"
+msgstr "Aucune extension installée."
+
+msgid "plugins.provides"
+msgstr "fournit {steps}"
+
+msgid "plugins.appears"
+msgstr "apparaît comme {where}"
+
+msgid "plugins.adds_fields"
+msgstr "ajoute {fields}"
+
+msgid "plugins.asks_nothing"
+msgstr "Ne demande rien."
+
+msgid "plugins.review"
+msgstr "Réexaminer…"
+
+msgid "plugins.refused"
+msgstr "refusé"
+
+msgid "plugins.revoke_hint"
+msgstr "Cliquez pour le retirer. L'extension continue sans."
+
+msgid "plugins.state.running"
+msgstr "En cours"
+
+msgid "plugins.state.failed"
+msgstr "Échec du chargement"
+
+msgid "plugins.state.off"
+msgstr "Désactivée"
+
+msgid "plugins.permission_title"
+msgstr "Autorisation"
+
+msgid "plugins.permission_asks"
+msgstr "{name} demande :"
+
+msgid "plugins.only_hosts"
+msgstr "Seulement {hosts}, qu'elle a déclaré."
+
+msgid "plugins.any_host"
+msgstr "N'importe où sur internet. Aucun hôte précis déclaré."
+
+msgid "plugins.allow"
+msgstr "Autoriser"
+
+msgid "plugins.not_now"
+msgstr "Pas maintenant"
+
+msgid "surface.screen"
+msgstr "un écran à part"
+
+msgid "surface.editor_pane"
+msgstr "un volet de l'éditeur"
+
+msgid "surface.side_panel"
+msgstr "un panneau latéral"
+
+msgid "surface.dialog"
+msgstr "une boîte de dialogue"
+
+msgid "surface.palette"
+msgstr "des commandes dans la palette"
+
+msgid "surface.field_editor"
+msgstr "un éditeur de champ"
+
+msgid "header.sidebar"
+msgstr "Afficher ou masquer la barre latérale"
+
+msgid "command.sidebar"
+msgstr "Afficher ou masquer la barre latérale"
+
+msgid "welcome.title"
+msgstr "Créez un podcast, étape par étape"
+
+msgid "welcome.lede"
+msgstr "Podlibre suit un flux de travail : importer, nettoyer, transcrire, monter, publier. Commencez avec une émission déjà publiée, ou créez-en une."
+
+msgid "welcome.import"
+msgstr "Importer depuis un flux RSS"
+
+msgid "welcome.create"
+msgstr "Créer une émission"
+
+msgid "welcome.palette"
+msgstr "Tout le reste est à une touche — Ctrl+K"
+
+msgid "plugins.working"
+msgstr "En cours…"
+
+msgid "capability.files.title"
+msgstr "Vos fichiers"
+
+msgid "capability.files.hint"
+msgstr "Lire et écrire dans le dossier de cette émission, et nulle part ailleurs."
+
+msgid "capability.network.title"
+msgstr "Le réseau"
+
+msgid "capability.network.hint"
+msgstr "Récupérer des données sur internet."
+
+msgid "capability.network.only_hosts"
+msgstr "Récupérer des données sur {hosts}, et nulle part ailleurs."
+
+msgid "capability.network.any_host"
+msgstr "Récupérer des données n'importe où sur internet."
+
+msgid "capability.llm.local.title"
+msgstr "Un modèle sur cette machine"
+
+msgid "capability.llm.local.hint"
+msgstr "Interroger un modèle de langage qui tourne sur votre ordinateur."
+
+msgid "capability.llm.remote.title"
+msgstr "Un modèle ailleurs"
+
+msgid "capability.llm.remote.hint"
+msgstr "Envoyer du texte à une entreprise extérieure, sur votre compte et à vos frais."
+
+msgid "capability.transcription.title"
+msgstr "Transcription"
+
+msgid "capability.transcription.hint"
+msgstr "Utiliser la transcription de Podlibre."
+
+msgid "capability.audio.title"
+msgstr "L'audio de cette émission"
+
+msgid "capability.audio.hint"
+msgstr "Le décoder, le filtrer et le mixer."
+
+msgid "capability.native.title"
+msgstr "Du code sur votre machine"
+
+msgid "capability.native.hint"
+msgstr "Exécuter un programme hors de Podlibre. Réservé aux greffons livrés avec Podlibre."
+
+msgid "palette.episodes"
+msgstr "Épisodes"
+
+msgid "command.bookmark_here"
+msgstr "Ajouter un signet sur cet épisode"
+
+msgid "bookmark.title"
+msgstr "Signet"
+
+msgid "bookmark.prompt"
+msgstr "Comment l'appeler ?"
+
+msgid "bookmark.added"
+msgstr "Signet « {label} » ajouté."
+
+msgid "bookmark.needs_episode"
+msgstr "Ouvrez d'abord un épisode."
+
+msgid "bookmark.at"
+msgstr "« {label} » pointe sur un instant de {episode} ; l'éditeur qui sait s'y rendre arrive dans un jalon ultérieur."
+
+msgid "bookmark.remove"
+msgstr "Supprimer ce signet"
+
+msgid "bookmark.gone"
+msgstr "Signet « {label} » supprimé."

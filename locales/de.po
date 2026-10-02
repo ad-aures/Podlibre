@@ -1,0 +1,404 @@
+# Deutsch strings for Podlibre.
+# Generated for the first release; edited by hand and by translators after that.
+msgid ""
+msgstr ""
+"Project-Id-Version: podlibre\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+
+msgid "app.name"
+msgstr "Podlibre"
+
+msgid "nav.shows"
+msgstr "Sendungen"
+
+msgid "nav.bookmarks"
+msgstr "Lesezeichen"
+
+
+msgid "nav.plugins"
+msgstr "Erweiterungen"
+
+msgid "nav.tasks"
+msgstr "Aufgaben"
+
+msgid "nav.preferences"
+msgstr "Einstellungen"
+
+msgid "nav.no_shows"
+msgstr "Noch keine Sendung"
+
+msgid "nav.no_bookmarks"
+msgstr "Keine Lesezeichen"
+
+msgid "header.find"
+msgstr "Befehl, Episode oder sonst etwas suchen"
+
+msgid "header.menu"
+msgstr "Hauptmenü"
+
+msgid "header.no_show"
+msgstr "Keine Sendung geöffnet"
+
+msgid "palette.placeholder"
+msgstr "Befehl oder Episode eingeben…"
+
+msgid "palette.commands"
+msgstr "BEFEHLE"
+
+msgid "shows.title"
+msgstr "Sendungen"
+
+msgid "shows.subtitle"
+msgstr "Eine Sendung ist ein Ordner. Kopieren Sie ihn auf einen anderen Rechner und er kommt vollständig an — Episoden, Transkripte, Kapitel."
+
+msgid "shows.open"
+msgstr "Öffnen"
+
+msgid "shows.new"
+msgstr "Neue Sendung…"
+
+msgid "shows.add"
+msgstr "Vorhandenen Ordner hinzufügen…"
+
+msgid "shows.import"
+msgstr "Aus RSS importieren"
+
+msgid "shows.remove"
+msgstr "Aus der Bibliothek entfernen"
+
+msgid "shows.remove_hint"
+msgstr "Vergisst den Ort. Löscht nichts."
+
+msgid "shows.empty"
+msgstr "Noch keine Sendungen. Legen Sie eine an oder fügen Sie einen vorhandenen Ordner hinzu."
+
+msgid "shows.not_found"
+msgstr "nicht gefunden"
+
+msgid "shows.where"
+msgstr "Wo soll die Sendung liegen?"
+
+msgid "shows.what_called"
+msgstr "Wie heißt die Sendung?"
+
+msgid "shows.which_folder"
+msgstr "In welchem Ordner liegt die Sendung?"
+
+msgid "shows.not_a_show"
+msgstr "Das ist keine Sendung"
+
+msgid "tasks.title"
+msgstr "Aufgaben"
+
+msgid "tasks.subtitle"
+msgstr "Alles Langsame läuft in einem eigenen Prozess, wo Sie es beobachten und anhalten können. Das Fenster wartet nie darauf."
+
+msgid "tasks.nothing"
+msgstr "Nichts läuft."
+
+msgid "tasks.running"
+msgstr "Läuft"
+
+msgid "tasks.finished"
+msgstr "Fertig"
+
+msgid "tasks.failed"
+msgstr "Fehlgeschlagen"
+
+msgid "tasks.stopped"
+msgstr "Angehalten"
+
+msgid "tasks.stop"
+msgstr "Anhalten"
+
+msgid "status.nothing"
+msgstr "Nichts läuft"
+
+msgid "workflow.done"
+msgstr "Erledigt"
+
+msgid "workflow.current"
+msgstr "Aktueller Schritt"
+
+msgid "workflow.ready"
+msgstr "Bereit"
+
+msgid "workflow.needs_plugin"
+msgstr "Benötigt eine Erweiterung"
+
+msgid "workflow.steps_done"
+msgstr "{done} von {total} Schritten erledigt"
+
+msgid "prefs.title"
+msgstr "Einstellungen"
+
+msgid "prefs.subtitle"
+msgstr "Aussehen und Sprache. Sprachmodelle kommen mit dem Meilenstein, der sie finanziert."
+
+msgid "prefs.appearance"
+msgstr "Aussehen"
+
+msgid "prefs.theme"
+msgstr "Thema"
+
+msgid "prefs.theme_hint"
+msgstr "Ein Thema sind {count} Farben in einer Datei. Legen Sie Ihres in den themes-Ordner und es erscheint hier."
+
+msgid "prefs.language"
+msgstr "Sprache"
+
+msgid "prefs.language_hint"
+msgstr "Übersetzungen sind gettext-Kataloge; die üblichen Werkzeuge funktionieren. Eine lückenhafte Sprache fällt auf Englisch zurück."
+
+msgid "plugins.title"
+msgstr "Erweiterungen"
+
+msgid "plugins.subtitle"
+msgstr "Jede Funktion ist eine Erweiterung, auch die mitgelieferten. Jede nennt, was sie bereitstellt, wo sie erscheint und wofür sie eine Berechtigung braucht."
+
+msgid "activity.create_show.title"
+msgstr "Sendung anlegen"
+
+msgid "activity.import_show.title"
+msgstr "Aus RSS importieren"
+
+msgid "activity.create_episode.title"
+msgstr "Episode anlegen"
+
+msgid "activity.show_metadata.title"
+msgstr "Sendung beschreiben"
+
+msgid "activity.import_audio.title"
+msgstr "Audio importieren"
+
+msgid "activity.reduce_noise.title"
+msgstr "Rauschen mindern"
+
+msgid "activity.compress_audio.title"
+msgstr "Komprimieren"
+
+msgid "activity.normalise_audio.title"
+msgstr "Normalisieren"
+
+msgid "activity.transcribe.title"
+msgstr "Transkribieren"
+
+msgid "activity.correct_transcript.title"
+msgstr "Transkript korrigieren"
+
+msgid "activity.edit_audio.title"
+msgstr "Audio bearbeiten"
+
+msgid "activity.insert_music.title"
+msgstr "Musik einfügen"
+
+msgid "activity.normalise_loudness.title"
+msgstr "Lautheit normalisieren"
+
+msgid "activity.chapters.title"
+msgstr "Kapitel"
+
+msgid "activity.metadata.title"
+msgstr "Metadaten"
+
+msgid "activity.export_local.title"
+msgstr "Lokal exportieren"
+
+msgid "activity.publish_host.title"
+msgstr "Veröffentlichen"
+
+msgid "phase.start.title"
+msgstr "Start"
+
+msgid "phase.show.title"
+msgstr "Sendung"
+
+msgid "phase.prepare.title"
+msgstr "Vorbereiten"
+
+msgid "phase.transcribe.title"
+msgstr "Transkribieren"
+
+msgid "phase.edit.title"
+msgstr "Bearbeiten"
+
+msgid "phase.enrich.title"
+msgstr "Anreichern"
+
+msgid "phase.publish.title"
+msgstr "Veröffentlichen"
+
+msgid "phase.other.title"
+msgstr "Sonstiges"
+
+msgid "plugins.none"
+msgstr "Keine Erweiterungen installiert."
+
+msgid "plugins.provides"
+msgstr "stellt {steps} bereit"
+
+msgid "plugins.appears"
+msgstr "erscheint als {where}"
+
+msgid "plugins.adds_fields"
+msgstr "fügt {fields} hinzu"
+
+msgid "plugins.asks_nothing"
+msgstr "Fordert nichts an."
+
+msgid "plugins.review"
+msgstr "Überprüfen…"
+
+msgid "plugins.refused"
+msgstr "verweigert"
+
+msgid "plugins.revoke_hint"
+msgstr "Klicken, um dies zurückzunehmen. Die Erweiterung läuft weiter."
+
+msgid "plugins.state.running"
+msgstr "Läuft"
+
+msgid "plugins.state.failed"
+msgstr "Laden fehlgeschlagen"
+
+msgid "plugins.state.off"
+msgstr "Aus"
+
+msgid "plugins.permission_title"
+msgstr "Berechtigung"
+
+msgid "plugins.permission_asks"
+msgstr "{name} fordert an:"
+
+msgid "plugins.only_hosts"
+msgstr "Nur {hosts}, wie im Manifest angegeben."
+
+msgid "plugins.any_host"
+msgstr "Überall im Internet. Kein bestimmter Host angegeben."
+
+msgid "plugins.allow"
+msgstr "Erlauben"
+
+msgid "plugins.not_now"
+msgstr "Jetzt nicht"
+
+msgid "surface.screen"
+msgstr "einen eigenen Bildschirm"
+
+msgid "surface.editor_pane"
+msgstr "einen Bereich im Editor"
+
+msgid "surface.side_panel"
+msgstr "ein Seitenpanel"
+
+msgid "surface.dialog"
+msgstr "einen Dialog"
+
+msgid "surface.palette"
+msgstr "Befehle in der Palette"
+
+msgid "surface.field_editor"
+msgstr "einen Feldeditor"
+
+msgid "header.sidebar"
+msgstr "Seitenleiste ein- oder ausblenden"
+
+msgid "command.sidebar"
+msgstr "Seitenleiste ein- oder ausblenden"
+
+msgid "welcome.title"
+msgstr "Einen Podcast machen, Schritt für Schritt"
+
+msgid "welcome.lede"
+msgstr "Podlibre folgt einem Arbeitsablauf: importieren, säubern, transkribieren, bearbeiten, veröffentlichen. Beginnen Sie mit einer bestehenden Sendung oder legen Sie eine neue an."
+
+msgid "welcome.import"
+msgstr "Aus einem RSS-Feed importieren"
+
+msgid "welcome.create"
+msgstr "Neue Sendung anlegen"
+
+msgid "welcome.palette"
+msgstr "Alles andere ist einen Tastendruck entfernt — Strg+K"
+
+msgid "plugins.working"
+msgstr "Arbeitet…"
+
+msgid "capability.files.title"
+msgstr "Ihre Dateien"
+
+msgid "capability.files.hint"
+msgstr "Im Ordner dieser Sendung lesen und schreiben, und nirgends sonst."
+
+msgid "capability.network.title"
+msgstr "Das Netzwerk"
+
+msgid "capability.network.hint"
+msgstr "Dinge aus dem Internet holen."
+
+msgid "capability.network.only_hosts"
+msgstr "Dinge von {hosts} holen, und von nirgends sonst."
+
+msgid "capability.network.any_host"
+msgstr "Dinge von überall im Internet holen."
+
+msgid "capability.llm.local.title"
+msgstr "Ein Modell auf diesem Rechner"
+
+msgid "capability.llm.local.hint"
+msgstr "Ein Sprachmodell auf Ihrem eigenen Rechner befragen."
+
+msgid "capability.llm.remote.title"
+msgstr "Ein Modell anderswo"
+
+msgid "capability.llm.remote.hint"
+msgstr "Text an ein fremdes Unternehmen senden, auf Ihr Konto und Ihre Rechnung."
+
+msgid "capability.transcription.title"
+msgstr "Transkription"
+
+msgid "capability.transcription.hint"
+msgstr "Podlibres eigene Transkription verwenden."
+
+msgid "capability.audio.title"
+msgstr "Der Ton dieser Sendung"
+
+msgid "capability.audio.hint"
+msgstr "Ihn dekodieren, filtern und mischen."
+
+msgid "capability.native.title"
+msgstr "Code auf Ihrem Rechner"
+
+msgid "capability.native.hint"
+msgstr "Ein Programm außerhalb von Podlibre starten. Nur mitgelieferte Erweiterungen dürfen das."
+
+msgid "palette.episodes"
+msgstr "Episoden"
+
+msgid "command.bookmark_here"
+msgstr "Lesezeichen für diese Episode"
+
+msgid "bookmark.title"
+msgstr "Lesezeichen"
+
+msgid "bookmark.prompt"
+msgstr "Wie soll es heißen?"
+
+msgid "bookmark.added"
+msgstr "Lesezeichen „{label}“ hinzugefügt."
+
+msgid "bookmark.needs_episode"
+msgstr "Öffnen Sie zuerst eine Episode."
+
+msgid "bookmark.at"
+msgstr "„{label}“ zeigt auf einen Moment in {episode}; der Editor dafür kommt in einem späteren Meilenstein."
+
+msgid "bookmark.remove"
+msgstr "Dieses Lesezeichen entfernen"
+
+msgid "bookmark.gone"
+msgstr "„{label}“ entfernt."
