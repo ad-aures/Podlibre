@@ -272,6 +272,7 @@ class TasksScreen(QWidget):
         # times. Rebuilding the screen for each would be hundreds of full
         # redraws on the thread that draws, most of them while this screen is
         # not even the one on show.
+        self.owner_names: dict[str, str] = {}
         self._pending = QTimer(self)
         self._pending.setSingleShot(True)
         self._pending.setInterval(120)
@@ -316,8 +317,9 @@ class TasksScreen(QWidget):
         lines.setSpacing(3)
         lines.addWidget(_label(task.title))
         detail = task.note or task.error or ""
-        if task.owner:
-            detail = f"{task.owner}  ·  {detail}" if detail else task.owner
+        owner = self.owner_names.get(task.owner, task.owner)
+        if owner:
+            detail = f"{owner}  ·  {detail}" if detail else owner
         lines.addWidget(_label(detail, "ScreenSubtitle", wrap=True))
         if task.state == RUNNING:
             bar = QProgressBar()

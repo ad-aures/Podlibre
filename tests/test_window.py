@@ -970,3 +970,35 @@ class TestThePluginsScreenIsNeverBlank(WindowTestCase):
         said = " ".join(l.text() for l in window.plugins_page.findChildren(QLabel))
         self.assertIn(manifest.name, said)
         self.assertNotIn(i18n.t("plugins.none"), said)
+
+
+class TestTasksNameTheirPlugin(WindowTestCase):
+    """A task is owned by a plugin id; a podcaster should see the plugin.
+
+    `rss_import` is a thing in a manifest. "RSS Import" is a thing a person
+    recognises, and it is already in the manifest beside the id.
+    """
+
+    def drawn(self, window) -> str:
+        from PySide6.QtWidgets import QLabel
+        return " ".join(l.text() for l in window.tasks_page.findChildren(QLabel))
+
+    def test_the_name_is_used_when_it_is_known(self):
+        self.tasks.start("Fetching audio", total=10, owner="rss_import")
+        window = self.window()
+        window.tasks_page.owner_names = {"rss_import": "RSS Import"}
+        window.tasks_page.refresh()
+        self.assertIn("RSS Import", self.drawn(window))
+
+    def test_the_id_is_used_when_it_is_not(self):
+        """Something unknown is still named, rather than disappearing."""
+        self.tasks.start("Working", total=10, owner="mystery_plugin")
+        window = self.window()
+        window.tasks_page.refresh()
+        self.assertIn("mystery_plugin", self.drawn(window))
+
+    def test_a_task_with_no_owner_still_draws(self):
+        self.tasks.start("Something", total=10)
+        window = self.window()
+        window.tasks_page.refresh()
+        self.assertIn("Something", self.drawn(window))

@@ -426,6 +426,9 @@ def start_plugins(window: MainWindow, show, tasks=None, consent=None,
         window.plugins_page.set_plugins([(m, "running") for m, _ in runners])
         window.plugins_page.revoke_requested.connect(
             lambda plugin, capability: _revoke(window, consent, plugin, capability))
+    if window.tasks_page is not None:
+        # So a running task says "RSS Import" rather than "rss_import".
+        window.tasks_page.owner_names = {m.id: m.name for m, _ in runners}
     window.remember_activities({a.id: m.id for m, _ in runners
                                 for a in m.activities})
     return [runner for _, runner in runners]
