@@ -1,5 +1,7 @@
 # Podlibre
 
+> The all-in-one, open-source, privacy-first desktop app made for podcasters — by podcasters.
+
 An open-source desktop app for making podcasts, built so that every part of it is a plugin.
 
 Podlibre takes a podcaster from raw recordings to a published episode: import, clean up the
@@ -33,6 +35,39 @@ arrives whole — episodes, transcripts, chapters, edits, and any fields a plugi
 show notes, proposes chapters and answers questions. [Ollama](https://ollama.com/) on your own
 machine is the recommended path; external providers are supported on your own key, and what each
 plugin spends is itemised.
+
+## What you can do with it today
+
+Podlibre is under active development, and this is the first milestone: the foundation every
+later one plugs into. What works right now:
+
+- **Import a show you already publish**, from its RSS feed — the show, its episodes, their
+  metadata and their audio, chosen episode by episode
+- **Keep shows as folders** you can move, copy and back up, each with its own database file
+- **Work through the editing workflow** — seventeen activities in five phases, each one knowing
+  whether it is done by asking the data rather than by a flag that can lie
+- **Reach anything from the keyboard** through the command palette: every action, every episode
+  by title, each showing its own shortcut
+- **Bookmark a place to come back to**, an episode or a moment inside one, stored in the show so
+  it travels with it
+- **Write a plugin** against the same public API the shipped ones use, from a template with tests
+- **Read it in your language** — English, French and German are written; Dutch, Italian and
+  Spanish are stubbed and awaiting translators
+- **Switch between a light and a dark theme**, each one thirteen colours in a file
+
+And what it does **not** do yet, stated plainly rather than implied:
+
+| | Arrives in |
+|---|---|
+| Audio editing, filters, mixdown | Milestones 2 and 4 |
+| Transcription and diarisation | Milestone 3 |
+| Language models, local or remote | Milestone 3 onward |
+| Chapter and metadata editors | Milestone 5 |
+| Publishing to a host | Milestone 6 |
+
+Each of those is already an activity the workflow knows about, greyed until its plugin exists,
+and a plugin asking for a capability this build cannot provide is refused at install with a
+message saying which — rather than installing and silently doing nothing.
 
 ## Documentation
 
@@ -109,8 +144,14 @@ or catalogue that was not bundled, state written beside the executable where a o
 build deletes it on exit. The script checks each of those against the binary it just built
 and exits non-zero if any of them fail.
 
-Windows and macOS need an icon (`podlibre.ico`, `podlibre.icns`) and a machine of that kind
-to build on; the spec already picks the right one per platform.
+The same spec builds on Windows and macOS, on a machine of that kind. Icons for all three
+platforms are in the repository — `podlibre.ico`, `podlibre.icns` and the `podlibre.svg` they
+are generated from — and the spec picks the right one per platform. Regenerate them after
+changing the logo:
+
+```shell
+env/bin/python tools/make-icons.py
+```
 
 ## Contributing
 
@@ -121,3 +162,54 @@ build, and most of Podlibre is made of them.
 
 Translations are welcome in any language. Podlibre ships in English, French, German, Dutch,
 Italian and Spanish; the strings are gettext catalogues, so the usual tools work.
+
+There is more than one way in:
+
+| | |
+|---|---|
+| **Podcasters** | Say what your workflow actually needs, and tell us where this gets in the way |
+| **Developers** | Write a plugin, improve the core, fix a bug |
+| **Designers** | The interface is meant to be calm and plain; help it get there |
+| **Translators** | Three languages are written and three are waiting |
+| **Accessibility** | Everything is reachable from the keyboard by design — tell us where it is not |
+| **Writers** | The documentation is a deliverable, not an afterthought |
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the house rules, how to run the tests, and where things
+live. Issues and discussion are on [Codeberg](https://codeberg.org/adaures/Podlibre/issues).
+
+## Who pays for this
+
+- [**NLnet Foundation**](https://nlnet.nl/project/Podlibre/) — funding the work across six
+  milestones, through the NGI Zero programme
+- [**Ad Aures**](https://adaures.com/) — leading development, and the people behind
+  [Castopod](https://castopod.org/)
+
+Podlibre grew out of real conversations with podcasters and from the Castopod community. The
+plugin architecture is deliberately an open door for anyone offering transcription, metadata,
+analytics, hosting or distribution: there is no private API for the plugins we ship.
+
+You can support it by writing a plugin, reporting what breaks, improving the documentation,
+translating it, or simply telling other podcasters it exists.
+
+## Licence
+
+**GPLv3.** See [LICENSE](LICENSE) for the full text.
+
+This program is free software: you can redistribute it and modify it under the terms of the GNU
+General Public License version 3. It is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the licence for details.
+
+Copyright © 2026 Ad Aures.
+
+GPLv3 is a choice here rather than an obligation. The window is built on **PySide6**, which is
+Qt 6 under the **LGPL**, so nothing about the toolkit forces this licence — PyQt6 would have.
+Choosing the LGPL binding keeps the door open for parts of this work to be reused elsewhere, and
+the copyleft on Podlibre itself is deliberate.
+
+The only other runtime dependency is **requests** (Apache-2.0) and what it brings with it, all
+permissively licensed. Everything else — the model, the workflow engine, the show file, manifest
+parsing, translation — is the Python standard library.
+
+The plugin template ships **without** a licence file on purpose: the licence of a plugin is its
+author's decision, and making it silently for everyone would be the wrong default.
