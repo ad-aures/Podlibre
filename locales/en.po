@@ -441,3 +441,6 @@ msgstr "Deleted “{title}”."
 
 msgid "episode.confirm_delete"
 msgstr "Delete “{title}”?\n\nIts audio files stay on disk; only the episode and what Podlibre knows about it are removed."
+
+msgid "status.running"
+msgstr "{count} tasks running"

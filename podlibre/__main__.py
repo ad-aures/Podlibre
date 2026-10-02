@@ -406,6 +406,9 @@ def start_plugins(window: MainWindow, show, tasks=None, consent=None,
         if window.tasks_page is not None:
             runner.progressed.connect(
                 lambda *_: window.tasks_page.something_changed())
+        # A Qt signal, so this arrives on the thread that draws. The registry's
+        # own listeners fire on whichever thread the plugin runs on.
+        runner.progressed.connect(lambda *_: window.refresh_status())
         for surface in manifest.surfaces:
             if surface.kind != "screen" or not surface.view:
                 continue

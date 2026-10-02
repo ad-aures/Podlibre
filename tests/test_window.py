@@ -258,8 +258,21 @@ class TestTranslation(WindowTestCase):
         self.assertIn("Einstellungen", labels)
 
     def test_no_screen_shows_a_raw_key(self):
-        """A key on screen is the commonest way a missing string shows up."""
+        """A key on screen is the commonest way a missing string shows up.
+
+        The plugins screen is given a real plugin first: it draws nothing but a
+        heading when empty, so sweeping it in that state proved nothing, and
+        two raw keys were living on a card nobody had rendered.
+        """
+        import os as _os
+        from podlibre import i18n as _i18n
+        from podlibre.manifest import load as _load
+
         window = self.window(with_show=True)
+        plugin = _os.path.join(ROOT, "plugins", "rss_import")
+        catalogue = _i18n.load(_os.path.join(plugin, "locales"))
+        window.plugins_page.set_plugins(
+            [(_load(plugin, bundled=True, translate=catalogue.get), "running")])
         for key in window.pages:
             window.show_page(key)
         from PySide6.QtWidgets import QLabel
@@ -886,3 +899,74 @@ class TestTheHeaderDoesNotRepeatTheApplicationName(WindowTestCase):
                             episode_id=episode.id)
         self.assertEqual(window.header.title.text(), "Show")
         self.assertEqual(window.header.subtitle.text(), "Pilot")
+
+
+class TestTheStatusBarTellsTheTruth(WindowTestCase):
+    """It said "Nothing running" with two tasks running on screen.
+
+    It was written once at startup and never again, so it was a label rather
+    than a status.
+    """
+
+    def test_nothing_running_says_so(self):
+        window = self.window()
+        window.refresh_status()
+        self.assertEqual(window.status.text(), i18n.t("status.nothing"))
+
+    def test_one_task_is_named(self):
+        self.tasks.start("Transcribing", total=10, owner="transcription")
+        window = self.window()
+        window.refresh_status()
+        self.assertIn("Transcribing", window.status.text())
+
+    def test_several_are_counted(self):
+        for n in range(3):
+            self.tasks.start(f"Job {n}", total=10, owner="x")
+        window = self.window()
+        window.refresh_status()
+        self.assertEqual(window.status.text(),
+                         i18n.t("status.running", count=3))
+
+    def test_a_finished_task_no_longer_counts(self):
+        task = self.tasks.start("Transcribing", total=10, owner="x")
+        window = self.window()
+        self.tasks.finish(task.id)
+        window.refresh_status()
+        self.assertEqual(window.status.text(), i18n.t("status.nothing"))
+
+    def test_the_note_is_preferred_to_the_title(self):
+        """What it is doing now beats what it is called."""
+        task = self.tasks.start("Fetching audio", total=10, owner="x")
+        self.tasks.progress(task.id, 3, note="le-son-du-silence.mp3")
+        window = self.window()
+        window.refresh_status()
+        self.assertEqual(window.status.text(), "le-son-du-silence.mp3")
+
+
+class TestThePluginsScreenIsNeverBlank(WindowTestCase):
+    """With no plugins it showed a heading and nothing else.
+
+    An empty screen with no explanation reads as broken rather than as empty,
+    and it only drew itself when plugins arrived -- so for anyone with none it
+    never drew at all.
+    """
+
+    def test_with_none_it_says_so(self):
+        window = self.window()
+        from PySide6.QtWidgets import QLabel
+        said = [l.text() for l in window.plugins_page.findChildren(QLabel)]
+        self.assertIn(i18n.t("plugins.none"), said)
+
+    def test_with_some_it_lists_them(self):
+        import os as _os
+        from podlibre.manifest import load as load_manifest
+
+        plugin = _os.path.join(ROOT, "plugins", "rss_import")
+        manifest = load_manifest(plugin, bundled=True)
+        window = self.window()
+        window.plugins_page.set_plugins([(manifest, "running")])
+
+        from PySide6.QtWidgets import QLabel
+        said = " ".join(l.text() for l in window.plugins_page.findChildren(QLabel))
+        self.assertIn(manifest.name, said)
+        self.assertNotIn(i18n.t("plugins.none"), said)

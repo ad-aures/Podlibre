@@ -431,6 +431,13 @@ class PreferencesScreen(QWidget):
         return card
 
 
+def _state_word(state: str) -> str:
+    """A plugin's state, translated, or the bare word if nobody translated it."""
+    key = f"plugins.state.{state}"
+    said = t(key)
+    return state if said == key else said
+
+
 def capability_words(name: str, permissions=None) -> tuple[str, str]:
     """A capability's name and explanation, in words a podcaster can judge.
 
@@ -533,6 +540,10 @@ class PluginsScreen(QWidget):
         holder = QVBoxLayout(self)
         holder.setContentsMargins(0, 0, 0, 0)
         holder.addWidget(page)
+        # Drawn now, not only when plugins arrive. Without this the screen is
+        # blank for anyone who has none -- no list and no explanation, which
+        # reads as broken rather than as empty.
+        self.refresh()
 
     def set_plugins(self, plugins: list) -> None:
         """*plugins* is ``[(manifest, state), …]`` — state being a short word."""
@@ -565,7 +576,10 @@ class PluginsScreen(QWidget):
         name = _label(f"{manifest.name}  ·  {manifest.version}")
         top.addWidget(name)
         top.addStretch(1)
-        top.addWidget(_label(t(f"plugins.state.{state}"),
+        # A state nobody wrote a string for shows as the word itself rather
+        # than as `plugins.state.whatever`. A dotted key on screen is the most
+        # common way a missing translation surfaces here.
+        top.addWidget(_label(_state_word(state),
                              "PillDone" if state == "running" else
                              "PillFailed" if state == "failed" else "PillReady"))
         layout.addLayout(top)

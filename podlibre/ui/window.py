@@ -23,6 +23,7 @@ from .. import workflow as W
 from ..i18n import t
 from . import icons
 from ..commands import ANYWHERE, Registry
+from ..tasks import RUNNING
 from .screens import (PluginsScreen, PreferencesScreen, ShowsScreen,
                       TasksScreen, WelcomeScreen, _clear, _label)
 from .views import PluginScreen
@@ -844,6 +845,21 @@ class MainWindow(QMainWindow):
     # -- what the window is told -------------------------------------------
     def set_status(self, text: str) -> None:
         self.status.setText(text)
+
+    def refresh_status(self) -> None:
+        """Say what is running, because a bar claiming otherwise is a lie.
+
+        It was written once at startup and never again, so it read "Nothing
+        running" while two tasks were visibly running on the Tasks screen.
+        """
+        running = ([task for task in self.tasks.all() if task.state == RUNNING]
+                   if self.tasks is not None else [])
+        if not running:
+            self.status.setText(t("status.nothing"))
+        elif len(running) == 1:
+            self.status.setText(running[0].note or running[0].title)
+        else:
+            self.status.setText(t("status.running", count=len(running)))
 
     def show_no_episodes(self, show_name: str) -> None:
         """A show is open and has nothing in it yet."""
