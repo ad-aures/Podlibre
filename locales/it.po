@@ -423,3 +423,21 @@ msgstr ""
 
 msgid "episode.added"
 msgstr ""
+
+msgid "command.rename_episode"
+msgstr ""
+
+msgid "command.delete_episode"
+msgstr ""
+
+msgid "episode.needs_one"
+msgstr ""
+
+msgid "episode.renamed"
+msgstr ""
+
+msgid "episode.deleted"
+msgstr ""
+
+msgid "episode.confirm_delete"
+msgstr ""

@@ -28,6 +28,7 @@ from PySide6.QtCore import QSettings, Qt                      # noqa: E402
 from PySide6.QtGui import QShortcut                           # noqa: E402
 from PySide6.QtWidgets import QApplication, QPushButton       # noqa: E402
 
+from podlibre import fields as F                              # noqa: E402
 from podlibre import i18n, workflow as W                      # noqa: E402
 from podlibre.commands import Registry                        # noqa: E402
 from podlibre.consent import Consent                          # noqa: E402
@@ -713,3 +714,80 @@ class TestAShowWithNothingInIt(WindowTestCase):
         labels = [b.text() for b in window.workflow_page.findChildren(QPushButton)]
         self.assertNotIn(i18n.t("workflow.first_episode"), labels)
         self.assertEqual(window.current_episode, episode.id)
+
+
+class TestManagingEpisodes(WindowTestCase):
+    """Creating, renaming and deleting, all from the palette.
+
+    Being able to make a thing and never unmake it is the gap bookmarks had
+    too: it stops people using the feature at all, because every mistake is
+    permanent.
+    """
+
+    def show_and_window(self):
+        from podlibre.__main__ import attach_show
+        show = Show.create(os.path.join(self.tmp, "Show"), "Show")
+        self.addCleanup(show.close)
+        window = self.window()
+        attach_show(window, show)
+        return show, window
+
+    def commands(self, window):
+        return sorted(c.id for c in window.registry.all())
+
+    def test_the_three_are_offered_when_a_show_is_open(self):
+        _show, window = self.show_and_window()
+        for command in ("episode.new", "episode.rename", "episode.delete"):
+            self.assertIn(command, self.commands(window))
+
+    def test_none_are_offered_without_one(self):
+        from podlibre.__main__ import attach_show
+        _show, window = self.show_and_window()
+        attach_show(window, None)
+        self.assertEqual(self.commands(window), [])
+
+    def test_they_are_not_duplicated_when_a_second_show_opens(self):
+        from podlibre.__main__ import attach_show
+        _show, window = self.show_and_window()
+        second = Show.create(os.path.join(self.tmp, "Second"), "Second")
+        self.addCleanup(second.close)
+        attach_show(window, second)
+        offered = self.commands(window)
+        self.assertEqual(len(offered), len(set(offered)))
+
+    def test_renaming_leaves_the_audio_folder_alone(self):
+        """The slug names a folder on disk; a rename must not move files."""
+        show, _window = self.show_and_window()
+        episode = show.add_episode("Original title")
+        before = episode.slug
+        show.set_field(F.EPISODE, episode.id, "title", "Something else")
+        after = show.episode(episode.id)
+        self.assertEqual(after.title, "Something else")
+        self.assertEqual(after.slug, before)
+
+    def test_deleting_the_only_episode_returns_to_the_empty_state(self):
+        from podlibre.__main__ import open_episode, show_first_episode
+        show, window = self.show_and_window()
+        episode = show.add_episode("Only one")
+        open_episode(window, show, episode.id)
+        self.assertEqual(window.current_episode, episode.id)
+
+        show.remove_episode(episode.id)
+        show_first_episode(window, show)
+        self.assertIsNone(window.current_episode)
+        labels = [b.text() for b in window.workflow_page.findChildren(QPushButton)]
+        self.assertIn(i18n.t("workflow.first_episode"), labels)
+
+    def test_deleting_an_episode_takes_its_bookmarks_with_it(self):
+        show, window = self.show_and_window()
+        episode = show.add_episode("Doomed")
+        show.add_bookmark(episode.id, "Pickup here")
+        self.assertEqual(len(show.bookmarks()), 1)
+        show.remove_episode(episode.id)
+        self.assertEqual(show.bookmarks(), [])
+
+    def test_the_confirmation_says_the_audio_is_kept(self):
+        """People do not forgive losing recordings to a tidy-up."""
+        message = i18n.t("episode.confirm_delete", title="Pilot")
+        self.assertIn("Pilot", message)
+        self.assertIn("audio", message.lower())

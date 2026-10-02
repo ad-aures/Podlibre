@@ -423,3 +423,21 @@ msgstr "Episode ohne Titel"
 
 msgid "episode.added"
 msgstr "„{title}“ angelegt."
+
+msgid "command.rename_episode"
+msgstr "Diese Episode umbenennen"
+
+msgid "command.delete_episode"
+msgstr "Diese Episode löschen"
+
+msgid "episode.needs_one"
+msgstr "Öffnen Sie zuerst eine Episode."
+
+msgid "episode.renamed"
+msgstr "In „{title}“ umbenannt."
+
+msgid "episode.deleted"
+msgstr "„{title}“ gelöscht."
+
+msgid "episode.confirm_delete"
+msgstr "„{title}“ löschen?\n\nDie Audiodateien bleiben auf der Festplatte; nur die Episode und was Podlibre über sie weiß werden entfernt."

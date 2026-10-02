@@ -423,3 +423,21 @@ msgstr "Épisode sans titre"
 
 msgid "episode.added"
 msgstr "« {title} » créé."
+
+msgid "command.rename_episode"
+msgstr "Renommer cet épisode"
+
+msgid "command.delete_episode"
+msgstr "Supprimer cet épisode"
+
+msgid "episode.needs_one"
+msgstr "Ouvrez d'abord un épisode."
+
+msgid "episode.renamed"
+msgstr "Renommé en « {title} »."
+
+msgid "episode.deleted"
+msgstr "« {title} » supprimé."
+
+msgid "episode.confirm_delete"
+msgstr "Supprimer « {title} » ?\n\nSes fichiers audio restent sur le disque ; seul l'épisode et ce que Podlibre en sait sont supprimés."

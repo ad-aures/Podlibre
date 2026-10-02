@@ -16,6 +16,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from . import workflow as W
+from . import fields as F
 from . import i18n, paths
 from .commands import Registry
 from .capabilities import Grant
@@ -175,8 +176,9 @@ def attach_show(window: MainWindow, show) -> None:
     window._show_wiring = []
 
     if show is None:
-        window.registry.remove("episode.new")
-        window.registry.remove("bookmark.add")
+        for command in ("episode.new", "episode.rename", "episode.delete",
+                        "bookmark.add"):
+            window.registry.remove(command)
         window.refresh_sidebar()
         return
 
@@ -193,12 +195,21 @@ def attach_show(window: MainWindow, show) -> None:
          lambda bookmark_id: remove_bookmark(window, show, bookmark_id))
     wire(window.episode_requested, lambda: new_episode(window, show))
 
-    window.registry.remove("episode.new")
-    window.registry.remove("bookmark.add")
+    for command in ("episode.new", "episode.rename", "episode.delete",
+                    "bookmark.add"):
+        window.registry.remove(command)
     window.registry.register(
         "episode.new", i18n.t("command.new_episode"),
         window.episode_requested.emit, where="Podlibre",
         keywords=("episode", "new", "create"))
+    window.registry.register(
+        "episode.rename", i18n.t("command.rename_episode"),
+        lambda: rename_episode(window, show), where="Podlibre",
+        keywords=("episode", "rename", "title"))
+    window.registry.register(
+        "episode.delete", i18n.t("command.delete_episode"),
+        lambda: delete_episode(window, show), where="Podlibre",
+        keywords=("episode", "delete", "remove"))
     window.registry.register(
         "bookmark.add", i18n.t("command.bookmark_here"),
         window.bookmark_requested.emit, shortcut="Ctrl+D",
@@ -225,6 +236,58 @@ def new_episode(window: MainWindow, show) -> None:
     episode = show.add_episode(title.strip() or i18n.t("episode.untitled"))
     window.set_status(i18n.t("episode.added", title=episode.title))
     open_episode(window, show, episode.id)
+
+
+def rename_episode(window: MainWindow, show) -> None:
+    """Give the episode on screen a different name.
+
+    The title is an ordinary field, so this is set_field and a redraw. The slug
+    deliberately does not follow: it names the folder the audio sits in, and
+    renaming an episode should not move files on disk.
+    """
+    from PySide6.QtWidgets import QInputDialog
+
+    episode_id = window.current_episode
+    if episode_id is None:
+        window.set_status(i18n.t("episode.needs_one"))
+        return
+    episode = show.episode(episode_id)
+    title, said_yes = QInputDialog.getText(
+        window, i18n.t("command.rename_episode"), i18n.t("episode.prompt"),
+        text=episode.title)
+    if not said_yes or not title.strip():
+        return
+    show.set_field(F.EPISODE, episode_id, "title", title.strip())
+    open_episode(window, show, episode_id)
+    window.set_status(i18n.t("episode.renamed", title=title.strip()))
+
+
+def delete_episode(window: MainWindow, show) -> None:
+    """Remove the episode on screen, after asking.
+
+    The audio folder is left where it is. Deleting hours of recording as a side
+    effect of tidying a list is not forgiven, so removing the files stays a
+    separate and louder decision -- the dialog says as much.
+    """
+    from PySide6.QtWidgets import QMessageBox
+
+    episode_id = window.current_episode
+    if episode_id is None:
+        window.set_status(i18n.t("episode.needs_one"))
+        return
+    episode = show.episode(episode_id)
+    answer = QMessageBox.question(
+        window, i18n.t("command.delete_episode"),
+        i18n.t("episode.confirm_delete", title=episode.title),
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+        QMessageBox.StandardButton.Cancel)
+    if answer != QMessageBox.StandardButton.Yes:
+        return
+
+    show.remove_episode(episode_id)
+    window.set_status(i18n.t("episode.deleted", title=episode.title))
+    window.refresh_sidebar()        # its bookmarks went with it
+    show_first_episode(window, show)
 
 
 def remove_bookmark(window: MainWindow, show, bookmark_id: int) -> None:
