@@ -19,7 +19,7 @@ the window, and it means the toolkit is not a barrier to entry.
 
 ## Running it
 
-Python 3.11 or newer.
+Python 3.14 or newer.
 
 ```shell
 git clone https://codeberg.org/adaures/Podlibre.git

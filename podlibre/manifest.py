@@ -10,9 +10,8 @@ So this module's errors matter more than most. They are read by someone writing
 their first plugin, usually at the moment it refuses to load, and they name the
 plugin, the key and what was expected.
 
-TOML is read with :mod:`tomllib`, which is in the standard library from Python
-3.11 — one fewer thing for a plugin author, and for anyone packaging Podlibre,
-to install.
+TOML is read with :mod:`tomllib`, which is in the standard library — one fewer
+thing for a plugin author, and for anyone packaging Podlibre, to install.
 """
 from __future__ import annotations
 
