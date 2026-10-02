@@ -791,3 +791,98 @@ class TestManagingEpisodes(WindowTestCase):
         message = i18n.t("episode.confirm_delete", title="Pilot")
         self.assertIn("Pilot", message)
         self.assertIn("audio", message.lower())
+
+
+class TestTheSidebarActuallyWorks(WindowTestCase):
+    """Clicking a show in the sidebar must open it.
+
+    It sent the show's *name* as the payload, and the handler only understood
+    page keys, so every entry under SHOWS was dead: it highlighted and did
+    nothing. A name is not enough to open one anyway -- two shows can share it.
+    """
+
+    def library_with(self, *names):
+        for name in names:
+            self.library.create(os.path.join(self.tmp, name), name)
+        window = self.window()
+        window.refresh_sidebar()
+        return window
+
+    def entry(self, window, label):
+        return [b for b in window.sidebar.findChildren(QPushButton)
+                if b.text() == label][0]
+
+    def test_clicking_one_asks_for_it_by_path(self):
+        window = self.library_with("Ondes Courtes")
+        asked = []
+        window.show_requested.connect(asked.append)
+        self.entry(window, "Ondes Courtes").click()
+        self.assertEqual(asked, [os.path.join(self.tmp, "Ondes Courtes")])
+
+    def test_two_shows_sharing_a_name_are_told_apart(self):
+        """The payload is the path, and the tooltip says which is which."""
+        first = os.path.join(self.tmp, "a", "Ondes Courtes")
+        second = os.path.join(self.tmp, "b", "Ondes Courtes")
+        for where in (first, second):
+            os.makedirs(os.path.dirname(where), exist_ok=True)
+            self.library.create(where, "Ondes Courtes")
+        window = self.window()
+        window.refresh_sidebar()
+
+        entries = [b for b in window.sidebar.findChildren(QPushButton)
+                   if b.text() == "Ondes Courtes"]
+        self.assertEqual(len(entries), 2)
+        self.assertEqual({b.toolTip() for b in entries}, {first, second})
+
+    def test_a_show_whose_folder_is_gone_cannot_be_clicked(self):
+        window = self.library_with("Ondes Courtes")
+        shutil.rmtree(os.path.join(self.tmp, "Ondes Courtes"))
+        window.refresh_sidebar()
+        self.assertFalse(self.entry(window, "Ondes Courtes").isEnabled())
+
+    def test_an_empty_library_says_so_and_is_not_clickable(self):
+        window = self.window()
+        window.refresh_sidebar()
+        self.assertFalse(self.entry(window, i18n.t("nav.no_shows")).isEnabled())
+
+
+class TestTheHeaderDoesNotRepeatTheApplicationName(WindowTestCase):
+    """The window's own title bar already says Podlibre.
+
+    Saying it again in the header directly underneath reads as a mistake. The
+    header says which page you are on instead, which is also more use.
+    """
+
+    def test_each_page_names_itself(self):
+        window = self.window()
+        for key, expected in (("shows", i18n.t("nav.shows")),
+                              ("tasks", i18n.t("nav.tasks")),
+                              ("plugins", i18n.t("nav.plugins")),
+                              ("preferences", i18n.t("nav.preferences"))):
+            window.show_page(key)
+            self.assertEqual(window.header.title.text(), expected, key)
+
+    def test_no_page_says_podlibre(self):
+        window = self.window()
+        for key in window.pages:
+            window.show_page(key)
+            self.assertNotEqual(window.header.title.text(), "Podlibre", key)
+
+    def test_the_welcome_page_says_nothing(self):
+        """It carries its own heading, and the title bar is right above it."""
+        window = self.window()
+        window.show_page("welcome")
+        self.assertEqual(window.header.title.text(), "")
+
+    def test_the_workflow_page_says_the_show_and_the_episode(self):
+        show = Show.create(os.path.join(self.tmp, "Show"), "Show")
+        self.addCleanup(show.close)
+        episode = show.add_episode("Pilot")
+        context = W.Context(show, episode.id)
+        rows = W.phase_progress(W.FULL_EPISODE, W.registry(), context, set())
+
+        window = self.window()
+        window.show_episode("Pilot", "0 of 13", rows, show_name="Show",
+                            episode_id=episode.id)
+        self.assertEqual(window.header.title.text(), "Show")
+        self.assertEqual(window.header.subtitle.text(), "Pilot")

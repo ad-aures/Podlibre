@@ -172,9 +172,18 @@ class Sidebar(QWidget):
         self._buttons.clear()
 
         self._heading(t("nav.shows"), self._layout)
-        for name in shows or [t("nav.no_shows")]:
-            entry = self._entry(name, "show", name, self._layout)
-            entry.setEnabled(bool(shows))
+        for entry_or_none in shows or [None]:
+            if entry_or_none is None:
+                placeholder = self._entry(t("nav.no_shows"), "show", None,
+                                          self._layout)
+                placeholder.setEnabled(False)
+                continue
+            # The path, not the name: several shows can share a name, and the
+            # name alone was never enough to open one.
+            button = self._entry(entry_or_none.name, "show",
+                                 entry_or_none.path, self._layout)
+            button.setToolTip(entry_or_none.path)
+            button.setEnabled(entry_or_none.available)
 
         self._heading(t("nav.bookmarks"), self._layout)
         for bookmark in bookmarks or [None]:
@@ -534,6 +543,8 @@ class MainWindow(QMainWindow):
     #: "Make a new episode in the open show", from the palette or the empty
     #: state. Whoever opened the show decides what that means.
     episode_requested = Signal()
+    #: A show in the sidebar was clicked. Carries its path.
+    show_requested = Signal(str)
     #: A bookmark's own menu. Carries its id.
     bookmark_removed = Signal(int)
 
@@ -544,6 +555,9 @@ class MainWindow(QMainWindow):
         self.resize(1100, 720)
         self.registry = registry or Registry()
         self._serving: dict[str, str] = {}
+        #: What the header says for each page. Filled for the shell's own
+        #: pages at the end of __init__, and by mount_plugin_screen for others.
+        self._page_titles: dict[str, str] = {}
         #: Set by whoever opens a show; returns its bookmarks. Left unset when
         #: no show is open, which is why the sidebar can draw before one is.
         self.find_bookmarks = None
@@ -626,6 +640,16 @@ class MainWindow(QMainWindow):
 
         if self.tasks_page is not None:
             self.tasks_page.stop_requested.connect(self._stop_task)
+        # What the header says on each page. The welcome page gets nothing:
+        # it carries its own heading, and the window's title bar is right above.
+        self._page_titles.update({
+            "welcome": "",
+            "shows": t("nav.shows"),
+            "tasks": t("nav.tasks"),
+            "plugins": t("nav.plugins"),
+            "preferences": t("nav.preferences"),
+        })
+
         self._restore_sidebar()
         self.refresh_sidebar()
         # An empty library has nothing to list, and a list of nothing is a worse
@@ -652,7 +676,7 @@ class MainWindow(QMainWindow):
 
     # -- the library -------------------------------------------------------
     def refresh_sidebar(self) -> None:
-        shows = [e.name for e in self.library.all()] if self.library else []
+        shows = list(self.library.all()) if self.library else []
         self.sidebar.rebuild(shows, self._bookmarks())
 
     def _bookmarks(self) -> list:
@@ -735,10 +759,19 @@ class MainWindow(QMainWindow):
     # -- navigation --------------------------------------------------------
     def show_page(self, key: str) -> None:
         self.stack.setCurrentIndex(self.pages[key])
+        # The window's own title bar already says Podlibre. Repeating it in the
+        # header, directly underneath, reads as a mistake -- so the header says
+        # which page you are on instead. The workflow page sets its own, to the
+        # show and episode, and is left alone here.
+        if key != "workflow":
+            self.header.set_titles(self._page_titles.get(key, ""), "")
 
     def _sidebar_chosen(self, kind: str, payload) -> None:
         if kind == "bookmark" and payload is not None:
             self.bookmark_chosen.emit(payload)
+            return
+        if kind == "show" and payload is not None:
+            self.show_requested.emit(payload)
             return
         if kind in self.pages:
             self.show_page(kind)
@@ -766,6 +799,7 @@ class MainWindow(QMainWindow):
         """
         screen = PluginScreen(title, widgets, translate=translate)
         self.pages[key] = self.stack.addWidget(screen)
+        self._page_titles[key] = title
 
         screen.command_requested.connect(
             lambda command, values: self._run_plugin(runner, screen, command, values))

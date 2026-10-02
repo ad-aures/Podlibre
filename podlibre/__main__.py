@@ -97,7 +97,7 @@ def build_registry(window: MainWindow) -> Registry:
 def show_first_episode(window: MainWindow, show) -> None:
     """Open a show's first episode in the workflow view."""
     if show is None:
-        window.header.set_titles(i18n.t("app.name"), i18n.t("header.no_show"))
+        window.show_page("shows" if window.library.all() else "welcome")
         return
     episodes = show.episodes()
     if not episodes:
@@ -517,6 +517,7 @@ def main(argv: list[str] | None = None) -> int:
         window.refresh_sidebar()
 
     window.shows_page.opened.connect(lambda path: open_show(window, path))
+    window.show_requested.connect(lambda path: open_show(window, path))
     window.welcome_page.create_requested.connect(window.shows_page.create)
     # Through the activity, not a plugin name: whichever plugin declares
     # `import_show` serves it, and the window already maps activity -> plugin.
