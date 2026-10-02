@@ -1,0 +1,165 @@
+"""The documentation must name the things that exist, and all of them.
+
+Not a style check. Two tables in the plugin documentation are a contract with
+people writing plugins: the widget vocabulary and the capability list. Both had
+drifted -- `buttons` and `group` were documented as widgets although neither was
+ever built, so a plugin author following the documentation got a view that was
+rejected at load with no hint as to why.
+
+Drift in that direction is invisible: the code works, the tests pass, and only
+somebody reading the documentation and believing it finds out. So the tables are
+read here and compared with the real thing.
+"""
+import os
+import re
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from podlibre.capabilities import CAPABILITIES        # noqa: E402
+from podlibre.ui.views import KINDS                   # noqa: E402
+
+DOCS = os.path.join(ROOT, "docs")
+
+
+def names_in_table(page: str, heading: str) -> set[str]:
+    """Every `backticked` name in the first column of the table under *heading*.
+
+    Stops at the next heading, so a later table on the same page is not read in
+    by accident.
+    """
+    with open(os.path.join(DOCS, page), encoding="utf-8") as handle:
+        text = handle.read()
+
+    start = text.index(heading) + len(heading)
+    rest = text[start:]
+    end = rest.find("\n#")
+    section = rest if end == -1 else rest[:end]
+
+    found: set[str] = set()
+    for line in section.splitlines():
+        if not line.startswith("|") or line.startswith("|---"):
+            continue
+        first_column = line.split("|")[1]
+        found.update(re.findall(r"`([^`]+)`", first_column))
+    return found
+
+
+class TestTheWidgetVocabulary(unittest.TestCase):
+    PAGE, HEADING = "plugins/surfaces.md", "## The widget vocabulary"
+
+    def documented(self) -> set[str]:
+        return names_in_table(self.PAGE, self.HEADING)
+
+    def test_nothing_is_documented_that_cannot_be_built(self):
+        invented = self.documented() - set(KINDS)
+        self.assertEqual(invented, set(),
+                         f"{self.PAGE} promises widgets Podlibre does not "
+                         f"build: {sorted(invented)}")
+
+    def test_nothing_that_can_be_built_is_undocumented(self):
+        missing = set(KINDS) - self.documented()
+        self.assertEqual(missing, set(),
+                         f"{self.PAGE} does not mention {sorted(missing)}")
+
+
+class TestTheCapabilityList(unittest.TestCase):
+    PAGE, HEADING = "plugins/permissions.md", "|---|---|---|"
+
+    def documented(self) -> set[str]:
+        """The capability table is the first table on the page."""
+        with open(os.path.join(DOCS, self.PAGE), encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+        found, started = set(), False
+        for line in lines:
+            if line.startswith("|---"):
+                started = True
+                continue
+            if started:
+                if not line.startswith("|"):
+                    break
+                found.update(re.findall(r"`([^`]+)`", line.split("|")[1]))
+        return found
+
+    def test_every_capability_is_documented(self):
+        real = {c.name for c in CAPABILITIES}
+        self.assertEqual(self.documented(), real)
+
+
+class TestTheShowFileTables(unittest.TestCase):
+    """What the architecture page lists must be what a show file contains.
+
+    A table added without a line here is invisible: the code works, the tests
+    pass, and the page describing the format is quietly wrong. Three had already
+    accumulated when this was written.
+    """
+
+    def documented(self) -> set[str]:
+        return names_in_table("architecture/show-file.md",
+                              "## The fixed part of the model")
+
+    def real(self) -> set[str]:
+        import shutil
+        import tempfile
+        from podlibre.show import Show
+
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        with Show.create(os.path.join(folder, "Demo"), "Demo") as show:
+            return {row[0] for row in show._db.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' "
+                "AND name NOT LIKE 'sqlite_%'")}
+
+    def test_every_table_is_documented(self):
+        missing = self.real() - self.documented()
+        self.assertEqual(missing, set(),
+                         f"show-file.md does not mention {sorted(missing)}")
+
+    def test_nothing_is_documented_that_does_not_exist(self):
+        invented = self.documented() - self.real()
+        self.assertEqual(invented, set(),
+                         f"show-file.md describes tables that are not there: "
+                         f"{sorted(invented)}")
+
+
+class TestTheDocumentedShortcuts(unittest.TestCase):
+    """What the page lists must be what the window binds.
+
+    A shortcut documented but not bound is the worst kind of wrong: the reader
+    presses it, nothing happens, and they conclude the application is broken.
+    """
+
+    def documented(self) -> set[str]:
+        return names_in_table("ux/screens.md", "### Keyboard")
+
+    def bound(self) -> set[str]:
+        import os as _os
+
+        _os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtGui import QShortcut
+        from PySide6.QtWidgets import QApplication
+
+        from podlibre.ui.window import MainWindow
+
+        app = QApplication.instance() or QApplication([])      # noqa: F841
+        window = MainWindow()
+        self.addCleanup(window.deleteLater)
+        return {s.key().toString() for s in window.findChildren(QShortcut)}
+
+    def test_everything_documented_is_bound(self):
+        # The page names Ctrl+Shift+P in prose beside Ctrl+K rather than as its
+        # own row, so only the first column is compared.
+        missing = self.documented() - self.bound()
+        self.assertEqual(missing, set(),
+                         f"screens.md promises keys nothing binds: {sorted(missing)}")
+
+    def test_everything_bound_is_documented(self):
+        undocumented = self.bound() - self.documented() - {"Ctrl+Shift+P"}
+        self.assertEqual(undocumented, set(),
+                         f"screens.md does not mention {sorted(undocumented)}")
+
+
+if __name__ == "__main__":
+    unittest.main()
