@@ -1,0 +1,34 @@
+# Podlibre runtime dependencies.
+#
+# Python 3.11 or newer. The floor is 3.11 because plugin manifests are TOML and
+# tomllib is in the standard library from that version — one fewer dependency
+# for everyone, including distributions that package Podlibre.
+#
+#   pip install -r requirements.txt
+#
+# The list is short on purpose. The model, the workflow engine, translation
+# (gettext), the show file (sqlite3) and manifest parsing (tomllib) are all
+# standard library, and every one of them is tested without anything installed.
+
+# --- the window -------------------------------------------------------------
+# Qt 6 under the LGPL, from the Qt Company. Chosen over PyQt6 so that a GPLv3
+# application does not force the licence on everything that might reuse a part
+# of it later.
+PySide6>=6.6
+
+# --- the network capability -------------------------------------------------
+# Plugins never make their own requests: the capability gate does it for them,
+# and this is what the gate uses. Real podcast feeds redirect, time out, lie
+# about their encoding and occasionally serve gzip nobody asked for, which is
+# more than urllib should be asked to survive.
+requests>=2.31
+
+# --- later milestones, listed so the shape is visible -----------------------
+# Milestone 2 (audio filters) and 4 (editing) need a decoder and an output
+# stream; milestone 3 (transcription) needs a speech model. None are imported
+# yet, and none are installed by this file.
+#
+#   sounddevice     realtime output for the player
+#   pedalboard      streaming decode and effects
+#   ffmpeg-python   probing; needs an ffmpeg binary on PATH
+#   ollama          the local model client

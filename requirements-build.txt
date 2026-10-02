@@ -1,0 +1,6 @@
+# Dependencies for building a binary. Not needed to run Podlibre from source.
+#
+#   pip install -r requirements-build.txt
+#   pyinstaller podlibre.spec
+-r requirements.txt
+pyinstaller>=6.6

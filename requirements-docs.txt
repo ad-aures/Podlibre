@@ -1,0 +1,7 @@
+# Dependencies for the documentation site. Not needed to run Podlibre.
+#
+#   pip install -r requirements-docs.txt
+#   mkdocs serve      preview on http://127.0.0.1:8000/
+#   mkdocs build      static site in site/
+mkdocs>=1.6
+mkdocs-material>=9.5

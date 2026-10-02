@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+env/
+venv/
+
+# Build output
+build/
+dist/
+*.spec
+!podlibre.spec
+
+# Documentation site
+/site/
+
+# Editors
+.idea/
+.vscode/
+*~
+.DS_Store
+
+# A show lives wherever the user put it; a test show may land here.
+/shows/
+
+# Local state. Podlibre writes nothing into its own checkout, but a crash
+# report or a profile might land here.
+*.log
