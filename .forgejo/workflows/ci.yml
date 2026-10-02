@@ -85,3 +85,49 @@ jobs:
       # here, against the binary rather than the tree.
       - name: Verify the binary
         run: bash tools/verify-binary.sh dist/podlibre
+
+  # Publishing the documentation. Codeberg Pages serves whatever is on the
+  # `pages` branch; this rebuilds the site and force-pushes it there as a
+  # single commit, so the branch stays one snapshot rather than a history.
+  #
+  # Needs a repository secret named PAGES_TOKEN: a Codeberg access token with
+  # write access to this repository (Settings -> Applications -> Access
+  # Tokens). Without it the job says so and succeeds, rather than painting the
+  # pipeline red over something optional.
+  docs:
+    runs-on: docker
+    needs: tests
+    if: github.ref_name == 'develop' || github.ref_name == 'milestone-1'
+    container:
+      image: python:3.14-bookworm
+    steps:
+      - name: Check out
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Dependencies
+        run: pip install --no-cache-dir -r requirements-docs.txt
+
+      - name: Build the site
+        run: mkdocs build --strict
+
+      - name: Publish to the pages branch
+        env:
+          PAGES_TOKEN: ${{ secrets.PAGES_TOKEN }}
+        run: |
+          if [ -z "$PAGES_TOKEN" ]; then
+            echo "No PAGES_TOKEN secret; the site was built but not published."
+            exit 0
+          fi
+          cd site
+          git init -q
+          git config user.name "Benjamin Bellamy"
+          git config user.email "benjamin@castopod.org"
+          git add -A
+          git commit -q -m "Documentation, built from ${GITHUB_SHA}"
+          git push -q --force \
+            "https://x-access-token:${PAGES_TOKEN}@codeberg.org/${GITHUB_REPOSITORY}.git" \
+            HEAD:pages
