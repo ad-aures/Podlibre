@@ -1,0 +1,24 @@
+"""
+Where Podlibre's own files are.
+
+Four modules were each working out the project root from their own ``__file__``,
+which is the same expression written four times and four places to change if the
+layout ever moves.
+"""
+from __future__ import annotations
+
+import os
+
+#: The project root — the folder holding ``podlibre/``, ``locales/``, ``themes/``
+#: and ``plugins/``. In a frozen build this is the extraction directory, which
+#: is where those three land as bundled data.
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+LOCALES = os.path.join(ROOT, "locales")
+THEMES = os.path.join(ROOT, "themes")
+PLUGINS = os.path.join(ROOT, "plugins")
+
+#: The application's own mark, drawn from the vector at whatever size the
+#: desktop asks for. `tools/make-icons.py` turns the same file into the .ico and
+#: .icns that Windows and macOS want embedded in the executable.
+ICON = os.path.join(ROOT, "podlibre.svg")

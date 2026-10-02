@@ -1,0 +1,600 @@
+"""
+A show: the folder, and the one database file inside it.
+
+Opening a show is opening a folder. The audio stays as files; everything else is
+in ``<slug>.podlibre`` beside them. Nothing here stores an absolute path, so the
+folder can be moved, renamed, copied to another operating system or kept in a
+sync folder and still open — which is the whole reason the show *is* the folder.
+
+This module is deliberately free of Qt and of any third party: it is the model,
+it runs in the supervisor process, and it is tested without a window.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sqlite3
+import threading
+import unicodedata
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+from . import fields as F
+from .commands import score
+from .schema import MIGRATIONS, SCHEMA, SCHEMA_VERSION
+
+#: The extension of the one database file in a show folder.
+SUFFIX = ".podlibre"
+
+#: Where an episode's audio lives, relative to the show folder.
+EPISODES_DIR = "episodes"
+
+
+class _Rows:
+    """One statement's complete result, fetched while the lock was still held.
+
+    The reason this exists rather than a cursor: a cursor is a window onto a
+    statement that is still live on the connection. Handing one back and letting
+    the caller fetch from it later puts the fetch outside the lock, and sqlite3
+    keeps a cache of compiled statements per connection -- so another thread
+    running its own query could reset the statement this one was about to read,
+    and the row came back missing, or belonging to a different query.
+
+    That failed perhaps one run in three, and it is exactly what Podlibre does
+    all the time: the window reads episodes on the thread that draws while a
+    plugin writes them on its own. So a statement is run and drained as one
+    operation, and what comes back is finished.
+    """
+
+    __slots__ = ("rows", "lastrowid")
+
+    def __init__(self, rows, lastrowid=None):
+        self.rows = rows
+        self.lastrowid = lastrowid
+
+    def fetchone(self):
+        return self.rows[0] if self.rows else None
+
+    def fetchall(self):
+        return list(self.rows)
+
+    def __iter__(self):
+        return iter(self.rows)
+
+    def __len__(self) -> int:
+        return len(self.rows)
+
+
+class _Serialised:
+    """The database connection, with one lock in front of it.
+
+    A show is written from whichever thread is asking: the window reads on the
+    main one, and each plugin's calls arrive on the thread that waits for that
+    plugin. SQLite refuses a connection used from a thread other than the one
+    that made it, so the connection is opened without that check and every use
+    goes through this instead.
+
+    One lock, not one connection per thread, because the show store is meant to
+    be the single writer. Two connections writing would mean two transactions
+    racing for the same file and a plugin occasionally finding the show
+    half-changed.
+    """
+
+    def __init__(self, connection: sqlite3.Connection):
+        self._connection = connection
+        self._lock = threading.RLock()
+
+    def __enter__(self):
+        self._lock.acquire()
+        self._connection.__enter__()
+        return self._connection
+
+    def __exit__(self, *exc):
+        try:
+            self._connection.__exit__(*exc)
+        finally:
+            self._lock.release()
+        return False
+
+    def execute(self, *args, **kw):
+        with self._lock:
+            cursor = self._connection.execute(*args, **kw)
+            return _Rows(cursor.fetchall(), cursor.lastrowid)
+
+    def executemany(self, *args, **kw):
+        with self._lock:
+            cursor = self._connection.executemany(*args, **kw)
+            return _Rows(cursor.fetchall(), cursor.lastrowid)
+
+    def close(self):
+        with self._lock:
+            self._connection.close()
+
+
+
+@dataclass(frozen=True)
+class Bookmark:
+    """Somewhere the user wants to come back to.
+
+    ``at_ms`` is ``None`` for the episode itself, and a position in milliseconds
+    for a moment inside it.
+    """
+
+    id: int
+    episode_id: int
+    label: str
+    at_ms: int | None
+    created_at: str
+    episode_title: str = ""
+
+    @property
+    def is_moment(self) -> bool:
+        return self.at_ms is not None
+
+
+class ShowError(Exception):
+    """Anything that stops a show being opened or changed."""
+
+
+class NotAShow(ShowError):
+    """The folder holds no show file."""
+
+
+class TooNew(ShowError):
+    """The show file was written by a later Podlibre than this one."""
+
+
+def slugify(text: str, fallback: str = "untitled") -> str:
+    """A filesystem- and URL-safe name, with the accents folded out.
+
+    Used for the show file's name and for an episode's folder, so it has to be
+    stable across operating systems rather than merely pretty.
+    """
+    text = unicodedata.normalize("NFKD", str(text or ""))
+    text = text.encode("ascii", "ignore").decode("ascii")
+    text = re.sub(r"[^A-Za-z0-9]+", "-", text).strip("-").lower()
+    return text or fallback
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@dataclass(frozen=True)
+class Episode:
+    """One episode, as the database holds it."""
+
+    id: int
+    slug: str
+    title: str
+    position: int
+    created_at: str
+    updated_at: str
+
+    @property
+    def directory(self) -> str:
+        """Where its audio lives, relative to the show folder."""
+        return os.path.join(EPISODES_DIR, self.slug)
+
+
+class Show:
+    """An open show file.
+
+    The only writer. Every change goes through one connection in one process, so
+    nothing waits on a lock and no half-finished edit survives a plugin being
+    killed mid-change.
+    """
+
+    # ---- opening ---------------------------------------------------------
+    def __init__(self, directory: str, connection: sqlite3.Connection):
+        self.directory = os.path.abspath(directory)
+        # Settings on the connection itself, before the lock goes in front of
+        # it: the wrapper exists to serialise statements, not to proxy state.
+        connection.row_factory = sqlite3.Row
+        self._db = _Serialised(connection)
+        self._db.execute("PRAGMA foreign_keys = ON")
+        self.catalogue = self._load_catalogue()
+
+    @classmethod
+    def create(cls, directory: str, title: str = "", *,
+               podcast2: bool = True) -> "Show":
+        """Make a new show in *directory*, which is created if it is missing."""
+        directory = os.path.abspath(directory)
+        if cls.find_file(directory):
+            raise ShowError(f"{directory} already holds a show")
+        os.makedirs(os.path.join(directory, EPISODES_DIR), exist_ok=True)
+
+        slug = slugify(title or os.path.basename(directory), "show")
+        path = os.path.join(directory, slug + SUFFIX)
+        db = sqlite3.connect(path, check_same_thread=False)
+        with db:
+            db.executescript(SCHEMA)
+            db.execute("INSERT INTO schema_version (version) VALUES (?)",
+                       (SCHEMA_VERSION,))
+            now = _now()
+            db.execute(
+                "INSERT INTO show (id, slug, title, created_at, updated_at) "
+                "VALUES (1, ?, ?, ?, ?)", (slug, title, now, now))
+            cls._install_fields(db, F.shipped_fields(include_podcast2=podcast2))
+        return cls(directory, db)
+
+    @classmethod
+    def open(cls, directory: str) -> "Show":
+        """Open the show in *directory*, migrating it forward if it is older."""
+        path = cls.find_file(directory)
+        if path is None:
+            raise NotAShow(f"no show file in {directory}")
+        db = sqlite3.connect(path, check_same_thread=False)
+        try:
+            cls._migrate(db, path)
+            return cls(directory, db)
+        except Exception:
+            # A file we refuse to open must not leave a connection behind: the
+            # commonest case is a show written by a newer Podlibre, and a user
+            # may well try several in a row.
+            db.close()
+            raise
+
+    @staticmethod
+    def find_file(directory: str) -> str | None:
+        """The show file in *directory*, or ``None``.
+
+        A folder holds at most one. More than one means two shows were merged by
+        hand, which is a mistake worth reporting rather than guessing at.
+        """
+        try:
+            found = sorted(n for n in os.listdir(directory) if n.endswith(SUFFIX))
+        except OSError:
+            return None
+        if len(found) > 1:
+            raise ShowError(
+                f"{directory} holds {len(found)} show files: {', '.join(found)}")
+        return os.path.join(directory, found[0]) if found else None
+
+    @classmethod
+    def title_of(cls, directory: str) -> str:
+        """A show's own name, read without opening it properly.
+
+        Read-only and without migrating: this is called to label a row in the
+        library, and bringing a file forward a schema version as a side effect
+        of listing it would be a surprising thing for a list to do.
+
+        Returns an empty string when there is nothing to read, so callers can
+        fall back to the folder's name.
+        """
+        found = cls.find_file(directory)
+        if not found:
+            return ""
+        try:
+            db = sqlite3.connect(f"file:{found}?mode=ro", uri=True)
+        except sqlite3.Error:
+            return ""
+        try:
+            row = db.execute("SELECT title FROM show").fetchone()
+            return (row[0] or "") if row else ""
+        except sqlite3.Error:
+            return ""               # too old, too new, or not ours to read
+        finally:
+            db.close()
+
+    @staticmethod
+    def _migrate(db: sqlite3.Connection, path: str) -> None:
+        row = db.execute("SELECT version FROM schema_version").fetchone()
+        version = row[0] if row else 0
+        if version > SCHEMA_VERSION:
+            raise TooNew(
+                f"{path} was written by a newer Podlibre (file is version "
+                f"{version}, this build understands {SCHEMA_VERSION}). "
+                f"Refusing to open it rather than damage it.")
+        with db:
+            while version < SCHEMA_VERSION:
+                version += 1
+                db.executescript(MIGRATIONS[version])
+                db.execute("UPDATE schema_version SET version = ?", (version,))
+
+    def close(self) -> None:
+        self._db.close()
+
+    def __enter__(self) -> "Show":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    @contextmanager
+    def _write(self):
+        """One transaction. Either the whole change lands or none of it does."""
+        with self._db:
+            yield self._db
+            self._db.execute("UPDATE show SET updated_at = ?", (_now(),))
+
+    # ---- the field catalogue --------------------------------------------
+    @staticmethod
+    def _install_fields(db: sqlite3.Connection, defs) -> None:
+        db.executemany(
+            "INSERT OR REPLACE INTO field_def "
+            "(key, target, type, choices, label_key, rss_tag, id3_frame, "
+            " owner, shared, stored) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            [(d.key, d.target, d.type,
+              json.dumps(list(d.choices)) if d.choices else None,
+              d.label_key, d.rss_tag, d.id3_frame, d.owner,
+              1 if d.shared else 0, d.stored) for d in defs])
+
+    def _load_catalogue(self) -> F.Catalogue:
+        catalogue = F.Catalogue()
+        for row in self._db.execute("SELECT * FROM field_def"):
+            catalogue.add(F.FieldDef(
+                key=row["key"], target=row["target"], type=row["type"],
+                choices=tuple(json.loads(row["choices"])) if row["choices"] else (),
+                label_key=row["label_key"], rss_tag=row["rss_tag"],
+                id3_frame=row["id3_frame"], owner=row["owner"],
+                shared=bool(row["shared"]), stored=row["stored"]))
+        return catalogue
+
+    def register_fields(self, defs) -> None:
+        """Add a plugin's fields to this show.
+
+        Called when a plugin is installed. Refuses to shadow a field another
+        owner defined — one extension silently changing another's data is worse
+        than a failed install.
+        """
+        for definition in defs:
+            self.catalogue.add(definition)        # raises on a clash
+        with self._write() as db:
+            self._install_fields(db, defs)
+
+    # ---- episodes --------------------------------------------------------
+    def add_episode(self, title: str = "", *, slug: str | None = None) -> Episode:
+        """Create an episode and the folder its audio will live in."""
+        base = slugify(slug or title, "episode")
+        # One indexed probe per candidate rather than reading every slug in the
+        # show: importing a back catalogue calls this once per episode, and
+        # reading the whole column each time makes that quadratic.
+        unique, n = base, 2
+        while self._db.execute("SELECT 1 FROM episode WHERE slug = ?",
+                               (unique,)).fetchone():
+            unique, n = f"{base}-{n}", n + 1
+
+        now = _now()
+        with self._write() as db:
+            position = db.execute(
+                "SELECT COALESCE(MAX(position), 0) + 1 FROM episode").fetchone()[0]
+            cursor = db.execute(
+                "INSERT INTO episode (slug, title, position, created_at, updated_at) "
+                "VALUES (?,?,?,?,?)", (unique, title, position, now, now))
+            episode_id = cursor.lastrowid
+        os.makedirs(os.path.join(self.directory, EPISODES_DIR, unique), exist_ok=True)
+        return self.episode(episode_id)
+
+    def episode(self, episode_id: int) -> Episode:
+        row = self._db.execute(
+            "SELECT * FROM episode WHERE id = ?", (episode_id,)).fetchone()
+        if row is None:
+            raise ShowError(f"no episode {episode_id}")
+        return Episode(**dict(row))
+
+    def find_episodes(self, query: str = "", limit: int = 6) -> list[Episode]:
+        """Episodes whose title answers *query*, best first.
+
+        With no query these are the most recently touched, which is what the
+        palette should offer before anything is typed: the episode you were
+        working on five minutes ago is almost always the one you want.
+
+        Scored with the same matcher as commands, so one list cannot have two
+        ideas about what a few letters mean.
+        """
+        rows = self._db.execute(
+            "SELECT * FROM episode ORDER BY updated_at DESC, id DESC")
+        ranked = []
+        for position, row in enumerate(rows):
+            episode = Episode(**dict(row))
+            rank = score(episode.title, query)
+            if rank is not None:
+                # Recency breaks ties, so an unfiltered palette is a list of
+                # what you were last doing rather than an arbitrary order.
+                ranked.append((rank, position, episode))
+        ranked.sort(key=lambda entry: (entry[0], entry[1]))
+        return [episode for _rank, _position, episode in ranked[:limit]]
+
+    def episodes(self) -> list[Episode]:
+        return [Episode(**dict(r)) for r in self._db.execute(
+            "SELECT * FROM episode ORDER BY position, id")]
+
+    def remove_episode(self, episode_id: int) -> None:
+        """Forget an episode. Its audio folder is left alone, deliberately.
+
+        Deleting hours of recording as a side effect of tidying a list is the
+        kind of thing people do not forgive; removing the files is a separate,
+        louder decision.
+        """
+        with self._write() as db:
+            db.execute("DELETE FROM episode WHERE id = ?", (episode_id,))
+
+    # ---- fields ----------------------------------------------------------
+    def field(self, target: str, target_id: int, key: str):
+        """Read one field, through the catalogue, whatever it is stored in."""
+        definition = self.catalogue.require(target, key)
+        if definition.stored:
+            table, column = definition.stored.split(".", 1)
+            row = self._db.execute(
+                f"SELECT {column} FROM {table} WHERE id = ?", (target_id,)).fetchone()
+            return definition.from_text(row[0]) if row else None
+        row = self._db.execute(
+            "SELECT value FROM field_value "
+            "WHERE key = ? AND target = ? AND target_id = ?",
+            (key, target, target_id)).fetchone()
+        return definition.from_text(row["value"]) if row else None
+
+    def set_field(self, target: str, target_id: int, key: str, value) -> None:
+        """Write one field, holding it to its definition."""
+        definition = self.catalogue.require(target, key)
+        text = definition.to_text(definition.coerce(value))
+        with self._write() as db:
+            self._store(db, definition, target, target_id, text)
+
+    @staticmethod
+    def _store(db, definition, target: str, target_id: int,
+               text: str | None) -> None:
+        """One field, inside a transaction somebody else opened."""
+        if definition.stored:
+            table, column = definition.stored.split(".", 1)
+            db.execute(f"UPDATE {table} SET {column} = ? WHERE id = ?",
+                       (text or "", target_id))
+        elif text is None:
+            db.execute("DELETE FROM field_value "
+                       "WHERE key = ? AND target = ? AND target_id = ?",
+                       (definition.key, target, target_id))
+        else:
+            db.execute(
+                "INSERT INTO field_value (key, target, target_id, value) "
+                "VALUES (?,?,?,?) ON CONFLICT(key, target, target_id) "
+                "DO UPDATE SET value = excluded.value",
+                (definition.key, target, target_id, text))
+
+    def all_fields(self, target: str, target_id: int) -> dict:
+        """Every field with a value, for the metadata editor and for exporters.
+
+        One query for the values, plus one row for whichever fields are kept in
+        columns. Asking per definition would be forty queries an episode, and an
+        exporter walks every episode.
+        """
+        stored = {d.column: d for d in self.catalogue.for_target(target)
+                  if d.stored}
+        out = {}
+        if stored:
+            table = next(iter(self.catalogue.for_target(target))).target
+            row = self._db.execute(
+                f"SELECT {', '.join(stored)} FROM {table} WHERE id = ?",
+                (target_id,)).fetchone()
+            if row is not None:
+                for column, definition in stored.items():
+                    value = definition.from_text(row[column])
+                    if value not in (None, ""):
+                        out[definition.key] = value
+
+        for key, text in self._db.execute(
+                "SELECT key, value FROM field_value "
+                "WHERE target = ? AND target_id = ?", (target, target_id)):
+            definition = self.catalogue.get(target, key)
+            if definition is None:
+                continue        # a field whose plugin has gone; not ours to show
+            value = definition.from_text(text)
+            if value not in (None, ""):
+                out[key] = value
+        return out
+
+    def set_fields(self, target: str, target_id: int, values: dict) -> None:
+        """Write several fields in one transaction.
+
+        An importer writes a dozen fields per episode. One transaction each
+        would be a dozen commits per episode and a dozen round trips from the
+        plugin; this is one of each.
+        """
+        prepared = []
+        for key, value in values.items():
+            definition = self.catalogue.require(target, key)
+            prepared.append((definition, definition.to_text(
+                definition.coerce(value))))
+        with self._write() as db:
+            for definition, text in prepared:
+                self._store(db, definition, target, target_id, text)
+
+    # ---- what an episode contains ---------------------------------------
+    # The workflow engine asks these to work out what has been done. They live
+    # here because the schema does: a predicate reaching into show._db would
+    # mean the table names were known in two layers.
+    def counts(self, episode_id: int) -> dict:
+        """``{tracks, clips, chapters, segments, speakers}`` in one query.
+
+        One statement rather than five, because the workflow asks for all of
+        them together every time it redraws.
+        """
+        row = self._db.execute("""
+            SELECT (SELECT COUNT(*) FROM track   WHERE episode_id = :e),
+                   (SELECT COUNT(*) FROM clip JOIN track ON clip.track_id = track.id
+                     WHERE track.episode_id = :e),
+                   (SELECT COUNT(*) FROM chapter WHERE episode_id = :e),
+                   (SELECT COUNT(*) FROM segment WHERE episode_id = :e),
+                   (SELECT COUNT(*) FROM speaker WHERE episode_id = :e)
+        """, {"e": episode_id}).fetchone()
+        return dict(zip(("tracks", "clips", "chapters", "segments", "speakers"),
+                        tuple(row)))
+
+    def has_export(self, episode_id: int) -> bool:
+        """Whether an exported file sits in the episode's folder."""
+        try:
+            folder = os.path.join(self.directory,
+                                  self.episode(episode_id).directory)
+            return any(n.startswith("export.") for n in os.listdir(folder))
+        except (OSError, ShowError):
+            return False
+
+    # ---- bookmarks -------------------------------------------------------
+    # Kept in the show file so they travel when a show is copied: a note saying
+    # "pickup to re-record" is about the work, not about this installation.
+    def bookmarks(self) -> list[Bookmark]:
+        """Every bookmark, newest first, with the episode's title alongside."""
+        return [Bookmark(**dict(row)) for row in self._db.execute(
+            "SELECT b.id, b.episode_id, b.label, b.at_ms, b.created_at, "
+            "       e.title AS episode_title "
+            "FROM bookmark b JOIN episode e ON e.id = b.episode_id "
+            "ORDER BY b.created_at DESC, b.id DESC")]
+
+    def add_bookmark(self, episode_id: int, label: str,
+                     at_ms: int | None = None) -> Bookmark:
+        """Mark somewhere worth coming back to.
+
+        *at_ms* is ``None`` for the episode itself and a position for a moment
+        inside it, which is the difference between "finish this one" and
+        "pickup to re-record, right here".
+        """
+        label = (label or "").strip()
+        if not label:
+            raise ShowError("a bookmark needs a label; that is the whole point")
+        episode = self.episode(episode_id)          # raises if there is none
+        with self._write() as db:
+            cursor = db.execute(
+                "INSERT INTO bookmark (episode_id, label, at_ms, created_at) "
+                "VALUES (?,?,?,?)", (episode_id, label, at_ms, _now()))
+            bookmark_id = cursor.lastrowid
+        return Bookmark(id=bookmark_id, episode_id=episode_id, label=label,
+                        at_ms=at_ms, created_at=_now(),
+                        episode_title=episode.title)
+
+    def remove_bookmark(self, bookmark_id: int) -> None:
+        with self._write() as db:
+            db.execute("DELETE FROM bookmark WHERE id = ?", (bookmark_id,))
+
+    # ---- what the user marked done by hand -------------------------------
+    def marks(self, scope: str, target_id: int) -> set[str]:
+        return {r[0] for r in self._db.execute(
+            "SELECT activity FROM mark WHERE scope = ? AND target_id = ?",
+            (scope, target_id))}
+
+    def mark(self, scope: str, target_id: int, activity: str,
+             done: bool = True) -> None:
+        with self._write() as db:
+            if done:
+                db.execute("INSERT OR IGNORE INTO mark (scope, target_id, "
+                           "activity) VALUES (?,?,?)",
+                           (scope, target_id, activity))
+            else:
+                db.execute("DELETE FROM mark WHERE scope = ? AND target_id = ? "
+                           "AND activity = ?", (scope, target_id, activity))
+
+    # ---- the show itself -------------------------------------------------
+    @property
+    def slug(self) -> str:
+        return self._db.execute("SELECT slug FROM show").fetchone()["slug"]
+
+    @property
+    def title(self) -> str:
+        return self._db.execute("SELECT title FROM show").fetchone()["title"]
+
+    def show_field(self, key: str):
+        return self.field(F.SHOW, 1, key)
+
+    def set_show_field(self, key: str, value) -> None:
+        self.set_field(F.SHOW, 1, key, value)

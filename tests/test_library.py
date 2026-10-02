@@ -1,0 +1,152 @@
+"""Tests for :mod:`podlibre.library` — which shows this person has.
+
+The two behaviours worth pinning are the ones a user would be upset to lose:
+removing a show from the library must not touch a file, and a show on a drive
+that is not plugged in must not disappear from the list.
+"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from podlibre.library import Library                     # noqa: E402
+from podlibre.show import Show                           # noqa: E402
+
+
+class LibraryTestCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="podlibre-lib-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.path = os.path.join(self.tmp, "state", "library.json")
+        self.library = Library(self.path)
+
+    def make(self, name: str = "Ondes Courtes") -> str:
+        folder = os.path.join(self.tmp, name)
+        self.library.create(folder, name)
+        return folder
+
+
+class TestKeepingTheList(LibraryTestCase):
+    def test_it_starts_empty_and_without_a_file(self):
+        self.assertEqual(len(self.library), 0)
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_creating_a_show_adds_it(self):
+        folder = self.make()
+        self.assertEqual([e.name for e in self.library], ["Ondes Courtes"])
+        self.assertIsNotNone(Show.find_file(folder))
+
+    def test_it_survives_a_restart(self):
+        self.make()
+        self.assertEqual([e.name for e in Library(self.path)], ["Ondes Courtes"])
+
+    def test_adding_the_same_folder_twice_is_not_an_error(self):
+        folder = self.make()
+        self.library.add(folder)
+        self.assertEqual(len(self.library), 1)
+
+    def test_a_folder_with_no_show_is_refused(self):
+        empty = os.path.join(self.tmp, "nothing")
+        os.makedirs(empty)
+        with self.assertRaises(ValueError):
+            self.library.add(empty)
+
+    def test_a_damaged_file_does_not_lose_the_application(self):
+        self.make()
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write("{not json")
+        self.assertEqual(len(Library(self.path)), 0)
+
+    def test_the_file_is_written_whole_or_not_at_all(self):
+        self.make()
+        with open(self.path, encoding="utf-8") as handle:
+            self.assertEqual(len(json.load(handle)["shows"]), 1)
+        self.assertEqual([n for n in os.listdir(os.path.dirname(self.path))
+                          if n.endswith(".tmp")], [])
+
+
+class TestWhatMustNotHappen(LibraryTestCase):
+    def test_removing_a_show_deletes_nothing(self):
+        folder = self.make()
+        episode_audio = os.path.join(folder, "episodes", "keep-me.wav")
+        os.makedirs(os.path.dirname(episode_audio), exist_ok=True)
+        open(episode_audio, "wb").close()
+
+        self.library.remove(folder)
+
+        self.assertEqual(len(self.library), 0)
+        self.assertTrue(os.path.isfile(episode_audio))
+        self.assertIsNotNone(Show.find_file(folder))
+
+    def test_an_unavailable_show_stays_in_the_list(self):
+        """An unplugged drive is not a reason to lose a podcast."""
+        folder = self.make()
+        shutil.move(folder, os.path.join(self.tmp, "elsewhere"))
+
+        entries = Library(self.path).all()
+        self.assertEqual(len(entries), 1)
+        self.assertFalse(entries[0].available)
+        self.assertEqual(Library(self.path).available(), [])
+
+    def test_it_comes_back_when_the_folder_does(self):
+        folder = self.make()
+        moved = os.path.join(self.tmp, "elsewhere")
+        shutil.move(folder, moved)
+        self.assertFalse(self.library.all()[0].available)
+        shutil.move(moved, folder)
+        self.assertTrue(Library(self.path).all()[0].available)
+
+
+class TestNaming(LibraryTestCase):
+    def test_a_show_added_without_a_name_takes_its_own(self):
+        """Its own name, which is the one the user typed.
+
+        Not the file beside it: that is named from a slug -- lowercased,
+        punctuation gone -- so reading the name off the filename put
+        `the-real-title` in the sidebar for a show called *The Real Title*.
+        """
+        folder = os.path.join(self.tmp, "Some Folder")
+        show = Show.create(folder, "The Real Title")
+        show.close()
+        entry = self.library.add(folder)
+        self.assertEqual(entry.name, "The Real Title")
+
+    def test_a_folder_with_no_show_in_it_falls_back_to_the_folder(self):
+        folder = os.path.join(self.tmp, "Some Folder")
+        show = Show.create(folder, "")
+        show.close()
+        self.assertEqual(self.library.add(folder).name, "Some Folder")
+
+    def test_an_entry_stored_under_an_older_name_corrects_itself(self):
+        """So a library written before this stops showing slugs."""
+        folder = os.path.join(self.tmp, "Some Folder")
+        show = Show.create(folder, "The Real Title")
+        show.close()
+        self.library.add(folder, name="the-real-title")
+        self.assertEqual(self.library.all()[0].name, "the-real-title")
+
+        self.library.add(folder)                 # opened again
+        self.assertEqual(self.library.all()[0].name, "The Real Title")
+        self.assertEqual(len(self.library.all()), 1, "it was added twice")
+
+    def test_a_name_the_user_chose_is_not_overwritten(self):
+        folder = self.make()
+        self.library.rename(folder, "Something else")
+        self.library.add(folder)
+        self.assertEqual(self.library.all()[0].name, "Something else")
+
+    def test_it_can_be_renamed_in_the_library_only(self):
+        folder = self.make()
+        self.library.rename(folder, "Something else")
+        self.assertEqual(self.library.all()[0].name, "Something else")
+        show = Show.open(folder)
+        self.addCleanup(show.close)
+        self.assertEqual(show.title, "Ondes Courtes")
+
+
+if __name__ == "__main__":
+    unittest.main()

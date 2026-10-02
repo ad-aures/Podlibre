@@ -1,0 +1,473 @@
+"""Tests for :mod:`podlibre.show` — the show file.
+
+No window, no toolkit, no network: the model is plain Python over SQLite, and
+these run in a fraction of a second.
+
+    python -m unittest discover -s tests
+"""
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from podlibre import fields as F                      # noqa: E402
+from podlibre.schema import SCHEMA_VERSION            # noqa: E402
+from podlibre.show import NotAShow, Show, ShowError, TooNew, slugify  # noqa: E402
+
+
+class ShowTestCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="podlibre-test-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.dir = os.path.join(self.tmp, "Ondes Courtes")
+        self.show = Show.create(self.dir, "Ondes Courtes")
+        # Closes whichever show is open at the end, since a test may reopen it.
+        self.addCleanup(lambda: self.show and self.show.close())
+
+    def reopen(self) -> Show:
+        """Close and open again, which is the only honest test of persistence."""
+        self.show.close()
+        self.show = Show.open(self.dir)
+        return self.show
+
+
+class TestSlugs(unittest.TestCase):
+    def test_accents_are_folded_out(self):
+        self.assertEqual(slugify("Le son du silence"), "le-son-du-silence")
+        self.assertEqual(slugify("Hors-série : Radio Campus"),
+                         "hors-serie-radio-campus")
+
+    def test_something_unusable_falls_back(self):
+        self.assertEqual(slugify("???", "episode"), "episode")
+        self.assertEqual(slugify("", "episode"), "episode")
+
+
+class TestCreating(ShowTestCase):
+    def test_the_folder_holds_one_database_beside_the_audio(self):
+        self.assertEqual(os.path.basename(Show.find_file(self.dir)),
+                         "ondes-courtes.podlibre")
+        self.assertTrue(os.path.isdir(os.path.join(self.dir, "episodes")))
+
+    def test_a_second_show_in_one_folder_is_refused(self):
+        with self.assertRaises(ShowError):
+            Show.create(self.dir, "Another")
+
+    def test_a_folder_with_no_show_is_not_a_show(self):
+        with self.assertRaises(NotAShow):
+            Show.open(self.tmp)
+
+    def test_two_show_files_is_reported_not_guessed_at(self):
+        shutil.copy(Show.find_file(self.dir),
+                    os.path.join(self.dir, "other.podlibre"))
+        with self.assertRaises(ShowError):
+            Show.find_file(self.dir)
+
+    def test_it_ships_both_vocabularies(self):
+        owners = {d.owner for d in self.show.catalogue}
+        self.assertEqual(owners, {F.OWNER_ITUNES, F.OWNER_PODCAST2})
+
+    def test_podcasting_2_can_be_left_out(self):
+        plain = Show.create(os.path.join(self.tmp, "Plain"), "Plain",
+                            podcast2=False)
+        self.addCleanup(plain.close)
+        self.assertEqual({d.owner for d in plain.catalogue}, {F.OWNER_ITUNES})
+
+
+class TestEpisodes(ShowTestCase):
+    def test_an_episode_gets_a_folder_for_its_audio(self):
+        episode = self.show.add_episode("Le son du silence")
+        self.assertEqual(episode.directory, "episodes/le-son-du-silence")
+        self.assertTrue(os.path.isdir(os.path.join(self.dir, episode.directory)))
+
+    def test_the_path_is_relative_so_the_show_can_move(self):
+        episode = self.show.add_episode("Pilot")
+        self.assertFalse(os.path.isabs(episode.directory))
+
+    def test_two_episodes_of_the_same_name_do_not_collide(self):
+        first = self.show.add_episode("Pilot")
+        second = self.show.add_episode("Pilot")
+        self.assertEqual(first.slug, "pilot")
+        self.assertEqual(second.slug, "pilot-2")
+
+    def test_they_come_back_in_order(self):
+        for title in ("One", "Two", "Three"):
+            self.show.add_episode(title)
+        self.assertEqual([e.title for e in self.reopen().episodes()],
+                         ["One", "Two", "Three"])
+
+    def test_removing_one_leaves_its_audio_alone(self):
+        episode = self.show.add_episode("Pilot")
+        audio = os.path.join(self.dir, episode.directory, "camille.wav")
+        open(audio, "wb").close()
+
+        self.show.remove_episode(episode.id)
+
+        self.assertEqual(self.show.episodes(), [])
+        self.assertTrue(os.path.isfile(audio),
+                        "hours of recording must not vanish with a list entry")
+
+
+class TestFields(ShowTestCase):
+    def setUp(self):
+        super().setUp()
+        self.episode = self.show.add_episode("Le son du silence")
+
+    def test_a_key_means_different_things_on_a_show_and_an_episode(self):
+        """iTunes reuses names deliberately; they are not the same field."""
+        self.show.set_show_field("explicit", False)
+        self.show.set_field(F.EPISODE, self.episode.id, "explicit", True)
+        self.assertIs(self.show.show_field("explicit"), False)
+        self.assertIs(self.show.field(F.EPISODE, self.episode.id, "explicit"), True)
+
+    def test_a_hot_field_lives_in_a_column_but_reads_the_same(self):
+        definition = self.show.catalogue.require(F.EPISODE, "title")
+        self.assertEqual(definition.stored, "episode.title")
+        self.show.set_field(F.EPISODE, self.episode.id, "title", "Renamed")
+        self.assertEqual(self.show.field(F.EPISODE, self.episode.id, "title"),
+                         "Renamed")
+        self.assertEqual(self.show.episode(self.episode.id).title, "Renamed")
+
+    def test_types_survive_a_round_trip(self):
+        values = {"duration": 2284, "person": ["Camille", "Invite"],
+                  "episode_type": "full", "explicit": True}
+        for key, value in values.items():
+            self.show.set_field(F.EPISODE, self.episode.id, key, value)
+        self.reopen()
+        for key, value in values.items():
+            self.assertEqual(self.show.field(F.EPISODE, self.episode.id, key),
+                             value, key)
+
+    def test_a_choice_is_held_to_its_choices(self):
+        with self.assertRaises(ValueError):
+            self.show.set_field(F.EPISODE, self.episode.id, "episode_type", "nope")
+
+    def test_an_unknown_field_is_an_error_not_a_silent_write(self):
+        with self.assertRaises(KeyError):
+            self.show.set_field(F.EPISODE, self.episode.id, "invented", "x")
+
+    def test_clearing_a_field_removes_it(self):
+        self.show.set_field(F.EPISODE, self.episode.id, "summary", "Something")
+        self.show.set_field(F.EPISODE, self.episode.id, "summary", None)
+        self.assertIsNone(self.show.field(F.EPISODE, self.episode.id, "summary"))
+        self.assertNotIn("summary", self.show.all_fields(F.EPISODE, self.episode.id))
+
+    def test_all_fields_skips_the_empty_ones(self):
+        self.show.set_field(F.EPISODE, self.episode.id, "season", 2)
+        got = self.show.all_fields(F.EPISODE, self.episode.id)
+        self.assertEqual(got, {"title": "Le son du silence", "season": 2})
+
+
+class TestPluginFields(ShowTestCase):
+    def test_a_plugin_adds_a_field_without_a_release(self):
+        self.show.register_fields([F.FieldDef(
+            key="episode_mood", target=F.EPISODE, type="choice",
+            choices=("calm", "urgent"), owner="mood_tagger",
+            rss_tag="podcast:mood")])
+        episode = self.show.add_episode("Pilot")
+        self.show.set_field(F.EPISODE, episode.id, "episode_mood", "calm")
+        self.assertEqual(self.reopen().field(F.EPISODE, 1, "episode_mood"), "calm")
+
+    def test_a_shared_field_is_readable_by_anyone(self):
+        """One plugin declares it, another reads it, neither knows the other."""
+        self.show.register_fields([F.FieldDef(
+            key="notes_html", target=F.EPISODE, type="html",
+            owner="shownotes_writer", shared=True)])
+        episode = self.show.add_episode("Pilot")
+        self.show.set_field(F.EPISODE, episode.id, "notes_html", "<p>Hi</p>")
+
+        publisher_view = self.show.all_fields(F.EPISODE, episode.id)
+        self.assertEqual(publisher_view["notes_html"], "<p>Hi</p>")
+
+    def test_a_plugin_cannot_shadow_another_owner_s_field(self):
+        with self.assertRaises(ValueError):
+            self.show.register_fields([F.FieldDef(
+                key="title", target=F.EPISODE, owner="impostor")])
+
+    def test_an_exporter_emits_a_field_it_never_heard_of(self):
+        """Definitions carry their own tag, so export walks the catalogue."""
+        self.show.register_fields([F.FieldDef(
+            key="episode_mood", target=F.EPISODE, owner="mood_tagger",
+            rss_tag="podcast:mood")])
+        tags = {d.rss_tag for d in self.show.catalogue.exportable(F.EPISODE)}
+        self.assertIn("podcast:mood", tags)
+
+
+class TestDurability(ShowTestCase):
+    def test_a_newer_file_is_refused_rather_than_damaged(self):
+        path = Show.find_file(self.dir)
+        self.show.close()
+        db = sqlite3.connect(path)
+        with db:
+            db.execute("UPDATE schema_version SET version = 99")
+        db.close()
+        with self.assertRaises(TooNew):
+            Show.open(self.dir)
+        self.show = None
+
+    def test_a_failed_change_leaves_nothing_behind(self):
+        episode = self.show.add_episode("Pilot")
+        before = self.show.all_fields(F.EPISODE, episode.id)
+        with self.assertRaises(ValueError):
+            self.show.set_field(F.EPISODE, episode.id, "episode_type", "nope")
+        self.assertEqual(self.show.all_fields(F.EPISODE, episode.id), before)
+
+    def test_the_whole_show_moves_with_its_folder(self):
+        episode = self.show.add_episode("Le son du silence")
+        self.show.set_field(F.EPISODE, episode.id, "summary", "A quiet room")
+        self.show.close()
+
+        moved = os.path.join(self.tmp, "Somewhere Else")
+        shutil.move(self.dir, moved)
+
+        self.show = Show.open(moved)
+        self.assertEqual(self.show.field(F.EPISODE, 1, "summary"), "A quiet room")
+        self.assertEqual(self.show.episodes()[0].directory,
+                         "episodes/le-son-du-silence")
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class TestFromSeveralThreads(ShowTestCase):
+    """A show is written from whichever thread is asking.
+
+    The window reads on the main one; each plugin's calls arrive on the thread
+    that waits for that plugin. SQLite refuses a connection used from a thread
+    other than the one that opened it, which showed up as an import that simply
+    never finished.
+    """
+
+    def run_in_thread(self, work):
+        import threading
+        failures = []
+
+        def attempt():
+            try:
+                work()
+            except Exception as exc:                        # noqa: BLE001
+                failures.append(f"{type(exc).__name__}: {exc}")
+
+        thread = threading.Thread(target=attempt)
+        thread.start()
+        thread.join(timeout=10)
+        return failures
+
+    def test_another_thread_can_write(self):
+        self.assertEqual(
+            self.run_in_thread(lambda: self.show.add_episode("Elsewhere")), [])
+        self.assertEqual([e.title for e in self.show.episodes()], ["Elsewhere"])
+
+    def test_another_thread_can_set_a_field(self):
+        episode = self.show.add_episode("Pilot")
+        failures = self.run_in_thread(
+            lambda: self.show.set_field(F.EPISODE, episode.id, "summary", "x"))
+        self.assertEqual(failures, [])
+        self.assertEqual(self.show.field(F.EPISODE, episode.id, "summary"), "x")
+
+    def write_from_many_threads(self, count: int = 12):
+        """Add *count* episodes at once, reporting what each thread got.
+
+        join() does not re-raise, so a thread that died takes its exception with
+        it. Collecting them is the whole point: this test passed for a while
+        over a bug that was raising in half the threads.
+        """
+        import threading
+        handed_back, failures = [], []
+
+        def attempt(n):
+            try:
+                handed_back.append(self.show.add_episode(f"#{n}").id)
+            except Exception as exc:                        # noqa: BLE001
+                failures.append(f"{type(exc).__name__}: {exc}")
+
+        threads = [threading.Thread(target=attempt, args=(n,))
+                   for n in range(count)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+        return handed_back, failures
+
+    def test_many_threads_writing_do_not_corrupt_it(self):
+        handed_back, failures = self.write_from_many_threads()
+        self.assertEqual(failures, [])
+        self.assertEqual(len(self.show.episodes()), 12)
+        self.assertEqual(len({e.slug for e in self.show.episodes()}), 12)
+
+    def test_every_thread_is_told_the_truth_about_what_it_wrote(self):
+        """The episode handed back must be the one that was stored.
+
+        A statement left live on the connection could be reset by another
+        thread's query before the first had read its row, so a caller got no
+        row, a row with no id, or a row from somebody else's query. It failed
+        about one run in three, which is the worst frequency there is.
+        """
+        handed_back, failures = self.write_from_many_threads()
+        self.assertEqual(failures, [])
+        self.assertNotIn(None, handed_back, "an episode came back with no id")
+        self.assertEqual(sorted(handed_back),
+                         sorted(e.id for e in self.show.episodes()))
+
+    def test_reading_while_another_thread_writes_returns_whole_rows(self):
+        """A reader must never see a row assembled from another query."""
+        import threading
+        episode = self.show.add_episode("Pilot")
+        wrong = []
+        stop = threading.Event()
+
+        def read():
+            while not stop.is_set():
+                try:
+                    if self.show.episode(episode.id).title != "Pilot":
+                        wrong.append("a row from a different query")
+                except Exception as exc:                    # noqa: BLE001
+                    wrong.append(f"{type(exc).__name__}: {exc}")
+
+        reader = threading.Thread(target=read)
+        reader.start()
+        try:
+            for n in range(40):
+                self.show.add_episode(f"while reading {n}")
+        finally:
+            stop.set()
+            reader.join(timeout=10)
+        self.assertEqual(wrong, [])
+
+
+class TestFindingAnEpisode(ShowTestCase):
+    """What the command palette searches.
+
+    Scored with the same matcher as commands, deliberately: one list that
+    answered the same letters two different ways would be worse than no
+    episodes in it at all.
+    """
+
+    def add(self, *titles):
+        import time
+        for title in titles:
+            self.show.add_episode(title)
+            time.sleep(0.01)        # distinct updated_at, so recency is testable
+
+    def titles(self, query="", **kw):
+        return [e.title for e in self.show.find_episodes(query, **kw)]
+
+    def test_no_query_offers_the_most_recent_first(self):
+        """What you were working on five minutes ago is what you want."""
+        self.add("First", "Second", "Third")
+        self.assertEqual(self.titles()[0], "Third")
+
+    def test_a_title_is_found_by_part_of_it(self):
+        self.add("Le son du silence", "Micros de poche")
+        self.assertEqual(self.titles("micros"), ["Micros de poche"])
+
+    def test_matching_ignores_case(self):
+        self.add("Le son du silence")
+        self.assertEqual(self.titles("SILENCE"), ["Le son du silence"])
+
+    def test_letters_in_order_are_enough(self):
+        """The same subsequence rule the command palette uses."""
+        self.add("Le son du silence")
+        self.assertEqual(self.titles("lsds"), ["Le son du silence"])
+
+    def test_something_that_matches_nothing_returns_nothing(self):
+        self.add("Le son du silence")
+        self.assertEqual(self.titles("zzzz"), [])
+
+    def test_a_word_start_is_offered_before_a_word_middle(self):
+        self.add("Interviewing", "The long interview")
+        self.assertEqual(self.titles("inter")[0], "Interviewing")
+
+    def test_the_limit_is_respected(self):
+        self.add(*[f"Episode {n}" for n in range(12)])
+        self.assertEqual(len(self.show.find_episodes("", limit=4)), 4)
+
+    def test_an_empty_show_offers_nothing(self):
+        self.assertEqual(self.titles(), [])
+
+
+class TestTheFirstMigration(ShowTestCase):
+    """Version 1 files must become version 2 files, exactly.
+
+    This is the first migration Podlibre has ever run, and the failure it
+    guards against is the quiet one: a migrated file that differs from a fresh
+    one in some small way, so the people who have used Podlibre longest are the
+    only ones who hit the bug.
+    """
+
+    def version_one(self, where: str):
+        """A file as version 1 left it: no bookmark table, version row at 1."""
+        show = Show.create(where, "Ondes Courtes")
+        show.set_show_field("author", "Camille Roux")
+        episode = show.add_episode("Le son du silence")
+        show.set_field(F.EPISODE, episode.id, "summary", "A quiet room.")
+        with show._write() as db:
+            db.execute("DROP INDEX idx_bookmark_ep")
+            db.execute("DROP TABLE bookmark")
+            db.execute("UPDATE schema_version SET version = 1")
+        show.close()
+
+    @staticmethod
+    def shape(show) -> set:
+        """Every table and index in the file, as normalised SQL."""
+        return {" ".join((row[0] or "").split())
+                for row in show._db.execute(
+                    "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL")}
+
+    def test_an_old_file_opens(self):
+        where = os.path.join(self.tmp, "Old")
+        self.version_one(where)
+        with Show.open(where) as show:
+            self.assertEqual(show.title, "Ondes Courtes")
+
+    def test_it_is_brought_to_the_current_version(self):
+        where = os.path.join(self.tmp, "Old")
+        self.version_one(where)
+        with Show.open(where) as show:
+            version = show._db.execute(
+                "SELECT version FROM schema_version").fetchone()[0]
+            self.assertEqual(version, SCHEMA_VERSION)
+
+    def test_nothing_in_it_is_lost(self):
+        where = os.path.join(self.tmp, "Old")
+        self.version_one(where)
+        with Show.open(where) as show:
+            self.assertEqual(show.show_field("author"), "Camille Roux")
+            episode, = show.episodes()
+            self.assertEqual(episode.title, "Le son du silence")
+            self.assertEqual(show.field(F.EPISODE, episode.id, "summary"),
+                             "A quiet room.")
+
+    def test_the_new_table_works_afterwards(self):
+        where = os.path.join(self.tmp, "Old")
+        self.version_one(where)
+        with Show.open(where) as show:
+            episode, = show.episodes()
+            show.add_bookmark(episode.id, "Pickup to re-record", at_ms=92_000)
+            self.assertEqual([b.label for b in show.bookmarks()],
+                             ["Pickup to re-record"])
+
+    def test_a_migrated_file_matches_a_fresh_one(self):
+        """The test that makes the rest of them worth anything."""
+        old = os.path.join(self.tmp, "Old")
+        self.version_one(old)
+        with Show.open(old) as migrated, \
+                Show.create(os.path.join(self.tmp, "New"), "New") as fresh:
+            missing = self.shape(fresh) - self.shape(migrated)
+            extra = self.shape(migrated) - self.shape(fresh)
+            self.assertEqual(missing, set(), "the migration did not create these")
+            self.assertEqual(extra, set(), "the migration created these spuriously")
+
+    def test_a_file_from_the_future_is_refused_rather_than_damaged(self):
+        where = os.path.join(self.tmp, "Future")
+        show = Show.create(where, "Future")
+        with show._write() as db:
+            db.execute("UPDATE schema_version SET version = ?",
+                       (SCHEMA_VERSION + 5,))
+        show.close()
+        with self.assertRaises(TooNew):
+            Show.open(where)
