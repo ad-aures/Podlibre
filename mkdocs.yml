@@ -69,4 +69,3 @@ nav:
       - Permissions: plugins/permissions.md
   - Project:
       - Milestone 1: project/milestone-1.md
-      - Screencast script: project/plugin-screencast.md

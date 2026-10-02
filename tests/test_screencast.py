@@ -1,10 +1,14 @@
 """The tutorial must produce a plugin that actually works.
 
-`docs/project/plugin-screencast.md` is a script to be performed on camera: a
-presenter types each block and the plugin runs at the end. A mistake in it is
-not a documentation bug, it is a recording session wasted, and it is the kind
-of mistake nothing else here would catch -- the plugin it describes exists
-nowhere in the repository.
+`SCREENCAST.md` is a script to be performed on camera: a presenter types each
+block and the plugin runs at the end. A mistake in it is not a documentation
+bug, it is a recording session wasted, and it is the kind of mistake nothing
+else here would catch -- the plugin it describes exists nowhere in the
+repository.
+
+The script is a working document and is deliberately not committed, so these
+tests skip when it is absent. That makes them useful on the machine where the
+recording is prepared, which is the only machine where they matter.
 
 So this builds it. The blocks are extracted from the script itself rather than
 kept as a fixture beside it, because a fixture is a second copy that drifts;
@@ -29,7 +33,7 @@ from podlibre.manifest import load as load_manifest        # noqa: E402
 from podlibre.show import Show                             # noqa: E402
 from podlibre.supervisor import PluginProcess              # noqa: E402
 
-SCRIPT = os.path.join(ROOT, "docs", "project", "plugin-screencast.md")
+SCRIPT = os.path.join(ROOT, "SCREENCAST.md")
 
 #: Languages that are part of the plugin rather than something to run.
 WRITTEN = {"toml", "python", "po", ""}
@@ -73,6 +77,9 @@ def files_from_script(path: str) -> dict[str, str]:
             for name, parts in files.items() if parts}
 
 
+@unittest.skipUnless(os.path.exists(SCRIPT),
+                     f"{os.path.basename(SCRIPT)} is not here; it is a working "
+                     f"document and is not committed")
 class TestTheScriptIsPerformable(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

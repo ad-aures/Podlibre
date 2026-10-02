@@ -66,6 +66,7 @@ workflow already knows about, greyed until its plugin exists.
   running as you. Saying so plainly is part of the design.
 - **Previous technical choices may be reused; no code is.** This branch shares no history with the
   earlier implementation.
-- **The tutorial is executed, not proof-read.** The screencast script for writing a plugin is
-  pulled apart by the test suite, which assembles the plugin it dictates and runs it. A script
-  that would waste a recording session fails the build instead.
+- **The tutorial is executed, not proof-read.** The script for the plugin screencast is a
+  working document rather than part of this site, and the test suite pulls it apart, assembles
+  the plugin it dictates and runs it. A script that would waste a recording session fails on
+  the machine where the recording is prepared.
