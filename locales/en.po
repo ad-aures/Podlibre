@@ -402,3 +402,24 @@ msgstr "Remove this bookmark"
 
 msgid "bookmark.gone"
 msgstr "Removed “{label}”."
+
+msgid "workflow.no_episodes"
+msgstr "No episodes yet."
+
+msgid "workflow.first_episode"
+msgstr "Create the first episode"
+
+msgid "command.new_episode"
+msgstr "New episode"
+
+msgid "episode.title"
+msgstr "New episode"
+
+msgid "episode.prompt"
+msgstr "What is it called?"
+
+msgid "episode.untitled"
+msgstr "Untitled episode"
+
+msgid "episode.added"
+msgstr "Created “{title}”."

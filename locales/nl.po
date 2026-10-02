@@ -402,3 +402,24 @@ msgstr ""
 
 msgid "bookmark.gone"
 msgstr ""
+
+msgid "workflow.no_episodes"
+msgstr ""
+
+msgid "workflow.first_episode"
+msgstr ""
+
+msgid "command.new_episode"
+msgstr ""
+
+msgid "episode.title"
+msgstr ""
+
+msgid "episode.prompt"
+msgstr ""
+
+msgid "episode.untitled"
+msgstr ""
+
+msgid "episode.added"
+msgstr ""

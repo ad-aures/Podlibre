@@ -212,6 +212,9 @@ class WorkflowPage(QWidget):
     """An episode's home: the work, grouped by phase, with each step's state."""
 
     activity_chosen = Signal(str)
+    #: The empty state's button. A show with no episodes in it is where a new
+    #: show begins, and it used to be a dead end.
+    episode_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -234,6 +237,25 @@ class WorkflowPage(QWidget):
         self._phases.setSpacing(8)
         scroll.setWidget(self._body)
         outer.addWidget(scroll, 1)
+
+    def show_nothing_yet(self, show_name: str) -> None:
+        """A show with no episodes: say so, and offer the way out.
+
+        The workflow is the centre of Podlibre, and it is reached through an
+        episode. A new show has none, so without this the first thing a new
+        user sees after making one is an empty page and no suggestion.
+        """
+        self.title.setText(show_name)
+        self.subtitle.setText(t("workflow.no_episodes"))
+        _clear(self._phases)
+
+        button = QPushButton(t("workflow.first_episode"))
+        button.setProperty("variant", "primary")
+        button.setSizePolicy(QSizePolicy.Policy.Maximum,
+                             QSizePolicy.Policy.Fixed)
+        button.clicked.connect(self.episode_requested.emit)
+        self._phases.addWidget(button)
+        self._phases.addStretch(1)
 
     def show_workflow(self, title: str, subtitle: str, rows) -> None:
         """*rows* is what :func:`podlibre.workflow.phase_progress` returns."""
@@ -509,6 +531,9 @@ class MainWindow(QMainWindow):
     bookmark_chosen = Signal(int)
     #: Ctrl+D, or the palette. "Bookmark whatever is on screen."
     bookmark_requested = Signal()
+    #: "Make a new episode in the open show", from the palette or the empty
+    #: state. Whoever opened the show decides what that means.
+    episode_requested = Signal()
     #: A bookmark's own menu. Carries its id.
     bookmark_removed = Signal(int)
 
@@ -586,6 +611,7 @@ class MainWindow(QMainWindow):
         self.header.palette_requested.connect(self.open_palette)
         self.header.menu_requested.connect(lambda: self.show_page("preferences"))
         self.sidebar.chosen.connect(self._sidebar_chosen)
+        self.workflow_page.episode_requested.connect(self.episode_requested.emit)
         self.sidebar.remove_requested.connect(self.bookmark_removed.emit)
         self.workflow_page.activity_chosen.connect(self._open_activity)
         QShortcut(QKeySequence("Ctrl+B"), self, self.toggle_sidebar)
@@ -784,6 +810,13 @@ class MainWindow(QMainWindow):
     # -- what the window is told -------------------------------------------
     def set_status(self, text: str) -> None:
         self.status.setText(text)
+
+    def show_no_episodes(self, show_name: str) -> None:
+        """A show is open and has nothing in it yet."""
+        self.current_episode = None
+        self.header.set_titles(show_name, t("workflow.no_episodes"))
+        self.workflow_page.show_nothing_yet(show_name)
+        self.show_page("workflow")
 
     def show_episode(self, title: str, subtitle: str, rows,
                      show_name: str = "", episode_id: int | None = None) -> None:

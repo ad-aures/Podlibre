@@ -100,7 +100,7 @@ def show_first_episode(window: MainWindow, show) -> None:
         return
     episodes = show.episodes()
     if not episodes:
-        window.header.set_titles(show.title, i18n.t("header.no_show"))
+        window.show_no_episodes(show.title)
         return
     open_episode(window, show, episodes[0].id)
 
@@ -165,40 +165,66 @@ def attach_show(window: MainWindow, show) -> None:
         (lambda query: show.find_episodes(query)) if show is not None else None)
     window.find_bookmarks = (
         (lambda: show.bookmarks()) if show is not None else None)
-    # Drop whatever the previously open show connected. Without this, opening a
-    # second show leaves the first one's handler attached too, and choosing an
-    # episode tries to open it in both.
-    try:
-        window.palette.episode_chosen.disconnect()
-    except RuntimeError:
-        pass        # nothing was connected yet
-    window.palette.episode_chosen.connect(
-        lambda episode_id: open_episode(window, show, episode_id))
 
-    try:
-        window.bookmark_chosen.disconnect()
-    except RuntimeError:
-        pass
-    window.bookmark_chosen.connect(
-        lambda bookmark_id: open_bookmark(window, show, bookmark_id))
+    # Drop what the previously open show connected, and nothing else. Calling
+    # disconnect() with no argument would take listeners this did not make --
+    # a test's, a plugin's -- with it, and Qt only warns when there was nothing
+    # to drop, so the mistake is quiet. Each connection is remembered instead.
+    for signal, slot in getattr(window, "_show_wiring", ()):
+        signal.disconnect(slot)
+    window._show_wiring = []
 
-    for signal in (window.bookmark_requested, window.bookmark_removed):
-        try:
-            signal.disconnect()
-        except RuntimeError:
-            pass
-    if show is not None:
-        window.bookmark_requested.connect(lambda: add_bookmark(window, show))
-        window.bookmark_removed.connect(
-            lambda bookmark_id: remove_bookmark(window, show, bookmark_id))
+    if show is None:
+        window.registry.remove("episode.new")
+        window.registry.remove("bookmark.add")
+        window.refresh_sidebar()
+        return
 
+    def wire(signal, slot):
+        signal.connect(slot)
+        window._show_wiring.append((signal, slot))
+
+    wire(window.palette.episode_chosen,
+         lambda episode_id: open_episode(window, show, episode_id))
+    wire(window.bookmark_chosen,
+         lambda bookmark_id: open_bookmark(window, show, bookmark_id))
+    wire(window.bookmark_requested, lambda: add_bookmark(window, show))
+    wire(window.bookmark_removed,
+         lambda bookmark_id: remove_bookmark(window, show, bookmark_id))
+    wire(window.episode_requested, lambda: new_episode(window, show))
+
+    window.registry.remove("episode.new")
     window.registry.remove("bookmark.add")
-    if show is not None:
-        window.registry.register(
-            "bookmark.add", i18n.t("command.bookmark_here"),
-            window.bookmark_requested.emit, shortcut="Ctrl+D",
-            where="Podlibre", keywords=("bookmark", "mark", "remember"))
+    window.registry.register(
+        "episode.new", i18n.t("command.new_episode"),
+        window.episode_requested.emit, where="Podlibre",
+        keywords=("episode", "new", "create"))
+    window.registry.register(
+        "bookmark.add", i18n.t("command.bookmark_here"),
+        window.bookmark_requested.emit, shortcut="Ctrl+D",
+        where="Podlibre", keywords=("bookmark", "mark", "remember"))
     window.refresh_sidebar()
+
+
+def new_episode(window: MainWindow, show) -> None:
+    """Make an episode and open it.
+
+    The only way to create one by hand. Until this existed, a show made inside
+    Podlibre had no episodes and no way to get any without installing a plugin,
+    so the workflow -- which is the point of the application -- was unreachable
+    from a standing start.
+    """
+    from PySide6.QtWidgets import QInputDialog
+
+    title, said_yes = QInputDialog.getText(
+        window, i18n.t("episode.title"), i18n.t("episode.prompt"))
+    if not said_yes:
+        return
+    # An untitled episode is a real thing -- you often record before you name
+    # it -- so an empty answer is accepted rather than refused.
+    episode = show.add_episode(title.strip() or i18n.t("episode.untitled"))
+    window.set_status(i18n.t("episode.added", title=episode.title))
+    open_episode(window, show, episode.id)
 
 
 def remove_bookmark(window: MainWindow, show, bookmark_id: int) -> None:

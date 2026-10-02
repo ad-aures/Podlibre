@@ -402,3 +402,24 @@ msgstr "Supprimer ce signet"
 
 msgid "bookmark.gone"
 msgstr "Signet « {label} » supprimé."
+
+msgid "workflow.no_episodes"
+msgstr "Aucun épisode pour l'instant."
+
+msgid "workflow.first_episode"
+msgstr "Créer le premier épisode"
+
+msgid "command.new_episode"
+msgstr "Nouvel épisode"
+
+msgid "episode.title"
+msgstr "Nouvel épisode"
+
+msgid "episode.prompt"
+msgstr "Comment s'appelle-t-il ?"
+
+msgid "episode.untitled"
+msgstr "Épisode sans titre"
+
+msgid "episode.added"
+msgstr "« {title} » créé."

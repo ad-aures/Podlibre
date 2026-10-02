@@ -402,3 +402,24 @@ msgstr "Dieses Lesezeichen entfernen"
 
 msgid "bookmark.gone"
 msgstr "„{label}“ entfernt."
+
+msgid "workflow.no_episodes"
+msgstr "Noch keine Episoden."
+
+msgid "workflow.first_episode"
+msgstr "Erste Episode anlegen"
+
+msgid "command.new_episode"
+msgstr "Neue Episode"
+
+msgid "episode.title"
+msgstr "Neue Episode"
+
+msgid "episode.prompt"
+msgstr "Wie heißt sie?"
+
+msgid "episode.untitled"
+msgstr "Episode ohne Titel"
+
+msgid "episode.added"
+msgstr "„{title}“ angelegt."

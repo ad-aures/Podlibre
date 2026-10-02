@@ -659,3 +659,57 @@ class TestTheCommandRegistryCanForgetOne(WindowTestCase):
         titles = [c.title for c in window.registry.all()]
         self.assertNotIn("Bookmark this episode", titles)
         self.assertIn("Quit Podlibre", titles)
+
+
+class TestAShowWithNothingInIt(WindowTestCase):
+    """A new show has no episodes, and the workflow is reached through one.
+
+    Until this existed, making a show inside Podlibre led to an empty page with
+    no suggestion: the only way to get an episode was to install a plugin, so
+    the thing the application is for was unreachable from a standing start.
+    """
+
+    def test_it_says_so_rather_than_showing_an_empty_page(self):
+        window = self.window()
+        window.show_no_episodes("Brand New")
+        self.assertEqual(window.stack.currentIndex(), window.pages["workflow"])
+        self.assertEqual(window.workflow_page.subtitle.text(),
+                         i18n.t("workflow.no_episodes"))
+
+    def test_it_offers_the_way_out(self):
+        window = self.window()
+        window.show_no_episodes("Brand New")
+        labels = [b.text() for b in window.workflow_page.findChildren(QPushButton)]
+        self.assertIn(i18n.t("workflow.first_episode"), labels)
+
+    def test_the_button_asks_for_an_episode(self):
+        window = self.window()
+        window.show_no_episodes("Brand New")
+        asked = []
+        window.episode_requested.connect(lambda: asked.append(True))
+        button = [b for b in window.workflow_page.findChildren(QPushButton)
+                  if b.text() == i18n.t("workflow.first_episode")][0]
+        button.click()
+        self.assertEqual(asked, [True])
+
+    def test_no_episode_is_current_while_the_show_is_empty(self):
+        """So "bookmark this episode" cannot bookmark one that is not there."""
+        window = self.window()
+        window.show_no_episodes("Brand New")
+        self.assertIsNone(window.current_episode)
+
+    def test_drawing_the_workflow_afterwards_replaces_the_empty_state(self):
+        show = Show.create(os.path.join(self.tmp, "Show"), "Show")
+        self.addCleanup(show.close)
+        window = self.window()
+        window.show_no_episodes("Show")
+
+        episode = show.add_episode("Pilot")
+        context = W.Context(show, episode.id)
+        rows = W.phase_progress(W.FULL_EPISODE, W.registry(), context, set())
+        window.show_episode("Pilot", "0 of 13", rows, show_name="Show",
+                            episode_id=episode.id)
+
+        labels = [b.text() for b in window.workflow_page.findChildren(QPushButton)]
+        self.assertNotIn(i18n.t("workflow.first_episode"), labels)
+        self.assertEqual(window.current_episode, episode.id)
