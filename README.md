@@ -113,7 +113,7 @@ def read_feed(ctx, url):
 
 ## Running from source
 
-Podlibre needs Python 3.11 or newer. Two dependencies: Qt for the window, and an HTTP
+Podlibre needs Python 3.14 or newer. Two dependencies: Qt for the window, and an HTTP
 client for the plugins that fetch things. Everything else is the standard library.
 
 ```shell

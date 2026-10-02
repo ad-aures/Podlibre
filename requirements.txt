@@ -1,8 +1,9 @@
 # Podlibre runtime dependencies.
 #
-# Python 3.11 or newer. The floor is 3.11 because plugin manifests are TOML and
-# tomllib is in the standard library from that version — one fewer dependency
-# for everyone, including distributions that package Podlibre.
+# Python 3.14 or newer. Podlibre is developed and tested on one recent version
+# rather than a range: the packaged binary carries its own interpreter, so the
+# floor only affects people running from source, and keeping it current costs
+# them nothing while saving the project from supporting versions nobody uses.
 #
 #   pip install -r requirements.txt
 #

@@ -18,12 +18,8 @@ on:
 jobs:
   tests:
     runs-on: docker
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.11", "3.13"]     # the documented floor, and current
     container:
-      image: python:${{ matrix.python }}-bookworm
+      image: python:3.14-bookworm
     steps:
       # Cloned with git rather than actions/checkout. That action is
       # JavaScript, Forgejo runs it with node *inside this container*, and the
@@ -56,7 +52,7 @@ jobs:
     runs-on: docker
     needs: tests
     container:
-      image: python:3.13-bookworm
+      image: python:3.14-bookworm
     steps:
       # Cloned with git rather than actions/checkout. That action is
       # JavaScript, Forgejo runs it with node *inside this container*, and the
