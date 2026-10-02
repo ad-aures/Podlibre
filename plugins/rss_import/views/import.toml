@@ -1,0 +1,49 @@
+# What the Import from RSS screen looks like. A description, not a drawing:
+# Podlibre builds the widgets and sends back the values.
+
+[[widgets]]
+kind = "heading"
+text = "@import.heading"
+
+[[widgets]]
+kind = "text"
+text = "@import.explanation"
+
+[[widgets]]
+kind        = "url"
+id          = "url"
+label       = "@import.feed_label"
+placeholder = "https://example.com/feed.xml"
+
+[[widgets]]
+kind    = "button"
+label   = "@import.read"
+command = "rss_import.read_feed"
+variant = "primary"
+
+[[widgets]]
+kind = "separator"
+
+[[widgets]]
+kind       = "list"
+id         = "episodes"
+label      = "@import.found"
+selectable = true
+# What the selection is called when it reaches the command. Without this it
+# would arrive as `episodes_selected`, which rss_import.import_episodes does
+# not take.
+selection_as = "guids"
+# How to read a row of what read_feed returns.
+text_key    = "title"
+detail_keys = ["pub_date", "duration"]
+value_key   = "guid"
+
+[[widgets]]
+kind    = "button"
+label   = "@import.do_it"
+command = "rss_import.import_episodes"
+variant = "primary"
+
+[[widgets]]
+kind = "progress"
+id   = "import_progress"

@@ -1,0 +1,42 @@
+# RSS Import — the first plugin, and the one that proves the public API carries
+# real work. Everything here is what a third party would write.
+
+[plugin]
+id          = "rss_import"
+name        = "RSS Import"
+version     = "1.0.0"
+api         = "1"
+description = "Bring a show you already publish into Podlibre, from its feed."
+homepage    = "https://codeberg.org/adaures/Podlibre"
+
+[permissions]
+# Two, and no more. The feed and the audio come from the network; the audio has
+# to land in the show's folder. Nothing else is asked for, so nothing else is
+# possible: there is no ctx.llm here, and never will be.
+network = ["*"]
+files   = ["show"]
+
+[[activities]]
+id    = "import_show"
+scope = "application"
+phase = "start"
+icon  = "download"
+
+[[surfaces]]
+kind     = "screen"
+activity = "import_show"
+view     = "views/import.toml"
+
+[[fields]]
+# Where this show came from. Shared, so a publisher can tell it apart from one
+# that started life in Podlibre, and an exporter can keep the original feed id.
+key    = "source_feed"
+on     = "show"
+type   = "url"
+shared = true
+
+[[fields]]
+key    = "source_guid"
+on     = "episode"
+type   = "text"
+shared = true

@@ -1,0 +1,6 @@
+
+msgid "import.found_count"
+msgstr "{count} épisodes dans ce flux."
+
+msgid "import.done"
+msgstr "{count} épisodes et {files} fichiers audio importés."
