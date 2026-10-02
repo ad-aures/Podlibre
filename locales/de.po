@@ -444,3 +444,42 @@ msgstr "„{title}“ löschen?\n\nDie Audiodateien bleiben auf der Festplatte; 
 
 msgid "status.running"
 msgstr "{count} laufende Aufgaben"
+
+msgid "show.no_episodes"
+msgstr "Noch keine Episoden in dieser Sendung."
+
+msgid "show.open_episode"
+msgstr "Episode öffnen"
+
+msgid "show.new_episode"
+msgstr "Neue Episode…"
+
+msgid "show.folder"
+msgstr "Ordner anzeigen"
+
+msgid "show.untitled"
+msgstr "Sendung ohne Titel"
+
+msgid "show.no_description"
+msgstr "Noch keine Beschreibung."
+
+msgid "show.episode_count"
+msgstr "{count} Episoden"
+
+msgid "sidebar.remove_hint"
+msgstr "Aus dieser Liste entfernen"
+
+msgid "shows.forgotten"
+msgstr "„{name}“ aus der Bibliothek entfernt. Der Ordner bleibt unberührt."
+
+msgid "header.back"
+msgstr "Zurück"
+
+msgid "header.bookmark"
+msgstr "Lesezeichen setzen"
+
+msgid "plugins.granted"
+msgstr "{plugin} darf jetzt {capability} verwenden. Gilt ab dem nächsten Start der Erweiterung."
+
+msgid "plugins.taken_back"
+msgstr "{plugin} darf {capability} nicht mehr verwenden. Gilt ab dem nächsten Start der Erweiterung."

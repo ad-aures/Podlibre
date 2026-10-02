@@ -28,6 +28,7 @@ from .manifest import load as load_manifest
 from .show import Show
 from .ui import theme as theming
 from .ui.runner import PluginRunner
+from .ui.screens import capability_words
 from .ui.views import load as load_view
 from .ui.window import MainWindow
 
@@ -94,16 +95,21 @@ def build_registry(window: MainWindow) -> Registry:
     return registry
 
 
-def show_first_episode(window: MainWindow, show) -> None:
-    """Open a show's first episode in the workflow view."""
+def open_the_show(window: MainWindow, show) -> None:
+    """Land on the show itself: what it holds, and the way into each episode.
+
+    A show has files and episodes; an episode has fields and a workflow. There
+    was nothing between the library and an episode's workflow, so opening a
+    show dropped the user into whichever episode came first -- which is not
+    what opening a show means.
+    """
     if show is None:
         window.show_page("shows" if window.library.all() else "welcome")
         return
-    episodes = show.episodes()
-    if not episodes:
-        window.show_no_episodes(show.title)
-        return
-    open_episode(window, show, episodes[0].id)
+    window.show_the_show(
+        show.title, show.directory, show.episodes(),
+        author=show.show_field("author") or "",
+        description=show.show_field("description") or "")
 
 
 def open_episode(window: MainWindow, show, episode_id: int) -> None:
@@ -142,6 +148,9 @@ def add_preferences(app, window: MainWindow, themes: dict, theme_id: str) -> Non
 
     def use_theme(key: str) -> None:
         app.setStyleSheet(theming.stylesheet(themes[key]))
+        theming.use(themes[key])
+        window.sidebar.use_colour(themes[key].colours["text_faint"])
+        window.refresh_sidebar()
         screen.chose(theme=key)
         screen.retranslate()
 
@@ -194,6 +203,9 @@ def attach_show(window: MainWindow, show) -> None:
     wire(window.bookmark_removed,
          lambda bookmark_id: remove_bookmark(window, show, bookmark_id))
     wire(window.episode_requested, lambda: new_episode(window, show))
+    wire(window.episode_opened,
+         lambda episode_id: open_episode(window, show, episode_id))
+    wire(window.folder_requested, lambda: reveal_folder(window, show))
 
     for command in ("episode.new", "episode.rename", "episode.delete",
                     "bookmark.add"):
@@ -215,6 +227,19 @@ def attach_show(window: MainWindow, show) -> None:
         window.bookmark_requested.emit, shortcut="Ctrl+D",
         where="Podlibre", keywords=("bookmark", "mark", "remember"))
     window.refresh_sidebar()
+
+
+def reveal_folder(window: MainWindow, show) -> None:
+    """Open the show's folder in whatever the desktop uses for folders.
+
+    A show is a folder, and saying so is most convincing when the application
+    will actually show it to you.
+    """
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+
+    QDesktopServices.openUrl(QUrl.fromLocalFile(show.directory))
+    window.set_status(show.directory)
 
 
 def new_episode(window: MainWindow, show) -> None:
@@ -287,7 +312,7 @@ def delete_episode(window: MainWindow, show) -> None:
     show.remove_episode(episode_id)
     window.set_status(i18n.t("episode.deleted", title=episode.title))
     window.refresh_sidebar()        # its bookmarks went with it
-    show_first_episode(window, show)
+    open_the_show(window, show)
 
 
 def remove_bookmark(window: MainWindow, show, bookmark_id: int) -> None:
@@ -333,6 +358,19 @@ def add_bookmark(window: MainWindow, show) -> None:
     window.set_status(i18n.t("bookmark.added", label=label.strip()))
 
 
+def forget_show(window: MainWindow, path: str) -> None:
+    """Take a show out of the library. The folder on disk is never touched.
+
+    Removing is not deleting, and the status line says which happened, because
+    the two are easy to confuse and only one of them is recoverable.
+    """
+    entry = window.library.find(path)
+    window.library.remove(path)
+    window.refresh_sidebar()
+    window.set_status(i18n.t("shows.forgotten",
+                             name=entry.name if entry else os.path.basename(path)))
+
+
 def open_show(window: MainWindow, path: str) -> None:
     """Open a show from the library and show its first episode's workflow."""
     try:
@@ -343,7 +381,7 @@ def open_show(window: MainWindow, path: str) -> None:
     window.library.add(path)
     window.refresh_sidebar()
     attach_show(window, show)
-    show_first_episode(window, show)
+    open_the_show(window, show)
 
 
 def plugin_directories(extra=()) -> list[tuple[str, bool]]:
@@ -424,8 +462,10 @@ def start_plugins(window: MainWindow, show, tasks=None, consent=None,
 
     if window.plugins_page is not None:
         window.plugins_page.set_plugins([(m, "running") for m, _ in runners])
-        window.plugins_page.revoke_requested.connect(
-            lambda plugin, capability: _revoke(window, consent, plugin, capability))
+        versions = {m.id: m.version for m, _ in runners}
+        window.plugins_page.permission_changed.connect(
+            lambda plugin, capability, allowed:
+            _set_permission(window, consent, versions, plugin, capability, allowed))
     if window.tasks_page is not None:
         # So a running task says "RSS Import" rather than "rss_import".
         window.tasks_page.owner_names = {m.id: m.name for m, _ in runners}
@@ -434,11 +474,23 @@ def start_plugins(window: MainWindow, show, tasks=None, consent=None,
     return [runner for _, runner in runners]
 
 
-def _revoke(window, consent, plugin: str, capability: str) -> None:
-    """Take a capability back. It applies the next time the plugin starts."""
-    consent.revoke(plugin, capability)
-    window.plugins_page.refresh()
-    window.set_status(f"{plugin}: {capability} — taken back")
+def _set_permission(window, consent, versions: dict, plugin: str,
+                    capability: str, allowed: bool) -> None:
+    """Give a right or take it back.
+
+    Either way it applies the next time the plugin starts: a running plugin
+    already holds the context it was given, and quietly pulling a capability
+    out from under it mid-call is a worse failure than waiting.
+    """
+    if allowed:
+        consent.grant(plugin, versions.get(plugin, ""),
+                      consent.allowed(plugin) | {capability})
+    else:
+        consent.revoke(plugin, capability)
+
+    name = capability_words(capability)[0]
+    window.set_status(i18n.t("plugins.granted" if allowed else "plugins.taken_back",
+                             capability=name, plugin=plugin))
 
 
 USAGE = """podlibre [options] [show folder]
@@ -509,11 +561,14 @@ def main(argv: list[str] | None = None) -> int:
                         or os.environ.get("PODLIBRE_THEME", "light")) or next(
         iter(themes.values()))
     app.setStyleSheet(theming.stylesheet(chosen))
+    theming.use(chosen)
 
     library = Library(os.path.join(state_dir(), "library.json"))
     consent = Consent(os.path.join(state_dir(), "consent.json"))
     tasks = TaskRegistry()
     window = MainWindow(library=library, tasks=tasks, consent=consent)
+    # The sidebar's remove cross is painted, so its colour comes as a value.
+    window.sidebar.use_colour(chosen.colours["text_faint"])
     build_registry(window)
 
     show = None
@@ -524,6 +579,7 @@ def main(argv: list[str] | None = None) -> int:
 
     window.shows_page.opened.connect(lambda path: open_show(window, path))
     window.show_requested.connect(lambda path: open_show(window, path))
+    window.show_forgotten.connect(lambda path: forget_show(window, path))
     window.welcome_page.create_requested.connect(window.shows_page.create)
     # Through the activity, not a plugin name: whichever plugin declares
     # `import_show` serves it, and the window already maps activity -> plugin.
@@ -535,7 +591,7 @@ def main(argv: list[str] | None = None) -> int:
                             extra=options["plugin_dirs"])
     attach_show(window, show)
     # After the plugins, so the workflow knows which steps anything can serve.
-    show_first_episode(window, show)
+    open_the_show(window, show)
     app.aboutToQuit.connect(lambda: [r.stop() for r in runners])
 
 

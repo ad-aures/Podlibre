@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox,
                                QFileDialog, QFrame, QHBoxLayout, QInputDialog,
                                QLabel, QListWidget, QListWidgetItem,
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox,
 from .. import capabilities as C
 from ..i18n import t
 from .theme import TOKENS as _THEME_TOKENS
+from .theme import in_force as theme_in_force
 from ..tasks import CANCELLED, DONE, FAILED, RUNNING
 
 #: Tall enough for a name and the path under it. Two lines in a 46px row
@@ -43,6 +44,71 @@ def _label(text: str, name: str = "", wrap: bool = False) -> QLabel:
                                 QSizePolicy.Policy.Fixed)
     label.setWordWrap(wrap)
     return label
+
+
+class CheckBox(QCheckBox):
+    """A checkbox shaped the way GNOME shapes one.
+
+    Qt's default is a small flat square with a hairline tick, which looks like
+    neither this application nor the desktop it sits on. Adwaita's is a rounded
+    square that fills with the accent colour and carries a thick white tick.
+
+    It is painted rather than styled. A stylesheet can round the box and colour
+    it, but the tick itself has to come from an image file, and this project
+    draws its marks with a painter everywhere else.
+    """
+
+    BOX = 18            # the indicator, in logical pixels
+    GAP = 10            # between it and the label
+    RADIUS = 5.0
+
+    def sizeHint(self) -> QSize:
+        hint = super().sizeHint()
+        text = self.fontMetrics().horizontalAdvance(self.text())
+        return QSize(self.BOX + self.GAP + text + 2,
+                     max(hint.height(), self.BOX + 4))
+
+    def paintEvent(self, event):
+        colours = theme_in_force().colours
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        top = (self.height() - self.BOX) / 2.0
+        box = QRectF(0.5, top, self.BOX - 1.0, self.BOX - 1.0)
+
+        if self.isChecked():
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(colours["accent"]))
+            painter.drawRoundedRect(box, self.RADIUS, self.RADIUS)
+
+            tick = QPen(QColor(colours["accent_text"]))
+            tick.setWidthF(2.2)
+            tick.setCapStyle(Qt.PenCapStyle.RoundCap)
+            tick.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            painter.setPen(tick)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            left, middle, right = 0.26, 0.46, 0.74
+            painter.drawPolyline([
+                QPointF(box.left() + box.width() * left,
+                        box.top() + box.height() * 0.52),
+                QPointF(box.left() + box.width() * middle,
+                        box.top() + box.height() * 0.70),
+                QPointF(box.left() + box.width() * right,
+                        box.top() + box.height() * 0.32)])
+        else:
+            painter.setPen(QPen(QColor(colours["line"]), 1.0))
+            painter.setBrush(QColor(colours["surface"]))
+            painter.drawRoundedRect(box, self.RADIUS, self.RADIUS)
+
+        painter.setPen(QColor(colours["text" if self.isEnabled()
+                                      else "text_faint"]))
+        painter.setFont(self.font())
+        painter.drawText(
+            QRectF(self.BOX + self.GAP, 0,
+                   self.width() - self.BOX - self.GAP, self.height()),
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            self.text())
+        painter.end()
 
 
 def _clear(layout) -> None:
@@ -236,6 +302,98 @@ class ShowsScreen(QWidget):
         # act teaches people to dismiss dialogs.
         self.library.remove(path)
         self.refresh()
+
+
+class ShowScreen(QWidget):
+    """One show: what it holds, and the way into each episode.
+
+    A show has files and episodes. An episode has fields and a workflow. The
+    interface had a library of shows and an episode's workflow and nothing in
+    between, so opening a show had nowhere to land and dropped the user into
+    whichever episode happened to be first.
+
+    This is that middle. It is the show's own screen, and the only place that
+    talks about the show itself rather than about one episode of it.
+    """
+
+    episode_chosen = Signal(int)        # episode id
+    episode_wanted = Signal()           # "make a new one"
+    folder_wanted = Signal()            # "show me where this lives"
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        page, outer, self._headings = _screen("", "")
+        self._title, self._subtitle = self._headings
+
+        self._facts = _label("", "ScreenSubtitle", wrap=True)
+        outer.addWidget(self._facts)
+        outer.addSpacing(10)
+
+        self._episodes = QListWidget()
+        self._episodes.setObjectName("Card")
+        self._episodes.itemActivated.connect(self._chose)
+        self._episodes.itemDoubleClicked.connect(self._chose)
+        outer.addWidget(self._episodes, 1)
+
+        self._empty = _label(t("show.no_episodes"), "ScreenSubtitle", wrap=True)
+        outer.addWidget(self._empty)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(8)
+        self._open = QPushButton(t("show.open_episode"))
+        self._open.setProperty("variant", "primary")
+        self._open.clicked.connect(self._chose)
+        self._new = QPushButton(t("show.new_episode"))
+        self._new.clicked.connect(self.episode_wanted.emit)
+        self._folder = QPushButton(t("show.folder"))
+        self._folder.clicked.connect(self.folder_wanted.emit)
+        for button in (self._open, self._new, self._folder):
+            buttons.addWidget(button)
+        buttons.addStretch(1)
+        outer.addLayout(buttons)
+
+        holder = QVBoxLayout(self)
+        holder.setContentsMargins(0, 0, 0, 0)
+        holder.addWidget(page)
+
+    # -- what it shows ----------------------------------------------------
+    def show_this(self, name: str, where: str, episodes: list,
+                  author: str = "", description: str = "") -> None:
+        """*episodes* is what :meth:`Show.episodes` returns, newest last."""
+        self._title.setText(name or t("show.untitled"))
+        self._subtitle.setText(description or t("show.no_description"))
+
+        facts = [t("show.episode_count", count=len(episodes))]
+        if author:
+            facts.append(author)
+        facts.append(where)
+        self._facts.setText("      ·  ".join(facts))
+
+        self._episodes.clear()
+        for episode in episodes:
+            item = QListWidgetItem(episode.title or t("episode.untitled"))
+            item.setData(Qt.ItemDataRole.UserRole, episode.id)
+            item.setSizeHint(QSize(0, 30))
+            self._episodes.addItem(item)
+        if episodes:
+            self._episodes.setCurrentRow(0)
+
+        # An empty list and a disabled button say "nothing here"; a sentence
+        # says it in words, which is what a first show needs.
+        self._episodes.setVisible(bool(episodes))
+        self._empty.setVisible(not episodes)
+        self._open.setEnabled(bool(episodes))
+
+    def retranslate(self) -> None:
+        self._empty.setText(t("show.no_episodes"))
+        self._open.setText(t("show.open_episode"))
+        self._new.setText(t("show.new_episode"))
+        self._folder.setText(t("show.folder"))
+
+    def _chose(self, *_args) -> None:
+        item = self._episodes.currentItem()
+        if item is not None:
+            self.episode_chosen.emit(item.data(Qt.ItemDataRole.UserRole))
 
 
 class TasksScreen(QWidget):
@@ -520,7 +678,8 @@ class PermissionDialog(QDialog):
 class PluginsScreen(QWidget):
     """Every plugin: what it provides, where it appears, what it may touch."""
 
-    revoke_requested = Signal(str, str)  # plugin id, capability
+    #: A right was given or taken back: plugin id, capability, allowed.
+    permission_changed = Signal(str, str, bool)
 
     def __init__(self, consent, parent=None):
         super().__init__(parent)
@@ -604,27 +763,26 @@ class PluginsScreen(QWidget):
             layout.addWidget(_label("  ·  ".join(detail), "ScreenSubtitle",
                                     wrap=True))
 
-        asked = [c for c in manifest.permissions.names if c != "native"]
+        asked = [c for c in manifest.permissions.names
+                 if C.needs_consent(c)]
         granted = self.consent.allowed(manifest.id)
         if asked:
             row = QHBoxLayout()
             row.setContentsMargins(0, 8, 0, 0)
-            row.setSpacing(8)
+            row.setSpacing(14)
             for capability in asked:
-                title = capability_words(capability)[0]
-                allowed = capability in granted
-                button = QPushButton(
-                    title if allowed else f"{title}  ·  {t('plugins.refused')}")
-                # A chip, not a command: it says what this plugin may touch, and
-                # clicking it takes that back. Styling it as a button would
-                # suggest pressing it does the thing rather than stops it.
-                button.setObjectName("Chip" if allowed else "ChipOff")
-                button.setEnabled(allowed)
-                button.setToolTip(t("plugins.revoke_hint"))
-                button.clicked.connect(
-                    lambda _=False, p=manifest.id, c=capability:
-                    self.revoke_requested.emit(p, c))
-                row.addWidget(button)
+                title, hint = capability_words(capability, manifest.permissions)
+                box = CheckBox(title)
+                box.setChecked(capability in granted)
+                box.setToolTip(hint)
+                # A checkbox, because this is a setting with two states rather
+                # than an action. The chips it replaces could only be clicked to
+                # refuse: once a capability was off there was no way back to it
+                # from this screen at all.
+                box.toggled.connect(
+                    lambda allowed, p=manifest.id, c=capability:
+                    self.permission_changed.emit(p, c, allowed))
+                row.addWidget(box)
             row.addStretch(1)
             layout.addLayout(row)
         else:

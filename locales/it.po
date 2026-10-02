@@ -444,3 +444,42 @@ msgstr ""
 
 msgid "status.running"
 msgstr ""
+
+msgid "show.no_episodes"
+msgstr ""
+
+msgid "show.open_episode"
+msgstr ""
+
+msgid "show.new_episode"
+msgstr ""
+
+msgid "show.folder"
+msgstr ""
+
+msgid "show.untitled"
+msgstr ""
+
+msgid "show.no_description"
+msgstr ""
+
+msgid "show.episode_count"
+msgstr ""
+
+msgid "sidebar.remove_hint"
+msgstr ""
+
+msgid "shows.forgotten"
+msgstr ""
+
+msgid "header.back"
+msgstr ""
+
+msgid "header.bookmark"
+msgstr ""
+
+msgid "plugins.granted"
+msgstr ""
+
+msgid "plugins.taken_back"
+msgstr ""

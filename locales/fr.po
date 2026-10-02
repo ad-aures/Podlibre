@@ -444,3 +444,42 @@ msgstr "Supprimer « {title} » ?\n\nSes fichiers audio restent sur le disque ; 
 
 msgid "status.running"
 msgstr "{count} tâches en cours"
+
+msgid "show.no_episodes"
+msgstr "Aucun épisode dans cette émission."
+
+msgid "show.open_episode"
+msgstr "Ouvrir l'épisode"
+
+msgid "show.new_episode"
+msgstr "Nouvel épisode…"
+
+msgid "show.folder"
+msgstr "Afficher le dossier"
+
+msgid "show.untitled"
+msgstr "Émission sans titre"
+
+msgid "show.no_description"
+msgstr "Pas encore de description."
+
+msgid "show.episode_count"
+msgstr "{count} épisodes"
+
+msgid "sidebar.remove_hint"
+msgstr "Retirer de cette liste"
+
+msgid "shows.forgotten"
+msgstr "« {name} » retiré de la bibliothèque. Son dossier est intact."
+
+msgid "header.back"
+msgstr "Retour"
+
+msgid "header.bookmark"
+msgstr "Ajouter un signet"
+
+msgid "plugins.granted"
+msgstr "{plugin} peut désormais utiliser {capability}. Effectif au prochain démarrage du greffon."
+
+msgid "plugins.taken_back"
+msgstr "{plugin} ne peut plus utiliser {capability}. Effectif au prochain démarrage du greffon."

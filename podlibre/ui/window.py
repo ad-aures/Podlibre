@@ -24,7 +24,8 @@ from ..i18n import t
 from . import icons
 from ..commands import ANYWHERE, Registry
 from ..tasks import RUNNING
-from .screens import (PluginsScreen, PreferencesScreen, ShowsScreen,
+from .screens import (PluginsScreen, PreferencesScreen, ShowScreen,
+                      ShowsScreen,
                       TasksScreen, WelcomeScreen, _clear, _label)
 from .views import PluginScreen
 
@@ -59,6 +60,8 @@ class HeaderBar(QWidget):
     palette_requested = Signal()
     menu_requested = Signal()
     sidebar_toggled = Signal()
+    back_requested = Signal()
+    bookmark_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -75,6 +78,22 @@ class HeaderBar(QWidget):
         self.sidebar_button.setChecked(True)
         self.sidebar_button.setToolTip(f"{t('header.sidebar')}  (Ctrl+B)")
         self.sidebar_button.clicked.connect(self.sidebar_toggled)
+
+        self.back_button = QPushButton()
+        self.back_button.setProperty("variant", "flat")
+        self.back_button.setFixedWidth(32)
+        self.back_button.setToolTip(t("header.back"))
+        self.back_button.clicked.connect(self.back_requested)
+        # Disabled rather than hidden: a button that comes and goes moves the
+        # ones beside it, and the title with them.
+        self.back_button.setEnabled(False)
+
+        self.bookmark_button = QPushButton()
+        self.bookmark_button.setProperty("variant", "flat")
+        self.bookmark_button.setFixedWidth(32)
+        self.bookmark_button.setToolTip(f"{t('header.bookmark')}  (Ctrl+D)")
+        self.bookmark_button.clicked.connect(self.bookmark_requested)
+        self.bookmark_button.setEnabled(False)
 
         self.title = _label(t("app.name"), "HeaderTitle")
         self.subtitle = _label("", "HeaderSubtitle")
@@ -102,11 +121,15 @@ class HeaderBar(QWidget):
         layout.setContentsMargins(8, 6, 8, 6)
         layout.setSpacing(6)
         layout.addWidget(self.sidebar_button)
+        layout.addWidget(self.back_button)
+        layout.addWidget(self.bookmark_button)
         layout.addWidget(titles, 1)
         layout.addWidget(search)
         layout.addWidget(menu)
-        self._buttons = ((self.sidebar_button, "sidebar"), (search, "search"),
-                         (menu, "menu"))
+        self._buttons = ((self.sidebar_button, "sidebar"),
+                         (self.back_button, "back"),
+                         (self.bookmark_button, "bookmark"),
+                         (search, "search"), (menu, "menu"))
         self.repaint_icons()
 
     def repaint_icons(self) -> None:
@@ -120,6 +143,45 @@ class HeaderBar(QWidget):
         self.subtitle.setText(subtitle)
 
 
+class _SidebarRow(QWidget):
+    """One sidebar entry, with a remove button that appears under the pointer.
+
+    The button's space is held whether or not it is showing. Hiding a widget
+    takes its width out of the layout, so the sidebar's size hint changed by
+    the button's width every time the pointer entered a row -- the list
+    twitched, and with a long name the sidebar fought the window for space.
+    The slot is a fixed width that is always there; only its contents appear.
+    """
+
+    SLOT = 26
+
+    def __init__(self, button: QPushButton, remove: QPushButton, parent=None):
+        super().__init__(parent)
+        self.remove = remove
+
+        slot = QWidget()
+        slot.setFixedWidth(self.SLOT)
+        inside = QHBoxLayout(slot)
+        inside.setContentsMargins(0, 0, 0, 0)
+        inside.setSpacing(0)
+        inside.addWidget(remove)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(button, 1)
+        layout.addWidget(slot)
+        remove.hide()
+
+    def enterEvent(self, event):
+        super().enterEvent(event)
+        self.remove.show()
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self.remove.hide()
+
+
 class Sidebar(QWidget):
     """Shows at the top, bookmarks under them, Podlibre's own pages at the foot.
 
@@ -127,9 +189,15 @@ class Sidebar(QWidget):
     palette finds one faster than a tree ever will.
     """
 
+    #: The sidebar is this wide, always. It is declared rather than derived so
+    #: that nothing inside it can change it: a long show name, or a remove
+    #: button appearing under the pointer, would otherwise move the edge.
+    WIDTH = 210
+
     chosen = Signal(str, object)
-    #: A bookmark's context menu. Carries its id.
-    remove_requested = Signal(int)
+    #: Something was removed from the sidebar: the kind, and what identifies
+    #: it. A show carries its path, a bookmark its id.
+    remove_requested = Signal(str, object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -138,29 +206,76 @@ class Sidebar(QWidget):
         # Maximum rather than fixed, because a fixed width cannot be animated
         # shut. The minimum is zero so it can go away entirely.
         self.setMinimumWidth(0)
-        self.setMaximumWidth(210)
+        self.setMaximumWidth(self.WIDTH)
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(8, 8, 8, 8)
         self._layout.setSpacing(2)
         self._buttons: list[QPushButton] = []
+        #: The remove cross is painted, so it needs a colour rather than a
+        #: stylesheet rule. Set from the theme by whoever applies one.
+        self._remove_colour = "#8a8a8a"
         self._tail = QVBoxLayout()
         self._tail.setSpacing(2)
+
+    def sizeHint(self) -> QSize:
+        """The width it declares, not the width its contents would like.
+
+        The collapse animates maximumWidth between this and zero, so the
+        minimum stays at zero and this is what keeps it open at one size.
+        """
+        return QSize(self.WIDTH, super().sizeHint().height())
 
     def _heading(self, text: str, into) -> None:
         into.addWidget(_label(text.upper(), "SidebarHeading"))
 
-    def _entry(self, text: str, kind: str, payload, into) -> QPushButton:
+    def _entry(self, text: str, kind: str, payload, into,
+               removable: bool = False) -> QPushButton:
         button = QPushButton(text)
         button.setCheckable(True)
         button.clicked.connect(lambda: self._choose(button, kind, payload))
+        # A long show name must not decide how wide the sidebar is. Ignored
+        # means the button takes what it is given and clips, rather than
+        # demanding room the sidebar does not have.
+        button.setSizePolicy(QSizePolicy.Policy.Ignored,
+                             QSizePolicy.Policy.Fixed)
         self._buttons.append(button)
-        into.addWidget(button)
+
+        if not removable or payload is None:
+            into.addWidget(button)
+            return button
+
+        remove = QPushButton()
+        remove.setObjectName("SidebarRemove")
+        remove.setFlat(True)
+        remove.setFixedWidth(_SidebarRow.SLOT)
+        icons.apply(remove, "remove", self._remove_colour)
+        remove.setToolTip(t("sidebar.remove_hint"))
+        remove.setCursor(Qt.CursorShape.PointingHandCursor)
+        remove.clicked.connect(
+            lambda: self.remove_requested.emit(kind, payload))
+        into.addWidget(_SidebarRow(button, remove))
         return button
 
-    def _offer_removal(self, button: QPushButton, bookmark_id: int) -> None:
+    def use_colour(self, colour: str) -> None:
+        """The painted cross follows the theme, which a stylesheet cannot do.
+
+        Icons here are drawn rather than typed, so their colour arrives as a
+        value instead of a CSS rule; the rows are redrawn so existing ones pick
+        it up.
+        """
+        self._remove_colour = colour
+
+    def _offer_removal(self, button: QPushButton, kind: str, payload) -> None:
+        """The same thing as the hover button, reachable from the keyboard.
+
+        A control that only exists under a pointer cannot be reached by someone
+        who does not use one, and this application is meant to be driveable
+        without a mouse.
+        """
         menu = QMenu(button)
-        menu.addAction(t("bookmark.remove"),
-                       lambda: self.remove_requested.emit(bookmark_id))
+        menu.addAction(t("bookmark.remove" if kind == "bookmark"
+                         else "shows.remove"),
+                       lambda: self.remove_requested.emit(kind, payload))
         menu.exec(button.mapToGlobal(button.rect().bottomLeft()))
 
     def _choose(self, button: QPushButton, kind: str, payload) -> None:
@@ -182,9 +297,15 @@ class Sidebar(QWidget):
             # The path, not the name: several shows can share a name, and the
             # name alone was never enough to open one.
             button = self._entry(entry_or_none.name, "show",
-                                 entry_or_none.path, self._layout)
+                                 entry_or_none.path, self._layout,
+                                 removable=True)
             button.setToolTip(entry_or_none.path)
             button.setEnabled(entry_or_none.available)
+            button.setContextMenuPolicy(
+                Qt.ContextMenuPolicy.CustomContextMenu)
+            button.customContextMenuRequested.connect(
+                lambda _p, w=button, path=entry_or_none.path:
+                    self._offer_removal(w, "show", path))
 
         self._heading(t("nav.bookmarks"), self._layout)
         for bookmark in bookmarks or [None]:
@@ -194,13 +315,14 @@ class Sidebar(QWidget):
                 entry.setEnabled(False)
                 continue
             entry = self._entry(bookmark.label, "bookmark", bookmark.id,
-                                self._layout)
+                                self._layout, removable=True)
             # Reachable with the menu key as well as the right button, because
             # a bookmark you cannot delete is a bookmark you stop making.
             entry.setContextMenuPolicy(
                 Qt.ContextMenuPolicy.CustomContextMenu)
             entry.customContextMenuRequested.connect(
-                lambda _point, b=bookmark.id, w=entry: self._offer_removal(w, b))
+                lambda _point, b=bookmark.id, w=entry:
+                    self._offer_removal(w, "bookmark", b))
             # The episode it points into, and the moment if it has one: a list
             # of labels alone stops meaning anything after a dozen of them.
             where = bookmark.episode_title
@@ -546,6 +668,13 @@ class MainWindow(QMainWindow):
     episode_requested = Signal()
     #: A show in the sidebar was clicked. Carries its path.
     show_requested = Signal(str)
+    #: An episode was chosen on the show's screen. Carries its id.
+    episode_opened = Signal(int)
+    #: "Open this show's folder in the file manager."
+    folder_requested = Signal()
+    #: A show was removed from the sidebar. Carries its path. It leaves the
+    #: library; the folder on disk is never touched.
+    show_forgotten = Signal(str)
     #: A bookmark's own menu. Carries its id.
     bookmark_removed = Signal(int)
 
@@ -564,6 +693,8 @@ class MainWindow(QMainWindow):
         self.find_bookmarks = None
         #: The episode on screen, or ``None``. Set by :meth:`show_episode`.
         self.current_episode: int | None = None
+        #: Page keys, oldest first. What the back button walks.
+        self._history: list[str] = []
         self.library = library
         self.tasks = tasks
         self.consent = consent
@@ -580,6 +711,10 @@ class MainWindow(QMainWindow):
 
         self.welcome_page = WelcomeScreen()
         self.pages["welcome"] = self.stack.addWidget(self.welcome_page)
+        # One show: its episodes and what it holds. Between the library of
+        # shows and an episode's workflow, which is where it was missing.
+        self.show_page_view = ShowScreen()
+        self.pages["show"] = self.stack.addWidget(self.show_page_view)
         self.shows_page = ShowsScreen(library) if library is not None else None
         if self.shows_page is not None:
             self.pages["shows"] = self.stack.addWidget(self.shows_page)
@@ -626,8 +761,13 @@ class MainWindow(QMainWindow):
         self.header.palette_requested.connect(self.open_palette)
         self.header.menu_requested.connect(lambda: self.show_page("preferences"))
         self.sidebar.chosen.connect(self._sidebar_chosen)
+        self.header.back_requested.connect(self.go_back)
+        self.header.bookmark_requested.connect(self.bookmark_requested.emit)
+        self.show_page_view.episode_chosen.connect(self.episode_opened.emit)
+        self.show_page_view.episode_wanted.connect(self.episode_requested.emit)
+        self.show_page_view.folder_wanted.connect(self.folder_requested.emit)
         self.workflow_page.episode_requested.connect(self.episode_requested.emit)
-        self.sidebar.remove_requested.connect(self.bookmark_removed.emit)
+        self.sidebar.remove_requested.connect(self._sidebar_remove)
         self.workflow_page.activity_chosen.connect(self._open_activity)
         QShortcut(QKeySequence("Ctrl+B"), self, self.toggle_sidebar)
         # Keyboard first: the brief asks that everything be reachable without a
@@ -645,6 +785,7 @@ class MainWindow(QMainWindow):
         # it carries its own heading, and the window's title bar is right above.
         self._page_titles.update({
             "welcome": "",
+            "show": "",            # set to the show's own name when one opens
             "shows": t("nav.shows"),
             "tasks": t("nav.tasks"),
             "plugins": t("nav.plugins"),
@@ -655,7 +796,10 @@ class MainWindow(QMainWindow):
         self.refresh_sidebar()
         # An empty library has nothing to list, and a list of nothing is a worse
         # first impression than a sentence saying where to start.
-        self.show_page("shows" if (library and library.all()) else "welcome")
+        # Where the window opens is not somewhere you came from, so it is not
+        # a step to go back from.
+        self.show_page("shows" if (library and library.all()) else "welcome",
+                       remember=False)
 
     def retranslate(self) -> None:
         """Re-read every string after the language has changed.
@@ -728,7 +872,7 @@ class MainWindow(QMainWindow):
 
     # -- the sidebar -------------------------------------------------------
     #: Its width when open. Narrow enough to leave the work the room.
-    SIDEBAR_WIDTH = 210
+    SIDEBAR_WIDTH = Sidebar.WIDTH
 
     def toggle_sidebar(self, *, remember: bool = True) -> None:
         """Slide the sidebar out of the way, or back.
@@ -758,14 +902,51 @@ class MainWindow(QMainWindow):
         self.header.sidebar_button.setChecked(not closed)
 
     # -- navigation --------------------------------------------------------
-    def show_page(self, key: str) -> None:
+    def show_page(self, key: str, remember: bool = True) -> None:
+        """Go to a page. *remember* is false when going back, so back is not
+        itself a step to go back from."""
+        current = self.current_page()
+        if remember and current is not None and current != key:
+            self._history.append(current)
+            # A session's worth of navigation, not a lifetime's. The limit is
+            # about not holding keys for pages that no longer exist.
+            del self._history[:-30]
         self.stack.setCurrentIndex(self.pages[key])
+        self.header.back_button.setEnabled(bool(self._history))
         # The window's own title bar already says Podlibre. Repeating it in the
         # header, directly underneath, reads as a mistake -- so the header says
         # which page you are on instead. The workflow page sets its own, to the
         # show and episode, and is left alone here.
         if key != "workflow":
             self.header.set_titles(self._page_titles.get(key, ""), "")
+
+    def current_page(self) -> str | None:
+        """Which page is on show, by key."""
+        index = self.stack.currentIndex()
+        for key, at in self.pages.items():
+            if at == index:
+                return key
+        return None
+
+    def go_back(self) -> None:
+        """Return to the last page that is still there.
+
+        A page can disappear -- a plugin screen when its plugin is stopped --
+        so anything that has gone is dropped rather than raising on the way
+        back.
+        """
+        while self._history:
+            key = self._history.pop()
+            if key in self.pages:
+                self.show_page(key, remember=False)
+                return
+        self.header.back_button.setEnabled(False)
+
+    def _sidebar_remove(self, kind: str, payload) -> None:
+        if kind == "bookmark":
+            self.bookmark_removed.emit(payload)
+        elif kind == "show":
+            self.show_forgotten.emit(payload)
 
     def _sidebar_chosen(self, kind: str, payload) -> None:
         if kind == "bookmark" and payload is not None:
@@ -861,9 +1042,19 @@ class MainWindow(QMainWindow):
         else:
             self.status.setText(t("status.running", count=len(running)))
 
+    def show_the_show(self, name: str, where: str, episodes: list,
+                      author: str = "", description: str = "") -> None:
+        """Land on the show itself, which is what opening a show should do."""
+        self.current_episode = None
+        self.header.bookmark_button.setEnabled(False)
+        self._page_titles["show"] = name
+        self.show_page_view.show_this(name, where, episodes, author, description)
+        self.show_page("show")
+
     def show_no_episodes(self, show_name: str) -> None:
         """A show is open and has nothing in it yet."""
         self.current_episode = None
+        self.header.bookmark_button.setEnabled(False)
         self.header.set_titles(show_name, t("workflow.no_episodes"))
         self.workflow_page.show_nothing_yet(show_name)
         self.show_page("workflow")
@@ -874,6 +1065,7 @@ class MainWindow(QMainWindow):
         # it, in the first instance -- knows which one is meant without being
         # told again.
         self.current_episode = episode_id
+        self.header.bookmark_button.setEnabled(episode_id is not None)
         # The header says where you are; the page says what this is. Printing
         # the episode's name twice, one above the other, reads as a mistake.
         self.header.set_titles(show_name or "Podlibre", title)

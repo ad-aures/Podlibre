@@ -22,6 +22,23 @@ Two ways in: import a show you already publish, or create a new one. A podcaster
 feed is working inside a minute, which is the whole argument for shipping RSS import in the first
 version.
 
+## A show, and an episode
+
+Two levels, and the difference matters because everything else follows from it.
+
+**A show has files and episodes.** Its folder, its own metadata — title, author, description,
+the feed it came from — and the episodes in it. Opening a show lands here: what it holds, where
+it lives on disk, and the way into each episode. Making a new episode belongs here, because an
+episode belongs to a show.
+
+**An episode has fields and a workflow.** Its own metadata as rows in the model, and the
+sequence of work to be done on it.
+
+Podlibre was briefly built without the first of these — a library of shows, and an episode's
+workflow, and nothing in between — so opening a show had nowhere to land and dropped the user
+into whichever episode came first. That is not what opening a show means, and the shape of the
+data says so plainly.
+
 ## The workflow is the episode's home
 
 Opening an episode shows the work, grouped into phases — Prepare, Transcribe, Edit, Enrich and

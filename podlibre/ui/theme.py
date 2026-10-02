@@ -139,6 +139,27 @@ FONT_NAMES = ("Cantarell", "Inter", "Adwaita Sans", "Noto Sans")
 FONT_STACK = ", ".join('"%s"' % name for name in FONT_NAMES) + ", sans-serif"
 
 
+#: The theme currently applied. A stylesheet cannot reach a widget that paints
+#: its own content -- the checkbox draws a rounded box and a tick with a
+#: painter, and needs colour values rather than CSS. Set by :func:`use`.
+_in_force: Theme | None = None
+
+
+def use(theme: Theme) -> None:
+    """Remember which theme is applied, for widgets that paint themselves."""
+    global _in_force
+    _in_force = theme
+
+
+def in_force() -> Theme:
+    """The applied theme, or the first shipped one if nothing applied yet."""
+    if _in_force is not None:
+        return _in_force
+    from .. import paths
+    shipped = discover(paths.THEMES)
+    return shipped.get("light") or next(iter(shipped.values()))
+
+
 def stylesheet(theme: Theme) -> str:
     """The whole of Podlibre's appearance, from a dozen colours."""
     c = dict(theme.colours)
@@ -193,6 +214,18 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
     color: {c['text']};
 }}
 #Sidebar QPushButton:hover {{ background: {c['surface']}; }}
+/* "Nothing bookmarked", "No show yet", and a show whose folder has gone. They
+   are statements, not things to click, and must not look like the rest. */
+#Sidebar QPushButton:disabled {{
+    color: {c['text_faint']};
+    background: transparent;
+}}
+
+/* The remove button on a sidebar row. Its cross is painted, not typed, so
+   only the backdrop is styled here. Quiet, so a list of shows does not read
+   as a list of things to delete. */
+#SidebarRemove {{ background: transparent; border: none; padding: 0; }}
+#SidebarRemove:hover {{ background: {c['sunk']}; border-radius: 4px; }}
 /* A chip states a fact and can be clicked to take it back; it is not a
    command, and should not look like one. */
 #Chip, #ChipOff {{

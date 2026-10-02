@@ -11,7 +11,7 @@ follow the theme. No image files, no icon font, nothing to ship.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 
 #: The shapes below are drawn in a box this many units across; asking for any
@@ -57,6 +57,17 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
     elif name == "back":
         painter.drawLine(11, 4, 6, 9)
         painter.drawLine(6, 9, 11, 14)
+    elif name == "bookmark":
+        # A ribbon: a tab with a notch cut out of the bottom. Outlined rather
+        # than filled, because at fifteen pixels a filled one is a blob.
+        painter.drawPolyline([QPointF(5, 3), QPointF(13, 3), QPointF(13, 15),
+                              QPointF(9, 11), QPointF(5, 15), QPointF(5, 3)])
+    elif name == "remove":
+        # Drawn rather than typed. A multiplication sign in a button is at the
+        # mercy of whatever font the desktop substitutes, and this project has
+        # already shipped one glyph that turned out to be something else.
+        painter.drawLine(5, 5, 13, 13)
+        painter.drawLine(13, 5, 5, 13)
     else:
         raise ValueError(f"no icon called {name!r}")
 

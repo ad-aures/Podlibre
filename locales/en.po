@@ -444,3 +444,42 @@ msgstr "Delete “{title}”?\n\nIts audio files stay on disk; only the episode 
 
 msgid "status.running"
 msgstr "{count} tasks running"
+
+msgid "show.no_episodes"
+msgstr "No episodes in this show yet."
+
+msgid "show.open_episode"
+msgstr "Open the episode"
+
+msgid "show.new_episode"
+msgstr "New episode…"
+
+msgid "show.folder"
+msgstr "Show the folder"
+
+msgid "show.untitled"
+msgstr "Untitled show"
+
+msgid "show.no_description"
+msgstr "No description yet."
+
+msgid "show.episode_count"
+msgstr "{count} episodes"
+
+msgid "sidebar.remove_hint"
+msgstr "Remove from this list"
+
+msgid "shows.forgotten"
+msgstr "“{name}” removed from the library. Its folder is untouched."
+
+msgid "header.back"
+msgstr "Back"
+
+msgid "header.bookmark"
+msgstr "Bookmark this episode"
+
+msgid "plugins.granted"
+msgstr "{plugin} may now use {capability}. It applies when the plugin next starts."
+
+msgid "plugins.taken_back"
+msgstr "{plugin} may no longer use {capability}. It applies when the plugin next starts."

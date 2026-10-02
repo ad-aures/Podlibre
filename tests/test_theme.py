@@ -11,6 +11,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from podlibre import paths
 from podlibre.ui import theme as T                       # noqa: E402
 
 SHIPPED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -92,3 +93,56 @@ class TestWritingOne(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTheCheckBoxFollowsTheTheme(unittest.TestCase):
+    """It paints itself, so it reads colours rather than a stylesheet.
+
+    Qt's default checkbox is a flat square with a hairline tick, which looks
+    like neither this application nor the desktop it sits on. Adwaita's fills
+    with the accent colour and carries a thick white tick -- and a tick cannot
+    come from a stylesheet without an image file, so it is drawn.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_it_knows_which_theme_is_applied(self):
+        from podlibre.ui import theme as theming
+        for name, palette in theming.discover(paths.THEMES).items():
+            theming.use(palette)
+            self.assertEqual(theming.in_force().id, palette.id, name)
+
+    def test_there_is_a_theme_even_before_one_is_applied(self):
+        """A widget must never paint with no colours at all."""
+        from podlibre.ui import theme as theming
+        theming._in_force = None
+        self.assertTrue(theming.in_force().colours)
+
+    def test_it_paints_without_raising_in_either_state(self):
+        from podlibre.ui import theme as theming
+        from podlibre.ui.screens import CheckBox
+
+        for palette in theming.discover(paths.THEMES).values():
+            theming.use(palette)
+            for checked in (True, False):
+                box = CheckBox("Your files")
+                box.setChecked(checked)
+                box.resize(box.sizeHint())
+                box.grab()          # paints; raises if the painting is wrong
+
+    def test_it_leaves_room_for_the_box_and_the_words(self):
+        from podlibre.ui.screens import CheckBox
+        box = CheckBox("The network")
+        hint = box.sizeHint()
+        self.assertGreater(hint.width(), CheckBox.BOX + CheckBox.GAP)
+        self.assertGreaterEqual(hint.height(), CheckBox.BOX)
+
+    def test_every_colour_it_paints_with_is_a_real_token(self):
+        from podlibre.ui.theme import TOKENS
+        for token in ("accent", "accent_text", "line", "surface", "text",
+                      "text_faint"):
+            self.assertIn(token, TOKENS, token)
