@@ -293,3 +293,57 @@ class TestItsOwnStrings(unittest.TestCase):
         source = inspect.getsource(entry.start_plugins)
         self.assertIn("translate=catalogue.get", source,
                       "start_plugins must pass the plugin's own catalogue")
+
+
+class TestAPluginWithoutTranslations(unittest.TestCase):
+    """Its activities must still have names a person can read.
+
+    A catalogue that has not heard of a key hands the key back, which is a
+    string and therefore passes every "did we get something?" test. Storing
+    that made `activity.<id>.title` the activity's name for ever -- on the
+    workflow, on the plugins screen, everywhere -- and writing a first plugin
+    without translations is a completely normal thing to do.
+    """
+
+    MANIFEST = '''
+        [plugin]
+        id = "guests"
+        name = "Guests"
+        version = "0.1.0"
+        api = "1"
+
+        [[activities]]
+        id = "note_guests"
+        scope = "episode"
+        phase = "enrich"
+    '''
+
+    def test_a_missing_title_becomes_a_readable_name(self):
+        manifest = parse(self.MANIFEST, directory="/tmp/guests")
+        activity, = manifest.activities
+        self.assertEqual(activity.display_title(lambda key: key), "Note guests")
+
+    def test_it_never_shows_the_key(self):
+        manifest = parse(self.MANIFEST, directory="/tmp/guests")
+        activity, = manifest.activities
+        shown = activity.display_title(lambda key: key)
+        self.assertNotIn("activity.", shown)
+        self.assertNotIn(".title", shown)
+
+    def test_a_catalogue_that_has_the_string_still_wins(self):
+        words = {"activity.note_guests.title": "Who was on this episode"}
+        manifest = parse(self.MANIFEST, directory="/tmp/guests",
+                         translate=lambda key: words.get(key, key))
+        activity, = manifest.activities
+        self.assertEqual(activity.display_title(lambda key: key),
+                         "Who was on this episode")
+
+    def test_a_missing_hint_is_empty_rather_than_a_key(self):
+        manifest = parse(self.MANIFEST, directory="/tmp/guests")
+        activity, = manifest.activities
+        self.assertEqual(activity.display_hint(lambda key: key), "")
+
+    def test_readable_flattens_an_identifier(self):
+        from podlibre.workflow import readable
+        self.assertEqual(readable("import_show"), "Import show")
+        self.assertEqual(readable("note-guests"), "Note guests")

@@ -192,6 +192,12 @@ def _permissions(raw: dict, where: str) -> Permissions:
     )
 
 
+def _translated(translate, key: str) -> str:
+    """The plugin's own string, or "" when its catalogue does not have one."""
+    said = translate(key)
+    return "" if said == key else said
+
+
 def _activities(raw: list, plugin_id: str, translate) -> tuple[W.Activity, ...]:
     out = []
     for n, entry in enumerate(raw, start=1):
@@ -209,12 +215,15 @@ def _activities(raw: list, plugin_id: str, translate) -> tuple[W.Activity, ...]:
                 f"{where}: phase {phase!r} is not one of "
                 f"{', '.join(W.PHASES)}")
         # The plugin brings its own strings: Podlibre's catalogue holds no keys
-        # for an extension it has never heard of.
+        # for an extension it has never heard of. A catalogue that has not heard
+        # of a key hands the key back, so storing that as the title would make
+        # `activity.<id>.title` the activity's name for ever -- which is what a
+        # plugin written without translations used to be called on screen.
         out.append(W.Activity(
             id=activity_id, scope=scope, phase=phase, provides=(plugin_id,),
             icon=entry.get("icon"),
-            title=translate(f"activity.{activity_id}.title"),
-            hint=translate(f"activity.{activity_id}.hint")))
+            title=_translated(translate, f"activity.{activity_id}.title"),
+            hint=_translated(translate, f"activity.{activity_id}.hint")))
     return tuple(out)
 
 

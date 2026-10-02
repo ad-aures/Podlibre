@@ -167,6 +167,24 @@ class Context:
         self._cached_marks.pop(scope, None)
 
 
+def readable(identifier: str) -> str:
+    """``import_show`` as ``Import show``. A last resort, not a translation."""
+    return identifier.replace("_", " ").replace("-", " ").strip().capitalize()
+
+
+def _said(translate, key: str, fallback: str) -> str:
+    """What *translate* says, unless it only gives the key back.
+
+    A catalogue that has not heard of a key returns the key, which is a string
+    and therefore passes every "did we get something?" test. Showing
+    `activity.import_show.title` to a podcaster is worse than showing a
+    flattened id, and a plugin written without translations is a normal thing
+    for someone writing their first one.
+    """
+    said = translate(key) if translate else key
+    return fallback if said == key else said
+
+
 @dataclass(frozen=True)
 class Activity:
     """One thing a podcaster does.
@@ -211,10 +229,10 @@ class Activity:
 
     def display_title(self, translate) -> str:
         """Its own name if it brought one, else its translated key."""
-        return self.title or translate(self.title_key)
+        return self.title or _said(translate, self.title_key, readable(self.id))
 
     def display_hint(self, translate) -> str:
-        return self.hint or translate(self.hint_key)
+        return self.hint or _said(translate, self.hint_key, "")
 
     def is_marked(self, context: Context) -> bool:
         return self.id in context.marks(self.scope)
