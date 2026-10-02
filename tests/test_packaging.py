@@ -1,0 +1,181 @@
+"""The packaged build must be able to start.
+
+A one-file build is the only artefact most users will ever touch, and almost
+everything that breaks one is invisible from source. Two such faults have been
+real here:
+
+* the spec's entry script was `podlibre/__main__.py`, which imports its own
+  package relatively. PyInstaller runs the entry script as a top-level module
+  with no parent package, so the binary died on its first import while
+  `python -m podlibre` was perfectly happy;
+* the plugin host is started by the supervisor re-running the executable, so it
+  has to be reachable in the bundle although nothing imports it.
+
+Building takes minutes, so these tests do not build. They check the two things
+that made the build fail, in a second, from source.
+"""
+import os
+import re
+import subprocess
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+SPEC = os.path.join(ROOT, "podlibre.spec")
+
+
+def entry_scripts() -> list[str]:
+    """The scripts the spec hands to Analysis()."""
+    with open(SPEC, encoding="utf-8") as handle:
+        text = handle.read()
+    block = text[text.index("a = Analysis("):]
+    block = block[:block.index("]")]
+    return re.findall(r"'([^']+\.py)'", block)
+
+
+class TestTheEntryScript(unittest.TestCase):
+    def test_the_spec_names_exactly_one_entry_script(self):
+        self.assertEqual(len(entry_scripts()), 1, entry_scripts())
+
+    def test_it_exists(self):
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, entry_scripts()[0])))
+
+    def test_it_runs_as_a_plain_script(self):
+        """The way PyInstaller runs it: no package, no -m.
+
+        This is the whole test. Running it with -m would pass against the build
+        that was broken, because -m is what gives it a parent package.
+        """
+        script = os.path.join(ROOT, entry_scripts()[0])
+        finished = subprocess.run(
+            [sys.executable, script, "--help"],
+            capture_output=True, text=True, timeout=120,
+            env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+        self.assertEqual(finished.returncode, 0, finished.stderr)
+        self.assertIn("podlibre", finished.stdout)
+        self.assertNotIn("ImportError", finished.stderr)
+
+    def test_the_package_entry_point_still_works(self):
+        """`python -m podlibre` is how it is run from source, and must stay."""
+        finished = subprocess.run(
+            [sys.executable, "-m", "podlibre", "--help"],
+            capture_output=True, text=True, timeout=120, cwd=ROOT,
+            env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+        self.assertEqual(finished.returncode, 0, finished.stderr)
+
+
+class TestWhatTheBundleMustCarry(unittest.TestCase):
+    def spec_text(self) -> str:
+        with open(SPEC, encoding="utf-8") as handle:
+            return handle.read()
+
+    def test_the_plugin_host_is_a_hidden_import(self):
+        """Started by re-running the executable, so nothing imports it."""
+        self.assertIn("'podlibre.host'", self.spec_text())
+
+    def test_the_data_the_application_reads_at_startup_is_bundled(self):
+        """Without these it starts with no stylesheet and raw keys on screen."""
+        text = self.spec_text()
+        for folder in ("locales", "themes", "plugins"):
+            self.assertIn(f"present('{folder}')", text, folder)
+
+    def test_every_bundled_plugin_module_is_named(self):
+        """Plugins are imported by path, so static analysis never sees them."""
+        sys.path.insert(0, ROOT)
+        spec_globals = {"SPEC": SPEC, "__file__": SPEC}
+        source = self.spec_text()
+        helpers = source[source.index("import os"):source.index("hiddenimports = [")]
+        exec(compile(helpers, SPEC, "exec"), spec_globals)       # noqa: S102
+
+        named = set(spec_globals["plugin_modules"]())
+        expected = set()
+        plugins = os.path.join(ROOT, "plugins")
+        for entry in sorted(os.listdir(plugins)):
+            if not os.path.isdir(os.path.join(plugins, entry)) or entry.startswith("__"):
+                continue
+            for filename in sorted(os.listdir(os.path.join(plugins, entry))):
+                if filename.endswith(".py") and not filename.startswith("__"):
+                    expected.add(f"{entry}.{filename[:-3]}")
+        self.assertEqual(named, expected)
+        self.assertIn("rss_import.plugin", named)
+        self.assertIn("rss_import.feed", named)
+
+
+class TestTheIcons(unittest.TestCase):
+    """The icons are binary files in the repository, so they can rot quietly.
+
+    Windows and macOS read them out of the executable, and neither will say
+    anything useful if they are malformed -- the application simply has no
+    icon. ImageMagick happily writes a plain PNG when asked for a `.icns`,
+    which is how that mistake was made here, so the containers are parsed.
+    """
+
+    def test_the_vector_the_others_are_built_from_exists(self):
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "podlibre.svg")))
+
+    def test_the_vector_is_square(self):
+        """A non-square source silently distorts every size generated."""
+        with open(os.path.join(ROOT, "podlibre.svg"), encoding="utf-8") as handle:
+            head = handle.read(2000)
+        box = re.search(r'viewBox="([\d.\s-]+)"', head)
+        self.assertIsNotNone(box, "no viewBox")
+        _x, _y, width, height = (float(n) for n in box.group(1).split())
+        self.assertAlmostEqual(width, height, places=3)
+
+    def test_the_ico_is_a_well_formed_container(self):
+        import struct
+
+        with open(os.path.join(ROOT, "podlibre.ico"), "rb") as handle:
+            raw = handle.read()
+        reserved, kind, count = struct.unpack("<HHH", raw[:6])
+        self.assertEqual((reserved, kind), (0, 1))
+        self.assertGreaterEqual(count, 5)
+
+        sizes = set()
+        for n in range(count):
+            offset = 6 + n * 16
+            (width, _h, _c, _r, _planes, bits, length,
+             at) = struct.unpack("<BBBBHHII", raw[offset:offset + 16])
+            self.assertEqual(bits, 32, "an entry without an alpha channel")
+            self.assertLessEqual(at + length, len(raw),
+                                 "an entry runs past the end of the file")
+            sizes.add(width or 256)
+        self.assertLessEqual({16, 32, 48, 256}, sizes)
+
+    def test_the_icns_is_a_well_formed_container(self):
+        import struct
+
+        with open(os.path.join(ROOT, "podlibre.icns"), "rb") as handle:
+            raw = handle.read()
+        self.assertEqual(raw[:4], b"icns", "not an icns container")
+        total, = struct.unpack(">I", raw[4:8])
+        self.assertEqual(total, len(raw), "the length field does not match")
+
+        offset, kinds = 8, []
+        while offset < len(raw):
+            kind = raw[offset:offset + 4]
+            length, = struct.unpack(">I", raw[offset + 4:offset + 8])
+            data = raw[offset + 8:offset + length]
+            self.assertTrue(data.startswith(b"\x89PNG"),
+                            f"{kind!r} does not hold a PNG")
+            kinds.append(kind)
+            offset += length
+        self.assertEqual(offset, len(raw), "chunks do not fill the file")
+        for required in (b"ic07", b"ic08", b"ic09", b"ic10"):
+            self.assertIn(required, kinds)
+
+    def test_the_spec_picks_the_right_one_per_platform(self):
+        with open(SPEC, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("'win32': 'podlibre.ico'", text)
+        self.assertIn("'darwin': 'podlibre.icns'", text)
+
+    def test_the_vector_is_bundled_so_the_window_has_an_icon(self):
+        with open(SPEC, encoding="utf-8") as handle:
+            self.assertIn("present('podlibre.svg')", handle.read())
+
+
+if __name__ == "__main__":
+    unittest.main()
