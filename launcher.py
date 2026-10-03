@@ -19,6 +19,11 @@ import sys
 # root is this file's directory. Either way the package is importable from here.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+# Before anything can print: a windowed Windows build starts with no standard
+# streams at all, and the plugin host speaks over stdout.
+from podlibre import streams            # noqa: E402
+streams.ensure()
+
 from podlibre.__main__ import main      # noqa: E402
 
 if __name__ == "__main__":

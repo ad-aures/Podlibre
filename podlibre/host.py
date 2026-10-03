@@ -29,7 +29,7 @@ import sys
 import traceback
 
 from . import capabilities as C
-from . import ipc, plugin as plugin_api
+from . import ipc, plugin as plugin_api, streams
 from .manifest import MANIFEST_NAME, ManifestError, load
 
 
@@ -265,6 +265,8 @@ class _Task:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Stdout is the protocol, so it has to exist before anything else happens.
+    streams.ensure()
     argv = list(sys.argv[1:] if argv is None else argv)
     if len(argv) != 1:
         print("usage: python -m podlibre.host <plugin folder>", file=sys.stderr)
