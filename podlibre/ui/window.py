@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import (QEasingCurve, QPropertyAnimation, QSettings,
                            QSize, Qt, Signal)
-from PySide6.QtGui import QFont, QKeySequence, QShortcut
+from PySide6.QtGui import QColor, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit,
                               QListWidget, QListWidgetItem, QMainWindow,
                               QMenu, QPushButton, QScrollArea, QSizePolicy,
@@ -143,6 +143,50 @@ class HeaderBar(QWidget):
         self.subtitle.setText(subtitle)
 
 
+class _SidebarButton(QPushButton):
+    """A sidebar entry whose label shortens with an ellipsis when it must.
+
+    QPushButton clips: a show called "Ondes Courtes" in a squeezed sidebar
+    reads "Ondes Co", which looks like a bug rather than a shortening. The
+    elision is painted, so text() still returns the whole name -- the tooltip,
+    the tests and anything else asking still get what the show is called.
+    """
+
+    #: Matches `padding: 7px 10px` on #Sidebar QPushButton in the stylesheet.
+    PAD = 10
+
+    def paintEvent(self, event):
+        from PySide6.QtWidgets import QStyle, QStyleOptionButton, QStylePainter
+
+        from .theme import in_force
+
+        painter = QStylePainter(self)
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        # The background through the style, so the stylesheet still decides
+        # what a hovered or selected row looks like -- then the text by hand.
+        # Handing pre-elided text to drawControl does not work: the style
+        # insets by its own padding and elides again, so "Ondes Courtes"
+        # came out as "On..." in a sidebar with room for twice that.
+        option.text = ""
+        painter.drawControl(QStyle.ControlElement.CE_PushButton, option)
+
+        room = self.rect().adjusted(self.PAD, 0, -self.PAD, 0)
+        colours = in_force().colours
+        if not self.isEnabled():
+            colour = colours["text_faint"]
+        elif self.isChecked():
+            colour = colours["accent_text"]
+        else:
+            colour = colours["text"]
+        painter.setPen(QColor(colour))
+        painter.drawText(
+            room,
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            self.fontMetrics().elidedText(
+                self.text(), Qt.TextElideMode.ElideRight, room.width()))
+
+
 class _SidebarRow(QWidget):
     """One sidebar entry, with a remove button that appears under the pointer.
 
@@ -230,7 +274,7 @@ class Sidebar(QWidget):
 
     def _entry(self, text: str, kind: str, payload, into,
                removable: bool = False) -> QPushButton:
-        button = QPushButton(text)
+        button = _SidebarButton(text)
         button.setCheckable(True)
         button.clicked.connect(lambda: self._choose(button, kind, payload))
         # A long show name must not decide how wide the sidebar is. Ignored

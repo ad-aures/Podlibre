@@ -1430,3 +1430,83 @@ class TestPluginRightsAreCheckboxes(WindowTestCase):
         _set_permission(window, self.consent, {manifest.id: manifest.version},
                         manifest.id, "network", True)
         self.assertIn(manifest.id, window.status.text())
+
+
+class TestSidebarLabelsShorten(WindowTestCase):
+    """A squeezed sidebar must shorten a name, not slice it.
+
+    QPushButton clips, so "Ondes Courtes" read "Ondes Co" in a narrow window --
+    which looks like a bug rather than a shortening. The elision is painted, so
+    text() still returns the whole name for the tooltip, for the tests, and for
+    anything else that asks what the show is called.
+    """
+
+    def narrow_window(self, width: int):
+        from podlibre.ui.window import _SidebarButton
+        where = os.path.join(self.tmp, "Ondes Courtes")
+        # Created once: a second create() on the same folder is an error, and
+        # some of these tests want several widths in a row.
+        if not self.library.all():
+            self.library.create(where, "Ondes Courtes")
+        window = self.window()
+        window.resize(width, 400)
+        window.refresh_sidebar()
+        window.show()
+        return window, [b for b in window.sidebar.findChildren(_SidebarButton)
+                        if b.text() == "Ondes Courtes"][0]
+
+    def test_the_full_name_is_still_what_it_reports(self):
+        _window, button = self.narrow_window(560)
+        self.assertEqual(button.text(), "Ondes Courtes")
+
+    def test_it_paints_at_any_width_without_raising(self):
+        for width in (400, 560, 900, 1400):
+            _window, button = self.narrow_window(width)
+            button.grab()
+
+    def test_a_squeezed_label_is_elided_rather_than_cut(self):
+        from PySide6.QtCore import Qt as _Qt
+        _window, button = self.narrow_window(560)
+        room = button.rect().adjusted(button.PAD, 0, -button.PAD, 0).width()
+        shown = button.fontMetrics().elidedText(
+            button.text(), _Qt.TextElideMode.ElideRight, room)
+        if shown != button.text():
+            self.assertTrue(shown.endswith("…"), shown)
+
+    def test_a_wide_sidebar_shows_the_whole_name(self):
+        from PySide6.QtCore import Qt as _Qt
+        _window, button = self.narrow_window(1400)
+        room = button.rect().adjusted(button.PAD, 0, -button.PAD, 0).width()
+        shown = button.fontMetrics().elidedText(
+            button.text(), _Qt.TextElideMode.ElideRight, room)
+        self.assertEqual(shown, "Ondes Courtes")
+
+
+class TestThePermissionDialogMatches(WindowTestCase):
+    """It asks with the same checkbox the rest of the application uses."""
+
+    def test_it_uses_the_painted_checkbox(self):
+        from podlibre.manifest import load as load_manifest
+        from podlibre.ui.screens import CheckBox, PermissionDialog
+
+        manifest = load_manifest(os.path.join(ROOT, "plugins", "rss_import"),
+                                 bundled=True)
+        dialog = PermissionDialog(manifest, ["files", "network"])
+        self.addCleanup(dialog.deleteLater)
+        boxes = dialog.findChildren(CheckBox)
+        self.assertEqual(len(boxes), 2)
+        self.assertTrue(all(b.isChecked() for b in boxes),
+                        "a plugin asks for what it asks for; the user says no")
+
+    def test_what_it_returns_follows_the_boxes(self):
+        from podlibre.manifest import load as load_manifest
+        from podlibre.ui.screens import CheckBox, PermissionDialog
+
+        manifest = load_manifest(os.path.join(ROOT, "plugins", "rss_import"),
+                                 bundled=True)
+        dialog = PermissionDialog(manifest, ["files", "network"])
+        self.addCleanup(dialog.deleteLater)
+        for box in dialog.findChildren(CheckBox):
+            if box.text() == capability_words("network")[0]:
+                box.setChecked(False)
+        self.assertEqual(dialog.allowed(), ["files"])

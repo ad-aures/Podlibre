@@ -644,7 +644,7 @@ class PermissionDialog(QDialog):
         for capability in asking:
             title, explanation = capability_words(capability,
                                                   manifest.permissions)
-            switch = QCheckBox(title)
+            switch = CheckBox(title)
             switch.setChecked(True)
             self._switches[capability] = switch
             layout.addWidget(switch)
