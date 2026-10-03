@@ -18,7 +18,12 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 export QT_QPA_PLATFORM=offscreen
+# Where the application keeps its own state. Qt asks the platform, so each one
+# answers differently -- XDG on Linux, APPDATA on Windows -- and the check
+# below looks in whichever of them this run is using.
 export XDG_DATA_HOME="$WORK/state"
+export APPDATA="$WORK/state"
+export HOME="${HOME:-$WORK}"
 
 pass=0; fail=0
 check() {  # check <description> <0-for-ok>
@@ -36,7 +41,7 @@ quiet() {  # quiet <file> -- true when it holds no sign of trouble
 }
 
 echo "Verifying $BINARY"
-echo "  state: $XDG_DATA_HOME"
+echo "  state: $WORK/state"
 echo
 
 # -- 1. it starts at all -----------------------------------------------------
@@ -87,7 +92,8 @@ PYTHONPATH="$PROJECT" "$PYTHON" "$WORK/make_show.py" "$SHOW" >"$WORK/make.txt" 2
 timeout 12 "$BINARY" "$SHOW" >"$WORK/open.txt" 2>&1
 quiet "$WORK/open.txt"; check "opens a show without error" $?
 
-library="$(find "$XDG_DATA_HOME" -name 'library.json' 2>/dev/null | head -1)"
+library="$(find "$WORK/state" "$HOME/Library/Application Support" \
+             -name 'library.json' 2>/dev/null | head -1)"
 [ -n "$library" ]; check "the library is written under the per-user state directory" $?
 if [ -n "$library" ]; then
   grep -q "Ondes Courtes" "$library"; check "the show was recorded in it" $?
