@@ -188,3 +188,42 @@ class TestCatalogues(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestListRowsHaveRoom(unittest.TestCase):
+    """A plugin's list should look like the rest of the application.
+
+    Rows at the font's own height read as a wall of text next to the command
+    palette, which gives each row 28 pixels.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def screen(self):
+        return views.PluginScreen("Demo", views.parse(
+            '[[widgets]]\nkind = "list"\nid = "rows"\n'
+            'text_key = "title"\nvalue_key = "id"'),
+            translate=lambda key: key)
+
+    def test_each_row_is_given_a_height(self):
+        screen = self.screen()
+        screen.apply({"rows": [{"title": "One", "id": 1},
+                               {"title": "Two", "id": 2}]})
+        listing = screen._lists["rows"]
+        for n in range(listing.count()):
+            self.assertEqual(listing.item(n).sizeHint().height(),
+                             views.PluginScreen.ROW_HEIGHT)
+
+    def test_a_plain_string_row_gets_one_too(self):
+        screen = self.screen()
+        screen.apply({"rows": ["just a string"]})
+        listing = screen._lists["rows"]
+        self.assertEqual(listing.item(0).sizeHint().height(),
+                         views.PluginScreen.ROW_HEIGHT)
+
+    def test_it_matches_what_the_palette_uses(self):
+        from podlibre.ui.window import CommandPalette
+        self.assertEqual(views.PluginScreen.ROW_HEIGHT,
+                         CommandPalette.ENTRY_HEIGHT)

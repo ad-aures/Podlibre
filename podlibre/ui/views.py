@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import tomllib
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QProgressBar, QPushButton, QScrollArea,
@@ -312,6 +312,11 @@ class PluginScreen(QWidget):
             elif key in self._fields and isinstance(self._fields[key], QLineEdit):
                 self._fields[key].setText(str(value))
 
+    #: A row's height. Rows at the font's own height read as a wall of text;
+    #: this is what the command palette uses, so a plugin's list looks like
+    #: the rest of the application rather than like a spreadsheet.
+    ROW_HEIGHT = 28
+
     @staticmethod
     def _fill(listing: QListWidget, rows: list, shape: dict) -> None:
         """Draw a plugin's rows, reading them the way its view said to."""
@@ -332,6 +337,7 @@ class PluginScreen(QWidget):
             else:
                 item = QListWidgetItem(str(row))
                 item.setData(Qt.ItemDataRole.UserRole, row)
+            item.setSizeHint(QSize(0, PluginScreen.ROW_HEIGHT))
             listing.addItem(item)
 
     def set_progress(self, widget_id: str, done: int, total: int | None,
