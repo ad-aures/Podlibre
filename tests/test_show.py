@@ -80,7 +80,8 @@ class TestCreating(ShowTestCase):
 class TestEpisodes(ShowTestCase):
     def test_an_episode_gets_a_folder_for_its_audio(self):
         episode = self.show.add_episode("Le son du silence")
-        self.assertEqual(episode.directory, "episodes/le-son-du-silence")
+        self.assertEqual(episode.directory,
+                         os.path.join("episodes", "le-son-du-silence"))
         self.assertTrue(os.path.isdir(os.path.join(self.dir, episode.directory)))
 
     def test_the_path_is_relative_so_the_show_can_move(self):
@@ -226,7 +227,7 @@ class TestDurability(ShowTestCase):
         self.show = Show.open(moved)
         self.assertEqual(self.show.field(F.EPISODE, 1, "summary"), "A quiet room")
         self.assertEqual(self.show.episodes()[0].directory,
-                         "episodes/le-son-du-silence")
+                         os.path.join("episodes", "le-son-du-silence"))
 
 
 if __name__ == "__main__":

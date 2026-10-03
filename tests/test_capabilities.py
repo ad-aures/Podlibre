@@ -97,6 +97,26 @@ class TestWhatIsNotAskedFor(GateTestCase):
         self.assertFalse(hasattr(ctx, "net"))
 
 
+def _can_symlink() -> bool:
+    """Whether this machine lets an ordinary user make one.
+
+    Windows reserves it for administrators unless developer mode is on, and the
+    confinement being tested is the same either way -- so the test is skipped
+    rather than the suite being red on a platform that simply says no.
+    """
+    import shutil
+    import tempfile
+
+    folder = tempfile.mkdtemp()
+    try:
+        os.symlink(folder, os.path.join(folder, "probe"))
+        return True
+    except (OSError, NotImplementedError, AttributeError):
+        return False
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 class TestFiles(GateTestCase):
     def setUp(self):
         super().setUp()
@@ -117,10 +137,15 @@ class TestFiles(GateTestCase):
         self.assertIn("outside the folder", str(caught.exception))
 
     def test_an_absolute_path_is_refused_not_reinterpreted(self):
+        # Absolute on the platform running the test: "/etc/passwd" is a
+        # relative-ish oddity on Windows, so it exercised the wrong branch.
+        absolute = os.path.join(os.path.abspath(os.sep), "etc", "passwd")
         with self.assertRaises(C.Denied) as caught:
-            self.ctx.files.read_text("/etc/passwd")
+            self.ctx.files.read_text(absolute)
         self.assertIn("absolute", str(caught.exception))
 
+    @unittest.skipUnless(_can_symlink(),
+                         "making a symlink needs administrator rights here")
     def test_a_symlink_planted_inside_does_not_get_out(self):
         """Confinement is checked on the resolved path, which is the point."""
         outside = os.path.join(self.tmp, "secret.txt")
