@@ -1,0 +1,46 @@
+# French strings for the Audio Filters plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: audio_filters 1.0.0\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.reduce_noise.title"
+msgstr "Réduire le bruit"
+
+msgid "activity.reduce_noise.hint"
+msgstr "Atténuer le souffle et le ronflement entre les mots, et les basses fréquences dessous."
+
+msgid "activity.compress_audio.title"
+msgstr "Compresser"
+
+msgid "activity.compress_audio.hint"
+msgstr "Égaliser l'écart entre un cri et un aparté."
+
+msgid "activity.normalise_audio.title"
+msgstr "Normaliser"
+
+msgid "activity.normalise_audio.hint"
+msgstr "Amener le moment le plus fort juste sous le plafond."
+
+msgid "activity.normalise_loudness.title"
+msgstr "Normaliser la sonie"
+
+msgid "activity.normalise_loudness.hint"
+msgstr "Amener l'épisode entier à la sonie qu'attendent les hébergeurs."
+
+msgid "screen.title"
+msgstr "Audio"
+
+msgid "screen.explanation"
+msgstr "Quatre opérations utiles avant publication. Chacune écrit un nouveau fichier à côté de l'original : rien de ce que vous aviez n'est perdu."
+
+msgid "screen.measured"
+msgstr "Actuellement {lufs} LUFS."
+
+msgid "screen.no_audio"
+msgstr "Cet épisode n'a pas encore d'audio."
+
+msgid "screen.applied"
+msgstr "{step} appliqué à {count} fichiers."

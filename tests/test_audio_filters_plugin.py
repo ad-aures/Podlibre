@@ -1,0 +1,217 @@
+"""The audio plugin, loaded the way Podlibre loads it, on a real file.
+
+The filters themselves are tested in test_filters.py against signals whose
+answer is known. What is tested here is everything around them: that the four
+steps reach the workflow, that a step finds the episode's audio, writes a new
+file beside the original rather than over it, and points the clip at it.
+
+That last part is the one worth guarding. A filter that overwrote the original
+would be a data-loss bug that only shows up after somebody has lost something.
+"""
+import importlib.util
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "plugins"))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+HAVE_ALL = all(importlib.util.find_spec(name) is not None
+               for name in ("pluggy", "numpy", "pedalboard"))
+
+from PySide6.QtWidgets import QApplication                  # noqa: E402
+
+if HAVE_ALL:
+    import numpy as np
+    from podlibre import fields as F
+    from podlibre import i18n, loader
+    from podlibre.show import Show
+    from podlibre.tasks import TaskRegistry
+
+PLUGINS = os.path.join(ROOT, "plugins")
+RATE = 48000
+
+
+class Shell:
+    def __init__(self, show, tasks):
+        self.current_show = show
+        self.tasks = tasks
+        self.said = []
+        self.events = []
+        self.language = "en"
+
+    def set_status(self, message):
+        self.said.append(message)
+
+    def emit_event(self, name, data=None):
+        self.events.append((name, data or {}))
+        return data or {}
+
+
+@unittest.skipUnless(HAVE_ALL, "pluggy, numpy or pedalboard is not installed")
+class AudioPluginTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        from audio_filters import filters
+
+        i18n.set_language(os.path.join(ROOT, "locales"), "en")
+        self.tmp = tempfile.mkdtemp(prefix="podlibre-audio-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.show = Show.create(os.path.join(self.tmp, "Ondes Courtes"), "")
+        self.addCleanup(self.show.close)
+        self.episode = self.show.add_episode("Le son du silence")
+
+        # A real file, quiet enough that normalising has something to do.
+        self.relative = os.path.join("episodes", self.episode.slug, "take.wav")
+        self.absolute = os.path.join(self.show.directory, self.relative)
+        os.makedirs(os.path.dirname(self.absolute), exist_ok=True)
+        t = np.arange(5 * RATE) / RATE
+        audio = np.tile((0.02 * np.sin(2 * np.pi * 200 * t)).astype(np.float32),
+                        (2, 1))
+        filters.write(self.absolute, audio, RATE)
+
+        with self.show._write() as db:
+            track = db.execute(
+                "INSERT INTO track (episode_id, name) VALUES (?, 'A')",
+                (self.episode.id,)).lastrowid
+            db.execute(
+                "INSERT INTO clip (track_id, source, start_ms, duration_ms) "
+                "VALUES (?, ?, 0, 5000)", (track, self.relative))
+
+        self.shell = Shell(self.show, TaskRegistry())
+        self.manager = loader.manager()
+        self.failures = []
+        loaded = loader.load_all(self.manager, [PLUGINS], context=self.shell,
+                                 report=self.failures.append)
+        self.assertEqual(self.failures, [])
+        self.plugin, = loaded["audio_filters"]
+        for declared in self.manager.hook.podlibre_fields():
+            self.show.register_fields(declared)
+        self.plugin.episode_id = self.episode.id
+
+    def run_step(self, step):
+        """Run one step and wait for the thread it does the work on."""
+        import threading
+
+        self.plugin.run(step)
+        for thread in threading.enumerate():
+            if thread.name.startswith("audio_filters:"):
+                thread.join(timeout=120)
+        self.app.processEvents()
+
+
+class TestWhatItAddsToTheWorkflow(AudioPluginTestCase):
+    def test_it_declares_the_four_steps(self):
+        declared = {a.id for result in self.manager.hook.podlibre_activities()
+                    for a in result}
+        self.assertLessEqual({"reduce_noise", "compress_audio",
+                              "normalise_audio", "normalise_loudness"},
+                             declared)
+
+    def test_they_replace_the_shipped_ones_rather_than_doubling_them(self):
+        from podlibre import workflow as W
+
+        declared = [a for result in self.manager.hook.podlibre_activities()
+                    for a in result]
+        known = W.registry(declared)
+        self.assertEqual(known["reduce_noise"].provides, ("audio_filters",))
+
+    def test_they_are_no_longer_steps_nothing_can_serve(self):
+        """Four rows of the shipped workflow read "needs a plugin" until now."""
+        from podlibre import workflow as W
+
+        declared = [a for result in self.manager.hook.podlibre_activities()
+                    for a in result]
+        known = W.registry(declared)
+        context = W.Context(self.show, self.episode.id)
+        states = dict((a.id, s) for a, s in
+                      W.progress(W.FULL_EPISODE, known, context,
+                                 installed={"audio_filters"}))
+        for step in ("reduce_noise", "compress_audio", "normalise_audio"):
+            self.assertNotEqual(states[step], W.STATE_NEEDS_PLUGIN)
+
+    def test_each_one_is_named_in_the_plugins_own_words(self):
+        declared = [a for result in self.manager.hook.podlibre_activities()
+                    for a in result if a.id in ("reduce_noise",)]
+        self.assertEqual(declared[0].title, "Reduce noise")
+
+
+class TestApplyingAStep(AudioPluginTestCase):
+    def test_the_original_file_is_left_alone(self):
+        """A filter that overwrote the original would be a data-loss bug that
+        only surfaces once somebody has lost something."""
+        with open(self.absolute, "rb") as handle:
+            before = handle.read()
+        self.run_step("normalise_audio")
+        with open(self.absolute, "rb") as handle:
+            self.assertEqual(handle.read(), before)
+
+    def test_a_new_file_is_written_beside_it(self):
+        self.run_step("normalise_audio")
+        expected = self.absolute.replace(".wav", ".normalised.wav")
+        self.assertTrue(os.path.isfile(expected), os.listdir(
+            os.path.dirname(self.absolute)))
+
+    def test_the_clip_points_at_the_new_one(self):
+        self.run_step("normalise_audio")
+        clip, = self.show.clips(self.episode.id)
+        self.assertTrue(clip.source.endswith(".normalised.wav"))
+        self.assertFalse(os.path.isabs(clip.source))
+
+    def test_the_work_actually_changed_the_audio(self):
+        from audio_filters import filters
+
+        self.run_step("normalise_audio")
+        clip, = self.show.clips(self.episode.id)
+        samples, _rate = filters.read(clip.path)
+        peak = float(np.max(np.abs(np.asarray(samples))))
+        self.assertAlmostEqual(20 * np.log10(peak), -1.0, delta=0.2)
+
+    def test_loudness_is_recorded_so_anything_else_can_read_it(self):
+        self.run_step("normalise_loudness")
+        value = self.show.field(F.EPISODE, self.episode.id, "loudness_lufs")
+        self.assertIsNotNone(value)
+        self.assertAlmostEqual(float(value), filters_target(), delta=1.0)
+
+    def test_a_task_is_registered_so_it_can_be_watched_and_stopped(self):
+        self.run_step("compress_audio")
+        self.assertTrue(self.shell.tasks.all())
+        self.assertTrue(all(task.owner == "audio_filters"
+                            for task in self.shell.tasks.all()))
+
+    def test_it_says_so_afterwards(self):
+        self.run_step("compress_audio")
+        self.assertTrue(any("applied" in said for said in self.shell.said),
+                        self.shell.said)
+
+    def test_and_tells_the_other_plugins_the_show_changed(self):
+        self.run_step("compress_audio")
+        self.assertIn("show_changed", [name for name, _ in self.shell.events])
+
+
+class TestWhenThereIsNothingToWorkOn(AudioPluginTestCase):
+    def test_an_episode_with_no_audio_says_so_rather_than_failing(self):
+        empty = self.show.add_episode("Nothing here")
+        self.plugin.episode_id = empty.id
+        self.run_step("normalise_audio")
+        self.assertTrue(any("no audio" in said.lower()
+                            for said in self.shell.said), self.shell.said)
+
+    def test_with_no_show_open_nothing_happens(self):
+        self.shell.current_show = None
+        self.plugin.run("normalise_audio")            # must not raise
+
+    def test_a_step_it_does_not_know_is_ignored(self):
+        self.plugin.run("something_else")             # must not raise
+
+
+def filters_target():
+    from audio_filters import filters
+    return filters.TARGET_LUFS

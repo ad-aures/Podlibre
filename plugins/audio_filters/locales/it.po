@@ -1,0 +1,46 @@
+# Italian strings for the Audio Filters plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: audio_filters 1.0.0\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.reduce_noise.title"
+msgstr "Ridurre il rumore"
+
+msgid "activity.reduce_noise.hint"
+msgstr "Attenuare il sibilo e il ronzio fra le parole, e il rimbombo sotto."
+
+msgid "activity.compress_audio.title"
+msgstr "Comprimere"
+
+msgid "activity.compress_audio.hint"
+msgstr "Pareggiare la distanza fra un grido e un inciso."
+
+msgid "activity.normalise_audio.title"
+msgstr "Normalizzare"
+
+msgid "activity.normalise_audio.hint"
+msgstr "Portare il momento più forte appena sotto il tetto."
+
+msgid "activity.normalise_loudness.title"
+msgstr "Normalizzare il volume"
+
+msgid "activity.normalise_loudness.hint"
+msgstr "Portare tutto l'episodio al volume che gli hosting si aspettano."
+
+msgid "screen.title"
+msgstr "Audio"
+
+msgid "screen.explanation"
+msgstr "Quattro cose che vale la pena fare prima di pubblicare. Ognuna scrive un file nuovo accanto all'originale, quindi non si perde nulla."
+
+msgid "screen.measured"
+msgstr "Attualmente {lufs} LUFS."
+
+msgid "screen.no_audio"
+msgstr "Questo episodio non ha ancora audio."
+
+msgid "screen.applied"
+msgstr "{step} applicato a {count} file."

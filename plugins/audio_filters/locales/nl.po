@@ -1,0 +1,46 @@
+# Dutch strings for the Audio Filters plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: audio_filters 1.0.0\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.reduce_noise.title"
+msgstr "Ruis verminderen"
+
+msgid "activity.reduce_noise.hint"
+msgstr "Het sissen en brommen tussen de woorden dempen, en het gerommel eronder."
+
+msgid "activity.compress_audio.title"
+msgstr "Comprimeren"
+
+msgid "activity.compress_audio.hint"
+msgstr "Het verschil tussen een schreeuw en een terzijde gelijktrekken."
+
+msgid "activity.normalise_audio.title"
+msgstr "Normaliseren"
+
+msgid "activity.normalise_audio.hint"
+msgstr "Het luidste moment tot net onder het plafond brengen."
+
+msgid "activity.normalise_loudness.title"
+msgstr "Luidheid normaliseren"
+
+msgid "activity.normalise_loudness.hint"
+msgstr "De hele aflevering op de luidheid brengen die hosters verwachten."
+
+msgid "screen.title"
+msgstr "Audio"
+
+msgid "screen.explanation"
+msgstr "Vier dingen die de moeite waard zijn vóór publicatie. Elk schrijft een nieuw bestand naast het origineel, dus er gaat niets verloren."
+
+msgid "screen.measured"
+msgstr "Nu {lufs} LUFS."
+
+msgid "screen.no_audio"
+msgstr "Deze aflevering heeft nog geen audio."
+
+msgid "screen.applied"
+msgstr "{step} toegepast op {count} bestanden."

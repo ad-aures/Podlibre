@@ -1,0 +1,46 @@
+# English strings for the Audio Filters plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: audio_filters 1.0.0\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.reduce_noise.title"
+msgstr "Reduce noise"
+
+msgid "activity.reduce_noise.hint"
+msgstr "Quieten the hiss and hum between words, and the rumble under them."
+
+msgid "activity.compress_audio.title"
+msgstr "Compress"
+
+msgid "activity.compress_audio.hint"
+msgstr "Even out the difference between a shout and an aside."
+
+msgid "activity.normalise_audio.title"
+msgstr "Normalise"
+
+msgid "activity.normalise_audio.hint"
+msgstr "Bring the loudest moment up to just below the ceiling."
+
+msgid "activity.normalise_loudness.title"
+msgstr "Normalise loudness"
+
+msgid "activity.normalise_loudness.hint"
+msgstr "Bring the whole episode to the loudness podcast hosts expect."
+
+msgid "screen.title"
+msgstr "Audio"
+
+msgid "screen.explanation"
+msgstr "Four things worth doing to a recording before it is published. Each one writes a new file beside the original, so nothing you had is lost."
+
+msgid "screen.measured"
+msgstr "Currently {lufs} LUFS."
+
+msgid "screen.no_audio"
+msgstr "This episode has no audio yet."
+
+msgid "screen.applied"
+msgstr "{step} applied to {count} files."

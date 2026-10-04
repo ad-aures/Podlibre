@@ -136,26 +136,21 @@ class TestItLoadsTheWayPodlibreLoadsIt(RssImportTestCase):
         self.assertIs(self.plugin.window, self.shell)
 
     def test_it_declares_the_step_it_serves(self):
-        declared = [a for result in self.manager.hook.podlibre_activities()
-                    for a in result]
-        self.assertEqual([a.id for a in declared], ["import_show"])
+        self.assertEqual([a.id for a in self.plugin.podlibre_activities()],
+                         ["import_show"])
 
     def test_the_step_replaces_the_one_podlibre_ships(self):
         """Matching a shipped id takes the step over rather than doubling it."""
-        declared = [a for result in self.manager.hook.podlibre_activities()
-                    for a in result]
-        known = W.registry(declared)
+        known = W.registry(self.plugin.podlibre_activities())
         self.assertEqual(known["import_show"].provides, ("rss_import",))
 
     def test_the_step_is_named_from_the_plugins_own_catalogue(self):
-        declared = [a for result in self.manager.hook.podlibre_activities()
-                    for a in result][0]
-        self.assertEqual(declared.title, "Import from RSS")
+        self.assertEqual(self.plugin.podlibre_activities()[0].title,
+                         "Import from RSS")
 
     def test_it_declares_its_fields(self):
-        declared = [f.key for result in self.manager.hook.podlibre_fields()
-                    for f in result]
-        self.assertEqual(sorted(declared), ["source_feed", "source_guid"])
+        self.assertEqual(sorted(f.key for f in self.plugin.podlibre_fields()),
+                         ["source_feed", "source_guid"])
 
     def test_and_the_show_takes_them(self):
         self.show.set_field(F.SHOW, 1, "source_feed", "https://example.invalid/f")
@@ -242,8 +237,8 @@ class TestTheLanguage(RssImportTestCase):
 
     def test_and_so_does_the_step_it_declares(self):
         self.plugin.on_event("language_changed", {"language": "fr"})
-        declared = self.plugin.podlibre_activities()[0]
-        self.assertEqual(declared.title, "Importer depuis RSS")
+        self.assertEqual(self.plugin.podlibre_activities()[0].title,
+                         "Importer depuis RSS")
 
     def test_an_event_it_does_not_know_is_ignored(self):
         before = self.plugin.read_button.text()
