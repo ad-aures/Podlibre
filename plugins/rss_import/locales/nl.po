@@ -1,0 +1,48 @@
+# Dutch strings for the RSS Import plugin.
+# A plugin is translated independently of Podlibre: a translator can help here
+# without touching the application.
+msgid ""
+msgstr ""
+"Project-Id-Version: rss_import 1.0.0\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.import_show.title"
+msgstr "Importeren uit RSS"
+
+msgid "activity.import_show.hint"
+msgstr "Haal een programma dat u al publiceert naar Podlibre."
+
+msgid "import.heading"
+msgstr "Importeren uit een RSS-feed"
+
+msgid "import.explanation"
+msgstr "Leest de feed, somt op wat erin staat en schrijft de afleveringen in dit programma. De audio wordt op de achtergrond opgehaald — u kunt al aan de slag voordat dat klaar is."
+
+msgid "import.feed_label"
+msgstr "Feed-adres"
+
+msgid "import.read"
+msgstr "De feed lezen"
+
+msgid "import.found"
+msgstr "Gevonden afleveringen"
+
+msgid "import.do_it"
+msgstr "De geselecteerde afleveringen importeren"
+
+msgid "import.downloading"
+msgstr "Audio van afleveringen wordt gedownload"
+
+msgid "field.source_feed"
+msgstr "Bronfeed"
+
+msgid "field.source_guid"
+msgstr "Oorspronkelijke afleverings-id"
+
+msgid "import.found_count"
+msgstr "{count} afleveringen in deze feed."
+
+msgid "import.done"
+msgstr "{count} afleveringen en {files} audiobestanden geïmporteerd."

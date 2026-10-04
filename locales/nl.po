@@ -10,476 +10,588 @@ msgstr ""
 
 
 msgid "app.name"
-msgstr ""
+msgstr "Podlibre"
 
 msgid "nav.shows"
-msgstr ""
+msgstr "Programma's"
 
 msgid "nav.bookmarks"
-msgstr ""
+msgstr "Bladwijzers"
 
 
 msgid "nav.plugins"
-msgstr ""
+msgstr "Extensies"
 
 msgid "nav.tasks"
-msgstr ""
+msgstr "Taken"
 
 msgid "nav.preferences"
-msgstr ""
+msgstr "Voorkeuren"
 
 msgid "nav.no_shows"
-msgstr ""
+msgstr "Nog geen programma"
 
 msgid "nav.no_bookmarks"
-msgstr ""
+msgstr "Niets met een bladwijzer"
 
 msgid "header.find"
-msgstr ""
+msgstr "Zoek een opdracht, een aflevering, wat dan ook"
 
 msgid "header.menu"
-msgstr ""
+msgstr "Hoofdmenu"
 
 msgid "header.no_show"
-msgstr ""
+msgstr "Geen programma geopend"
 
 msgid "palette.placeholder"
-msgstr ""
+msgstr "Typ een opdracht, of een aflevering…"
 
 msgid "palette.commands"
-msgstr ""
+msgstr "OPDRACHTEN"
 
 msgid "shows.title"
-msgstr ""
+msgstr "Programma's"
 
 msgid "shows.subtitle"
-msgstr ""
+msgstr "Een programma is een map. Kopieer hem naar een andere machine en hij komt heel aan: afleveringen, transcripties, hoofdstukken en al het andere."
 
 msgid "shows.open"
-msgstr ""
+msgstr "Openen"
 
 msgid "shows.new"
-msgstr ""
+msgstr "Nieuw programma…"
 
 msgid "shows.add"
-msgstr ""
+msgstr "Een bestaande map toevoegen…"
 
 msgid "shows.import"
-msgstr ""
+msgstr "Importeren uit RSS"
 
 msgid "shows.remove"
-msgstr ""
+msgstr "Uit de bibliotheek halen"
 
 msgid "shows.remove_hint"
-msgstr ""
+msgstr "Vergeet waar hij staat. Verwijdert niets."
 
 msgid "shows.empty"
-msgstr ""
+msgstr "Nog geen programma's. Maak er een, of voeg een map toe die u al heeft."
 
 msgid "shows.not_found"
-msgstr ""
+msgstr "niet gevonden"
 
 msgid "shows.where"
-msgstr ""
+msgstr "Waar moet het programma komen te staan?"
 
 msgid "shows.what_called"
-msgstr ""
+msgstr "Hoe heet het programma?"
 
 msgid "shows.which_folder"
-msgstr ""
+msgstr "Welke map bevat het programma?"
 
 msgid "shows.not_a_show"
-msgstr ""
+msgstr "Dat is geen programma"
 
 msgid "tasks.title"
-msgstr ""
+msgstr "Taken"
 
 msgid "tasks.subtitle"
-msgstr ""
+msgstr "Alles wat traag is draait in een eigen proces, waar u het kunt volgen en stoppen. Het venster wacht er nooit op."
 
 msgid "tasks.nothing"
-msgstr ""
+msgstr "Er draait niets."
 
 msgid "tasks.running"
-msgstr ""
+msgstr "Bezig"
 
 msgid "tasks.finished"
-msgstr ""
+msgstr "Klaar"
 
 msgid "tasks.failed"
-msgstr ""
+msgstr "Mislukt"
 
 msgid "tasks.stopped"
-msgstr ""
+msgstr "Gestopt"
 
 msgid "tasks.stop"
-msgstr ""
+msgstr "Stoppen"
 
 msgid "status.nothing"
-msgstr ""
+msgstr "Niets actief"
 
 msgid "workflow.done"
-msgstr ""
+msgstr "Klaar"
 
-msgid "workflow.current"
-msgstr ""
 
 msgid "workflow.ready"
-msgstr ""
+msgstr "Gereed"
 
 msgid "workflow.needs_plugin"
-msgstr ""
+msgstr "Vereist een extensie"
 
 msgid "workflow.steps_done"
-msgstr ""
+msgstr "{done} van {total} stappen klaar"
 
 msgid "prefs.title"
-msgstr ""
+msgstr "Voorkeuren"
 
 msgid "prefs.subtitle"
-msgstr ""
+msgstr "Uiterlijk en taal. Taalmodellen komen met de mijlpaal die ze betaalt."
 
 msgid "prefs.appearance"
-msgstr ""
+msgstr "Uiterlijk"
 
 msgid "prefs.theme"
-msgstr ""
+msgstr "Thema"
 
 msgid "prefs.theme_hint"
-msgstr ""
+msgstr "Een thema is {count} kleuren in een bestand. Zet uw eigen thema in de themamap en het verschijnt hier."
 
 msgid "prefs.language"
-msgstr ""
+msgstr "Taal"
 
 msgid "prefs.language_hint"
-msgstr ""
+msgstr "Vertalingen zijn gettext-catalogi; de gebruikelijke hulpmiddelen werken. Een taal met gaten valt terug op het Engels."
 
 msgid "plugins.title"
-msgstr ""
+msgstr "Extensies"
 
 msgid "plugins.subtitle"
-msgstr ""
+msgstr "Elke functie is een extensie, ook die bij Podlibre zelf zitten. Elke extensie zegt wat ze levert, waar ze mag verschijnen en waarvoor ze toestemming nodig heeft."
 
 msgid "activity.create_show.title"
-msgstr ""
+msgstr "Een programma maken"
 
 msgid "activity.import_show.title"
-msgstr ""
+msgstr "Importeren uit RSS"
 
 msgid "activity.create_episode.title"
-msgstr ""
+msgstr "Een aflevering maken"
 
 msgid "activity.show_metadata.title"
-msgstr ""
+msgstr "Het programma beschrijven"
 
 msgid "activity.import_audio.title"
-msgstr ""
+msgstr "Audio importeren"
 
 msgid "activity.reduce_noise.title"
-msgstr ""
+msgstr "Ruis verminderen"
 
 msgid "activity.compress_audio.title"
-msgstr ""
+msgstr "Comprimeren"
 
 msgid "activity.normalise_audio.title"
-msgstr ""
+msgstr "Normaliseren"
 
 msgid "activity.transcribe.title"
-msgstr ""
+msgstr "Transcriberen"
 
 msgid "activity.correct_transcript.title"
-msgstr ""
+msgstr "De transcriptie corrigeren"
 
 msgid "activity.edit_audio.title"
-msgstr ""
+msgstr "Audio monteren"
 
 msgid "activity.insert_music.title"
-msgstr ""
+msgstr "Muziek invoegen"
 
 msgid "activity.normalise_loudness.title"
-msgstr ""
+msgstr "Luidheid normaliseren"
 
 msgid "activity.chapters.title"
-msgstr ""
+msgstr "Hoofdstukken"
 
 msgid "activity.metadata.title"
-msgstr ""
+msgstr "Metadata"
 
 msgid "activity.export_local.title"
-msgstr ""
+msgstr "Lokaal exporteren"
 
 msgid "activity.publish_host.title"
-msgstr ""
+msgstr "Publiceren"
 
 msgid "phase.start.title"
-msgstr ""
+msgstr "Beginnen"
 
 msgid "phase.show.title"
-msgstr ""
+msgstr "Programma"
 
 msgid "phase.prepare.title"
-msgstr ""
+msgstr "Voorbereiden"
 
 msgid "phase.transcribe.title"
-msgstr ""
+msgstr "Transcriberen"
 
 msgid "phase.edit.title"
-msgstr ""
+msgstr "Monteren"
 
 msgid "phase.enrich.title"
-msgstr ""
+msgstr "Verrijken"
 
 msgid "phase.publish.title"
-msgstr ""
+msgstr "Publiceren"
 
 msgid "phase.other.title"
-msgstr ""
+msgstr "Overig"
 
 msgid "plugins.none"
-msgstr ""
+msgstr "Geen extensies geïnstalleerd."
 
 msgid "plugins.provides"
-msgstr ""
+msgstr "levert {steps}"
 
 msgid "plugins.appears"
-msgstr ""
+msgstr "verschijnt als {where}"
 
 msgid "plugins.adds_fields"
-msgstr ""
+msgstr "voegt {fields} toe"
 
 msgid "plugins.asks_nothing"
-msgstr ""
+msgstr "Vraagt om niets."
 
 msgid "plugins.review"
-msgstr ""
+msgstr "Bekijken…"
 
 msgid "plugins.refused"
-msgstr ""
+msgstr "geweigerd"
 
 msgid "plugins.revoke_hint"
-msgstr ""
+msgstr "Klik om dit in te trekken. De extensie blijft zonder werken."
 
 msgid "plugins.state.running"
-msgstr ""
+msgstr "Actief"
 
 msgid "plugins.state.failed"
-msgstr ""
+msgstr "Laden mislukt"
 
 msgid "plugins.state.off"
-msgstr ""
+msgstr "Uit"
 
 msgid "plugins.permission_title"
-msgstr ""
+msgstr "Toestemming"
 
 msgid "plugins.permission_asks"
-msgstr ""
+msgstr "{name} vraagt om:"
 
 msgid "plugins.only_hosts"
-msgstr ""
+msgstr "Alleen {hosts}, die ze in haar manifest heeft genoemd."
 
 msgid "plugins.any_host"
-msgstr ""
+msgstr "Overal op internet. Ze noemde geen enkele server in het bijzonder."
 
 msgid "plugins.allow"
-msgstr ""
+msgstr "Toestaan"
 
 msgid "plugins.not_now"
-msgstr ""
+msgstr "Nu niet"
 
 msgid "surface.screen"
-msgstr ""
+msgstr "een eigen scherm"
 
 msgid "surface.editor_pane"
-msgstr ""
+msgstr "een deelvenster in de editor"
 
 msgid "surface.side_panel"
-msgstr ""
+msgstr "een zijpaneel"
 
 msgid "surface.dialog"
-msgstr ""
+msgstr "een dialoogvenster"
 
 msgid "surface.palette"
-msgstr ""
+msgstr "opdrachten in het palet"
 
 msgid "surface.field_editor"
-msgstr ""
+msgstr "een editor voor een veld"
 
 msgid "header.sidebar"
-msgstr ""
+msgstr "Zijbalk tonen of verbergen"
 
 msgid "command.sidebar"
-msgstr ""
+msgstr "Zijbalk tonen of verbergen"
 
 msgid "welcome.title"
-msgstr ""
+msgstr "Maak een podcast, stap voor stap"
 
 msgid "welcome.lede"
-msgstr ""
+msgstr "Podlibre volgt een werkwijze: importeren, opschonen, transcriberen, monteren, publiceren. Begin met een programma dat u al publiceert, of maak een nieuw."
 
 msgid "welcome.import"
-msgstr ""
+msgstr "Importeren uit een RSS-feed"
 
 msgid "welcome.create"
-msgstr ""
+msgstr "Een nieuw programma maken"
 
 msgid "welcome.palette"
-msgstr ""
+msgstr "Al het andere is één toetsaanslag ver — Ctrl+K"
 
 msgid "plugins.working"
-msgstr ""
+msgstr "Bezig…"
 
 msgid "capability.files.title"
-msgstr ""
+msgstr "Uw bestanden"
 
 msgid "capability.files.hint"
-msgstr ""
+msgstr "Lezen en schrijven binnen de map van dit programma, en nergens anders."
 
 msgid "capability.network.title"
-msgstr ""
+msgstr "Het netwerk"
 
 msgid "capability.network.hint"
-msgstr ""
+msgstr "Dingen van internet ophalen."
 
 msgid "capability.network.only_hosts"
-msgstr ""
+msgstr "Dingen ophalen van {hosts}, en nergens anders."
 
 msgid "capability.network.any_host"
-msgstr ""
+msgstr "Dingen ophalen van overal op internet."
 
 msgid "capability.llm.local.title"
-msgstr ""
+msgstr "Een model op deze machine"
 
 msgid "capability.llm.local.hint"
-msgstr ""
+msgstr "Een taalmodel raadplegen dat op uw eigen computer draait."
 
 msgid "capability.llm.remote.title"
-msgstr ""
+msgstr "Een model ergens anders"
 
 msgid "capability.llm.remote.hint"
-msgstr ""
+msgstr "Tekst naar een extern bedrijf sturen, op uw account en uw rekening."
 
 msgid "capability.transcription.title"
-msgstr ""
+msgstr "Transcriptie"
 
 msgid "capability.transcription.hint"
-msgstr ""
+msgstr "Podlibre's eigen transcriptie gebruiken."
 
 msgid "capability.audio.title"
-msgstr ""
+msgstr "De audio van dit programma"
 
 msgid "capability.audio.hint"
-msgstr ""
+msgstr "Decoderen, filteren en mixen."
 
 msgid "capability.native.title"
-msgstr ""
+msgstr "Code op uw machine"
 
 msgid "capability.native.hint"
-msgstr ""
+msgstr "Een programma buiten Podlibre draaien. Alleen extensies die bij Podlibre zitten mogen dat."
 
 msgid "palette.episodes"
-msgstr ""
+msgstr "Afleveringen"
 
 msgid "command.bookmark_here"
-msgstr ""
+msgstr "Bladwijzer bij deze aflevering"
 
 msgid "bookmark.title"
-msgstr ""
+msgstr "Bladwijzer"
 
 msgid "bookmark.prompt"
-msgstr ""
+msgstr "Hoe moet dit heten?"
 
 msgid "bookmark.added"
-msgstr ""
+msgstr "Bladwijzer “{label}” gezet."
 
 msgid "bookmark.needs_episode"
-msgstr ""
+msgstr "Open eerst een aflevering."
 
 msgid "bookmark.at"
-msgstr ""
+msgstr "“{label}” wijst naar een moment in {episode}; de editor die daarheen kan springen komt in een latere mijlpaal."
 
 msgid "bookmark.remove"
-msgstr ""
+msgstr "Deze bladwijzer verwijderen"
 
 msgid "bookmark.gone"
-msgstr ""
+msgstr "“{label}” verwijderd."
 
 msgid "workflow.no_episodes"
-msgstr ""
+msgstr "Nog geen afleveringen."
 
 msgid "workflow.first_episode"
-msgstr ""
+msgstr "Maak de eerste aflevering"
 
 msgid "command.new_episode"
-msgstr ""
+msgstr "Nieuwe aflevering"
 
 msgid "episode.title"
-msgstr ""
+msgstr "Nieuwe aflevering"
 
 msgid "episode.prompt"
-msgstr ""
+msgstr "Hoe heet hij?"
 
 msgid "episode.untitled"
-msgstr ""
+msgstr "Naamloze aflevering"
 
 msgid "episode.added"
-msgstr ""
+msgstr "“{title}” gemaakt."
 
 msgid "command.rename_episode"
-msgstr ""
+msgstr "Deze aflevering hernoemen"
 
 msgid "command.delete_episode"
-msgstr ""
+msgstr "Deze aflevering verwijderen"
 
 msgid "episode.needs_one"
-msgstr ""
+msgstr "Open eerst een aflevering."
 
 msgid "episode.renamed"
-msgstr ""
+msgstr "Hernoemd naar “{title}”."
 
 msgid "episode.deleted"
-msgstr ""
+msgstr "“{title}” verwijderd."
 
 msgid "episode.confirm_delete"
-msgstr ""
+msgstr "“{title}” verwijderen?\n\nDe audiobestanden blijven op schijf staan; alleen de aflevering en wat Podlibre erover weet worden verwijderd."
 
 msgid "status.running"
-msgstr ""
+msgstr "{count} taken actief"
 
 msgid "show.no_episodes"
-msgstr ""
+msgstr "Nog geen afleveringen in dit programma."
 
 msgid "show.open_episode"
-msgstr ""
+msgstr "De aflevering openen"
 
 msgid "show.new_episode"
-msgstr ""
+msgstr "Nieuwe aflevering…"
 
 msgid "show.folder"
-msgstr ""
+msgstr "De map tonen"
 
 msgid "show.untitled"
-msgstr ""
+msgstr "Naamloos programma"
 
 msgid "show.no_description"
-msgstr ""
+msgstr "Nog geen beschrijving."
 
 msgid "show.episode_count"
-msgstr ""
+msgstr "{count} afleveringen"
 
 msgid "sidebar.remove_hint"
-msgstr ""
+msgstr "Uit deze lijst halen"
 
 msgid "shows.forgotten"
-msgstr ""
+msgstr "“{name}” uit de bibliotheek gehaald. De map is onaangeroerd."
 
 msgid "header.back"
-msgstr ""
+msgstr "Terug"
 
 msgid "header.bookmark"
-msgstr ""
+msgstr "Bladwijzer bij deze aflevering"
 
 msgid "plugins.granted"
-msgstr ""
+msgstr "{plugin} mag nu {capability} gebruiken. Het geldt zodra de extensie opnieuw start."
 
 msgid "plugins.taken_back"
-msgstr ""
+msgstr "{plugin} mag {capability} niet meer gebruiken. Het geldt zodra de extensie opnieuw start."
+
+msgid "workflow.ongoing"
+msgstr "Bezig"
+
+msgid "workflow.not_ready"
+msgstr "Wacht"
+
+msgid "workflow.starting"
+msgstr "{step} wordt gestart…"
+
+msgid "workflow.needs_plugin_hint"
+msgstr "Geen geïnstalleerde extensie kan deze stap al uitvoeren."
+
+msgid "workflow.waiting_for"
+msgstr "Wacht op: {fields}"
+
+msgid "workflow.bar.expand"
+msgstr "Alle stappen tonen"
+
+msgid "workflow.bar.collapse"
+msgstr "Alleen de fasen tonen"
+
+msgid "menu.preferences"
+msgstr "Voorkeuren"
+
+msgid "menu.plugins"
+msgstr "Extensies"
+
+msgid "menu.tasks"
+msgstr "Taken"
+
+msgid "menu.edit_workflow"
+msgstr "Deze werkwijze bewerken…"
+
+msgid "menu.about"
+msgstr "Over Podlibre"
+
+msgid "menu.quit"
+msgstr "Afsluiten"
+
+msgid "nav.all_shows"
+msgstr "Alle programma's"
+
+msgid "command.shows"
+msgstr "Naar Programma's"
+
+msgid "command.plugins"
+msgstr "Naar Extensies"
+
+msgid "command.tasks"
+msgstr "Naar Taken"
+
+msgid "command.preferences"
+msgstr "Naar Voorkeuren"
+
+msgid "command.workflow"
+msgstr "Naar de werkwijze van de aflevering"
+
+msgid "command.quit"
+msgstr "Podlibre afsluiten"
+
+msgid "workflow.no_episode"
+msgstr "Open eerst een aflevering."
+
+msgid "placeholder.plugins"
+msgstr "Elke functie is een extensie, ook die bij Podlibre zelf zitten. Dit scherm, dat ze opsomt met de toestemming die elk vroeg, is nog niet gebouwd."
+
+msgid "placeholder.tasks"
+msgstr "Alles wat traag is draait hier."
+
+msgid "placeholder.preferences"
+msgstr "Uiterlijk, taal en taalmodellen. Nog niet gebouwd."
+
+msgid "editor.title"
+msgstr "Werkwijze"
+
+msgid "editor.subtitle"
+msgstr "Hoe deze podcast gemaakt wordt. Een stap toevoegen voegt een extensie toe aan uw manier van werken; er een weghalen zet haar opzij zonder haar te verwijderen."
+
+msgid "editor.which"
+msgstr "Werkwijze die deze podcast gebruikt"
+
+msgid "editor.in_use"
+msgstr "Stappen in deze werkwijze"
+
+msgid "editor.available"
+msgstr "Stappen die u kunt toevoegen"
+
+msgid "editor.add"
+msgstr "Toevoegen"
+
+msgid "editor.remove"
+msgstr "Weghalen"
+
+msgid "editor.duplicate"
+msgstr "Dupliceren…"
+
+msgid "editor.delete"
+msgstr "Verwijderen"
+
+msgid "editor.save"
+msgstr "Opslaan"
+
+msgid "editor.shipped"
+msgstr "Zit bij Podlibre. Opslaan maakt een eigen kopie."
+
+msgid "editor.new_name"
+msgstr "Naam voor deze werkwijze"
+
+msgid "editor.copy_of"
+msgstr "{name} (kopie)"
+
+msgid "editor.saved"
+msgstr "“{name}” opgeslagen."

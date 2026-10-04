@@ -121,8 +121,6 @@ msgstr "Nichts läuft"
 msgid "workflow.done"
 msgstr "Erledigt"
 
-msgid "workflow.current"
-msgstr "Aktueller Schritt"
 
 msgid "workflow.ready"
 msgstr "Bereit"
@@ -483,3 +481,117 @@ msgstr "{plugin} darf jetzt {capability} verwenden. Gilt ab dem nächsten Start 
 
 msgid "plugins.taken_back"
 msgstr "{plugin} darf {capability} nicht mehr verwenden. Gilt ab dem nächsten Start der Erweiterung."
+
+msgid "workflow.ongoing"
+msgstr "Läuft"
+
+msgid "workflow.not_ready"
+msgstr "Wartet"
+
+msgid "workflow.starting"
+msgstr "{step} wird gestartet…"
+
+msgid "workflow.needs_plugin_hint"
+msgstr "Kein installiertes Plugin kann diesen Schritt ausführen."
+
+msgid "workflow.waiting_for"
+msgstr "Wartet auf: {fields}"
+
+msgid "workflow.bar.expand"
+msgstr "Alle Schritte anzeigen"
+
+msgid "workflow.bar.collapse"
+msgstr "Nur Phasen anzeigen"
+
+msgid "menu.preferences"
+msgstr "Einstellungen"
+
+msgid "menu.plugins"
+msgstr "Plugins"
+
+msgid "menu.tasks"
+msgstr "Aufgaben"
+
+msgid "menu.edit_workflow"
+msgstr "Diesen Workflow bearbeiten…"
+
+msgid "menu.about"
+msgstr "Über Podlibre"
+
+msgid "menu.quit"
+msgstr "Beenden"
+
+msgid "nav.all_shows"
+msgstr "Alle Podcasts"
+
+msgid "command.shows"
+msgstr "Zu den Podcasts"
+
+msgid "command.plugins"
+msgstr "Zu den Plugins"
+
+msgid "command.tasks"
+msgstr "Zu den Aufgaben"
+
+msgid "command.preferences"
+msgstr "Zu den Einstellungen"
+
+msgid "command.workflow"
+msgstr "Zum Workflow der Episode"
+
+msgid "command.quit"
+msgstr "Podlibre beenden"
+
+msgid "workflow.no_episode"
+msgstr "Öffnen Sie zuerst eine Episode."
+
+msgid "placeholder.plugins"
+msgstr "Jede Funktion ist ein Plugin, auch die mitgelieferten. Dieser Bildschirm, der sie und ihre angefragten Berechtigungen auflistet, ist noch nicht gebaut."
+
+msgid "placeholder.tasks"
+msgstr "Alles Langsame läuft hier."
+
+msgid "placeholder.preferences"
+msgstr "Erscheinungsbild, Sprache und Sprachmodelle. Noch nicht gebaut."
+
+msgid "editor.title"
+msgstr "Workflow"
+
+msgid "editor.subtitle"
+msgstr "Wie dieser Podcast entsteht. Ein Schritt mehr heißt ein Plugin mehr in Ihrer Arbeitsweise; ein Schritt weniger entfernt es, ohne es zu deinstallieren."
+
+msgid "editor.which"
+msgstr "Von diesem Podcast verwendeter Workflow"
+
+msgid "editor.in_use"
+msgstr "Schritte in diesem Workflow"
+
+msgid "editor.available"
+msgstr "Schritte, die Sie hinzufügen können"
+
+msgid "editor.add"
+msgstr "Hinzufügen"
+
+msgid "editor.remove"
+msgstr "Entfernen"
+
+msgid "editor.duplicate"
+msgstr "Duplizieren…"
+
+msgid "editor.delete"
+msgstr "Löschen"
+
+msgid "editor.save"
+msgstr "Speichern"
+
+msgid "editor.shipped"
+msgstr "Mit Podlibre geliefert. Speichern legt eine eigene Kopie an."
+
+msgid "editor.new_name"
+msgstr "Name für diesen Workflow"
+
+msgid "editor.copy_of"
+msgstr "{name} (Kopie)"
+
+msgid "editor.saved"
+msgstr "„{name}“ gespeichert."

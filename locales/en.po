@@ -121,8 +121,6 @@ msgstr "Nothing running"
 msgid "workflow.done"
 msgstr "Done"
 
-msgid "workflow.current"
-msgstr "Current step"
 
 msgid "workflow.ready"
 msgstr "Ready"
@@ -483,3 +481,117 @@ msgstr "{plugin} may now use {capability}. It applies when the plugin next start
 
 msgid "plugins.taken_back"
 msgstr "{plugin} may no longer use {capability}. It applies when the plugin next starts."
+
+msgid "workflow.ongoing"
+msgstr "Ongoing"
+
+msgid "workflow.not_ready"
+msgstr "Waiting"
+
+msgid "workflow.starting"
+msgstr "Starting {step}…"
+
+msgid "workflow.needs_plugin_hint"
+msgstr "No plugin installed can do this step yet."
+
+msgid "workflow.waiting_for"
+msgstr "Waiting for: {fields}"
+
+msgid "workflow.bar.expand"
+msgstr "Show every step"
+
+msgid "workflow.bar.collapse"
+msgstr "Show phases only"
+
+msgid "menu.preferences"
+msgstr "Preferences"
+
+msgid "menu.plugins"
+msgstr "Plugins"
+
+msgid "menu.tasks"
+msgstr "Tasks"
+
+msgid "menu.edit_workflow"
+msgstr "Edit this workflow…"
+
+msgid "menu.about"
+msgstr "About Podlibre"
+
+msgid "menu.quit"
+msgstr "Quit"
+
+msgid "nav.all_shows"
+msgstr "All shows"
+
+msgid "command.shows"
+msgstr "Go to Shows"
+
+msgid "command.plugins"
+msgstr "Go to Plugins"
+
+msgid "command.tasks"
+msgstr "Go to Tasks"
+
+msgid "command.preferences"
+msgstr "Go to Preferences"
+
+msgid "command.workflow"
+msgstr "Go to the episode workflow"
+
+msgid "command.quit"
+msgstr "Quit Podlibre"
+
+msgid "workflow.no_episode"
+msgstr "Open an episode first."
+
+msgid "placeholder.plugins"
+msgstr "Every feature is a plugin, including the ones Podlibre ships. This screen, which lists them and what each asked permission for, is not built yet."
+
+msgid "placeholder.tasks"
+msgstr "Everything slow runs here."
+
+msgid "placeholder.preferences"
+msgstr "Appearance, language, and language models. Not built yet."
+
+msgid "editor.title"
+msgstr "Workflow"
+
+msgid "editor.subtitle"
+msgstr "How this podcast is made. Adding a step adds a plugin to the way you work; removing one takes it out without uninstalling it."
+
+msgid "editor.which"
+msgstr "Workflow used by this podcast"
+
+msgid "editor.in_use"
+msgstr "Steps in this workflow"
+
+msgid "editor.available"
+msgstr "Steps you could add"
+
+msgid "editor.add"
+msgstr "Add"
+
+msgid "editor.remove"
+msgstr "Remove"
+
+msgid "editor.duplicate"
+msgstr "Duplicate…"
+
+msgid "editor.delete"
+msgstr "Delete"
+
+msgid "editor.save"
+msgstr "Save"
+
+msgid "editor.shipped"
+msgstr "Shipped with Podlibre. Saving makes a copy of your own."
+
+msgid "editor.new_name"
+msgstr "Name for this workflow"
+
+msgid "editor.copy_of"
+msgstr "{name} (copy)"
+
+msgid "editor.saved"
+msgstr "Saved “{name}”."

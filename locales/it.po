@@ -10,476 +10,588 @@ msgstr ""
 
 
 msgid "app.name"
-msgstr ""
+msgstr "Podlibre"
 
 msgid "nav.shows"
-msgstr ""
+msgstr "Programmi"
 
 msgid "nav.bookmarks"
-msgstr ""
+msgstr "Segnalibri"
 
 
 msgid "nav.plugins"
-msgstr ""
+msgstr "Estensioni"
 
 msgid "nav.tasks"
-msgstr ""
+msgstr "Attività"
 
 msgid "nav.preferences"
-msgstr ""
+msgstr "Preferenze"
 
 msgid "nav.no_shows"
-msgstr ""
+msgstr "Nessun programma ancora"
 
 msgid "nav.no_bookmarks"
-msgstr ""
+msgstr "Nessun segnalibro"
 
 msgid "header.find"
-msgstr ""
+msgstr "Cerca un comando, un episodio, qualsiasi cosa"
 
 msgid "header.menu"
-msgstr ""
+msgstr "Menu principale"
 
 msgid "header.no_show"
-msgstr ""
+msgstr "Nessun programma aperto"
 
 msgid "palette.placeholder"
-msgstr ""
+msgstr "Digita un comando, o un episodio…"
 
 msgid "palette.commands"
-msgstr ""
+msgstr "COMANDI"
 
 msgid "shows.title"
-msgstr ""
+msgstr "Programmi"
 
 msgid "shows.subtitle"
-msgstr ""
+msgstr "Un programma è una cartella. Copiala su un'altra macchina e arriva intera: episodi, trascrizioni, capitoli e tutto il resto."
 
 msgid "shows.open"
-msgstr ""
+msgstr "Apri"
 
 msgid "shows.new"
-msgstr ""
+msgstr "Nuovo programma…"
 
 msgid "shows.add"
-msgstr ""
+msgstr "Aggiungi una cartella esistente…"
 
 msgid "shows.import"
-msgstr ""
+msgstr "Importa da RSS"
 
 msgid "shows.remove"
-msgstr ""
+msgstr "Togli dalla libreria"
 
 msgid "shows.remove_hint"
-msgstr ""
+msgstr "Dimentica dov'è. Non cancella nulla."
 
 msgid "shows.empty"
-msgstr ""
+msgstr "Ancora nessun programma. Creane uno, o aggiungi una cartella che hai già."
 
 msgid "shows.not_found"
-msgstr ""
+msgstr "non trovato"
 
 msgid "shows.where"
-msgstr ""
+msgstr "Dove deve stare il programma?"
 
 msgid "shows.what_called"
-msgstr ""
+msgstr "Come si chiama il programma?"
 
 msgid "shows.which_folder"
-msgstr ""
+msgstr "Quale cartella contiene il programma?"
 
 msgid "shows.not_a_show"
-msgstr ""
+msgstr "Questo non è un programma"
 
 msgid "tasks.title"
-msgstr ""
+msgstr "Attività"
 
 msgid "tasks.subtitle"
-msgstr ""
+msgstr "Tutto ciò che è lento gira in un processo suo, dove puoi seguirlo e fermarlo. La finestra non lo aspetta mai."
 
 msgid "tasks.nothing"
-msgstr ""
+msgstr "Non sta girando nulla."
 
 msgid "tasks.running"
-msgstr ""
+msgstr "In corso"
 
 msgid "tasks.finished"
-msgstr ""
+msgstr "Finita"
 
 msgid "tasks.failed"
-msgstr ""
+msgstr "Fallita"
 
 msgid "tasks.stopped"
-msgstr ""
+msgstr "Fermata"
 
 msgid "tasks.stop"
-msgstr ""
+msgstr "Ferma"
 
 msgid "status.nothing"
-msgstr ""
+msgstr "Nulla in corso"
 
 msgid "workflow.done"
-msgstr ""
+msgstr "Fatto"
 
-msgid "workflow.current"
-msgstr ""
 
 msgid "workflow.ready"
-msgstr ""
+msgstr "Pronto"
 
 msgid "workflow.needs_plugin"
-msgstr ""
+msgstr "Richiede un'estensione"
 
 msgid "workflow.steps_done"
-msgstr ""
+msgstr "{done} di {total} passi fatti"
 
 msgid "prefs.title"
-msgstr ""
+msgstr "Preferenze"
 
 msgid "prefs.subtitle"
-msgstr ""
+msgstr "Aspetto e lingua. I modelli linguistici arrivano con la tappa che li finanzia."
 
 msgid "prefs.appearance"
-msgstr ""
+msgstr "Aspetto"
 
 msgid "prefs.theme"
-msgstr ""
+msgstr "Tema"
 
 msgid "prefs.theme_hint"
-msgstr ""
+msgstr "Un tema è {count} colori in un file. Metti il tuo nella cartella dei temi e comparirà qui."
 
 msgid "prefs.language"
-msgstr ""
+msgstr "Lingua"
 
 msgid "prefs.language_hint"
-msgstr ""
+msgstr "Le traduzioni sono cataloghi gettext; gli strumenti soliti funzionano. Una lingua con lacune ricade sull'inglese."
 
 msgid "plugins.title"
-msgstr ""
+msgstr "Estensioni"
 
 msgid "plugins.subtitle"
-msgstr ""
+msgstr "Ogni funzione è un'estensione, comprese quelle fornite con Podlibre. Ognuna dichiara cosa offre, dove può comparire e cosa ha bisogno di toccare."
 
 msgid "activity.create_show.title"
-msgstr ""
+msgstr "Creare un programma"
 
 msgid "activity.import_show.title"
-msgstr ""
+msgstr "Importare da RSS"
 
 msgid "activity.create_episode.title"
-msgstr ""
+msgstr "Creare un episodio"
 
 msgid "activity.show_metadata.title"
-msgstr ""
+msgstr "Descrivere il programma"
 
 msgid "activity.import_audio.title"
-msgstr ""
+msgstr "Importare l'audio"
 
 msgid "activity.reduce_noise.title"
-msgstr ""
+msgstr "Ridurre il rumore"
 
 msgid "activity.compress_audio.title"
-msgstr ""
+msgstr "Comprimere"
 
 msgid "activity.normalise_audio.title"
-msgstr ""
+msgstr "Normalizzare"
 
 msgid "activity.transcribe.title"
-msgstr ""
+msgstr "Trascrivere"
 
 msgid "activity.correct_transcript.title"
-msgstr ""
+msgstr "Correggere la trascrizione"
 
 msgid "activity.edit_audio.title"
-msgstr ""
+msgstr "Montare l'audio"
 
 msgid "activity.insert_music.title"
-msgstr ""
+msgstr "Inserire musica"
 
 msgid "activity.normalise_loudness.title"
-msgstr ""
+msgstr "Normalizzare il volume"
 
 msgid "activity.chapters.title"
-msgstr ""
+msgstr "Capitoli"
 
 msgid "activity.metadata.title"
-msgstr ""
+msgstr "Metadati"
 
 msgid "activity.export_local.title"
-msgstr ""
+msgstr "Esportare in locale"
 
 msgid "activity.publish_host.title"
-msgstr ""
+msgstr "Pubblicare"
 
 msgid "phase.start.title"
-msgstr ""
+msgstr "Iniziare"
 
 msgid "phase.show.title"
-msgstr ""
+msgstr "Programma"
 
 msgid "phase.prepare.title"
-msgstr ""
+msgstr "Preparare"
 
 msgid "phase.transcribe.title"
-msgstr ""
+msgstr "Trascrivere"
 
 msgid "phase.edit.title"
-msgstr ""
+msgstr "Montare"
 
 msgid "phase.enrich.title"
-msgstr ""
+msgstr "Arricchire"
 
 msgid "phase.publish.title"
-msgstr ""
+msgstr "Pubblicare"
 
 msgid "phase.other.title"
-msgstr ""
+msgstr "Altro"
 
 msgid "plugins.none"
-msgstr ""
+msgstr "Nessuna estensione installata."
 
 msgid "plugins.provides"
-msgstr ""
+msgstr "offre {steps}"
 
 msgid "plugins.appears"
-msgstr ""
+msgstr "compare come {where}"
 
 msgid "plugins.adds_fields"
-msgstr ""
+msgstr "aggiunge {fields}"
 
 msgid "plugins.asks_nothing"
-msgstr ""
+msgstr "Non chiede nulla."
 
 msgid "plugins.review"
-msgstr ""
+msgstr "Rivedi…"
 
 msgid "plugins.refused"
-msgstr ""
+msgstr "negato"
 
 msgid "plugins.revoke_hint"
-msgstr ""
+msgstr "Clicca per ritirarlo. L'estensione continua a funzionare senza."
 
 msgid "plugins.state.running"
-msgstr ""
+msgstr "In funzione"
 
 msgid "plugins.state.failed"
-msgstr ""
+msgstr "Caricamento fallito"
 
 msgid "plugins.state.off"
-msgstr ""
+msgstr "Disattivata"
 
 msgid "plugins.permission_title"
-msgstr ""
+msgstr "Permesso"
 
 msgid "plugins.permission_asks"
-msgstr ""
+msgstr "{name} sta chiedendo:"
 
 msgid "plugins.only_hosts"
-msgstr ""
+msgstr "Solo {hosts}, che ha indicato nel suo manifesto."
 
 msgid "plugins.any_host"
-msgstr ""
+msgstr "Ovunque su internet. Non ha indicato alcun server preciso."
 
 msgid "plugins.allow"
-msgstr ""
+msgstr "Consenti"
 
 msgid "plugins.not_now"
-msgstr ""
+msgstr "Non ora"
 
 msgid "surface.screen"
-msgstr ""
+msgstr "una schermata propria"
 
 msgid "surface.editor_pane"
-msgstr ""
+msgstr "un riquadro nell'editor"
 
 msgid "surface.side_panel"
-msgstr ""
+msgstr "un pannello laterale"
 
 msgid "surface.dialog"
-msgstr ""
+msgstr "una finestra di dialogo"
 
 msgid "surface.palette"
-msgstr ""
+msgstr "comandi nella palette"
 
 msgid "surface.field_editor"
-msgstr ""
+msgstr "un editor per un campo"
 
 msgid "header.sidebar"
-msgstr ""
+msgstr "Mostra o nascondi la barra laterale"
 
 msgid "command.sidebar"
-msgstr ""
+msgstr "Mostra o nascondi la barra laterale"
 
 msgid "welcome.title"
-msgstr ""
+msgstr "Fai un podcast, passo dopo passo"
 
 msgid "welcome.lede"
-msgstr ""
+msgstr "Podlibre segue un flusso di lavoro: importare, ripulire, trascrivere, montare, pubblicare. Parti da un programma che già pubblichi, o creane uno nuovo."
 
 msgid "welcome.import"
-msgstr ""
+msgstr "Importa da un feed RSS"
 
 msgid "welcome.create"
-msgstr ""
+msgstr "Crea un nuovo programma"
 
 msgid "welcome.palette"
-msgstr ""
+msgstr "Tutto il resto è a un tasto di distanza — Ctrl+K"
 
 msgid "plugins.working"
-msgstr ""
+msgstr "In lavorazione…"
 
 msgid "capability.files.title"
-msgstr ""
+msgstr "I tuoi file"
 
 msgid "capability.files.hint"
-msgstr ""
+msgstr "Leggere e scrivere dentro la cartella di questo programma, e in nessun altro posto."
 
 msgid "capability.network.title"
-msgstr ""
+msgstr "La rete"
 
 msgid "capability.network.hint"
-msgstr ""
+msgstr "Prendere cose da internet."
 
 msgid "capability.network.only_hosts"
-msgstr ""
+msgstr "Prendere cose da {hosts}, e da nessun altro posto."
 
 msgid "capability.network.any_host"
-msgstr ""
+msgstr "Prendere cose da qualsiasi punto di internet."
 
 msgid "capability.llm.local.title"
-msgstr ""
+msgstr "Un modello su questa macchina"
 
 msgid "capability.llm.local.hint"
-msgstr ""
+msgstr "Interrogare un modello linguistico che gira sul tuo computer."
 
 msgid "capability.llm.remote.title"
-msgstr ""
+msgstr "Un modello altrove"
 
 msgid "capability.llm.remote.hint"
-msgstr ""
+msgstr "Inviare testo a un'azienda esterna, sul tuo account e a tue spese."
 
 msgid "capability.transcription.title"
-msgstr ""
+msgstr "Trascrizione"
 
 msgid "capability.transcription.hint"
-msgstr ""
+msgstr "Usare la trascrizione di Podlibre."
 
 msgid "capability.audio.title"
-msgstr ""
+msgstr "L'audio di questo programma"
 
 msgid "capability.audio.hint"
-msgstr ""
+msgstr "Decodificarlo, filtrarlo e mixarlo."
 
 msgid "capability.native.title"
-msgstr ""
+msgstr "Codice sulla tua macchina"
 
 msgid "capability.native.hint"
-msgstr ""
+msgstr "Eseguire un programma fuori da Podlibre. Solo le estensioni fornite con Podlibre possono."
 
 msgid "palette.episodes"
-msgstr ""
+msgstr "Episodi"
 
 msgid "command.bookmark_here"
-msgstr ""
+msgstr "Aggiungi un segnalibro a questo episodio"
 
 msgid "bookmark.title"
-msgstr ""
+msgstr "Segnalibro"
 
 msgid "bookmark.prompt"
-msgstr ""
+msgstr "Come si deve chiamare?"
 
 msgid "bookmark.added"
-msgstr ""
+msgstr "Segnalibro “{label}” aggiunto."
 
 msgid "bookmark.needs_episode"
-msgstr ""
+msgstr "Apri prima un episodio."
 
 msgid "bookmark.at"
-msgstr ""
+msgstr "“{label}” punta a un momento di {episode}; l'editor che sa arrivarci arriva in una tappa successiva."
 
 msgid "bookmark.remove"
-msgstr ""
+msgstr "Togli questo segnalibro"
 
 msgid "bookmark.gone"
-msgstr ""
+msgstr "Tolto “{label}”."
 
 msgid "workflow.no_episodes"
-msgstr ""
+msgstr "Ancora nessun episodio."
 
 msgid "workflow.first_episode"
-msgstr ""
+msgstr "Crea il primo episodio"
 
 msgid "command.new_episode"
-msgstr ""
+msgstr "Nuovo episodio"
 
 msgid "episode.title"
-msgstr ""
+msgstr "Nuovo episodio"
 
 msgid "episode.prompt"
-msgstr ""
+msgstr "Come si chiama?"
 
 msgid "episode.untitled"
-msgstr ""
+msgstr "Episodio senza titolo"
 
 msgid "episode.added"
-msgstr ""
+msgstr "Creato “{title}”."
 
 msgid "command.rename_episode"
-msgstr ""
+msgstr "Rinomina questo episodio"
 
 msgid "command.delete_episode"
-msgstr ""
+msgstr "Elimina questo episodio"
 
 msgid "episode.needs_one"
-msgstr ""
+msgstr "Apri prima un episodio."
 
 msgid "episode.renamed"
-msgstr ""
+msgstr "Rinominato in “{title}”."
 
 msgid "episode.deleted"
-msgstr ""
+msgstr "Eliminato “{title}”."
 
 msgid "episode.confirm_delete"
-msgstr ""
+msgstr "Eliminare “{title}”?\n\nI suoi file audio restano sul disco; vengono tolti solo l'episodio e ciò che Podlibre ne sa."
 
 msgid "status.running"
-msgstr ""
+msgstr "{count} attività in corso"
 
 msgid "show.no_episodes"
-msgstr ""
+msgstr "Ancora nessun episodio in questo programma."
 
 msgid "show.open_episode"
-msgstr ""
+msgstr "Apri l'episodio"
 
 msgid "show.new_episode"
-msgstr ""
+msgstr "Nuovo episodio…"
 
 msgid "show.folder"
-msgstr ""
+msgstr "Mostra la cartella"
 
 msgid "show.untitled"
-msgstr ""
+msgstr "Programma senza titolo"
 
 msgid "show.no_description"
-msgstr ""
+msgstr "Ancora nessuna descrizione."
 
 msgid "show.episode_count"
-msgstr ""
+msgstr "{count} episodi"
 
 msgid "sidebar.remove_hint"
-msgstr ""
+msgstr "Togli da questo elenco"
 
 msgid "shows.forgotten"
-msgstr ""
+msgstr "“{name}” tolto dalla libreria. La sua cartella resta intatta."
 
 msgid "header.back"
-msgstr ""
+msgstr "Indietro"
 
 msgid "header.bookmark"
-msgstr ""
+msgstr "Aggiungi un segnalibro a questo episodio"
 
 msgid "plugins.granted"
-msgstr ""
+msgstr "{plugin} ora può usare {capability}. Vale dal prossimo avvio dell'estensione."
 
 msgid "plugins.taken_back"
-msgstr ""
+msgstr "{plugin} non può più usare {capability}. Vale dal prossimo avvio dell'estensione."
+
+msgid "workflow.ongoing"
+msgstr "In corso"
+
+msgid "workflow.not_ready"
+msgstr "In attesa"
+
+msgid "workflow.starting"
+msgstr "Avvio di {step}…"
+
+msgid "workflow.needs_plugin_hint"
+msgstr "Nessuna estensione installata sa ancora fare questo passo."
+
+msgid "workflow.waiting_for"
+msgstr "In attesa di: {fields}"
+
+msgid "workflow.bar.expand"
+msgstr "Mostra tutti i passi"
+
+msgid "workflow.bar.collapse"
+msgstr "Mostra solo le fasi"
+
+msgid "menu.preferences"
+msgstr "Preferenze"
+
+msgid "menu.plugins"
+msgstr "Estensioni"
+
+msgid "menu.tasks"
+msgstr "Attività"
+
+msgid "menu.edit_workflow"
+msgstr "Modifica questo flusso di lavoro…"
+
+msgid "menu.about"
+msgstr "Informazioni su Podlibre"
+
+msgid "menu.quit"
+msgstr "Esci"
+
+msgid "nav.all_shows"
+msgstr "Tutti i programmi"
+
+msgid "command.shows"
+msgstr "Vai ai Programmi"
+
+msgid "command.plugins"
+msgstr "Vai alle Estensioni"
+
+msgid "command.tasks"
+msgstr "Vai alle Attività"
+
+msgid "command.preferences"
+msgstr "Vai alle Preferenze"
+
+msgid "command.workflow"
+msgstr "Vai al flusso di lavoro dell'episodio"
+
+msgid "command.quit"
+msgstr "Esci da Podlibre"
+
+msgid "workflow.no_episode"
+msgstr "Apri prima un episodio."
+
+msgid "placeholder.plugins"
+msgstr "Ogni funzione è un'estensione, comprese quelle fornite con Podlibre. Questa schermata, che le elenca con i permessi che hanno chiesto, non è ancora costruita."
+
+msgid "placeholder.tasks"
+msgstr "Tutto ciò che è lento gira qui."
+
+msgid "placeholder.preferences"
+msgstr "Aspetto, lingua e modelli linguistici. Non ancora costruito."
+
+msgid "editor.title"
+msgstr "Flusso di lavoro"
+
+msgid "editor.subtitle"
+msgstr "Come si fa questo podcast. Aggiungere un passo aggiunge un'estensione al tuo modo di lavorare; toglierne uno la mette da parte senza disinstallarla."
+
+msgid "editor.which"
+msgstr "Flusso di lavoro usato da questo podcast"
+
+msgid "editor.in_use"
+msgstr "Passi di questo flusso di lavoro"
+
+msgid "editor.available"
+msgstr "Passi che potresti aggiungere"
+
+msgid "editor.add"
+msgstr "Aggiungi"
+
+msgid "editor.remove"
+msgstr "Togli"
+
+msgid "editor.duplicate"
+msgstr "Duplica…"
+
+msgid "editor.delete"
+msgstr "Elimina"
+
+msgid "editor.save"
+msgstr "Salva"
+
+msgid "editor.shipped"
+msgstr "Fornito con Podlibre. Salvando se ne crea una copia tua."
+
+msgid "editor.new_name"
+msgstr "Nome per questo flusso di lavoro"
+
+msgid "editor.copy_of"
+msgstr "{name} (copia)"
+
+msgid "editor.saved"
+msgstr "Salvato “{name}”."

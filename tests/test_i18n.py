@@ -5,6 +5,8 @@ adds a string in English and the other five quietly show a key, which nobody
 notices until a user does.
 """
 import os
+import re
+import tempfile
 import sys
 import unittest
 
@@ -16,9 +18,10 @@ from podlibre import i18n                                 # noqa: E402
 LOCALES = os.path.join(ROOT, "locales")
 #: The languages promised for the first release.
 PROMISED = ("en", "fr", "de", "nl", "it", "es")
-#: Written for the first release. The rest are waiting for translators, and an
-#: untranslated entry falls back to English rather than showing its key.
-TRANSLATED = ("en", "fr", "de")
+#: All six are written. An entry that is somehow missing still falls back to
+#: English rather than showing its key, which is what keeps a half-finished
+#: translation usable while it is being worked on.
+TRANSLATED = PROMISED
 
 
 def keys(code: str) -> set[str]:
@@ -47,15 +50,48 @@ class TestTheShippedCatalogues(unittest.TestCase):
             catalogue = i18n.load(LOCALES, code)
             self.assertEqual(len(catalogue.strings), len(keys("en")), code)
 
-    def test_an_untranslated_language_falls_back_to_english(self):
-        dutch = i18n.load(LOCALES, "nl")
-        self.assertEqual(dutch.get("shows.title"), "Shows")
+    def test_a_missing_entry_falls_back_to_english(self):
+        """Every shipped language is translated now, so this is tested with a
+        catalogue that genuinely lacks a key rather than with a language that
+        happens to be unfinished today."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for code, body in (
+                    ("en", 'msgid "only.in.english"\nmsgstr "Fallback"\n'),
+                    ("xx", 'msgid "something.else"\nmsgstr "Iets"\n')):
+                with open(os.path.join(tmp, f"{code}.po"), "w",
+                          encoding="utf-8") as handle:
+                    handle.write(body)
+            self.assertEqual(
+                i18n.load(tmp, "xx").get("only.in.english"), "Fallback")
+
+    def test_a_key_in_no_catalogue_at_all_comes_back_as_itself(self):
+        """Better a visible key than an empty label nobody can trace."""
+        self.assertEqual(i18n.load(LOCALES, "fr").get("no.such.key"),
+                         "no.such.key")
 
     def test_the_translations_are_not_the_english(self):
-        english, french = i18n.load(LOCALES, "en"), i18n.load(LOCALES, "fr")
-        for key in ("shows.title", "tasks.stop", "workflow.done",
-                    "activity.transcribe.title"):
-            self.assertNotEqual(french.get(key), english.get(key), key)
+        """A catalogue filled with the English strings would pass every count
+        and every key check, and be no translation at all."""
+        english = i18n.load(LOCALES, "en")
+        for code in [c for c in PROMISED if c != "en"]:
+            catalogue = i18n.load(LOCALES, code)
+            for key in ("shows.title", "tasks.stop", "workflow.done",
+                        "workflow.not_ready", "editor.save",
+                        "activity.transcribe.title"):
+                self.assertNotEqual(catalogue.get(key), english.get(key),
+                                    f"{code}/{key}")
+
+    def test_a_substitution_is_preserved_in_every_language(self):
+        """A dropped or renamed placeholder is a crash in that language only,
+        which is the kind of bug nobody finds until a user reports it."""
+        import re
+        english = i18n.load(LOCALES, "en")
+        for key in keys("en"):
+            wanted = set(re.findall(r"\{(\w+)\}", english.get(key)))
+            for code in [c for c in PROMISED if c != "en"]:
+                got = set(re.findall(r"\{(\w+)\}",
+                                     i18n.load(LOCALES, code).get(key)))
+                self.assertEqual(got, wanted, f"{code}/{key}")
 
     def test_every_shipped_activity_has_a_name(self):
         from podlibre import workflow as W
@@ -97,3 +133,40 @@ class TestTheModuleLevelCatalogue(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestThePluginsOwnCatalogue(unittest.TestCase):
+    """A plugin is translated independently of Podlibre, so its catalogue is
+    checked the same way and in the same six languages."""
+
+    WHERE = os.path.join(ROOT, "plugins", "rss_import", "locales")
+
+    def keys(self, code: str) -> set[str]:
+        with open(os.path.join(self.WHERE, f"{code}.po"), encoding="utf-8") as h:
+            return {k for k in re.findall(r'^msgid "([^"]*)"', h.read(), re.M) if k}
+
+    def test_the_bundled_plugin_ships_all_six(self):
+        for code in PROMISED:
+            self.assertTrue(
+                os.path.isfile(os.path.join(self.WHERE, f"{code}.po")), code)
+
+    def test_every_language_offers_the_same_keys(self):
+        english = self.keys("en")
+        for code in PROMISED:
+            self.assertEqual(self.keys(code), english, f"{code}.po")
+
+    def test_none_of_them_is_left_in_english(self):
+        english = i18n.load(self.WHERE, "en")
+        for code in [c for c in PROMISED if c != "en"]:
+            catalogue = i18n.load(self.WHERE, code)
+            self.assertNotEqual(catalogue.get("import.read"),
+                                english.get("import.read"), code)
+
+    def test_the_substitutions_survive(self):
+        english = i18n.load(self.WHERE, "en")
+        for key in self.keys("en"):
+            wanted = set(re.findall(r"\{(\w+)\}", english.get(key)))
+            for code in PROMISED:
+                got = set(re.findall(r"\{(\w+)\}",
+                                     i18n.load(self.WHERE, code).get(key)))
+                self.assertEqual(got, wanted, f"{code}/{key}")

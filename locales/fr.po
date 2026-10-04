@@ -121,8 +121,6 @@ msgstr "Rien en cours"
 msgid "workflow.done"
 msgstr "Fait"
 
-msgid "workflow.current"
-msgstr "Étape en cours"
 
 msgid "workflow.ready"
 msgstr "Prêt"
@@ -483,3 +481,117 @@ msgstr "{plugin} peut désormais utiliser {capability}. Effectif au prochain dé
 
 msgid "plugins.taken_back"
 msgstr "{plugin} ne peut plus utiliser {capability}. Effectif au prochain démarrage du greffon."
+
+msgid "workflow.ongoing"
+msgstr "En cours"
+
+msgid "workflow.not_ready"
+msgstr "En attente"
+
+msgid "workflow.starting"
+msgstr "Démarrage de {step}…"
+
+msgid "workflow.needs_plugin_hint"
+msgstr "Aucun plugin installé ne sait faire cette étape."
+
+msgid "workflow.waiting_for"
+msgstr "En attente de : {fields}"
+
+msgid "workflow.bar.expand"
+msgstr "Afficher toutes les étapes"
+
+msgid "workflow.bar.collapse"
+msgstr "Afficher seulement les phases"
+
+msgid "menu.preferences"
+msgstr "Préférences"
+
+msgid "menu.plugins"
+msgstr "Plugins"
+
+msgid "menu.tasks"
+msgstr "Tâches"
+
+msgid "menu.edit_workflow"
+msgstr "Modifier ce workflow…"
+
+msgid "menu.about"
+msgstr "À propos de Podlibre"
+
+msgid "menu.quit"
+msgstr "Quitter"
+
+msgid "nav.all_shows"
+msgstr "Tous les podcasts"
+
+msgid "command.shows"
+msgstr "Aller aux podcasts"
+
+msgid "command.plugins"
+msgstr "Aller aux plugins"
+
+msgid "command.tasks"
+msgstr "Aller aux tâches"
+
+msgid "command.preferences"
+msgstr "Aller aux préférences"
+
+msgid "command.workflow"
+msgstr "Aller au workflow de l'épisode"
+
+msgid "command.quit"
+msgstr "Quitter Podlibre"
+
+msgid "workflow.no_episode"
+msgstr "Ouvrez d'abord un épisode."
+
+msgid "placeholder.plugins"
+msgstr "Chaque fonctionnalité est un plugin, y compris celles livrées avec Podlibre. Cet écran, qui les liste avec les permissions demandées, n'est pas encore construit."
+
+msgid "placeholder.tasks"
+msgstr "Tout ce qui est long se passe ici."
+
+msgid "placeholder.preferences"
+msgstr "Apparence, langue et modèles de langage. Pas encore construit."
+
+msgid "editor.title"
+msgstr "Workflow"
+
+msgid "editor.subtitle"
+msgstr "Comment ce podcast est fabriqué. Ajouter une étape ajoute un plugin à votre façon de travailler ; en retirer une l'enlève sans la désinstaller."
+
+msgid "editor.which"
+msgstr "Workflow utilisé par ce podcast"
+
+msgid "editor.in_use"
+msgstr "Étapes de ce workflow"
+
+msgid "editor.available"
+msgstr "Étapes que vous pouvez ajouter"
+
+msgid "editor.add"
+msgstr "Ajouter"
+
+msgid "editor.remove"
+msgstr "Retirer"
+
+msgid "editor.duplicate"
+msgstr "Dupliquer…"
+
+msgid "editor.delete"
+msgstr "Supprimer"
+
+msgid "editor.save"
+msgstr "Enregistrer"
+
+msgid "editor.shipped"
+msgstr "Livré avec Podlibre. Enregistrer en crée une copie à vous."
+
+msgid "editor.new_name"
+msgstr "Nom de ce workflow"
+
+msgid "editor.copy_of"
+msgstr "{name} (copie)"
+
+msgid "editor.saved"
+msgstr "« {name} » enregistré."
