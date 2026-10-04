@@ -150,6 +150,49 @@ class TestWhereTheListIsKept(unittest.TestCase):
             self.assertEqual(state_dir(), folder)
         self.assertTrue(os.path.isdir(folder))
 
+    def default(self) -> str:
+        """Where it goes when nothing has been overridden."""
+        from podlibre.__main__ import state_dir
+
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+
+        application = QApplication.instance() or QApplication([])
+        application.setOrganizationName("Ad Aures")
+        application.setApplicationName("Podlibre")
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PODLIBRE_STATE_DIR", None)
+            return state_dir()
+
+    def test_without_the_override_it_asks_the_platform(self):
+        """The override exists for the binary check, not for normal use.
+
+        Checking a built binary sets PODLIBRE_STATE_DIR so it does not write
+        into the library of whoever runs it -- which means the check no longer
+        exercises the real answer at all, and this is what covers it instead.
+        """
+        from PySide6.QtCore import QStandardPaths
+
+        expected = QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.AppDataLocation)
+        self.assertEqual(self.default(), expected)
+
+    def test_it_is_nowhere_near_the_executable(self):
+        """The mistake that silently destroys a user's work.
+
+        A one-file build unpacks beside itself into a directory that is deleted
+        on exit, so a library kept there is gone the moment the application
+        closes.
+        """
+        beside = os.path.dirname(os.path.abspath(sys.executable))
+        state = os.path.abspath(self.default())
+        self.assertFalse(state.startswith(beside + os.sep),
+                         f"{state} sits beside the executable")
+
+    def test_it_is_named_after_the_application(self):
+        """So a person can find it, and recognise it when they do."""
+        self.assertIn("odlibre", self.default())
+
 
 class TestNaming(LibraryTestCase):
     def test_a_show_added_without_a_name_takes_its_own(self):
