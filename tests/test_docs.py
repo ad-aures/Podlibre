@@ -226,7 +226,12 @@ class TestNothingTeachesTheArchitectureThatWasReplaced(unittest.TestCase):
     #: Named things that no longer exist anywhere in Podlibre.
     GONE = ("plugin.toml", "@plugin.command", "views/main.toml",
             "ctx.net", "ctx.episode", "ctx.show", "PluginRunner",
-            "capability gate", "podlibre.host")
+            "capability gate", "podlibre.host",
+            # Claims that were true of the out-of-process design and are not
+            # true now. Each one promises the reader something Podlibre no
+            # longer does, which is worse than saying nothing.
+            "own process", "out-of-process", "the supervisor",
+            "cannot hang", "never freezes", "granted by you")
 
     def pages(self):
         for root, _directories, names in os.walk(DOCS):

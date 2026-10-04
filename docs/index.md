@@ -8,7 +8,7 @@ disagree, the documentation is the bug report.
 ## Start here
 
 - **[What it looks like](ux/screens.md)** — the screens, and the thinking behind each one
-- **[Architecture](architecture/overview.md)** — what runs where, and why the window cannot hang
+- **[Architecture](architecture/overview.md)** — how it fits together, and what that costs
 - **[Writing a plugin](plugins/writing-a-plugin.md)** — from nothing to something that works
 
 ## The short version
@@ -17,9 +17,12 @@ Podlibre takes a podcaster from raw recordings to a published episode. Importing
 audio, transcribing, editing, chapters, metadata, export, publishing: each is a plugin, and the
 plugins Podlibre ships use the same public API anyone else can use.
 
-Plugin code runs in its own process and describes its interface rather than drawing it. That is
-what makes three promises keepable at once: the window never freezes, every running thing can be
-stopped, and writing a plugin needs no knowledge of a widget toolkit.
+The plugin system is [pluggy](https://pluggy.readthedocs.io/), the library pytest is built on, so
+there is no framework of our own to learn: a plugin is a folder of Python with a class in it, and
+what it contributes it declares in code rather than in a manifest kept in sync by hand.
+
+Plugins share Podlibre's process, which is why anything slow is a **task** — it runs on a thread,
+reports progress, and the user can stop it from the Tasks screen.
 
 A show is a folder — audio files beside a single database. Copy the folder and the show arrives
 whole, including fields invented by plugins that the receiving machine may not even have.

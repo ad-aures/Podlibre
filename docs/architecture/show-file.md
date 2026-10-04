@@ -86,10 +86,13 @@ know the other exists.
 
 ## Who may write
 
-The supervisor's show store is the only writer. The UI reads directly, through a read-only
-connection, so drawing a list never waits for a lock; plugins read and write through the gate,
-which serialises changes and keeps a plugin from leaving a half-finished edit behind when it is
-killed.
+One `Show` object owns the connection and serialises every write, so two things writing at once --
+the window and a plugin's thread -- cannot interleave a half-finished edit. Plugins use the same
+object rather than opening the file themselves, which is what makes that promise hold.
+
+That serialising is also where a subtle bug lived: a write that released the lock before the
+caller had read its result would hand back rows another thread had already moved on from. It
+failed about one run in three, and the tests that catch it are in `tests/test_show.py`.
 
 ## Moving a show
 

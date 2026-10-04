@@ -32,8 +32,8 @@ REPO = "adaures/Podlibre"
 #: the roadmap page's; no figures appear here, deliberately.
 PLAN = [
     ("Milestone 1 — Core System",
-     "The backbone: a show file, a workflow, a plugin architecture with "
-     "permissions, six languages, and a binary for each platform.",
+     "The backbone: a show file, a workflow, a plugin architecture on pluggy, "
+     "six languages, and a binary for each platform.",
      [("Milestone 1: Database",
        "Stores podcast and episode data, for easy backups and migrations"),
       ("Milestone 1: Core system", "Workflows and plugin integration"),

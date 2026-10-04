@@ -10,8 +10,8 @@ internationalisation, packaging for three platforms, and documentation.
 | Deliverable | What it means here |
 |---|---|
 | **Database** | One SQLite file per show, beside its audio, with the layered field model |
-| **Core system** | The workflow engine, the command registry, the supervisor and its task registry |
-| **Plugin architecture** | The out-of-process plugin API, its permissions, its surfaces, and a template to start from |
+| **Core system** | The workflow engine, the command registry, and the task registry |
+| **Plugin architecture** | The plugin API, the hooks a plugin implements, and a template to start from |
 | **Internationalisation** | Six languages from gettext catalogues; plugins translated independently |
 | **Packaging** | Built and verified on all three platforms: one file on Linux and Windows, an application bundle on macOS |
 | **Documentation** | This site, written before the code |
@@ -55,9 +55,8 @@ and notarisation — a decision rather than a task.
 
 ## What it does not deliver
 
-Transcription and language models have their permissions and their place in the workflow, and no
-implementation at all. A plugin asking for one is refused when it is installed, with a message
-naming what this build cannot provide — rather than installing and silently doing nothing, which
+Transcription and language models have their place in the workflow and no implementation at all.
+Their steps read *needs a plugin* until one provides them, rather than appearing to work, which
 is what a stub would mean in practice.
 
 The engines arrive in Milestone 3 and after, where the project description funds them. Naming

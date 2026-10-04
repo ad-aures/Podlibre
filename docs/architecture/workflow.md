@@ -70,7 +70,7 @@ takes precedence, so the originals are always there to go back to.
 
 ## Plugins contribute
 
-A plugin declares activities in its manifest. An activity whose id matches one Podlibre ships
+A plugin declares activities through a hook. An activity whose id matches one Podlibre ships
 *replaces* it, which is how a third party takes over a step — serving `transcribe` with a
 different engine, say — rather than adding a competing entry beside it.
 

@@ -18,9 +18,9 @@ Three ways, in descending order of politeness:
 | A recommended model | "works best with `qwen2.5:14b`" | When you have tested one and it is clearly better. |
 | An exact model | `llama3.1:8b` | Only when nothing else will do. |
 
-The gate resolves the request against what the user has installed and offers to install what is
+Podlibre resolves the request against what the user has installed and offers to install what is
 missing. A plugin that names an exact model on a machine that cannot run it is a plugin the user
-cannot use, which is why the capability form is preferred.
+cannot use, which is why asking for a capability is preferred.
 
 ## Installing models
 
@@ -36,5 +36,10 @@ cost where the provider charges for it. Preferences shows the month's spending p
 Local calls cost nothing and are still counted, because knowing that a plugin is chatty matters
 even when it is free — it is the user's memory and battery either way.
 
-A plugin granted `llm.remote` can be held to a monthly ceiling in euros. Past it, the capability
-stops answering, and the plugin is told so in a way it can handle.
+A plugin using a model somewhere else can be held to a monthly ceiling in euros. Past it the
+answer is a refusal the plugin can handle, rather than a bill the user did not expect.
+
+The ceiling is enforced where the calls are made -- by whatever provides model access -- and not
+by anything watching the plugin. Plugins share Podlibre's process and a plugin determined to call
+an outside service directly can; what this prevents is the ordinary case of a plugin costing more
+than its author realised.

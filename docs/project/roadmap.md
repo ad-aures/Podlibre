@@ -15,7 +15,7 @@ could have written any of it.
 
 ## Milestone 1 — Core System
 
-The backbone: a show file, a workflow, a plugin architecture with permissions, six languages,
+The backbone: a show file, a workflow, a plugin architecture on pluggy, six languages,
 and a binary for each platform. **Done.**
 
 | Line item | What it means | |

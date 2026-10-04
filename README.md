@@ -23,12 +23,15 @@ Development is funded by the [NLnet Foundation](https://nlnet.nl/project/Podlibr
 show notes, publishing to a host — each is a plugin using the same public API anyone else can
 use. There is no private back door for the ones we ship.
 
-**Plugin code never runs in the window.** A plugin runs in its own process and describes its
-interface rather than drawing it. So no plugin can freeze Podlibre, every plugin can be stopped
-by the user, and writing one needs no knowledge of a widget toolkit.
+**The plugin system is not ours.** It is [pluggy](https://pluggy.readthedocs.io/), the library
+pytest, tox and devpi are built on, so there is no bespoke framework to learn and none to
+maintain. A plugin is a folder of Python with a class in it; what it contributes it declares in
+code, not in a manifest kept in sync by hand.
 
-**A plugin asks before it reaches.** Network, your files, a language model, transcription: each
-is requested in the plugin's manifest, granted by you, and revocable.
+**Anything slow is a task.** Plugins share Podlibre's process, so work that takes time runs on a
+thread, reports its progress, and can be stopped from the Tasks screen. A plugin says what it
+does — the network, your files, your audio — and the Plugins screen shows it, as a claim rather
+than a permission: nothing enforces it, and Podlibre says so.
 
 **A show is a folder.** Its audio sits beside one database file. Copy the folder and the show
 arrives whole — episodes, transcripts, chapters, edits, and any fields a plugin invented.
@@ -67,9 +70,8 @@ And what it does **not** do yet, stated plainly rather than implied:
 | Chapter and metadata editors | Milestone 5 |
 | Publishing to a host | Milestone 6 |
 
-Each of those is already an activity the workflow knows about, greyed until its plugin exists,
-and a plugin asking for a capability this build cannot provide is refused at install with a
-message saying which — rather than installing and silently doing nothing.
+Each of those is already a step the workflow knows about, which reads *needs a plugin* until one
+provides it — so the shape of the whole thing is visible before all of it is built.
 
 ## Documentation
 
@@ -81,7 +83,7 @@ anything you want to work on can be claimed there.
 | | |
 |---|---|
 | [What it looks like](docs/ux/screens.md) | The screens, and the thinking behind them |
-| [Architecture](docs/architecture/overview.md) | Processes, components, and why it cannot hang |
+| [Architecture](docs/architecture/overview.md) | How it fits together, and what that costs |
 | [The show file](docs/architecture/show-file.md) | One folder, one database, an extensible model |
 | [The data model](docs/architecture/data-model.md) | How one file holds every DTD's fields, plus a plugin's own |
 | [Writing a plugin](docs/plugins/writing-a-plugin.md) | From nothing to a working plugin |
@@ -239,8 +241,8 @@ Choosing the LGPL binding keeps the door open for parts of this work to be reuse
 the copyleft on Podlibre itself is deliberate.
 
 The only other runtime dependency is **requests** (Apache-2.0) and what it brings with it, all
-permissively licensed. Everything else — the model, the workflow engine, the show file, manifest
-parsing, translation — is the Python standard library.
+permissively licensed. Everything else — the model, the workflow engine, the show file,
+translation — is the Python standard library.
 
 The plugin template ships **without** a licence file on purpose: the licence of a plugin is its
 author's decision, and making it silently for everyone would be the wrong default.
