@@ -161,6 +161,11 @@ if sys.platform == 'darwin':
     sys.path.insert(0, project_root)
     from podlibre import __version__
 
+    # Intel and Apple Silicon in one bundle, whichever kind of Mac builds it.
+    # Needs every library to carry both, which the python.org installer and
+    # the PySide6 wheels do; the build stops and names any that does not.
+    executable['target_arch'] = 'universal2'
+
     exe = EXE(pyz, a.scripts, [], exclude_binaries=True, **executable)
     coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False,
                    name='podlibre')

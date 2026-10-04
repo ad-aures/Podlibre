@@ -189,6 +189,9 @@ class TestTheMacBuild(unittest.TestCase):
         self.assertIn("BUNDLE(", self.spec)
         self.assertIn("name='Podlibre.app'", self.spec)
 
+    def test_it_runs_on_intel_and_apple_silicon(self):
+        self.assertIn("executable['target_arch'] = 'universal2'", self.spec)
+
     def test_the_identifier_is_the_one_the_readme_gives(self):
         """Fixed once released, and other platforms are told to reuse it."""
         self.assertIn("bundle_identifier='org.podlibre.podlibre'", self.spec)
