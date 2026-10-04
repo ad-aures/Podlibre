@@ -14,7 +14,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from podlibre import fields as F                      # noqa: E402
+from podlibre import fields as F
+from podlibre import workflow as W                      # noqa: E402
 from podlibre.schema import SCHEMA_VERSION            # noqa: E402
 from podlibre.show import NotAShow, Show, ShowError, TooNew, slugify  # noqa: E402
 
@@ -472,3 +473,90 @@ class TestTheFirstMigration(ShowTestCase):
         show.close()
         with self.assertRaises(TooNew):
             Show.open(where)
+
+
+class TestTheShowsOwnWorkflow(ShowTestCase):
+    """A workflow is how *this podcast* is made, so it lives in the show file.
+
+    Copy the folder to another machine and the way of working goes with it,
+    the same as the episodes and the fields do. `workflow_state` has been in
+    the schema since the first version waiting for this, so nothing migrates.
+    """
+
+    def test_a_new_show_uses_a_shipped_workflow(self):
+        self.assertIsNotNone(self.show.workflow())
+        self.assertIn(self.show.workflow().id,
+                      {w.id for w in W.builtin_workflows(W.SCOPE_EPISODE)})
+
+    def test_the_shipped_ones_are_all_offered(self):
+        offered = {w.id for w in self.show.workflows()}
+        self.assertLessEqual(
+            {w.id for w in W.builtin_workflows(W.SCOPE_EPISODE)}, offered)
+
+    def test_choosing_one_is_remembered(self):
+        self.show.use_workflow("quick")
+        self.assertEqual(self.show.workflow().id, "quick")
+
+    def test_it_survives_closing_and_reopening(self):
+        self.show.use_workflow("quick")
+        where = self.show.directory
+        self.show.close()
+        with Show.open(where) as reopened:
+            self.assertEqual(reopened.workflow().id, "quick")
+        self.show = Show.open(where)        # for the cleanup
+
+    def test_choosing_one_that_does_not_exist_is_refused(self):
+        with self.assertRaises(ShowError):
+            self.show.use_workflow("invented")
+
+    def test_a_workflow_of_your_own_can_be_saved(self):
+        mine = W.Workflow("mine", "My way", activity_ids=("transcribe",))
+        self.show.save_workflow(mine)
+        self.assertIn("mine", {w.id for w in self.show.workflows()})
+
+    def test_and_used(self):
+        self.show.save_workflow(
+            W.Workflow("mine", "My way", activity_ids=("transcribe",)))
+        self.show.use_workflow("mine")
+        self.assertEqual(self.show.workflow().activity_ids, ("transcribe",))
+
+    def test_editing_one_is_saving_it_again(self):
+        """Adding and removing steps is the whole of editing a workflow."""
+        mine = W.Workflow("mine", "My way", activity_ids=("transcribe",))
+        self.show.save_workflow(mine)
+        self.show.save_workflow(
+            mine.with_activities(("transcribe", "chapters")))
+        self.show.use_workflow("mine")
+        self.assertEqual(self.show.workflow().activity_ids,
+                         ("transcribe", "chapters"))
+
+    def test_duplicating_one_leaves_the_original_alone(self):
+        original = self.show.workflow()
+        copy = W.Workflow(f"{original.id}-copy", "A copy",
+                          activity_ids=original.activity_ids[:2])
+        self.show.save_workflow(copy)
+        self.assertEqual(self.show.workflow().activity_ids,
+                         original.activity_ids)
+        self.assertIn(f"{original.id}-copy", {w.id for w in self.show.workflows()})
+
+    def test_one_of_yours_can_be_deleted_and_the_show_still_works(self):
+        self.show.save_workflow(
+            W.Workflow("mine", "My way", activity_ids=("transcribe",)))
+        self.show.use_workflow("mine")
+        self.show.delete_workflow("mine")
+        # Falls back rather than leaving the show with no way of working.
+        self.assertIsNotNone(self.show.workflow())
+        self.assertNotEqual(self.show.workflow().id, "mine")
+
+    def test_a_workflow_belongs_to_one_scope(self):
+        self.show.save_workflow(
+            W.Workflow("showish", "Show things", scope=W.SCOPE_SHOW,
+                       activity_ids=("create_episode",)))
+        self.assertIn("showish", {w.id for w in self.show.workflows(W.SCOPE_SHOW)})
+        self.assertNotIn("showish", {w.id for w in self.show.workflows()})
+
+    def test_two_shows_can_work_differently(self):
+        other = Show.create(os.path.join(self.tmp, "Other"), "Other")
+        self.addCleanup(other.close)
+        self.show.use_workflow("quick")
+        self.assertNotEqual(self.show.workflow().id, other.workflow().id)

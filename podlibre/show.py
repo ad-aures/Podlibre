@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from . import fields as F
+from . import workflow as W
 from .commands import score
 from .schema import MIGRATIONS, SCHEMA, SCHEMA_VERSION
 
@@ -530,6 +531,82 @@ class Show:
             return any(n.startswith("export.") for n in os.listdir(folder))
         except (OSError, ShowError):
             return False
+
+    # ---- workflows -------------------------------------------------------
+    # Which workflow this show uses, and any the user has made. Kept in the
+    # show file rather than in the application's settings, because a workflow
+    # is how *this podcast* is made: copy the show to another machine and the
+    # way of working goes with it.
+    #
+    # `workflow_state` is a key/value table that has been in the schema since
+    # the first version and was waiting for exactly this, so nothing migrates.
+    IN_USE = "workflow.in_use."
+    CUSTOM = "workflow.custom"
+
+    def _state(self, key: str, default=None):
+        row = self._db.execute(
+            "SELECT value FROM workflow_state WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else default
+
+    def _set_state(self, key: str, value: str | None) -> None:
+        with self._write() as db:
+            if value is None:
+                db.execute("DELETE FROM workflow_state WHERE key = ?", (key,))
+            else:
+                db.execute(
+                    "INSERT INTO workflow_state (key, value) VALUES (?,?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (key, value))
+
+    def workflows(self, scope: str = W.SCOPE_EPISODE) -> list:
+        """Every workflow available at *scope*: the shipped ones, then yours."""
+        mine = [W.Workflow(row["id"], row["name"],
+                           scope=row.get("scope", W.SCOPE_EPISODE),
+                           activity_ids=tuple(row["activity_ids"]))
+                for row in json.loads(self._state(self.CUSTOM, "[]"))
+                if row.get("scope", W.SCOPE_EPISODE) == scope]
+        return list(W.builtin_workflows(scope)) + mine
+
+    def workflow(self, scope: str = W.SCOPE_EPISODE):
+        """The one this show uses, falling back to the first shipped one.
+
+        A workflow that has been deleted, or that belonged to a plugin now
+        gone, falls back rather than leaving the show with no way of working.
+        """
+        available = self.workflows(scope)
+        wanted = self._state(self.IN_USE + scope)
+        for candidate in available:
+            if candidate.id == wanted:
+                return candidate
+        return available[0] if available else None
+
+    def use_workflow(self, workflow_id: str, scope: str = W.SCOPE_EPISODE) -> None:
+        """Choose which one this show uses."""
+        if workflow_id not in {w.id for w in self.workflows(scope)}:
+            raise ShowError(f"no workflow called {workflow_id!r}")
+        self._set_state(self.IN_USE + scope, workflow_id)
+
+    def save_workflow(self, workflow) -> None:
+        """Store one the user made or changed.
+
+        A shipped workflow is never overwritten: saving under its id makes a
+        copy of your own that takes precedence, so the originals are always
+        there to go back to.
+        """
+        if not workflow.id:
+            raise ShowError("a workflow needs an id")
+        rows = [row for row in json.loads(self._state(self.CUSTOM, "[]"))
+                if row["id"] != workflow.id]
+        rows.append({"id": workflow.id, "name": workflow.name,
+                     "scope": workflow.scope,
+                     "activity_ids": list(workflow.activity_ids)})
+        self._set_state(self.CUSTOM, json.dumps(rows, ensure_ascii=False))
+
+    def delete_workflow(self, workflow_id: str) -> None:
+        """Forget one of yours. A shipped one cannot be deleted."""
+        rows = [row for row in json.loads(self._state(self.CUSTOM, "[]"))
+                if row["id"] != workflow_id]
+        self._set_state(self.CUSTOM, json.dumps(rows, ensure_ascii=False))
 
     # ---- bookmarks -------------------------------------------------------
     # Kept in the show file so they travel when a show is copied: a note saying
