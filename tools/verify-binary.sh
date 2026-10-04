@@ -23,12 +23,6 @@ export QT_QPA_PLATFORM=offscreen
 # work everywhere: on macOS Qt asks the system and ignores HOME.
 export PODLIBRE_STATE_DIR="$WORK/state"
 
-# How long a windowed run is given before it is stopped. The window never
-# closes by itself, so each run lasts exactly this long and must cover startup.
-# A one-file build on macOS spends about 14 s of every launch while the system
-# checks the libraries it has just unpacked; 12 s stops it before it starts.
-if [ "$(uname)" = "Darwin" ]; then LIMIT=45; else LIMIT=12; fi
-
 run_for() {  # run_for <seconds> <command...>
   # macOS has no timeout(1). perl's alarm does the same job and ships with it.
   if command -v timeout >/dev/null; then
@@ -75,14 +69,14 @@ done
 
 # -- 3. the data it reads at startup was bundled -----------------------------
 for language in en fr de nl it es; do
-  run_for "$LIMIT" "$BINARY" --language "$language" >"$WORK/lang.txt" 2>&1
+  run_for 12 "$BINARY" --language "$language" >"$WORK/lang.txt" 2>&1
   quiet "$WORK/lang.txt"; check "starts in $language (catalogue found)" $?
 done
-run_for "$LIMIT" "$BINARY" >"$WORK/icon.txt" 2>&1
+run_for 12 "$BINARY" >"$WORK/icon.txt" 2>&1
 quiet "$WORK/icon.txt"; check "the window icon loads from the bundle" $?
 
 for theme in light dark; do
-  run_for "$LIMIT" "$BINARY" --theme "$theme" >"$WORK/theme.txt" 2>&1
+  run_for 12 "$BINARY" --theme "$theme" >"$WORK/theme.txt" 2>&1
   quiet "$WORK/theme.txt"; check "starts with the $theme theme (theme found)" $?
 done
 
@@ -104,7 +98,7 @@ PYTHONPATH="$PROJECT" "$PYTHON" "$WORK/make_show.py" "$SHOW" >"$WORK/make.txt" 2
 [ -s "$WORK/make.txt" ] && sed 's/^/        /' "$WORK/make.txt"
 [ -d "$SHOW" ]; check "a show to open was prepared" $?
 
-run_for "$LIMIT" "$BINARY" "$SHOW" >"$WORK/open.txt" 2>&1
+run_for 12 "$BINARY" "$SHOW" >"$WORK/open.txt" 2>&1
 quiet "$WORK/open.txt"; check "opens a show without error" $?
 
 library="$(find "$WORK/state" -name 'library.json' 2>/dev/null | head -1)"
@@ -113,7 +107,7 @@ if [ -n "$library" ]; then
   grep -q "Ondes Courtes" "$library"; check "the show was recorded in it" $?
 fi
 
-run_for "$LIMIT" "$BINARY" >"$WORK/restart.txt" 2>&1          # the restart, no arguments
+run_for 12 "$BINARY" >"$WORK/restart.txt" 2>&1          # the restart, no arguments
 quiet "$WORK/restart.txt"; check "restarts without error" $?
 if [ -n "$library" ]; then
   grep -q "Ondes Courtes" "$library"; check "the show survived the restart" $?
