@@ -1,10 +1,9 @@
 # Milestone 1 — Core System
 
 Podlibre is funded by the [NLnet Foundation](https://nlnet.nl/project/Podlibre/) and
-[Ad Aures](https://adaures.com/), across six milestones totalling 100 person-days.
-Milestone 1 is the foundation every later milestone plugs into: 26 person-days, covering
-the database, the core system, the plugin architecture, internationalisation, packaging
-for three platforms, and documentation.
+[Ad Aures](https://adaures.com/), across six milestones. Milestone 1 is the foundation
+every later milestone plugs into: the database, the core system, the plugin architecture,
+internationalisation, packaging for three platforms, and documentation.
 
 ## What this version delivers
 
