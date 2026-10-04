@@ -59,6 +59,7 @@ nav:
   - Architecture:
       - Overview: architecture/overview.md
       - The show file: architecture/show-file.md
+      - The data model: architecture/data-model.md
       - The workflow engine: architecture/workflow.md
       - Language models: architecture/models.md
       - Transcription: architecture/transcription.md

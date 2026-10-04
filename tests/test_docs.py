@@ -19,9 +19,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from podlibre.capabilities import CAPABILITIES        # noqa: E402
+from podlibre import fields as F                      # noqa: E402
+from podlibre import workflow as W                    # noqa: E402
 from podlibre.ui.views import KINDS                   # noqa: E402
 
 DOCS = os.path.join(ROOT, "docs")
+
+
+def read(page: str) -> str:
+    """A documentation page, whole."""
+    with open(os.path.join(DOCS, page), encoding="utf-8") as handle:
+        return handle.read()
 
 
 def names_in_table(page: str, heading: str) -> set[str]:
@@ -163,3 +171,79 @@ class TestTheDocumentedShortcuts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTheWorkflowStatesAreDocumented(unittest.TestCase):
+    """The five states are what the interface shows and what a plugin author
+    reasons about. A state the documentation does not mention is a state nobody
+    knows to expect."""
+
+    def test_every_state_is_in_the_table(self):
+        documented = names_in_table(
+            "architecture/workflow.md", "## States")
+        self.assertEqual(documented, set(W.STATES))
+
+    def test_the_state_that_went_away_is_not_mentioned(self):
+        """`current` was removed; documentation outliving code is the drift
+        this file exists to catch."""
+        page = read("architecture/workflow.md")
+        self.assertNotIn("`current`", page)
+
+
+class TestTheManifestKeysAreDocumented(unittest.TestCase):
+    """What a plugin may put in `[[activities]]`, against what is read."""
+
+    def test_the_data_contract_keys_are_documented(self):
+        documented = names_in_table(
+            "plugins/manifest.md", "## `[[activities]]`")
+        for key in ("requires", "produces", "automatic"):
+            self.assertIn(key, documented)
+
+
+class TestTheDataModelIsDocumented(unittest.TestCase):
+    """The question the page exists to answer: how one file holds every DTD's
+    fields plus a plugin's own."""
+
+    def setUp(self):
+        self.page = read("architecture/data-model.md")
+
+    def test_every_table_in_the_schema_is_named(self):
+        import tempfile, shutil
+        from podlibre.show import Show
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        show = Show.create(os.path.join(tmp, "S"), "S")
+        self.addCleanup(show.close)
+        tables = {row[0] for row in show._db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'")}
+        for table in tables - {"sqlite_sequence"}:
+            self.assertIn(f"`{table}`", self.page,
+                          f"{table} is in the schema and not in the page")
+
+    def test_every_field_type_is_listed(self):
+        for kind in F.TYPES:
+            self.assertIn(kind, self.page)
+
+    def test_the_columns_of_the_field_tables_are_documented(self):
+        for column in ("key", "target", "target_id", "type", "choices",
+                       "label_key", "rss_tag", "id3_frame", "owner", "shared",
+                       "stored"):
+            self.assertIn(f"`{column}`", self.page)
+
+    def test_the_three_layers_appear_with_their_real_owners(self):
+        owners = {f.owner for f in F.shipped_fields()}
+        for owner in owners:
+            self.assertIn(owner, self.page)
+
+    def test_the_counts_are_right(self):
+        """A page quoting 27 and 13 should be wrong loudly if they change."""
+        shipped = [f for f in F.shipped_fields()]
+        itunes = sum(1 for f in shipped if f.owner == "itunes")
+        podcast2 = sum(1 for f in shipped if f.owner == "podcast2")
+        self.assertIn(f"| {itunes} |", self.page)
+        self.assertIn(f"| {podcast2} |", self.page)
+
+    def test_the_stored_fields_are_named(self):
+        for definition in F.shipped_fields():
+            if definition.stored:
+                self.assertIn(f"`{definition.stored}`", self.page)

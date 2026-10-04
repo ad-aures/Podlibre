@@ -53,20 +53,31 @@ A **field definition** is a row describing a field: its key, what it attaches to
 label, where it goes on the way out, and whether other plugins may read it.
 
 ```
-field_def(key, on, type, label_key, rss_tag, id3_frame, owner, shared)
-field_value(key, target_id, value)
+field_def(key, target, type, choices, label_key, rss_tag, id3_frame, owner, shared, stored)
+field_value(key, target, target_id, value)
 ```
+
+`target` is `show` or `episode`, and it is half the primary key of both tables: a show and an
+episode may each have a `title`, and they are not the same field.
 
 Three layers, one mechanism:
 
 | Layer | Examples | Comes from |
 |---|---|---|
-| Base | `title`, `author`, `explicit`, `episodeType` | The iTunes podcast DTD, shipped |
-| Extended | `podcast:transcript`, `podcast:chapters`, `podcast:person`, `podcast:funding` | Podcasting 2.0, shipped, switchable off |
-| Added | `notes_html`, `episode_mood` | A plugin, at install time |
+| Base | `title`, `author`, `explicit`, `season` | The iTunes podcast DTD, shipped — 27 fields |
+| Extended | `transcript`, `chapters`, `person`, `funding` | Podcasting 2.0, shipped — 13 fields |
+| Added | `notes_html`, `mood` | A plugin, at load time |
+
+Keys, not tags: the Podcasting 2.0 field keyed `transcript` is what goes out as
+`podcast:transcript`, and the tag is in the definition rather than in the name.
 
 None of the three is special-cased in code. Adding a field is inserting a row, and the third layer
-needs no release of Podlibre.
+needs no release of Podlibre. Two fields are the exception: `show.title` and `episode.title` really
+are columns, because the library sorts and lists by them constantly, and `stored` names the column
+so that reading them still goes through the same call.
+
+The full schema, with every column and a worked example of all three layers on one episode, is in
+[the data model](data-model.md).
 
 Because a definition carries its own RSS tag and ID3 frame, an exporter written before a field
 existed still emits it correctly. And a field marked `shared` is readable by every plugin: the

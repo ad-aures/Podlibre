@@ -35,8 +35,37 @@ A step you add to the workflow. Repeatable.
 | `scope` | yes | `application`, `show`, or `episode`. |
 | `phase` | no | Which group of the workflow. Defaults to the end. |
 | `icon` | no | A glyph name. |
+| `requires` | no | Field keys that must have a value before this can start. |
+| `produces` | no | Field keys this leaves behind. |
+| `automatic` | no | Start as soon as `requires` is satisfied. Needs `requires`. |
 
 Strings come from your catalogue: `activity.<id>.title` and `activity.<id>.hint`.
+
+An activity works at one level. A plugin that works on both a show and its episodes declares two
+activities, one of each scope, rather than one claiming both.
+
+### Saying what you need
+
+`requires` and `produces` are what let Podlibre work out whether your step can start, and show the
+user *which* field is missing when it cannot. Every key must be a field Podlibre ships or one you
+declare yourself in `[[fields]]`; anything else is refused when the manifest is read, because a step
+requiring a field nobody defines can never become ready and would sit in the workflow saying
+"waiting" for ever with nothing to wait for.
+
+```toml
+[[activities]]
+id = "transcribe"
+scope = "episode"
+phase = "transcribe"
+requires = ["audio_file"]
+produces = ["transcript"]
+automatic = true
+```
+
+That step waits while the episode has no audio, starts by itself the moment it has, and is not
+offered again while its task runs or once its transcript exists. An `automatic` activity with no
+`requires` is refused: there would be nothing to wait for, so it would start the instant the
+workflow was drawn, for ever.
 
 ## `[[surfaces]]`
 
