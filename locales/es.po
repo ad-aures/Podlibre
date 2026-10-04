@@ -498,10 +498,10 @@ msgid "workflow.waiting_for"
 msgstr "Esperando: {fields}"
 
 msgid "workflow.bar.expand"
-msgstr "Mostrar todos los pasos"
+msgstr "Todos los pasos"
 
 msgid "workflow.bar.collapse"
-msgstr "Mostrar solo las fases"
+msgstr "Fases"
 
 msgid "menu.preferences"
 msgstr "Preferencias"
@@ -601,3 +601,6 @@ msgstr "Esta extensión no se pudo cargar, así que lo que aporta no está."
 
 msgid "plugins.listens_only"
 msgstr "No añade ningún paso ni campo; escucha."
+
+msgid "workflow.bar.label"
+msgstr "Flujo"

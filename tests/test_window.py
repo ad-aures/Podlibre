@@ -1366,8 +1366,11 @@ class TestTheWorkflowStrip(WindowTestCase):
         return W.phase_progress(show.workflow(), known, context, {"mine"})
 
     def test_it_is_hidden_until_there_is_a_workflow(self):
+        # isHidden rather than isVisible: the window itself is never shown in
+        # these tests, so isVisible is False for every widget in it and would
+        # make each of these pass without testing anything.
         window = self.window()
-        self.assertFalse(window.top_bar.isVisible())
+        self.assertTrue(window.top_bar.isHidden())
 
     def test_collapsed_it_shows_the_phases(self):
         window = self.window()
@@ -1417,6 +1420,33 @@ class TestTheWorkflowStrip(WindowTestCase):
 
     def chips(self, window):
         return [c.text() for c in window.top_bar._inner.findChildren(QLabel)]
+
+    def test_the_strip_says_what_it_is(self):
+        """A row of pills with no label reads as something left over, not as
+        the workflow. This is what the ribbon was missing."""
+        window = self.window()
+        window.top_bar.show_phases(self.rows(window))
+        self.assertEqual(window.top_bar._label.text(), "WORKFLOW")
+
+    def test_its_control_says_what_it_does(self):
+        window = self.window()
+        window.top_bar.show_phases(self.rows(window))
+        self.assertEqual(window.top_bar._toggle.text(), "All steps")
+        window.top_bar.toggle()
+        self.assertEqual(window.top_bar._toggle.text(), "Phases")
+
+    def test_it_is_shown_on_the_show_page_as_well(self):
+        """It was only on an episode, which is not the page you land on."""
+        window = self.window()
+        window.top_bar.show_phases(self.rows(window))
+        window.show_page("show")
+        self.assertFalse(window.top_bar.isHidden())
+
+    def test_but_not_over_a_page_it_has_nothing_to_do_with(self):
+        window = self.window()
+        window.top_bar.show_phases(self.rows(window))
+        window.show_page("preferences")
+        self.assertTrue(window.top_bar.isHidden())
 
 
 class TestTheSidebarSaysWhereYouAre(WindowTestCase):

@@ -526,9 +526,13 @@ class WorkflowBar(QWidget):
         self._rows = []
         self._expanded = False
 
+        # Named, so the strip reads as the workflow rather than as a row of
+        # pills somebody left above the page.
+        self._label = QLabel()
+        self._label.setObjectName("BarLabel")
+
         self._toggle = QToolButton()
         self._toggle.setObjectName("BarToggle")
-        self._toggle.setAutoRaise(True)
         self._toggle.setCursor(Qt.CursorShape.PointingHandCursor)
         self._toggle.clicked.connect(self.toggle)
 
@@ -556,16 +560,18 @@ class WorkflowBar(QWidget):
         outer = QHBoxLayout(self)
         outer.setContentsMargins(12, 6, 12, 6)
         outer.setSpacing(8)
-        outer.addWidget(self._toggle)
+        outer.addWidget(self._label)
         outer.addWidget(self._scroll, 1)
+        outer.addWidget(self._toggle)
         self.retranslate()
         self.hide()
 
     def retranslate(self) -> None:
-        self._toggle.setText("⌄" if self._expanded else "›")
-        self._toggle.setToolTip(t("workflow.bar.collapse" if self._expanded
-                                  else "workflow.bar.expand"))
-        self._toggle.setAccessibleName(self._toggle.toolTip())
+        self._label.setText(t("workflow.bar.label").upper())
+        self._toggle.setText(t("workflow.bar.collapse" if self._expanded
+                               else "workflow.bar.expand"))
+        self._toggle.setToolTip(self._toggle.text())
+        self._toggle.setAccessibleName(self._toggle.text())
 
     def toggle(self) -> None:
         self._expanded = not self._expanded
@@ -1210,9 +1216,11 @@ class MainWindow(QMainWindow):
         # it, through the palette, through a step in the workflow, or back.
         # Highlighting only on a click meant it was usually wrong.
         self.sidebar.mark_current(key)
-        # The workflow strip belongs to the workflow; it should not hang over
-        # Preferences.
-        self.top_bar.setVisible(key == "workflow" and bool(self.top_bar._rows))
+        # The ribbon belongs wherever there is a workflow to show -- the show
+        # and its episodes -- and nowhere else, so it does not hang over
+        # Preferences or the plugin list.
+        self.top_bar.setVisible(key in ("workflow", "show")
+                                and bool(self.top_bar._rows))
         self.page_opened.emit(key)
 
     def current_page(self) -> str | None:

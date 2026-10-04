@@ -498,10 +498,10 @@ msgid "workflow.waiting_for"
 msgstr "Waiting for: {fields}"
 
 msgid "workflow.bar.expand"
-msgstr "Show every step"
+msgstr "All steps"
 
 msgid "workflow.bar.collapse"
-msgstr "Show phases only"
+msgstr "Phases"
 
 msgid "menu.preferences"
 msgstr "Preferences"
@@ -601,3 +601,6 @@ msgstr "This plugin could not be loaded, so what it provides is missing."
 
 msgid "plugins.listens_only"
 msgstr "Adds no step and no field; it listens."
+
+msgid "workflow.bar.label"
+msgstr "Workflow"

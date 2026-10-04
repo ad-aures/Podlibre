@@ -265,6 +265,28 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
 }}
 #WelcomeHint {{ color: {c['text_faint']}; font-size: 9pt; }}
 #ScreenSubtitle {{ color: {c['text_dim']}; }}
+
+/* The workflow ribbon: a band under the header showing where this episode is.
+   It needs its own ground and a line under it, or the chips read as stray
+   pills floating over the page rather than as one strip. */
+#WorkflowBar {{
+    background: {c['sunk']};
+    border-bottom: 1px solid {c['line']};
+}}
+#BarLabel {{
+    color: {c['text_faint']};
+    font-size: 8pt;
+    font-weight: bold;
+    letter-spacing: 1px;
+}}
+#BarToggle {{
+    color: {c['text_dim']};
+    border: 1px solid {c['line']};
+    border-radius: 4px;
+    padding: 1px 6px;
+    background: {c['surface']};
+}}
+#BarToggle:hover {{ color: {c['text']}; border-color: {c['text_faint']}; }}
 /* A card's own heading and the dim line under it: the plugin's name, then
    its id, which is what a bug report needs and a reader does not. */
 #CardTitle {{ font-weight: bold; }}

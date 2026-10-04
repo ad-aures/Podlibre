@@ -108,6 +108,18 @@ def build_registry(window: MainWindow) -> Registry:
     return registry
 
 
+def show_ribbon(window: MainWindow, show) -> None:
+    """Draw the ribbon for the show itself, so it is there on the page you land
+    on rather than only once an episode is open."""
+    if show is None:
+        return
+    known = W.registry(window.plugin_activities())
+    context = W.Context(show, None, running=window.running_plugins)
+    window.top_bar.show_phases(
+        W.phase_progress(show.workflow(W.SCOPE_SHOW), known, context,
+                         window.installed_plugins()))
+
+
 def open_the_show(window: MainWindow, show) -> None:
     """Land on the show itself: what it holds, and the way into each episode.
 
@@ -119,6 +131,7 @@ def open_the_show(window: MainWindow, show) -> None:
     if show is None:
         window.show_page("shows" if window.library.all() else "welcome")
         return
+    show_ribbon(window, show)
     window.show_the_show(
         show.title, show.directory, show.episodes(),
         author=show.show_field("author") or "",

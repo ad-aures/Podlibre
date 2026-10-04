@@ -498,10 +498,10 @@ msgid "workflow.waiting_for"
 msgstr "Wacht op: {fields}"
 
 msgid "workflow.bar.expand"
-msgstr "Alle stappen tonen"
+msgstr "Alle stappen"
 
 msgid "workflow.bar.collapse"
-msgstr "Alleen de fasen tonen"
+msgstr "Fasen"
 
 msgid "menu.preferences"
 msgstr "Voorkeuren"
@@ -601,3 +601,6 @@ msgstr "Deze extensie kon niet worden geladen, dus wat ze levert ontbreekt."
 
 msgid "plugins.listens_only"
 msgstr "Voegt geen stap en geen veld toe; ze luistert."
+
+msgid "workflow.bar.label"
+msgstr "Werkwijze"
