@@ -1770,3 +1770,74 @@ class TestEverythingFollowsTheLanguage(WindowTestCase):
                     self.assertFalse(
                         re.fullmatch(r"[a-z_]+(\.[a-z_]+)+", text),
                         f"{code}: a raw key is on screen: {text!r}")
+
+
+class TestThePluginsScreen(WindowTestCase):
+    """What is loaded, and what did not load.
+
+    The second half is why this screen earns its place: a plugin that will not
+    import is reported and skipped so Podlibre still starts, which means it
+    fails quietly. Without somewhere to look, the only symptom is a step that
+    never appears.
+    """
+
+    def texts(self, window):
+        return [label.text()
+                for label in window.plugins_page.findChildren(QLabel)]
+
+    def test_a_loaded_plugin_is_listed_with_what_it_contributes(self):
+        window = self.window()
+        window.plugins_page.set_plugins(
+            [("rss_import", "RSS Import", ["Import from RSS"], ["source_feed"])])
+        texts = self.texts(window)
+        self.assertIn("RSS Import", texts)
+        self.assertIn("rss_import", texts)
+        self.assertTrue(any("Import from RSS" in t for t in texts))
+        self.assertTrue(any("source_feed" in t for t in texts))
+
+    def test_one_that_failed_says_so_and_why(self):
+        window = self.window()
+        window.plugins_page.set_plugins(
+            [], [("mood/main.py", "ModuleNotFoundError: No module named 'x'")])
+        texts = self.texts(window)
+        self.assertIn("mood/main.py", texts)
+        self.assertTrue(any("No module named" in t for t in texts))
+
+    def test_a_failure_is_marked_as_one(self):
+        window = self.window()
+        window.plugins_page.set_plugins([], [("mood/main.py", "boom")])
+        pills = [label.objectName()
+                 for label in window.plugins_page.findChildren(QLabel)
+                 if label.objectName().startswith("Pill")]
+        self.assertIn("PillBlocked", pills)
+
+    def test_a_plugin_that_only_listens_says_that_rather_than_nothing(self):
+        window = self.window()
+        window.plugins_page.set_plugins([("quiet", "Quiet", [], [])])
+        self.assertTrue(any("listens" in t for t in self.texts(window)))
+
+    def test_with_nothing_installed_it_says_so(self):
+        window = self.window()
+        window.plugins_page.set_plugins([])
+        self.assertTrue(any("No plugins installed" in t
+                            for t in self.texts(window)))
+
+    def test_it_is_reachable_from_the_sidebar(self):
+        window = self.window()
+        window._sidebar_chosen("plugins", None)
+        self.assertEqual(window.current_page(), "plugins")
+
+    def test_it_follows_the_language(self):
+        window = self.window()
+        window.plugins_page.set_plugins([("quiet", "Quiet", [], [])])
+        i18n.set_language(LOCALES, "fr")
+        window.retranslate()
+        self.assertTrue(any("écoute" in t for t in self.texts(window)))
+
+    def test_redrawing_does_not_leave_the_old_entries_behind(self):
+        window = self.window()
+        window.plugins_page.set_plugins([("a", "First", [], [])])
+        window.plugins_page.set_plugins([("b", "Second", [], [])])
+        texts = self.texts(window)
+        self.assertIn("Second", texts)
+        self.assertNotIn("First", texts)

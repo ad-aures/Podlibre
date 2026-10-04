@@ -49,6 +49,10 @@ class _Worker(QObject):
 class RssImportPlugin:
     """Import a show from its RSS feed."""
 
+    #: Shown wherever Podlibre names this plugin. Without it the id is made
+    #: readable instead, which gives "Rss import".
+    name = "RSS Import"
+
     def __init__(self, main_window):
         self.window = main_window
         self.feed = None                 # the last feed read, so Import does

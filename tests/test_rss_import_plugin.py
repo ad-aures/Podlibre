@@ -162,6 +162,10 @@ class TestItLoadsTheWayPodlibreLoadsIt(RssImportTestCase):
         self.assertEqual(self.show.show_field("source_feed"),
                          "https://example.invalid/f")
 
+    def test_it_names_itself_rather_than_leaving_its_id_to_be_prettified(self):
+        """`rss_import` made readable is "Rss import", which looks like a bug."""
+        self.assertEqual(self.plugin.name, "RSS Import")
+
 
 class TestReadingAFeed(RssImportTestCase):
     def test_reading_fills_the_list_and_writes_nothing(self):

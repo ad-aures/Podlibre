@@ -524,10 +524,16 @@ def load_plugins(window: MainWindow, show, extra=()) -> None:
     window.plugin_manager = manager
 
     directories = [paths.PLUGINS, user_plugins_dir(), *extra]
-    for name, why in loader.unusable(*directories).items():
-        print(f"{name}: {why}")
+    # Collected rather than only printed: a plugin that will not load fails
+    # quietly now, so the Plugins screen is the only place a user can find out.
+    failed = [(name, why) for name, why in loader.unusable(*directories).items()]
+
+    def went_wrong(problem):
+        print(problem)
+        failed.append((problem.where, str(problem.cause)))
+
     loaded = loader.load_all(manager, directories, context=window,
-                             report=lambda problem: print(problem))
+                             report=went_wrong)
 
     # What each plugin declares. Asked through the hooks rather than read from a
     # manifest, so there is nothing to keep in sync with the code.
@@ -554,6 +560,16 @@ def load_plugins(window: MainWindow, show, extra=()) -> None:
                 serving[activity.id] = plugin_id
 
     window.remember_activities(serving, activities)
+    if window.plugins_page is not None:
+        window.plugins_page.set_plugins(
+            [(plugin_id,
+              _plugin_title(instances[0], plugin_id),
+              [a.display_title(i18n.t) for a in activities
+               if plugin_id in a.provides],
+              [f.key for declared in manager.hook.podlibre_fields()
+               for f in (declared or []) if f.owner == plugin_id])
+             for plugin_id, instances in loaded.items() if instances],
+            failed)
     if window.tasks_page is not None:
         window.tasks_page.owner_names = {
             plugin_id: _plugin_title(instances[0], plugin_id)

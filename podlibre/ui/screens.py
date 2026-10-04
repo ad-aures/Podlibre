@@ -853,3 +853,86 @@ def _slug(name: str) -> str:
     """A workflow id from a name the user typed."""
     kept = [c.lower() if c.isalnum() else "-" for c in name.strip()]
     return "".join(kept).strip("-") or "workflow"
+
+
+class PluginsScreen(QWidget):
+    """What is loaded, what each one contributes, and what failed.
+
+    The last part is why this screen matters more than it used to. A plugin
+    that will not import is reported and skipped so that Podlibre still starts,
+    which means it fails quietly: without somewhere to look, the only symptom
+    is a step that never appears and a user who thinks they imagined it.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        page, outer, self._headings = _screen(t("plugins.title"),
+                                              t("plugins.subtitle"))
+        self._list = QVBoxLayout()
+        self._list.setSpacing(8)
+        outer.addLayout(self._list)
+        outer.addStretch(1)
+
+        holder = QVBoxLayout(self)
+        holder.setContentsMargins(0, 0, 0, 0)
+        holder.addWidget(page)
+
+        self._loaded: list = []
+        self._failed: list = []
+        self.refresh()
+
+    def set_plugins(self, loaded: list, failed=()) -> None:
+        """*loaded* is ``[(id, name, steps, fields), …]``; *failed* is
+        ``[(where, why), …]``."""
+        self._loaded = list(loaded)
+        self._failed = list(failed)
+        self.refresh()
+
+    def refresh(self) -> None:
+        _clear(self._list)
+
+        for where, why in self._failed:
+            self._list.addWidget(self._card(
+                where, t("plugins.did_not_load"), [why], failed=True))
+
+        for plugin_id, name, steps, fields in self._loaded:
+            lines = []
+            if steps:
+                lines.append(t("plugins.provides", steps=", ".join(steps)))
+            if fields:
+                lines.append(t("plugins.adds_fields", fields=", ".join(fields)))
+            if not lines:
+                # Honest rather than blank: a plugin may only listen.
+                lines.append(t("plugins.listens_only"))
+            self._list.addWidget(self._card(name, plugin_id, lines))
+
+        if not self._loaded and not self._failed:
+            self._list.addWidget(_label(t("plugins.none"), "ScreenSubtitle"))
+
+    def _card(self, title: str, subtitle: str, lines, failed: bool = False):
+        card = QWidget()
+        card.setObjectName("Card")
+        card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        column = QVBoxLayout(card)
+        column.setContentsMargins(14, 12, 14, 12)
+        column.setSpacing(2)
+
+        heading = QHBoxLayout()
+        heading.setSpacing(8)
+        heading.addWidget(_label(title, "CardTitle"))
+        heading.addStretch(1)
+        pill = _label(t("plugins.state.failed") if failed
+                      else t("plugins.state.running"),
+                      "PillBlocked" if failed else "PillDone")
+        heading.addWidget(pill)
+        column.addLayout(heading)
+
+        column.addWidget(_label(subtitle, "CardSubtitle", wrap=True))
+        for line in lines:
+            column.addWidget(_label(line, "ScreenSubtitle", wrap=True))
+        return card
+
+    def retranslate(self) -> None:
+        self._headings[0].setText(t("plugins.title"))
+        self._headings[1].setText(t("plugins.subtitle"))
+        self.refresh()

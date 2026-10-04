@@ -25,7 +25,7 @@ from ..i18n import t
 from . import icons
 from ..commands import ANYWHERE, Registry
 from ..tasks import RUNNING
-from .screens import (PreferencesScreen, ShowScreen,
+from .screens import (PluginsScreen, PreferencesScreen, ShowScreen,
                       ShowsScreen,
                       TasksScreen, WelcomeScreen, _clear, _label)
 
@@ -931,12 +931,8 @@ class MainWindow(QMainWindow):
         self.tasks_page = TasksScreen(tasks) if tasks is not None else None
         if self.tasks_page is not None:
             self.pages["tasks"] = self.stack.addWidget(self.tasks_page)
-        # The Plugins screen listed each plugin's permissions, and permissions
-        # were a property of running a plugin in a process of its own. Plugins
-        # share this one now, so the screen that described that is gone and the
-        # page falls back to the placeholder below until there is something
-        # worth putting there -- what is loaded, and what each contributes.
-        self.plugins_page = None
+        self.plugins_page = PluginsScreen()
+        self.pages["plugins"] = self.stack.addWidget(self.plugins_page)
 
         for key, title, explanation in (
                 ("shows", "Shows", "Your podcasts live here."),

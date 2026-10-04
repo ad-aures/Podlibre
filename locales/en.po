@@ -156,7 +156,7 @@ msgid "plugins.title"
 msgstr "Plugins"
 
 msgid "plugins.subtitle"
-msgstr "Every feature is a plugin, including the ones Podlibre ships. Each one says what it provides, where it may appear, and what it needs permission to touch."
+msgstr "Every feature is a plugin, including the ones Podlibre ships. Each one says what it provides. A plugin that will not load says so here rather than disappearing."
 
 msgid "activity.create_show.title"
 msgstr "Create a show"
@@ -595,3 +595,9 @@ msgstr "{name} (copy)"
 
 msgid "editor.saved"
 msgstr "Saved “{name}”."
+
+msgid "plugins.did_not_load"
+msgstr "This plugin could not be loaded, so what it provides is missing."
+
+msgid "plugins.listens_only"
+msgstr "Adds no step and no field; it listens."

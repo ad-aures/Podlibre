@@ -156,7 +156,7 @@ msgid "plugins.title"
 msgstr "Extensies"
 
 msgid "plugins.subtitle"
-msgstr "Elke functie is een extensie, ook die bij Podlibre zelf zitten. Elke extensie zegt wat ze levert, waar ze mag verschijnen en waarvoor ze toestemming nodig heeft."
+msgstr "Elke functie is een extensie, ook die bij Podlibre zelf zitten. Elke extensie zegt wat ze levert. Een extensie die niet laadt, zegt dat hier in plaats van te verdwijnen."
 
 msgid "activity.create_show.title"
 msgstr "Een programma maken"
@@ -595,3 +595,9 @@ msgstr "{name} (kopie)"
 
 msgid "editor.saved"
 msgstr "“{name}” opgeslagen."
+
+msgid "plugins.did_not_load"
+msgstr "Deze extensie kon niet worden geladen, dus wat ze levert ontbreekt."
+
+msgid "plugins.listens_only"
+msgstr "Voegt geen stap en geen veld toe; ze luistert."

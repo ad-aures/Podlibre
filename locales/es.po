@@ -156,7 +156,7 @@ msgid "plugins.title"
 msgstr "Extensiones"
 
 msgid "plugins.subtitle"
-msgstr "Cada función es una extensión, incluidas las que vienen con Podlibre. Cada una declara qué aporta, dónde puede aparecer y qué necesita permiso para tocar."
+msgstr "Cada función es una extensión, incluidas las que vienen con Podlibre. Cada una declara qué aporta. Una extensión que no se carga lo dice aquí en vez de desaparecer."
 
 msgid "activity.create_show.title"
 msgstr "Crear un programa"
@@ -595,3 +595,9 @@ msgstr "{name} (copia)"
 
 msgid "editor.saved"
 msgstr "Guardado “{name}”."
+
+msgid "plugins.did_not_load"
+msgstr "Esta extensión no se pudo cargar, así que lo que aporta no está."
+
+msgid "plugins.listens_only"
+msgstr "No añade ningún paso ni campo; escucha."

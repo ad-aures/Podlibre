@@ -265,6 +265,10 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
 }}
 #WelcomeHint {{ color: {c['text_faint']}; font-size: 9pt; }}
 #ScreenSubtitle {{ color: {c['text_dim']}; }}
+/* A card's own heading and the dim line under it: the plugin's name, then
+   its id, which is what a bug report needs and a reader does not. */
+#CardTitle {{ font-weight: bold; }}
+#CardSubtitle {{ color: {c['text_faint']}; font-size: 9pt; }}
 #PhaseHeading {{
     color: {c['text_faint']};
     font-size: 8pt;

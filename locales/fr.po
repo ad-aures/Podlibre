@@ -156,7 +156,7 @@ msgid "plugins.title"
 msgstr "Extensions"
 
 msgid "plugins.subtitle"
-msgstr "Chaque fonction est une extension, y compris celles fournies avec Podlibre. Chacune déclare ce qu'elle apporte, où elle apparaît, et ce qu'elle demande à toucher."
+msgstr "Chaque fonctionnalité est une extension, y compris celles livrées avec Podlibre. Chacune déclare ce qu'elle fournit. Une extension qui ne se charge pas le dit ici plutôt que de disparaître."
 
 msgid "activity.create_show.title"
 msgstr "Créer une émission"
@@ -595,3 +595,9 @@ msgstr "{name} (copie)"
 
 msgid "editor.saved"
 msgstr "« {name} » enregistré."
+
+msgid "plugins.did_not_load"
+msgstr "Cette extension n'a pas pu être chargée ; ce qu'elle fournit est donc absent."
+
+msgid "plugins.listens_only"
+msgstr "N'ajoute ni étape ni champ ; elle écoute."
