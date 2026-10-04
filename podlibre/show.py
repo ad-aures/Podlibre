@@ -164,6 +164,23 @@ def _now() -> str:
 
 
 @dataclass(frozen=True)
+class Clip:
+    """One piece of audio on a track, and where its file is.
+
+    `source` is relative to the show's folder and is what is stored; `path` is
+    made when it is asked for, because an absolute path in a show file is a
+    show that cannot be moved.
+    """
+
+    id: int
+    source: str
+    start_ms: int
+    duration_ms: int
+    track_id: int
+    path: str
+
+
+@dataclass(frozen=True)
 class Episode:
     """One episode, as the database holds it."""
 
@@ -531,6 +548,39 @@ class Show:
             return any(n.startswith("export.") for n in os.listdir(folder))
         except (OSError, ShowError):
             return False
+
+    # ---- audio -----------------------------------------------------------
+    def clips(self, episode_id: int) -> list:
+        """Every clip on an episode, in the order it plays.
+
+        A clip names a file relative to the show's folder, so a show that is
+        copied to another machine still finds its audio. The absolute path is
+        made here and nowhere stored.
+        """
+        rows = self._db.execute(
+            "SELECT clip.id, clip.source, clip.start_ms, clip.duration_ms, "
+            "       clip.track_id "
+            "FROM clip JOIN track ON track.id = clip.track_id "
+            "WHERE track.episode_id = ? "
+            "ORDER BY track.position, clip.start_ms", (episode_id,)).fetchall()
+        return [Clip(id=row[0], source=row[1], start_ms=row[2],
+                     duration_ms=row[3], track_id=row[4],
+                     path=os.path.join(self.directory, row[1])) for row in rows]
+
+    def set_clip_source(self, clip_id: int, source: str) -> None:
+        """Point a clip at another file, relative to the show's folder.
+
+        What a filter does when it has written a processed copy: the original
+        stays on disk, so the work can be undone by pointing back at it.
+        """
+        if os.path.isabs(source):
+            raise ShowError("a clip's source is relative to the show's folder")
+        with self._write() as db:
+            if not db.execute("SELECT 1 FROM clip WHERE id = ?",
+                              (clip_id,)).fetchone():
+                raise ShowError(f"no clip {clip_id}")
+            db.execute("UPDATE clip SET source = ? WHERE id = ?",
+                       (source, clip_id))
 
     # ---- workflows -------------------------------------------------------
     # Which workflow this show uses, and any the user has made. Kept in the
