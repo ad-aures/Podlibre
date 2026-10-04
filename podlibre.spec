@@ -31,6 +31,7 @@
 #    them the application starts with no stylesheet and every string showing as
 #    its key.
 import os
+import sys
 
 block_cipher = None
 project_root = os.path.abspath(os.path.dirname(SPEC))
@@ -131,13 +132,7 @@ def icon_for_this_platform():
     return path if os.path.exists(path) else None
 
 
-exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
-    [],
+executable = dict(
     name='podlibre',
     debug=False,
     bootloader_ignore_signals=False,
@@ -154,3 +149,31 @@ exe = EXE(
     entitlements_file=None,
     icon=icon_for_this_platform(),
 )
+
+if sys.platform == 'darwin':
+    # A folder inside a .app rather than one file, for three reasons found on
+    # a Mac. Finder and the Dock take the icon from the bundle, never from a
+    # bare executable. A bare executable opens a Terminal window when double-
+    # clicked. And a one-file build unpacks itself afresh at every launch, which
+    # macOS answers by checking every library again: about 14 s each time, for
+    # the window and for every plugin, against half a second from a folder
+    # once the first launch has been checked.
+    sys.path.insert(0, project_root)
+    from podlibre import __version__
+
+    exe = EXE(pyz, a.scripts, [], exclude_binaries=True, **executable)
+    coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False,
+                   name='podlibre')
+    app = BUNDLE(
+        coll,
+        name='Podlibre.app',
+        icon=icon_for_this_platform(),
+        # Fixed for good once released: macOS keys a user's permissions and
+        # settings to it. See "Application identifier" in the README.
+        bundle_identifier='org.podlibre.podlibre',
+        version=__version__,
+        info_plist={'NSHighResolutionCapable': True},
+    )
+else:
+    exe = EXE(pyz, a.scripts, a.binaries, a.zipfiles, a.datas, [],
+              **executable)

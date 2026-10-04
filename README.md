@@ -130,12 +130,14 @@ network, and take a few seconds.
 
 ## Building a binary
 
-One file, no installer, no Python needed on the machine that runs it.
+One file, no installer, no Python needed on the machine that runs it. On macOS it is
+`dist/Podlibre.app` instead, the form Finder, the Dock and Gatekeeper expect.
 
 ```shell
 pip install -r requirements-build.txt
 pyinstaller podlibre.spec
-bash tools/verify-binary.sh dist/podlibre
+bash tools/verify-binary.sh dist/podlibre                          # Linux, Windows
+bash tools/verify-binary.sh dist/Podlibre.app/Contents/MacOS/podlibre   # macOS
 ```
 
 The verification step is not optional politeness: nearly everything that breaks a packaged
@@ -152,6 +154,13 @@ changing the logo:
 ```shell
 env/bin/python tools/make-icons.py
 ```
+
+### Application identifier
+
+Podlibre's identifier is `org.podlibre.podlibre`, from podlibre.org. The macOS bundle uses
+it, and any platform that asks for one should use the same: a Linux desktop file or Flatpak
+ID, a Windows application ID. Once released it must not change, because systems key a
+user's permissions and settings to it.
 
 ## Contributing
 

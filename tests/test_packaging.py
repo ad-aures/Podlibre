@@ -177,5 +177,24 @@ class TestTheIcons(unittest.TestCase):
             self.assertIn("present('podlibre.svg')", handle.read())
 
 
+class TestTheMacBuild(unittest.TestCase):
+    """A bare executable has no icon in Finder, opens Terminal when double-
+    clicked, and as one file takes about 14 s to start on every launch."""
+
+    def setUp(self):
+        with open(SPEC, encoding="utf-8") as handle:
+            self.spec = handle.read()
+
+    def test_it_is_an_app_bundle(self):
+        self.assertIn("BUNDLE(", self.spec)
+        self.assertIn("name='Podlibre.app'", self.spec)
+
+    def test_the_identifier_is_the_one_the_readme_gives(self):
+        """Fixed once released, and other platforms are told to reuse it."""
+        self.assertIn("bundle_identifier='org.podlibre.podlibre'", self.spec)
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as handle:
+            self.assertIn("`org.podlibre.podlibre`", handle.read())
+
+
 if __name__ == "__main__":
     unittest.main()
