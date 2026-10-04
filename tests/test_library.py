@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import tempfile
+import unicodedata
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -99,6 +100,38 @@ class TestWhatMustNotHappen(LibraryTestCase):
         self.assertFalse(self.library.all()[0].available)
         shutil.move(moved, folder)
         self.assertTrue(Library(self.path).all()[0].available)
+
+
+class TestAnotherSpellingOfThePath(LibraryTestCase):
+    """An accented name has two Unicode spellings, composed and decomposed.
+
+    macOS file systems treat them as one folder; Python sees two strings, and
+    matching on the string listed the same show twice. Where the file system
+    keeps them apart they are two folders, and these tests do not apply.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.composed = unicodedata.normalize(
+            "NFC", self.make("Émission à l'écoute"))
+        self.decomposed = unicodedata.normalize("NFD", self.composed)
+        if not os.path.isdir(self.decomposed):
+            self.skipTest("this file system keeps the two spellings apart")
+
+    def test_adding_it_again_does_not_list_it_twice(self):
+        self.library.add(self.decomposed)
+        self.assertEqual(len(self.library), 1)
+
+    def test_it_is_found(self):
+        self.assertIsNotNone(self.library.find(self.decomposed))
+
+    def test_it_is_removed(self):
+        self.library.remove(self.decomposed)
+        self.assertEqual(len(self.library), 0)
+
+    def test_it_is_renamed(self):
+        self.library.rename(self.decomposed, "Ondes")
+        self.assertEqual([e.name for e in self.library], ["Ondes"])
 
 
 class TestNaming(LibraryTestCase):

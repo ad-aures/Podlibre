@@ -77,7 +77,7 @@ class Library:
 
     def find(self, path: str) -> Entry | None:
         path = os.path.abspath(path)
-        return next((e for e in self._entries if e.path == path), None)
+        return next((e for e in self._entries if _same(e.path, path)), None)
 
     def add(self, path: str, name: str = "") -> Entry:
         """Put a show in the library. Adding one twice is not an error."""
@@ -105,12 +105,12 @@ class Library:
     def remove(self, path: str) -> None:
         """Forget a show. Every file stays exactly where it is."""
         path = os.path.abspath(path)
-        self._entries = [e for e in self._entries if e.path != path]
+        self._entries = [e for e in self._entries if not _same(e.path, path)]
         self.save()
 
     def rename(self, path: str, name: str) -> None:
         path = os.path.abspath(path)
-        self._entries = [Entry(name, e.path) if e.path == path else e
+        self._entries = [Entry(name, e.path) if _same(e.path, path) else e
                          for e in self._entries]
         self.save()
 
@@ -125,6 +125,23 @@ class Library:
 
     def __iter__(self):
         return iter(self._entries)
+
+
+def _same(a: str, b: str) -> bool:
+    """Whether two paths are one folder.
+
+    Equal strings are not enough: macOS file systems treat the composed and
+    decomposed spellings of an accented name as one folder, so the same show
+    can arrive under either. The file system decides, rather than normalising
+    here, because on Linux the two spellings are two different folders. A
+    folder that is not there -- an unplugged drive -- matches only exactly.
+    """
+    if a == b:
+        return True
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
 
 
 def _name_of(path: str) -> str:
