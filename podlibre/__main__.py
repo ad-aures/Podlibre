@@ -58,11 +58,17 @@ def state_dir() -> str:
 
     The library of show folders, and the preferences. Shows themselves live
     wherever the user put them; nothing of theirs is here.
+
+    PODLIBRE_STATE_DIR puts it elsewhere, so that checking a built binary does
+    not write into the library of whoever runs the check. On macOS nothing else
+    can: Qt asks the system for this directory and ignores HOME.
     """
-    from PySide6.QtCore import QStandardPaths
-    root = QStandardPaths.writableLocation(
-        QStandardPaths.StandardLocation.AppDataLocation)
-    root = root or os.path.join(os.path.expanduser("~"), ".podlibre")
+    root = os.environ.get("PODLIBRE_STATE_DIR")
+    if not root:
+        from PySide6.QtCore import QStandardPaths
+        root = QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.AppDataLocation)
+        root = root or os.path.join(os.path.expanduser("~"), ".podlibre")
     os.makedirs(root, exist_ok=True)
     return root
 

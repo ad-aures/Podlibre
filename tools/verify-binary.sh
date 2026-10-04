@@ -18,12 +18,10 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 export QT_QPA_PLATFORM=offscreen
-# Where the application keeps its own state. Qt asks the platform, so each one
-# answers differently -- XDG on Linux, APPDATA on Windows -- and the check
-# below looks in whichever of them this run is using.
-export XDG_DATA_HOME="$WORK/state"
-export APPDATA="$WORK/state"
-export HOME="${HOME:-$WORK}"
+# Where the application keeps its own state, so the check never touches the
+# library of whoever runs it. Redirecting the platform's own location does not
+# work everywhere: on macOS Qt asks the system and ignores HOME.
+export PODLIBRE_STATE_DIR="$WORK/state"
 
 # How long a windowed run is given before it is stopped. The window never
 # closes by itself, so each run lasts exactly this long and must cover startup.
@@ -109,9 +107,8 @@ PYTHONPATH="$PROJECT" "$PYTHON" "$WORK/make_show.py" "$SHOW" >"$WORK/make.txt" 2
 run_for "$LIMIT" "$BINARY" "$SHOW" >"$WORK/open.txt" 2>&1
 quiet "$WORK/open.txt"; check "opens a show without error" $?
 
-library="$(find "$WORK/state" "$HOME/Library/Application Support" \
-             -name 'library.json' 2>/dev/null | head -1)"
-[ -n "$library" ]; check "the library is written under the per-user state directory" $?
+library="$(find "$WORK/state" -name 'library.json' 2>/dev/null | head -1)"
+[ -n "$library" ]; check "the library is written under the state directory" $?
 if [ -n "$library" ]; then
   grep -q "Ondes Courtes" "$library"; check "the show was recorded in it" $?
 fi

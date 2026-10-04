@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unicodedata
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -132,6 +133,22 @@ class TestAnotherSpellingOfThePath(LibraryTestCase):
     def test_it_is_renamed(self):
         self.library.rename(self.decomposed, "Ondes")
         self.assertEqual([e.name for e in self.library], ["Ondes"])
+
+
+class TestWhereTheListIsKept(unittest.TestCase):
+    """The binary check runs the real application. On macOS Qt asks the system
+    for the per-user directory and ignores HOME, so every check wrote its test
+    show into the library of whoever ran it."""
+
+    def test_the_environment_can_put_it_elsewhere(self):
+        from podlibre.__main__ import state_dir
+
+        tmp = tempfile.mkdtemp(prefix="podlibre-state-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        folder = os.path.join(tmp, "state")
+        with mock.patch.dict(os.environ, {"PODLIBRE_STATE_DIR": folder}):
+            self.assertEqual(state_dir(), folder)
+        self.assertTrue(os.path.isdir(folder))
 
 
 class TestNaming(LibraryTestCase):
