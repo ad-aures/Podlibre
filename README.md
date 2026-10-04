@@ -9,6 +9,8 @@ audio, transcribe it, edit, add chapters and metadata, export and publish. It ru
 macOS and Windows, works offline, and keeps every show in a folder you can copy to another
 machine.
 
+**[Documentation](https://docs.podlibre.org/)** · **[Roadmap](https://codeberg.org/adaures/Podlibre/milestones)**
+
 Development is funded by the [NLnet Foundation](https://nlnet.nl/project/Podlibre/) and
 [Ad Aures](https://adaures.com/). Licensed under the [GPLv3](LICENSE).
 
@@ -70,6 +72,11 @@ and a plugin asking for a capability this build cannot provide is refused at ins
 message saying which — rather than installing and silently doing nothing.
 
 ## Documentation
+
+The whole of it is published at **[docs.podlibre.org](https://docs.podlibre.org/)**. What is
+planned, milestone by milestone, is on the
+**[roadmap](https://codeberg.org/adaures/Podlibre/milestones)** — every line is an issue, so
+anything you want to work on can be claimed there.
 
 | | |
 |---|---|
