@@ -25,6 +25,21 @@ export XDG_DATA_HOME="$WORK/state"
 export APPDATA="$WORK/state"
 export HOME="${HOME:-$WORK}"
 
+# How long a windowed run is given before it is stopped. The window never
+# closes by itself, so each run lasts exactly this long and must cover startup.
+# A one-file build on macOS spends about 14 s of every launch while the system
+# checks the libraries it has just unpacked; 12 s stops it before it starts.
+if [ "$(uname)" = "Darwin" ]; then LIMIT=45; else LIMIT=12; fi
+
+run_for() {  # run_for <seconds> <command...>
+  # macOS has no timeout(1). perl's alarm does the same job and ships with it.
+  if command -v timeout >/dev/null; then
+    timeout "$@"
+  else
+    perl -e 'alarm shift; exec @ARGV or die "$ARGV[0]: $!\n"' "$@"
+  fi
+}
+
 pass=0; fail=0
 check() {  # check <description> <0-for-ok>
   if [ "$2" = "0" ]; then
@@ -37,7 +52,9 @@ quiet() {  # quiet <file> -- true when it holds no sign of trouble
   # "cannot open" catches a bundled file that arrived as a directory, which is
   # what naming a single file as its own destination produces. Qt complains and
   # carries on, so without this the run looks clean and the icon is missing.
-  ! grep -qiE "traceback|importerror|no such file|modulenotfound|cannot open|qt\.svg" "$1"
+  # "command not found" catches a run that never started: its output is only
+  # the shell's complaint, which otherwise passes every check below.
+  ! grep -qiE "traceback|importerror|no such file|modulenotfound|cannot open|qt\.svg|command not found" "$1"
 }
 
 echo "Verifying $BINARY"
@@ -54,20 +71,20 @@ for plugin in "$PROJECT"/plugins/*/; do
   [ -f "$plugin/plugin.toml" ] || continue
   name="$(basename "$plugin")"
   printf '{"id":1,"method":"load","params":{}}\n' \
-    | timeout 60 "$BINARY" --plugin-host "$plugin" 2>/dev/null | head -1 >"$WORK/host.txt"
+    | run_for 60 "$BINARY" --plugin-host "$plugin" 2>/dev/null | head -1 >"$WORK/host.txt"
   grep -q '"result"' "$WORK/host.txt"; check "the plugin host loads $name" $?
 done
 
 # -- 3. the data it reads at startup was bundled -----------------------------
 for language in en fr de nl it es; do
-  timeout 12 "$BINARY" --language "$language" >"$WORK/lang.txt" 2>&1
+  run_for "$LIMIT" "$BINARY" --language "$language" >"$WORK/lang.txt" 2>&1
   quiet "$WORK/lang.txt"; check "starts in $language (catalogue found)" $?
 done
-timeout 12 "$BINARY" >"$WORK/icon.txt" 2>&1
+run_for "$LIMIT" "$BINARY" >"$WORK/icon.txt" 2>&1
 quiet "$WORK/icon.txt"; check "the window icon loads from the bundle" $?
 
 for theme in light dark; do
-  timeout 12 "$BINARY" --theme "$theme" >"$WORK/theme.txt" 2>&1
+  run_for "$LIMIT" "$BINARY" --theme "$theme" >"$WORK/theme.txt" 2>&1
   quiet "$WORK/theme.txt"; check "starts with the $theme theme (theme found)" $?
 done
 
@@ -89,7 +106,7 @@ PYTHONPATH="$PROJECT" "$PYTHON" "$WORK/make_show.py" "$SHOW" >"$WORK/make.txt" 2
 [ -s "$WORK/make.txt" ] && sed 's/^/        /' "$WORK/make.txt"
 [ -d "$SHOW" ]; check "a show to open was prepared" $?
 
-timeout 12 "$BINARY" "$SHOW" >"$WORK/open.txt" 2>&1
+run_for "$LIMIT" "$BINARY" "$SHOW" >"$WORK/open.txt" 2>&1
 quiet "$WORK/open.txt"; check "opens a show without error" $?
 
 library="$(find "$WORK/state" "$HOME/Library/Application Support" \
@@ -99,7 +116,7 @@ if [ -n "$library" ]; then
   grep -q "Ondes Courtes" "$library"; check "the show was recorded in it" $?
 fi
 
-timeout 12 "$BINARY" >"$WORK/restart.txt" 2>&1          # the restart, no arguments
+run_for "$LIMIT" "$BINARY" >"$WORK/restart.txt" 2>&1          # the restart, no arguments
 quiet "$WORK/restart.txt"; check "restarts without error" $?
 if [ -n "$library" ]; then
   grep -q "Ondes Courtes" "$library"; check "the show survived the restart" $?
@@ -112,7 +129,7 @@ fi
 # moves when the build writes into it, which is not the application writing.
 written="$(find "$(dirname "$BINARY")" -type f -newer "$BINARY" 2>/dev/null \
            | grep -v "^$BINARY$" | wc -l)"
-[ "$written" = "0" ]; check "nothing was written beside the executable" $?
+[ "$written" -eq 0 ]; check "nothing was written beside the executable" $?
 
 echo
 printf '  %d passed, %d failed\n' "$pass" "$fail"
