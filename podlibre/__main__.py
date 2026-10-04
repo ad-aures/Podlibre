@@ -78,26 +78,39 @@ def locales_dir() -> str:
 
 
 def build_registry(window: MainWindow) -> Registry:
-    """The commands the shell itself provides. Plugins add to this."""
+    """The commands the shell itself provides. Plugins add to this.
+
+    Called again when the language changes: the palette was the one part of the
+    window that stayed in English, because its entries were built once with
+    their titles written in.
+    """
     registry = window.registry
+    for group in ("Podlibre", "Shows", "Plugins", "Tasks", "Preferences",
+                  "Workflow"):
+        registry.remove_where(group)
     # The keystroke, where the shell binds one, so the palette can say so. A
     # shortcut nobody is told about is a shortcut nobody uses.
-    for command_id, title, where, key, run in (
-            ("shows.open", "Go to Shows", "Shows", "",
+    for command_id, title_key, where, key, run in (
+            ("shows.open", "command.shows", "Shows", "",
              lambda: window.show_page("shows")),
-            ("plugins.open", "Go to Plugins", "Plugins", "",
+            ("plugins.open", "command.plugins", "Plugins", "",
              lambda: window.show_page("plugins")),
-            ("tasks.open", "Go to Tasks", "Tasks", "",
+            ("tasks.open", "command.tasks", "Tasks", "",
              lambda: window.show_page("tasks")),
-            ("preferences.open", "Go to Preferences", "Preferences", "",
+            ("preferences.open", "command.preferences", "Preferences", "",
              lambda: window.show_page("preferences")),
-            ("workflow.open", "Go to the episode workflow", "Workflow", "",
-             lambda: window.show_page("workflow")),
-            ("view.sidebar", i18n.t("command.sidebar"), "Podlibre", "Ctrl+B",
+            # Guarded: before an episode is open there is no workflow to go to,
+            # and this used to land on a blank page.
+            ("workflow.open", "command.workflow", "Workflow", "",
+             lambda: window.show_page("workflow")
+             if window.current_episode is not None
+             else window.set_status(i18n.t("workflow.no_episode"))),
+            ("view.sidebar", "command.sidebar", "Podlibre", "Ctrl+B",
              window.toggle_sidebar),
-            ("app.quit", "Quit Podlibre", "Podlibre", "Ctrl+Q",
+            ("app.quit", "command.quit", "Podlibre", "Ctrl+Q",
              QApplication.quit)):
-        registry.register(command_id, title, run, where=where, shortcut=key)
+        registry.register(command_id, i18n.t(title_key), run, where=where,
+                          shortcut=key)
     return registry
 
 
@@ -128,12 +141,16 @@ def open_episode(window: MainWindow, show, episode_id: int) -> None:
         window.set_status(str(exc))
         return
 
-    context = W.Context(show, episode.id)
-    known = W.registry()
+    # The plugins' own activities, merged in: without them a plugin can never
+    # take over a step, and every shipped step that needs one stays blocked.
+    context = W.Context(show, episode.id, running=window.running_plugins)
+    known = W.registry(window.plugin_activities())
     installed = window.installed_plugins()
     # One traversal: phase_progress already walks every activity, and counting
     # from its rows is two sums over a list that is already in hand.
-    rows = W.phase_progress(W.FULL_EPISODE, known, context, installed)
+    # The workflow this show uses, which the user may have edited or replaced,
+    # rather than one way of working imposed on every podcast.
+    rows = W.phase_progress(show.workflow(), known, context, installed)
     servable = [state for _phase, _state, entries in rows
                 for _activity, state in entries
                 if state != W.STATE_NEEDS_PLUGIN]
@@ -141,7 +158,85 @@ def open_episode(window: MainWindow, show, episode_id: int) -> None:
     window.show_episode(
         episode.title,
         i18n.t("workflow.steps_done", done=done, total=len(servable)),
-        rows, show_name=show.title, episode_id=episode.id)
+        rows, show_name=show.title, episode_id=episode.id,
+        missing={activity.id: activity.missing(context)
+                 for _phase, _state, entries in rows
+                 for activity, state in entries
+                 if state == W.STATE_NOT_READY})
+    start_automatic(window, show, episode.id, known, context, installed)
+
+
+def start_automatic(window, show, episode_id, known, context, installed) -> None:
+    """Set off the steps that run themselves, now their inputs exist.
+
+    Asked after every traversal, which is how an automatic step chains off a
+    hand-made one: the user marks the audio imported, the workflow is drawn
+    again, and transcription starts without being asked.
+
+    Nothing is remembered about having started one. It will not be offered
+    again while its task runs, nor once it is done, and both of those are read
+    from the data -- so a crash loses nothing and repeats nothing.
+    """
+    for activity in W.waiting_to_start(show.workflow(), known, context,
+                                       installed):
+        plugin_id = window.plugin_for(activity.id)
+        runner = window.runner_for(plugin_id) if plugin_id else None
+        if runner is None:
+            continue
+        window.set_status(i18n.t("workflow.starting", step=activity.display_title(i18n.t)))
+        runner.call(f"{plugin_id}.{activity.id}", episode_id=episode_id)
+
+
+def add_workflow_editor(window: MainWindow, open_show) -> None:
+    """The screen where a workflow is changed, and what saving does.
+
+    *open_show* gives back the show that is open, or None. The editor is useless
+    without one -- a workflow belongs to a podcast -- so the menu entry is off
+    until there is one.
+    """
+    from .ui.screens import WorkflowEditor
+
+    screen = WorkflowEditor()
+    window.mount_page("workflow_editor", screen)
+
+    def fill() -> None:
+        show = open_show()
+        if show is None:
+            return
+        scope = W.SCOPE_EPISODE
+        screen.set_workflows(
+            show.workflows(scope), W.registry(window.plugin_activities()),
+            show.workflow(scope).id,
+            {w.id for w in W.builtin_workflows(scope)})
+
+    def use(workflow_id: str) -> None:
+        show = open_show()
+        if show is not None:
+            show.use_workflow(workflow_id)
+
+    def save(workflow_id: str, name: str, steps: list) -> None:
+        show = open_show()
+        if show is None:
+            return
+        show.save_workflow(W.Workflow(workflow_id, name,
+                                      activity_ids=tuple(steps)))
+        show.use_workflow(workflow_id)
+        fill()
+        window.set_status(i18n.t("editor.saved", name=name))
+
+    def forget(workflow_id: str) -> None:
+        show = open_show()
+        if show is None:
+            return
+        show.delete_workflow(workflow_id)
+        fill()
+
+    screen.workflow_chosen.connect(use)
+    screen.workflow_saved.connect(save)
+    screen.workflow_deleted.connect(forget)
+    # Filled when it is opened, so it reflects the plugins loaded by then.
+    window.page_opened.connect(
+        lambda key: fill() if key == "workflow_editor" else None)
 
 
 def add_preferences(app, window: MainWindow, themes: dict, theme_id: str) -> None:
@@ -150,7 +245,7 @@ def add_preferences(app, window: MainWindow, themes: dict, theme_id: str) -> Non
 
     screen = PreferencesScreen(themes, i18n.LANGUAGES, theme=theme_id,
                                language="en")
-    window.pages["preferences"] = window.stack.addWidget(screen)
+    window.mount_page("preferences", screen)
 
     def use_theme(key: str) -> None:
         app.setStyleSheet(theming.stylesheet(themes[key]))
@@ -177,6 +272,9 @@ def attach_show(window: MainWindow, show) -> None:
     episodes back, the sidebar asks for bookmarks, and neither learns what a
     show is or how to open one.
     """
+    # Which show is open, beside which episode is: anything acting on "this
+    # podcast" -- editing its workflow, in the first instance -- needs it.
+    window.current_show = show
     window.palette.find_episodes = (
         (lambda query: show.find_episodes(query)) if show is not None else None)
     window.find_bookmarks = (
@@ -475,8 +573,10 @@ def start_plugins(window: MainWindow, show, tasks=None, consent=None,
     if window.tasks_page is not None:
         # So a running task says "RSS Import" rather than "rss_import".
         window.tasks_page.owner_names = {m.id: m.name for m, _ in runners}
-    window.remember_activities({a.id: m.id for m, _ in runners
-                                for a in m.activities})
+    window.remember_activities(
+        {a.id: m.id for m, _ in runners for a in m.activities},
+        [a for m, _ in runners for a in m.activities],
+        {m.id: runner for m, runner in runners})
     return [runner for _, runner in runners]
 
 
@@ -576,6 +676,9 @@ def main(argv: list[str] | None = None) -> int:
     # The sidebar's remove cross is painted, so its colour comes as a value.
     window.sidebar.use_colour(chosen.colours["text_faint"])
     build_registry(window)
+    # So the palette follows the language, which it never did: its entries were
+    # built once, with their titles written in English.
+    window.rebuild_commands = lambda: build_registry(window)
 
     show = None
     if options["show"]:
@@ -593,6 +696,7 @@ def main(argv: list[str] | None = None) -> int:
         lambda: window.open_activity("import_show",
                                      fallback=window.shows_page.create))
     add_preferences(app, window, themes, chosen.id)
+    add_workflow_editor(window, lambda: window.current_show)
     runners = start_plugins(window, show, tasks, consent,
                             extra=options["plugin_dirs"])
     attach_show(window, show)

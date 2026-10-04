@@ -856,3 +856,193 @@ class WelcomeScreen(QWidget):
 
         outer.addWidget(column, alignment=Qt.AlignmentFlag.AlignHCenter)
         outer.addStretch(2)
+
+
+class WorkflowEditor(QWidget):
+    """Adding and removing steps, which is the whole of editing a workflow.
+
+    A plugin appears in Podlibre as the steps it declares, so adding a step is
+    adding a plugin to the way this podcast is made, and removing one is taking
+    it out of the way without uninstalling it.
+
+    A shipped workflow is never written over. Changing one offers to save it
+    under a name of your own, which the show then uses, so the originals are
+    always there to go back to.
+    """
+
+    #: ``(workflow id)`` -- use this one for the show.
+    workflow_chosen = Signal(str)
+    #: ``(workflow id, name, [activity ids])`` -- save this, under this name.
+    workflow_saved = Signal(str, str, list)
+    #: ``(workflow id)``
+    workflow_deleted = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._workflows: list = []
+        self._known: dict = {}
+        self._current = None
+        self._shipped: set[str] = set()
+
+        page, outer, self._headings = _screen(t("editor.title"),
+                                              t("editor.subtitle"))
+
+        self._chooser = QListWidget()
+        self._chooser.setObjectName("Card")
+        self._chooser.setFixedHeight(96)
+        self._chooser.itemSelectionChanged.connect(self._chose_workflow)
+        outer.addWidget(_label(t("editor.which"), "SectionHeading"))
+        outer.addWidget(self._chooser)
+        outer.addSpacing(12)
+
+        columns = QHBoxLayout()
+        columns.setSpacing(12)
+
+        self._in = QListWidget()
+        self._in.setObjectName("Card")
+        self._in.setDragDropMode(QListWidget.DragDropMode.InternalMove)
+        self._out = QListWidget()
+        self._out.setObjectName("Card")
+
+        for heading, listing in ((t("editor.in_use"), self._in),
+                                 (t("editor.available"), self._out)):
+            side = QVBoxLayout()
+            side.setSpacing(4)
+            side.addWidget(_label(heading, "SectionHeading"))
+            side.addWidget(listing, 1)
+            columns.addLayout(side, 1)
+        outer.addLayout(columns, 1)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(8)
+        self._add = QPushButton(t("editor.add"))
+        self._add.clicked.connect(self._add_chosen)
+        self._remove = QPushButton(t("editor.remove"))
+        self._remove.clicked.connect(self._remove_chosen)
+        self._duplicate = QPushButton(t("editor.duplicate"))
+        self._duplicate.clicked.connect(self._duplicate_current)
+        self._delete = QPushButton(t("editor.delete"))
+        self._delete.clicked.connect(self._delete_current)
+        self._save = QPushButton(t("editor.save"))
+        self._save.setProperty("variant", "primary")
+        self._save.clicked.connect(self._save_current)
+        for button in (self._add, self._remove, self._duplicate, self._delete):
+            buttons.addWidget(button)
+        buttons.addStretch(1)
+        buttons.addWidget(self._save)
+        outer.addSpacing(12)
+        outer.addLayout(buttons)
+
+        holder = QVBoxLayout(self)
+        holder.setContentsMargins(0, 0, 0, 0)
+        holder.addWidget(page)
+
+    # -- filling ------------------------------------------------------------
+    def set_workflows(self, workflows: list, known: dict, in_use: str,
+                      shipped: set) -> None:
+        """Everything it needs: the workflows, every activity that exists, which
+        workflow the show uses, and which of them are Podlibre's own."""
+        self._workflows = list(workflows)
+        self._known = dict(known)
+        self._shipped = set(shipped)
+
+        self._chooser.clear()
+        for workflow in self._workflows:
+            item = QListWidgetItem(workflow.name)
+            item.setData(Qt.ItemDataRole.UserRole, workflow.id)
+            if workflow.id in self._shipped:
+                item.setToolTip(t("editor.shipped"))
+            self._chooser.addItem(item)
+            if workflow.id == in_use:
+                self._chooser.setCurrentItem(item)
+        if self._chooser.currentRow() < 0 and self._chooser.count():
+            self._chooser.setCurrentRow(0)
+
+    def _chose_workflow(self) -> None:
+        item = self._chooser.currentItem()
+        if item is None:
+            return
+        wanted = item.data(Qt.ItemDataRole.UserRole)
+        self._current = next((w for w in self._workflows if w.id == wanted), None)
+        self._fill_columns()
+        self._delete.setEnabled(wanted not in self._shipped)
+        self.workflow_chosen.emit(wanted)
+
+    def _fill_columns(self) -> None:
+        self._in.clear()
+        self._out.clear()
+        if self._current is None:
+            return
+        inside = list(self._current.activity_ids)
+        for activity_id in inside:
+            self._in.addItem(self._row_for(activity_id))
+        for activity_id, activity in sorted(self._known.items()):
+            # Only steps of this workflow's own level: a show step in an
+            # episode workflow would never be reachable.
+            if activity_id in inside or activity.scope != self._current.scope:
+                continue
+            self._out.addItem(self._row_for(activity_id))
+
+    def _row_for(self, activity_id: str) -> QListWidgetItem:
+        activity = self._known.get(activity_id)
+        label = activity.display_title(t) if activity else activity_id
+        item = QListWidgetItem(label)
+        item.setData(Qt.ItemDataRole.UserRole, activity_id)
+        return item
+
+    # -- editing ------------------------------------------------------------
+    def _move(self, source: QListWidget, target: QListWidget) -> None:
+        item = source.currentItem()
+        if item is None:
+            return
+        target.addItem(source.takeItem(source.row(item)))
+
+    def _add_chosen(self) -> None:
+        self._move(self._out, self._in)
+
+    def _remove_chosen(self) -> None:
+        self._move(self._in, self._out)
+
+    def steps(self) -> list[str]:
+        """The ids now in the workflow, in the order shown."""
+        return [self._in.item(n).data(Qt.ItemDataRole.UserRole)
+                for n in range(self._in.count())]
+
+    def _duplicate_current(self) -> None:
+        if self._current is None:
+            return
+        name, chose = QInputDialog.getText(
+            self, t("editor.duplicate"), t("editor.new_name"),
+            text=t("editor.copy_of", name=self._current.name))
+        if chose and name.strip():
+            self.workflow_saved.emit(_slug(name), name.strip(), self.steps())
+
+    def _delete_current(self) -> None:
+        if self._current is not None and self._current.id not in self._shipped:
+            self.workflow_deleted.emit(self._current.id)
+
+    def _save_current(self) -> None:
+        """Saving a shipped workflow makes a copy instead of writing over it."""
+        if self._current is None:
+            return
+        if self._current.id in self._shipped:
+            self._duplicate_current()
+            return
+        self.workflow_saved.emit(self._current.id, self._current.name,
+                                 self.steps())
+
+    def retranslate(self) -> None:
+        self._headings[0].setText(t("editor.title"))
+        self._headings[1].setText(t("editor.subtitle"))
+        self._add.setText(t("editor.add"))
+        self._remove.setText(t("editor.remove"))
+        self._duplicate.setText(t("editor.duplicate"))
+        self._delete.setText(t("editor.delete"))
+        self._save.setText(t("editor.save"))
+        self._fill_columns()
+
+
+def _slug(name: str) -> str:
+    """A workflow id from a name the user typed."""
+    kept = [c.lower() if c.isalnum() else "-" for c in name.strip()]
+    return "".join(kept).strip("-") or "workflow"

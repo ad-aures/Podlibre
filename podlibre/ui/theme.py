@@ -336,7 +336,7 @@ QLineEdit:focus, QTextEdit:focus {{ border-color: {c['accent']}; }}
    Shape as well as colour: a reader scanning a column of steps should see
    which are done without reading a word, and colour alone does not do that
    for everyone. */
-#PillDone, #PillCurrent, #PillReady, #PillBlocked, #PillFailed {{
+#PillDone, #PillOngoing, #PillReady, #PillWaiting, #PillBlocked {{
     font-size: 8pt;
     font-weight: bold;
     padding: 3px 10px;
@@ -344,15 +344,23 @@ QLineEdit:focus, QTextEdit:focus {{ border-color: {c['accent']}; }}
     border: 1px solid transparent;
 }}
 #PillDone {{ color: {c['ok']}; background: {c['ok_soft']}; }}
-#PillCurrent {{ color: {c['accent_text']}; background: {c['accent']}; }}
+/* Ongoing carries the accent: it is the one state that means something is
+   happening right now, and it should be the thing the eye lands on. */
+#PillOngoing {{ color: {c['accent_text']}; background: {c['accent']}; }}
+/* Ready is quiet on purpose. A column of steps you *could* start should not
+   shout; it is the done ones and the running one that carry information. */
 #PillReady {{
     color: {c['text_faint']};
     background: {c['sunk']};
     border-color: {c['line']};
     font-weight: normal;
 }}
+/* Waiting on something, and blocked for want of a plugin, are different kinds
+   of "not now": one resolves itself, the other needs the user to go and
+   install something. */
+#PillWaiting {{ color: {c['text_faint']}; background: transparent;
+                border-color: {c['line']}; font-weight: normal; }}
 #PillBlocked {{ color: {c['warn']}; background: {c['warn_soft']}; }}
-#PillFailed {{ color: {c['crit']}; background: {c['crit_soft']}; }}
 
 /* --- status bar --- */
 #StatusBar {{

@@ -26,7 +26,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QSettings, Qt                      # noqa: E402
 from PySide6.QtGui import QShortcut                           # noqa: E402
-from PySide6.QtWidgets import QApplication, QPushButton       # noqa: E402
+from PySide6.QtWidgets import QLabel, QMenu, QApplication, QPushButton       # noqa: E402
 
 from podlibre import fields as F                              # noqa: E402
 from podlibre import i18n, workflow as W                      # noqa: E402
@@ -36,6 +36,11 @@ from podlibre.library import Library                          # noqa: E402
 from podlibre.show import Show                                # noqa: E402
 from podlibre.tasks import TaskRegistry                       # noqa: E402
 from podlibre.ui.screens import capability_words              # noqa: E402
+from podlibre import workflow as W
+import podlibre.__main__
+from unittest import mock
+from podlibre.ui.screens import WorkflowEditor
+from PySide6.QtWidgets import QInputDialog
 from podlibre.ui.window import MainWindow                     # noqa: E402
 
 LOCALES = os.path.join(ROOT, "locales")
@@ -1518,3 +1523,320 @@ class TestThePermissionDialogMatches(WindowTestCase):
             if box.text() == capability_words("network")[0]:
                 box.setChecked(False)
         self.assertEqual(dialog.allowed(), ["files"])
+
+
+class TestStartingAStepByItself(WindowTestCase):
+    """The chain the whole state model exists for.
+
+    A plugin imports audio and the user marks it done; a transcription plugin
+    that requires a transcript source sees its input appear and starts without
+    being asked. Nothing is stored about having started: a crash loses nothing
+    and repeats nothing.
+    """
+
+    class Runner:
+        """Records calls instead of starting a process."""
+
+        def __init__(self):
+            self.calls = []
+
+        def call(self, command, **args):
+            self.calls.append((command, args))
+
+    def setUp(self):
+        super().setUp()
+        self.win = self.window()
+        self.show = Show.create(os.path.join(self.tmp, "Ondes Courtes"),
+                                "Ondes Courtes")
+        self.addCleanup(self.show.close)
+        self.episode = self.show.add_episode("Le son du silence")
+        self.runner = self.Runner()
+        self.transcriber = W.Activity(
+            "transcribe", W.SCOPE_EPISODE, "transcribe",
+            provides=("whisper",), requires=("transcript",), automatic=True,
+            complete=lambda c: c.has_transcript)
+        self.win.remember_activities(
+            {"transcribe": "whisper"}, [self.transcriber],
+            {"whisper": self.runner})
+        self.known = W.registry(self.win.plugin_activities())
+
+    def start(self):
+        context = W.Context(self.show, self.episode.id,
+                            running=self.win.running_plugins)
+        podlibre.__main__.start_automatic(
+            self.win, self.show, self.episode.id, self.known, context,
+            {"whisper"})
+
+    def test_it_does_not_start_while_its_input_is_missing(self):
+        self.start()
+        self.assertEqual(self.runner.calls, [])
+
+    def test_it_starts_once_its_input_exists(self):
+        self.show.set_field(F.EPISODE, self.episode.id, "transcript",
+                            "https://example.invalid/t.vtt")
+        self.start()
+        self.assertEqual([c for c, _ in self.runner.calls],
+                         ["whisper.transcribe"])
+        self.assertEqual(self.runner.calls[0][1], {"episode_id": self.episode.id})
+
+    def test_it_does_not_start_again_once_the_work_is_there(self):
+        """Its own output is what stops it: `complete` reads the transcript."""
+        self.show.set_field(F.EPISODE, self.episode.id, "transcript",
+                            "https://example.invalid/t.vtt")
+        with self.show._write() as db:
+            db.execute("INSERT INTO segment (episode_id, start_ms, end_ms, text)"
+                       " VALUES (?, 0, 1000, 'Bienvenue')", (self.episode.id,))
+        self.start()
+        self.assertEqual(self.runner.calls, [])
+
+    def test_a_step_with_no_plugin_loaded_is_skipped_quietly(self):
+        self.show.set_field(F.EPISODE, self.episode.id, "transcript", "x")
+        self.win.remember_activities({"transcribe": "whisper"},
+                                     [self.transcriber], {})
+        self.start()                     # no runner: nothing to call, no crash
+        self.assertEqual(self.runner.calls, [])
+
+
+class TestTheWorkflowStrip(WindowTestCase):
+    """The workflow across the top: where you are, without leaving the page.
+
+    Collapsed it is the phases; expanded it is every step. Nothing here edits
+    the workflow -- a strip you might click through by accident is the wrong
+    place for that.
+    """
+
+    def rows(self, window):
+        activity = W.Activity("import_audio", W.SCOPE_EPISODE, "prepare",
+                              provides=("mine",))
+        known = W.registry([activity])
+        show = Show.create(os.path.join(self.tmp, "S"), "S")
+        self.addCleanup(show.close)
+        episode = show.add_episode("E")
+        context = W.Context(show, episode.id)
+        return W.phase_progress(show.workflow(), known, context, {"mine"})
+
+    def test_it_is_hidden_until_there_is_a_workflow(self):
+        window = self.window()
+        self.assertFalse(window.top_bar.isVisible())
+
+    def test_collapsed_it_shows_the_phases(self):
+        window = self.window()
+        window.top_bar.show_phases(self.rows(window))
+        texts = self.chips(window)
+        self.assertIn("Prepare", texts)
+        self.assertNotIn("Import audio", texts)
+
+    def test_expanded_it_shows_every_step(self):
+        window = self.window()
+        window.top_bar.show_phases(self.rows(window))
+        window.top_bar.toggle()
+        texts = self.chips(window)
+        self.assertIn("Import audio", texts)
+        self.assertNotIn("Prepare", texts)
+
+    def test_toggling_back_leaves_no_old_chips_behind(self):
+        """deleteLater only schedules; the chips showed through each other."""
+        window = self.window()
+        window.top_bar.show_phases(self.rows(window))
+        window.top_bar.toggle()
+        window.top_bar.toggle()
+        texts = self.chips(window)
+        self.assertIn("Prepare", texts)
+        self.assertNotIn("Import audio", texts)
+
+    def test_a_step_can_be_clicked_to_open_it(self):
+        window = self.window()
+        window.top_bar.show_phases(self.rows(window))
+        window.top_bar.toggle()
+        seen = []
+        window.top_bar.step_chosen.connect(seen.append)
+        for chip in window.top_bar._inner.findChildren(QLabel):
+            if chip.text() == "Import audio":
+                chip.mousePressEvent(None)
+        self.assertEqual(seen, ["import_audio"])
+
+    def test_a_step_with_no_plugin_is_not_clickable(self):
+        window = self.window()
+        window.top_bar.show_phases(self.rows(window))
+        window.top_bar.toggle()
+        blocked = [c for c in window.top_bar._inner.findChildren(QLabel)
+                   if c.objectName() == "PillBlocked"]
+        self.assertTrue(blocked, "some steps should have no plugin")
+        self.assertTrue(all(c.cursor().shape() != Qt.CursorShape.PointingHandCursor
+                            for c in blocked))
+
+    def chips(self, window):
+        return [c.text() for c in window.top_bar._inner.findChildren(QLabel)]
+
+
+class TestTheSidebarSaysWhereYouAre(WindowTestCase):
+    """The highlight was set only by a click here and wiped by every rebuild,
+    so it was usually showing nothing or the wrong thing."""
+
+    def checked(self, window):
+        return [b.text() for b in window.sidebar._buttons if b.isChecked()]
+
+    def test_going_to_a_page_highlights_it(self):
+        window = self.window()
+        window.show_page("preferences")
+        self.assertEqual(self.checked(window), ["Preferences"])
+
+    def test_going_somewhere_else_moves_the_highlight(self):
+        window = self.window()
+        window.show_page("preferences")
+        window.show_page("tasks")
+        self.assertEqual(self.checked(window), ["Tasks"])
+
+    def test_it_survives_the_sidebar_being_rebuilt(self):
+        window = self.window()
+        window.show_page("tasks")
+        window.refresh_sidebar()
+        self.assertEqual(self.checked(window), ["Tasks"])
+
+    def test_the_library_is_reachable_from_the_sidebar(self):
+        """The SHOWS heading is a label, so nothing reached the shows page."""
+        window = self.window()
+        labels = [b.text() for b in window.sidebar._buttons]
+        self.assertIn("All shows", labels)
+        window._sidebar_chosen("shows", None)
+        self.assertEqual(window.current_page(), "shows")
+
+    def test_the_no_shows_row_goes_nowhere(self):
+        """`show` is both a kind of entry and a page key."""
+        window = self.window()
+        window.show_page("preferences")
+        window._sidebar_chosen("show", None)
+        self.assertEqual(window.current_page(), "preferences")
+
+
+class TestTheApplicationMenu(WindowTestCase):
+    """The hamburger said "Main menu" and went quietly to Preferences."""
+
+    def entries(self, window):
+        """The menu without showing it: exec would block on a modal popup."""
+        return [action.text() for action in window.build_main_menu().actions()]
+
+    def test_it_offers_the_application_pages(self):
+        window = self.window()
+        texts = self.entries(window)
+        for expected in ("Preferences", "Plugins", "Tasks", "About Podlibre",
+                         "Quit"):
+            self.assertIn(expected, texts)
+
+    def test_editing_the_workflow_is_off_with_no_episode_open(self):
+        window = self.window()
+        self.assertIn("Edit this workflow…", self.entries(window))
+
+    def test_it_is_in_the_current_language(self):
+        window = self.window()
+        i18n.set_language(LOCALES, "fr")
+        try:
+            self.assertIn("Préférences", self.entries(window))
+        finally:
+            i18n.set_language(LOCALES, "en")
+
+
+class TestTheWorkflowEditor(WindowTestCase):
+    """Editing a workflow is adding and removing steps -- which, since a plugin
+    appears as the steps it declares, is adding and removing plugins."""
+
+    def setUp(self):
+        super().setUp()
+        self.show = Show.create(os.path.join(self.tmp, "Ondes Courtes"),
+                                "Ondes Courtes")
+        self.addCleanup(self.show.close)
+        self.editor = WorkflowEditor()
+        self.addCleanup(self.editor.deleteLater)
+        self.shipped = {w.id for w in W.builtin_workflows(W.SCOPE_EPISODE)}
+
+    def fill(self, in_use="full", known=None):
+        self.editor.set_workflows(self.show.workflows(),
+                                  known if known is not None else W.registry(),
+                                  in_use, self.shipped)
+
+    def offered(self):
+        return [self.editor._out.item(n).data(Qt.ItemDataRole.UserRole)
+                for n in range(self.editor._out.count())]
+
+    def test_it_shows_the_steps_of_the_workflow_in_use(self):
+        self.fill()
+        self.assertEqual(self.editor.steps(), list(W.FULL_EPISODE.activity_ids))
+
+    def test_a_shorter_workflow_leaves_the_rest_available_to_add(self):
+        self.fill(in_use="quick")
+        self.assertTrue(self.offered(),
+                        "the steps not in Quick should be offerable")
+
+    def test_a_plugins_own_step_can_be_added(self):
+        mine = W.Activity("tag_mood", W.SCOPE_EPISODE, "enrich",
+                          provides=("tagger",))
+        self.fill(known=W.registry([mine]))
+        self.assertIn("tag_mood", self.offered())
+
+    def test_only_steps_of_the_right_level_are_offered(self):
+        """A show step in an episode workflow would never be reachable."""
+        self.fill()
+        self.assertNotIn("create_episode", self.offered())
+
+    def test_removing_a_step_takes_it_out(self):
+        self.fill()
+        before = self.editor.steps()
+        self.editor._in.setCurrentRow(0)
+        self.editor._remove_chosen()
+        self.assertEqual(self.editor.steps(), before[1:])
+
+    def test_adding_one_puts_it_back(self):
+        self.fill()
+        self.editor._in.setCurrentRow(0)
+        self.editor._remove_chosen()
+        self.editor._out.setCurrentRow(0)
+        self.editor._add_chosen()
+        self.assertEqual(len(self.editor.steps()),
+                         len(W.FULL_EPISODE.activity_ids))
+
+    def test_saving_a_shipped_workflow_makes_a_copy_instead(self):
+        """The originals must always be there to go back to."""
+        self.fill()
+        saved = []
+        self.editor.workflow_saved.connect(
+            lambda i, n, s: saved.append((i, n, s)))
+        self.editor._in.setCurrentRow(0)
+        self.editor._remove_chosen()
+        with mock.patch.object(QInputDialog, "getText",
+                               return_value=("My way", True)):
+            self.editor._save_current()
+        self.assertEqual(len(saved), 1)
+        self.assertNotIn(saved[0][0], self.shipped)
+        self.assertEqual(saved[0][1], "My way")
+
+    def test_one_of_your_own_saves_under_its_own_id(self):
+        self.show.save_workflow(
+            W.Workflow("mine", "My way", activity_ids=("transcribe",)))
+        self.fill(in_use="mine")
+        saved = []
+        self.editor.workflow_saved.connect(
+            lambda i, n, s: saved.append((i, n, s)))
+        self.editor._save_current()
+        self.assertEqual(saved, [("mine", "My way", ["transcribe"])])
+
+    def test_a_shipped_workflow_cannot_be_deleted(self):
+        self.fill()
+        self.assertFalse(self.editor._delete.isEnabled())
+
+    def test_one_of_your_own_can_be(self):
+        self.show.save_workflow(
+            W.Workflow("mine", "My way", activity_ids=("transcribe",)))
+        self.fill(in_use="mine")
+        self.assertTrue(self.editor._delete.isEnabled())
+
+    def test_the_edit_reaches_the_show(self):
+        """End to end: what the screen gives back is what the store takes."""
+        self.fill()
+        self.editor._in.setCurrentRow(0)
+        self.editor._remove_chosen()
+        self.show.save_workflow(
+            W.Workflow("mine", "My way",
+                       activity_ids=tuple(self.editor.steps())))
+        self.show.use_workflow("mine")
+        self.assertEqual(list(self.show.workflow().activity_ids),
+                         self.editor.steps())

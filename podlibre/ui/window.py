@@ -17,7 +17,8 @@ from PySide6.QtGui import QColor, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit,
                               QListWidget, QListWidgetItem, QMainWindow,
                               QMenu, QPushButton, QScrollArea, QSizePolicy,
-                              QStackedWidget, QVBoxLayout, QWidget)
+                              QStackedWidget, QToolButton, QVBoxLayout,
+                               QWidget)
 
 from .. import workflow as W
 from ..i18n import t
@@ -36,8 +37,9 @@ ROW_HEIGHT = 42
 #: ``state -> (translation key, style)``. The key is resolved when the row is
 #: drawn, so changing language redraws rather than restarts.
 PILL = {W.STATE_DONE: ("workflow.done", "PillDone"),
-        W.STATE_CURRENT: ("workflow.current", "PillCurrent"),
+        W.STATE_ONGOING: ("workflow.ongoing", "PillOngoing"),
         W.STATE_READY: ("workflow.ready", "PillReady"),
+        W.STATE_NOT_READY: ("workflow.not_ready", "PillWaiting"),
         W.STATE_NEEDS_PLUGIN: ("workflow.needs_plugin", "PillBlocked")}
 
 
@@ -62,6 +64,10 @@ class HeaderBar(QWidget):
     sidebar_toggled = Signal()
     back_requested = Signal()
     bookmark_requested = Signal()
+    about_requested = Signal()
+    #: Carries the page key, so a screen can fill itself when it is reached
+    #: rather than being kept up to date whether anyone is looking or not.
+    page_opened = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -111,7 +117,8 @@ class HeaderBar(QWidget):
         search.setToolTip(f"{t('header.find')}  (Ctrl+K)")
         search.clicked.connect(self.palette_requested)
 
-        menu = QPushButton()
+        # Kept as an attribute: the menu it opens has to be placed under it.
+        self.menu_button = menu = QPushButton()
         menu.setProperty("variant", "flat")
         menu.setFixedWidth(32)
         menu.setToolTip(t("header.menu"))
@@ -258,8 +265,6 @@ class Sidebar(QWidget):
         #: The remove cross is painted, so it needs a colour rather than a
         #: stylesheet rule. Set from the theme by whoever applies one.
         self._remove_colour = "#8a8a8a"
-        self._tail = QVBoxLayout()
-        self._tail.setSpacing(2)
 
     def sizeHint(self) -> QSize:
         """The width it declares, not the width its contents would like.
@@ -276,6 +281,9 @@ class Sidebar(QWidget):
                removable: bool = False) -> QPushButton:
         button = _SidebarButton(text)
         button.setCheckable(True)
+        # Which page this entry stands for, so the highlight can be put back
+        # after a rebuild and set when the page is reached some other way.
+        button.setProperty("page_key", kind if payload is None else None)
         button.clicked.connect(lambda: self._choose(button, kind, payload))
         # A long show name must not decide how wide the sidebar is. Ignored
         # means the button takes what it is given and clips, rather than
@@ -327,10 +335,23 @@ class Sidebar(QWidget):
             other.setChecked(other is button)
         self.chosen.emit(kind, payload)
 
+    def mark_current(self, key: str) -> None:
+        """Highlight the entry for *key*, whatever route got us there.
+
+        Every rebuild clears the highlight, and it was only ever set by a click
+        here, so the sidebar usually showed nothing or the wrong thing.
+        """
+        self._current = key
+        for button in self._buttons:
+            button.setChecked(button.property("page_key") == key)
+
     def rebuild(self, shows: list[str], bookmarks: list[str]) -> None:
         _clear(self._layout)
         self._buttons.clear()
 
+        # The heading was a label, so nothing in the sidebar ever reached the
+        # library -- the one screen listing every show.
+        self._entry(t("nav.all_shows"), "shows", None, self._layout)
         self._heading(t("nav.shows"), self._layout)
         for entry_or_none in shows or [None]:
             if entry_or_none is None:
@@ -382,6 +403,8 @@ class Sidebar(QWidget):
         for text, kind in ((t("nav.plugins"), "plugins"), (t("nav.tasks"), "tasks"),
                            (t("nav.preferences"), "preferences")):
             self._entry(text, kind, None, self._layout)
+        # Rebuilding wipes the highlight, so put it back where it was.
+        self.mark_current(getattr(self, "_current", ""))
 
 
 class WorkflowPage(QWidget):
@@ -433,12 +456,14 @@ class WorkflowPage(QWidget):
         self._phases.addWidget(button)
         self._phases.addStretch(1)
 
-    def show_workflow(self, title: str, subtitle: str, rows) -> None:
+    def show_workflow(self, title: str, subtitle: str, rows,
+                      missing=None) -> None:
         """*rows* is what :func:`podlibre.workflow.phase_progress` returns."""
         self.title.setText(title)
         self.subtitle.setText(subtitle)
         _clear(self._phases)
 
+        missing = dict(missing or {})
         for phase, _phase_state, entries in rows:
             self._phases.addWidget(
                 _label(t(W.phase_title_key(phase)).upper(), "PhaseHeading"))
@@ -454,6 +479,12 @@ class WorkflowPage(QWidget):
                 item.setData(Qt.ItemDataRole.UserRole, activity.id)
                 if state == W.STATE_NEEDS_PLUGIN:
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
+                    item.setToolTip(t("workflow.needs_plugin_hint"))
+                elif state == W.STATE_NOT_READY:
+                    # Saying what is missing, rather than only that something
+                    # is: "not ready" with no reason is a slower way of no.
+                    item.setToolTip(t("workflow.waiting_for",
+                                      fields=", ".join(missing[activity.id])))
                 listing.addItem(item)
                 name = _label(activity.display_title(t))
                 pill = _label(text, pill_style)
@@ -467,11 +498,130 @@ class WorkflowPage(QWidget):
                 listing.setItemWidget(item, widget)
             # Tall enough for all of it: a phase must never scroll inside itself.
             listing.setFixedHeight(len(entries) * ROW_HEIGHT + 8)
-            listing.itemActivated.connect(
-                lambda item: self.activity_chosen.emit(
-                    item.data(Qt.ItemDataRole.UserRole)))
+            # Clicked as well as activated: a row that needs a double-click to
+            # open, with nothing saying so, reads as a row that does nothing.
+            for signal in (listing.itemActivated, listing.itemClicked):
+                signal.connect(
+                    lambda item: self.activity_chosen.emit(
+                        item.data(Qt.ItemDataRole.UserRole)))
             self._phases.addWidget(listing)
         self._phases.addStretch(1)
+
+
+class WorkflowBar(QWidget):
+    """The workflow across the top, collapsed to its phases.
+
+    The page below is where work is chosen; this is for knowing where you are
+    without leaving what you are doing. Collapsed it is seven phases with their
+    state; expanded it is every step, and a step can be clicked to open it.
+    Nothing here edits the workflow -- that is the editor's job, and a strip
+    you might click through by accident is the wrong place for it.
+    """
+
+    step_chosen = Signal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("WorkflowBar")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._rows = []
+        self._expanded = False
+
+        self._toggle = QToolButton()
+        self._toggle.setObjectName("BarToggle")
+        self._toggle.setAutoRaise(True)
+        self._toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._toggle.clicked.connect(self.toggle)
+
+        # Expanded, this is every step of the workflow -- thirteen of them in
+        # the shipped one, more with plugins. Laid out directly they squeeze
+        # past their own minimum and overlap, so the strip scrolls sideways
+        # instead and each chip keeps the width of its words.
+        self._inner = QWidget()
+        self._strip = QHBoxLayout(self._inner)
+        self._strip.setContentsMargins(0, 0, 0, 0)
+        self._strip.setSpacing(6)
+
+        self._scroll = QScrollArea()
+        self._scroll.setWidget(self._inner)
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        # Room for the row and for the scrollbar underneath it, which would
+        # otherwise sit on top of the chips.
+        self._scroll.setFixedHeight(42)
+
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(12, 6, 12, 6)
+        outer.setSpacing(8)
+        outer.addWidget(self._toggle)
+        outer.addWidget(self._scroll, 1)
+        self.retranslate()
+        self.hide()
+
+    def retranslate(self) -> None:
+        self._toggle.setText("⌄" if self._expanded else "›")
+        self._toggle.setToolTip(t("workflow.bar.collapse" if self._expanded
+                                  else "workflow.bar.expand"))
+        self._toggle.setAccessibleName(self._toggle.toolTip())
+
+    def toggle(self) -> None:
+        self._expanded = not self._expanded
+        self.retranslate()
+        self._draw()
+
+    def show_phases(self, rows) -> None:
+        """Take the same rows the page below is drawn from."""
+        self._rows = list(rows)
+        self.setVisible(bool(self._rows))
+        self._draw()
+
+    def _draw(self) -> None:
+        while self._strip.count():
+            widget = self._strip.takeAt(0).widget()
+            if widget is not None:
+                # Unparented first: deleteLater only schedules the deletion, so
+                # a widget merely taken out of the layout goes on being drawn
+                # until the event loop gets round to it -- which showed the old
+                # chips through the new ones on every toggle.
+                widget.setParent(None)
+                widget.deleteLater()
+
+        for phase, phase_state, entries in self._rows:
+            if self._expanded:
+                for activity, state in entries:
+                    self._strip.addWidget(
+                        self._chip(activity.display_title(t), state,
+                                   activity.id))
+            else:
+                self._strip.addWidget(
+                    self._chip(t(W.phase_title_key(phase)), phase_state, None))
+        self._strip.addStretch(1)
+        # A resizable scroll area sizes its widget to the viewport, which would
+        # squeeze thirteen chips past their own minimum until they overlapped.
+        # Holding the row to the width its contents want makes the area scroll
+        # sideways instead, which is the behaviour that was wanted.
+        self._strip.activate()
+        # sizeHint, not minimumSize: a label's minimum is smaller than its
+        # words, so holding the row to the minimum still clipped the first chips.
+        self._inner.setMinimumWidth(self._strip.sizeHint().width())
+
+    def _chip(self, text: str, state: str, activity_id: str | None):
+        _key, style = PILL[state]
+        chip = QLabel(text)
+        chip.setObjectName(style)
+        chip.setToolTip(t(PILL[state][0]))
+        # Its own width, never less: a chip squeezed below its text overlaps
+        # the one beside it.
+        chip.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        if activity_id is not None and state != W.STATE_NEEDS_PLUGIN:
+            chip.setCursor(Qt.CursorShape.PointingHandCursor)
+            chip.mousePressEvent = (
+                lambda _event, which=activity_id: self.step_chosen.emit(which))
+        return chip
 
 
 class PlaceholderPage(QWidget):
@@ -707,6 +857,10 @@ class MainWindow(QMainWindow):
     bookmark_chosen = Signal(int)
     #: Ctrl+D, or the palette. "Bookmark whatever is on screen."
     bookmark_requested = Signal()
+    about_requested = Signal()
+    #: Carries the page key, so a screen can fill itself when it is reached
+    #: rather than being kept up to date whether anyone is looking or not.
+    page_opened = Signal(str)
     #: "Make a new episode in the open show", from the palette or the empty
     #: state. Whoever opened the show decides what that means.
     episode_requested = Signal()
@@ -729,6 +883,16 @@ class MainWindow(QMainWindow):
         self.resize(1100, 720)
         self.registry = registry or Registry()
         self._serving: dict[str, str] = {}
+        #: Set by the launcher: how to build the shell's commands again after
+        #: the language changes.
+        self.rebuild_commands = None
+        #: Activities declared by the loaded plugins, for the registry.
+        self._activities: list = []
+        #: ``{plugin id: runner}``, for starting an automatic step.
+        self._runners: dict = {}
+        #: The open show, set by the launcher. A workflow belongs to a podcast,
+        #: so the editor needs to know which one is in hand.
+        self.current_show = None
         #: What the header says for each page. Filled for the shell's own
         #: pages at the end of __init__, and by mount_plugin_screen for others.
         self._page_titles: dict[str, str] = {}
@@ -751,6 +915,7 @@ class MainWindow(QMainWindow):
         self.palette = CommandPalette(self.registry, self)
 
         self.workflow_page = WorkflowPage()
+        self.top_bar = WorkflowBar()
         self.pages = {"workflow": self.stack.addWidget(self.workflow_page)}
 
         self.welcome_page = WelcomeScreen()
@@ -771,16 +936,11 @@ class MainWindow(QMainWindow):
 
         for key, title, explanation in (
                 ("shows", "Shows", "Your podcasts live here."),
-                ("plugins", "Plugins", "Every feature is a plugin, including the "
-                                       "ones Podlibre ships. This screen, which "
-                                       "lists them and what each asked permission "
-                                       "for, is not built yet."),
-                ("tasks", "Tasks", "Everything slow runs here."),
-                ("preferences", "Preferences",
-                 "Appearance, language, and language models. Not built yet.")):
+                ("plugins", "nav.plugins", "placeholder.plugins"),
+                ("tasks", "nav.tasks", "placeholder.tasks"),
+                ("preferences", "nav.preferences", "placeholder.preferences")):
             if key not in self.pages:
-                self.pages[key] = self.stack.addWidget(
-                    PlaceholderPage(title, explanation))
+                self.mount_page(key, PlaceholderPage(t(title), t(explanation)))
 
         body = QWidget()
         row = QHBoxLayout(body)
@@ -797,13 +957,15 @@ class MainWindow(QMainWindow):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
         column.addWidget(self.header)
+        column.addWidget(self.top_bar)
         column.addWidget(body, 1)
         column.addWidget(self.status)
         self.setCentralWidget(centre)
 
         self.header.sidebar_toggled.connect(self.toggle_sidebar)
         self.header.palette_requested.connect(self.open_palette)
-        self.header.menu_requested.connect(lambda: self.show_page("preferences"))
+        self.header.menu_requested.connect(self.open_main_menu)
+        self.top_bar.step_chosen.connect(self._open_activity)
         self.sidebar.chosen.connect(self._sidebar_chosen)
         self.header.back_requested.connect(self.go_back)
         self.header.bookmark_requested.connect(self.bookmark_requested.emit)
@@ -855,6 +1017,11 @@ class MainWindow(QMainWindow):
         self.palette.input.setPlaceholderText(t("palette.placeholder"))
         self.status.setText(t("status.nothing"))
         self.refresh_sidebar()
+        self.top_bar.retranslate()
+        # The palette's own entries. Without this the one list that is nothing
+        # but words stayed in the language the application started in.
+        if self.rebuild_commands is not None:
+            self.rebuild_commands()
         # Everything in the stack, rather than a list written here: the list
         # was missing Preferences and every plugin screen, and a page added
         # later would have been missed too, silently and only in translation.
@@ -877,6 +1044,21 @@ class MainWindow(QMainWindow):
         except Exception:                                   # noqa: BLE001
             # A sidebar that will not draw is worse than one without bookmarks.
             return []
+
+    def plugin_activities(self) -> list:
+        """Every activity the loaded plugins declare.
+
+        Merged into the registry, where one may replace a shipped step of the
+        same id -- which is how a third party takes a step over.
+        """
+        return list(self._activities)
+
+    def running_plugins(self) -> set[str]:
+        """Plugin ids with a task running, for the ongoing state."""
+        if self.tasks is None:
+            return set()
+        return {task.owner for task in self.tasks.all()
+                if task.state == RUNNING and task.owner}
 
     def installed_plugins(self) -> set[str]:
         """Which plugins are loaded, for the workflow to resolve steps against.
@@ -905,9 +1087,21 @@ class MainWindow(QMainWindow):
         """
         self.open_activity(activity_id)
 
-    def remember_activities(self, serving: dict) -> None:
-        """``{activity id: plugin id}`` — which door each step opens."""
+    def remember_activities(self, serving: dict, activities=(),
+                            runners=None) -> None:
+        """What the plugins contribute: which door each step opens, the steps
+        themselves, and how to call each plugin."""
         self._serving = dict(serving)
+        self._activities = list(activities)
+        self._runners = dict(runners or {})
+
+    def plugin_for(self, activity_id: str) -> str | None:
+        """Which plugin serves a step, if any is installed."""
+        return self._serving.get(activity_id)
+
+    def runner_for(self, plugin_id: str | None):
+        """How to call a plugin, if it is loaded."""
+        return self._runners.get(plugin_id) if plugin_id else None
 
     def _stop_task(self, task_id: int) -> None:
         if self.tasks is not None:
@@ -946,6 +1140,21 @@ class MainWindow(QMainWindow):
         self.header.sidebar_button.setChecked(not closed)
 
     # -- navigation --------------------------------------------------------
+    def mount_page(self, key: str, widget: QWidget) -> None:
+        """Put *widget* on the stack as *key*, replacing whatever was there.
+
+        Replacing by assigning into `pages` alone left the old widget in the
+        stack for the life of the window -- which is what happened to every
+        placeholder the real screen later took over.
+        """
+        existing = self.pages.get(key)
+        if existing is not None:
+            old = self.stack.widget(existing)
+            if old is not None:
+                self.stack.removeWidget(old)
+                old.deleteLater()
+        self.pages[key] = self.stack.addWidget(widget)
+
     def show_page(self, key: str, remember: bool = True) -> None:
         """Go to a page. *remember* is false when going back, so back is not
         itself a step to go back from."""
@@ -963,6 +1172,14 @@ class MainWindow(QMainWindow):
         # show and episode, and is left alone here.
         if key != "workflow":
             self.header.set_titles(self._page_titles.get(key, ""), "")
+        # The sidebar should say where you are however you got there -- through
+        # it, through the palette, through a step in the workflow, or back.
+        # Highlighting only on a click meant it was usually wrong.
+        self.sidebar.mark_current(key)
+        # The workflow strip belongs to the workflow; it should not hang over
+        # Preferences.
+        self.top_bar.setVisible(key == "workflow" and bool(self.top_bar._rows))
+        self.page_opened.emit(key)
 
     def current_page(self) -> str | None:
         """Which page is on show, by key."""
@@ -999,8 +1216,55 @@ class MainWindow(QMainWindow):
         if kind == "show" and payload is not None:
             self.show_requested.emit(payload)
             return
+        # `show` is both a kind of entry and a page key, so an entry of that
+        # kind carrying no payload -- the disabled "no show yet" row -- would
+        # otherwise navigate to an empty show page.
+        if kind == "show":
+            return
         if kind in self.pages:
             self.show_page(kind)
+
+    def build_main_menu(self) -> QMenu:
+        """The application menu, under the button that has always said "Main
+        menu" and until now went quietly to Preferences.
+
+        Built fresh each time so it is in the current language and reflects
+        what is actually available -- there is no workflow to edit when no
+        episode is open.
+        """
+        menu = QMenu(self)
+        for page, key, shortcut in (
+                ("preferences", "menu.preferences", "Ctrl+,"),
+                ("plugins", "menu.plugins", None),
+                ("tasks", "menu.tasks", None)):
+            action = menu.addAction(t(key))
+            if shortcut:
+                action.setShortcut(QKeySequence(shortcut))
+            action.setEnabled(page in self.pages)
+            action.triggered.connect(lambda _checked=False, which=page:
+                                     self.show_page(which))
+
+        menu.addSeparator()
+        editor = menu.addAction(t("menu.edit_workflow"))
+        editor.setEnabled("workflow_editor" in self.pages
+                          and self.current_episode is not None)
+        editor.triggered.connect(
+            lambda: self.show_page("workflow_editor"))
+
+        menu.addSeparator()
+        about = menu.addAction(t("menu.about"))
+        about.triggered.connect(self.about_requested.emit)
+        quit_action = menu.addAction(t("menu.quit"))
+        quit_action.setShortcut(QKeySequence.StandardKey.Quit)
+        quit_action.triggered.connect(QApplication.instance().quit)
+
+        return menu
+
+    def open_main_menu(self) -> None:
+        """Show it under the button that opens it."""
+        menu = self.build_main_menu()
+        menu.exec(self.header.menu_button.mapToGlobal(
+            self.header.menu_button.rect().bottomLeft()))
 
     def open_palette(self) -> None:
         self.palette.open()
@@ -1024,7 +1288,7 @@ class MainWindow(QMainWindow):
         blocks a repaint. Nothing of the plugin runs in this process.
         """
         screen = PluginScreen(title, widgets, translate=translate)
-        self.pages[key] = self.stack.addWidget(screen)
+        self.mount_page(key, screen)
         self._page_titles[key] = title
 
         screen.command_requested.connect(
@@ -1104,7 +1368,8 @@ class MainWindow(QMainWindow):
         self.show_page("workflow")
 
     def show_episode(self, title: str, subtitle: str, rows,
-                     show_name: str = "", episode_id: int | None = None) -> None:
+                     show_name: str = "", episode_id: int | None = None,
+                     missing=None) -> None:
         # Remembered so that anything acting on "this episode" -- bookmarking
         # it, in the first instance -- knows which one is meant without being
         # told again.
@@ -1113,5 +1378,6 @@ class MainWindow(QMainWindow):
         # The header says where you are; the page says what this is. Printing
         # the episode's name twice, one above the other, reads as a mistake.
         self.header.set_titles(show_name or "Podlibre", title)
-        self.workflow_page.show_workflow(title, subtitle, rows)
+        self.workflow_page.show_workflow(title, subtitle, rows, missing)
+        self.top_bar.show_phases(rows)
         self.show_page("workflow")
