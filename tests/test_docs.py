@@ -147,14 +147,22 @@ class TestTheWorkflowStatesAreDocumented(unittest.TestCase):
         self.assertNotIn("`current`", page)
 
 
-class TestTheManifestKeysAreDocumented(unittest.TestCase):
-    """What a plugin may put in `[[activities]]`, against what is read."""
+class TestWhatAnActivityCarriesIsDocumented(unittest.TestCase):
+    """The fields of an Activity are a plugin author's contract. One missing
+    from the page is a feature nobody knows to use."""
 
-    def test_the_data_contract_keys_are_documented(self):
-        documented = names_in_table(
-            "plugins/manifest.md", "## `[[activities]]`")
-        for key in ("requires", "produces", "automatic"):
-            self.assertIn(key, documented)
+    def test_every_field_of_an_activity_is_in_the_table(self):
+        import dataclasses
+        from podlibre.workflow import Activity
+
+        documented = names_in_table("plugins/hooks.md",
+                                    "## `podlibre_activities()`")
+        for field in dataclasses.fields(Activity):
+            # `complete` and `shell` are Podlibre's own, not a plugin's.
+            if field.name in ("complete", "shell"):
+                continue
+            self.assertIn(field.name, documented,
+                          f"{field.name} is not documented")
 
 
 class TestTheDataModelIsDocumented(unittest.TestCase):
@@ -204,3 +212,56 @@ class TestTheDataModelIsDocumented(unittest.TestCase):
         for definition in F.shipped_fields():
             if definition.stored:
                 self.assertIn(f"`{definition.stored}`", self.page)
+
+
+class TestNothingTeachesTheArchitectureThatWasReplaced(unittest.TestCase):
+    """The plugin system was rewritten on pluggy and the old one deleted.
+
+    Documentation outliving its code is the drift this file exists to catch,
+    and it is the worst kind: the code works, the tests pass, and only somebody
+    reading the documentation and believing it finds out. This caught the
+    README teaching `plugin.toml` two commits after plugin.toml was deleted.
+    """
+
+    #: Named things that no longer exist anywhere in Podlibre.
+    GONE = ("plugin.toml", "@plugin.command", "views/main.toml",
+            "ctx.net", "ctx.episode", "ctx.show", "PluginRunner",
+            "capability gate", "podlibre.host")
+
+    def pages(self):
+        for root, _directories, names in os.walk(DOCS):
+            for name in names:
+                if name.endswith(".md"):
+                    yield os.path.join(root, name)
+
+    def test_no_page_mentions_what_was_removed(self):
+        for path in self.pages():
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            for gone in self.GONE:
+                self.assertNotIn(
+                    gone, text,
+                    f"{os.path.relpath(path, ROOT)} still teaches {gone!r}")
+
+    def test_the_readme_does_not_either(self):
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as handle:
+            text = handle.read()
+        for gone in self.GONE:
+            self.assertNotIn(gone, text, f"README.md still teaches {gone!r}")
+
+    def test_the_pages_the_nav_lists_all_exist(self):
+        """A page removed without its nav entry breaks the site, not the suite."""
+        with open(os.path.join(ROOT, "mkdocs.yml"), encoding="utf-8") as handle:
+            nav = handle.read()
+        for page in re.findall(r": ([\w/-]+\.md)$", nav, re.M):
+            self.assertTrue(os.path.isfile(os.path.join(DOCS, page)),
+                            f"mkdocs.yml lists {page}, which is not there")
+
+    def test_the_hooks_page_names_every_hook(self):
+        from podlibre.hookspecs import PodlibreHookSpecs
+        with open(os.path.join(DOCS, "plugins", "hooks.md"),
+                  encoding="utf-8") as handle:
+            text = handle.read()
+        for name in dir(PodlibreHookSpecs):
+            if not name.startswith("_"):
+                self.assertIn(name, text, f"{name} is a hook and is not in the page")

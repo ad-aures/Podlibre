@@ -65,9 +65,7 @@ nav:
       - Transcription: architecture/transcription.md
   - Writing plugins:
       - Writing a plugin: plugins/writing-a-plugin.md
-      - Manifest reference: plugins/manifest.md
-      - Surfaces: plugins/surfaces.md
-      - Permissions: plugins/permissions.md
+      - Hook reference: plugins/hooks.md
   - Project:
       - Roadmap: project/roadmap.md
       - Milestone 1: project/milestone-1.md

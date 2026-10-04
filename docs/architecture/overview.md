@@ -1,66 +1,87 @@
 # Architecture
 
-Three kinds of process. The window draws and never waits. A supervisor owns everything slow.
-Plugins and services run in supervised worker processes and reach the outside world only through
-calls the supervisor is willing to answer.
+One process, drawn by Qt, with plugins inside it and anything slow on a thread of its own.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ UI process — Qt. Draws. Never blocks.                        │
-│   shell · workflow view · episode editor · command palette   │
-└───────────────┬──────────────────────────────▲───────────────┘
-                │ asks                         │ progress, results
-┌───────────────▼──────────────────────────────┴───────────────┐
-│ Supervisor — owns every long-running thing                   │
-│   task registry · capability gate · show store (one writer)  │
+│ Podlibre — one process                                       │
+│                                                              │
+│  shell · workflow view · episode editor · command palette    │
+│                           │                                  │
+│         ┌─────────────────┴─────────────────┐                │
+│         │  pluggy  —  the plugin manager    │                │
+│         │  hooks: on_event · activities ·   │                │
+│         │         fields                    │                │
+│         └─────────────────┬─────────────────┘                │
+│                           │                                  │
+│  plugins: RSS import · transcription · audio · publishing    │
+│                                                              │
+│  workflow engine · show store · task registry                │
 └───────────────────────────┬──────────────────────────────────┘
-                            │ every call a plugin makes
-┌───────────────────────────▼──────────────────────────────────┐
-│ Workers — one per plugin, one per job. Killable.             │
-│   RSS import · transcription · audio & mixdown · model calls │
-└──────────────────────────────────────────────────────────────┘
+                            │ a thread per slow job, each a task
+                   ┌────────▼────────┐
+                   │  decode · fetch │  watched and stoppable
+                   │  transcribe     │  from the Tasks screen
+                   └─────────────────┘
 ```
+
+## Plugins
+
+Podlibre's plugin architecture is [pluggy](https://pluggy.readthedocs.io/), the library pytest,
+tox and devpi are built on. A plugin framework is a solved problem and this project does not write
+its own.
+
+A plugin is a folder of Python whose name is its id. Every module in it is imported and every
+class whose name ends in `Plugin` is instantiated with the main window and registered. That naming
+convention is the whole registration mechanism: there is no manifest to keep in sync with the
+code.
+
+Plugins do not import one another. They hear each other through a single event hook, so one can be
+added, removed or replaced without any other knowing it exists. What a plugin contributes to the
+workflow and to the data model it declares through two more hooks.
+
+See [writing a plugin](../plugins/writing-a-plugin.md) and [the hooks](../plugins/hooks.md).
 
 ## Components
 
-| Component | Lives in | Responsibility |
-|---|---|---|
-| Shell | UI | Window, sidebar, header bar, navigation |
-| Workflow view | UI | Draws activities and their states; opens steps |
-| Episode editor | UI | Tracks, chapters, transcript; one widget tree, keyboard-first |
-| Command registry | UI | Every action by id; the palette and menus are views of it |
-| Task registry | Supervisor | Starts, reports, cancels; the Tasks screen is its mirror |
-| Capability gate | Supervisor | Answers a plugin's calls only where manifest and user agree |
-| Show store | Supervisor | The only writer to the show file |
-| Workflow engine | Supervisor | Activities, workflows, completion; pure logic, no Qt |
-| Plugin host | Worker | One process per active plugin; dies alone |
-| Services | Worker | Transcription, audio, model calls — reached like any capability |
+| Component | Responsibility |
+|---|---|
+| Shell | Window, sidebar, header bar, navigation |
+| Workflow view | Draws activities and their states; opens steps |
+| Workflow editor | Which workflow a show uses, and what is in it |
+| Command registry | Every action by id; the palette and the menu are views of it |
+| Plugin manager | Discovery, registration and hook dispatch — pluggy |
+| Event bus | One named event reaching every plugin |
+| Task registry | Starts, reports, cancels; the Tasks screen is its mirror |
+| Show store | The show file: episodes, fields, workflows |
+| Workflow engine | Activities, workflows, states; pure logic, no Qt |
 
-## Why it cannot hang
+## Why it stays responsive
 
-Four rules, enforced by the structure rather than by everyone's discipline:
+Three rules, and the third is the one that needs discipline:
 
-1. The UI process contains no plugin code and makes no network call.
-2. Anything that might take longer than a frame is a **task**: it has an id, reports progress and
+1. Anything that might take longer than a frame is a **task**: it has an id, reports progress and
    can be cancelled. The Tasks screen is the task registry drawn.
-3. The show file has exactly one writer, so the window never waits on a lock.
-4. A worker that stops answering is killed and reported. Its plugin is marked unhealthy; the
-   window does not notice.
+2. A task runs on a thread, and its results come back to the thread that draws through a Qt
+   signal. Nothing touches a widget from a thread.
+3. **A plugin that blocks blocks the window.** Plugins share this process, so this is a property
+   of the plugins rather than of the structure. It is the cost of the architecture, and it is why
+   both the template and the documentation put threads before anything else.
 
-**The one exception, named.** The editor's waveform drawing and the player's audio callback run
-in the UI process because they must. They touch no file and no network — they read decoded
-samples a worker prepared. Everything else slow is outside.
+A plugin that fails to import is reported and skipped, and Podlibre still starts: a missing
+optional dependency should cost one feature, not the application. A plugin that raises while
+handling an event is named in the status bar and the others still receive it.
 
-## The boundary is a protocol
+## What a plugin may import
 
-Workers speak to the supervisor over a line-delimited message protocol on a pipe, not by sharing
-Python objects. That costs a serialisation step and buys three things: a plugin crash cannot
-corrupt the application's memory, a plugin can be killed at any instant, and a plugin need not be
-written in Python.
+Podlibre's own dependencies and the standard library. There is no per-plugin environment and no
+install step, so a plugin cannot bring a dependency of its own — a plugin that could pull packages
+in would make any two installations different from each other, and put the licence of whatever it
+pulled into a GPLv3 application without anyone deciding to.
 
 ## Related
 
-- [The show file](show-file.md) — the data model
-- [The workflow engine](workflow.md) — activities, workflows, commands
-- [Language models](models.md) · [Transcription](transcription.md)
-- [Permissions](../plugins/permissions.md) — what the capability gate enforces
+- [The data model](data-model.md) — how one file holds every DTD's fields plus a plugin's own
+- [The show file](show-file.md) — one folder, one database
+- [The workflow engine](workflow.md) — activities, states, workflows
+- [Transcription](transcription.md) · [Language models](models.md)

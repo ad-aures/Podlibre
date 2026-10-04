@@ -83,40 +83,55 @@ anything you want to work on can be claimed there.
 | [What it looks like](docs/ux/screens.md) | The screens, and the thinking behind them |
 | [Architecture](docs/architecture/overview.md) | Processes, components, and why it cannot hang |
 | [The show file](docs/architecture/show-file.md) | One folder, one database, an extensible model |
+| [The data model](docs/architecture/data-model.md) | How one file holds every DTD's fields, plus a plugin's own |
 | [Writing a plugin](docs/plugins/writing-a-plugin.md) | From nothing to a working plugin |
-| [Manifest reference](docs/plugins/manifest.md) | Every key, with its meaning |
+| [Hook reference](docs/plugins/hooks.md) | Every hook and every event, with its meaning |
 | [Milestone 1](docs/project/milestone-1.md) | What this version delivers, and what it does not |
 
 ## Writing a plugin
 
-Start from [`podlibre-plugin-template`](docs/plugins/writing-a-plugin.md): press **Use this
-template** on Codeberg and you have your own repository with a working plugin in it. The template
-carries an `AGENT.md` and a `CLAUDE.md`, so an AI assistant pointed at a fresh clone knows the
-API and the house rules and can write the plugin with you.
+Every feature is a plugin, including the ones Podlibre ships. The architecture is
+[pluggy](https://pluggy.readthedocs.io/) — the library pytest and tox are built on — so there is no
+framework of our own to learn.
 
-A plugin is a manifest and some Python:
+Start from [`podlibre-plugin-template`](https://codeberg.org/adaures/podlibre-plugin-template):
+press **Use this template** on Codeberg and you have your own repository with a working plugin in
+it. The template carries an `AGENT.md`, so an AI assistant pointed at a fresh clone knows the hooks
+and the house rules and can write the plugin with you.
 
-```toml
-# plugin.toml
-[plugin]
-id = "rss_import"
-name = "RSS Import"
-version = "1.0.0"
-api = "1"
-
-[permissions]
-network = ["*"]
-files = ["show"]
-```
+A plugin is a folder whose name is its id, and a class whose name ends with `Plugin`:
 
 ```python
-# plugin.py
-from podlibre import plugin
+from podlibre.loader import hookimpl
 
-@plugin.command("rss_import.read_feed")
-def read_feed(ctx, url):
-    return parse(ctx.net.get(url).text)   # ctx.net exists because the manifest asked for it
+
+class MoodPlugin:
+    name = "Mood"
+
+    def __init__(self, main_window):
+        self.window = main_window
+
+    @hookimpl
+    def podlibre_activities(self):
+        """A step in the workflow. Matching an id Podlibre ships replaces it."""
+        return [W.Activity("tag_mood", W.SCOPE_EPISODE, "enrich",
+                           provides=("mood",), title="Tag the mood")]
+
+    @hookimpl
+    def podlibre_fields(self):
+        """Metadata of your own, beside the iTunes and Podcasting 2.0 fields."""
+        return [F.FieldDef(key="mood", target=F.EPISODE, type="text",
+                           owner="mood", shared=True)]
+
+    @hookimpl
+    def on_event(self, event_name, event_data):
+        """Every plugin hears every event. Ignore what you do not know."""
+        if event_name == "current_info":
+            self.episode_id = event_data["id"]
+        return event_data
 ```
+
+No manifest, no build step. Expose a `page` and Podlibre mounts it as a screen of its own.
 
 ## Running from source
 
