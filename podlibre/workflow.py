@@ -54,10 +54,22 @@ def phase_title_key(phase_id: str) -> str:
 
 
 # -- what the navigation shows -----------------------------------------------
-STATE_DONE = "done"
-STATE_CURRENT = "current"
-STATE_READY = "ready"
-STATE_NEEDS_PLUGIN = "needs_plugin"
+# Decided in this order, and the order is the whole definition. A step nothing
+# can serve is not worth asking anything else about; a step whose data says it
+# is finished is finished whatever else is true; a step being worked on now
+# outranks one merely waiting.
+#
+# There is deliberately no "current". One step being singled out as *the* place
+# you are only makes sense when work is a queue, and it is not: several steps
+# can be under way at once, and several can be waiting on different things.
+STATE_NEEDS_PLUGIN = "needs_plugin"   # nothing installed serves it
+STATE_DONE = "done"                   # the data says so, or the user did
+STATE_ONGOING = "ongoing"             # a task is running for it right now
+STATE_NOT_READY = "not_ready"         # something it needs does not exist yet
+STATE_READY = "ready"                 # it can be started
+
+STATES = (STATE_NEEDS_PLUGIN, STATE_DONE, STATE_ONGOING,
+          STATE_NOT_READY, STATE_READY)
 
 
 class Context:
@@ -68,9 +80,14 @@ class Context:
     stay one line and the queries stay in one place.
     """
 
-    def __init__(self, show=None, episode_id: int | None = None):
+    def __init__(self, show=None, episode_id: int | None = None,
+                 running=None):
         self.show = show
         self.episode_id = episode_id
+        #: ``() -> set of plugin ids with a task running``. Passed in rather
+        #: than imported, so this module keeps knowing nothing about the task
+        #: registry, the window, or Qt.
+        self._running = running
         # One traversal asks the same questions of the same episode a dozen
         # times, so the answers are cached for the length of one. The cache is
         # emptied at the start of every traversal rather than held for the
@@ -107,6 +124,35 @@ class Context:
         if not self.has_episode:
             return None
         return self.show.field(F.EPISODE, self.episode_id, key)
+
+    def has_field(self, scope: str, key: str) -> bool:
+        """Whether the field *key* has a value at *scope*.
+
+        What "not ready" is decided from. A field that was never defined counts
+        as missing rather than raising: a step requiring something no installed
+        plugin provides is exactly a step that cannot start.
+        """
+        try:
+            if scope == SCOPE_EPISODE:
+                value = self.episode_field(key) if self.has_episode else None
+            elif scope == SCOPE_SHOW:
+                value = self.show_field(key) if self.has_show else None
+            else:
+                return False
+        except Exception:                                   # noqa: BLE001
+            return False
+        return value not in (None, "", [], ())
+
+    def is_running(self, activity) -> bool:
+        """Whether a task is running for *activity* right now."""
+        if self._running is None or not activity.provides:
+            return False
+        try:
+            return bool(set(activity.provides) & set(self._running()))
+        except Exception:                                   # noqa: BLE001
+            # A registry that cannot be read is not a reason to stop drawing
+            # the workflow.
+            return False
 
     def _counts(self) -> dict:
         """What the episode contains, asked once however many predicates ask."""
@@ -195,9 +241,23 @@ class Activity:
     :param scope: one of :data:`SCOPES`.
     :param phase: one of :data:`PHASES`, or left out.
     :param provides: plugin ids that serve it. The first installed one is where
-        the user is sent. Empty means the shell serves it, or nothing does yet.
+        the user is sent. A plugin declaring an activity is always its own
+        provider; the shipped ones name nobody, because an engine that knows a
+        plugin's name is an engine with a favourite.
+    :param shell: whether Podlibre itself serves this, with no plugin at all --
+        making a show, making an episode. Everything else is a step somebody
+        has to provide, and says so until somebody does.
     :param complete: ``(Context) -> bool``, or ``None`` when the activity leaves
         no trace and can only be marked by hand.
+    :param requires: field keys that must have a value before this can start.
+        A step whose inputs are missing is *not ready*, and saying which fields
+        those are is what turns "you cannot do this yet" into something the
+        application can work out rather than something the user must guess.
+    :param produces: field keys this leaves behind. What makes a later step
+        ready, and what an automatic one waits for.
+    :param automatic: whether it starts itself the moment its requirements are
+        met. Transcription after an import is the case this exists for: the
+        user marks the audio imported, and the machine gets on with it.
     :param title: already translated, for an activity a *plugin* declares. The
         shipped ones leave it unset and are named through :attr:`title_key`,
         because Podlibre's own catalogue cannot hold keys for extensions it has
@@ -212,6 +272,10 @@ class Activity:
     icon: str | None = None
     title: str | None = None
     hint: str | None = None
+    requires: tuple[str, ...] = ()
+    produces: tuple[str, ...] = ()
+    automatic: bool = False
+    shell: bool = False
 
     def __post_init__(self):
         if not self.id:
@@ -254,8 +318,33 @@ class Activity:
             return False
 
     def is_available(self, installed: Iterable[str]) -> bool:
-        """Whether anything installed can serve it."""
-        return not self.provides or bool(set(self.provides) & set(installed))
+        """Whether anything can serve it: the shell, or an installed plugin.
+
+        A shipped step that nothing provides reads as *needs a plugin*, which
+        is the truth and was previously unreachable -- every shipped activity
+        claimed to be servable, so the workflow showed thirteen steps as ready
+        and then refused to open any of them.
+        """
+        return self.shell or bool(set(self.provides) & set(installed))
+
+    def missing(self, context: Context) -> tuple[str, ...]:
+        """The fields it needs that do not have a value yet.
+
+        Returned rather than a bare boolean because the interface should be
+        able to say *what* is missing. "Not ready" with no reason is only a
+        slower way of saying no.
+        """
+        return tuple(key for key in self.requires
+                     if not context.has_field(self.scope, key))
+
+    def is_running(self, context: Context) -> bool:
+        """Whether a task is running for it now.
+
+        Asked of the task registry rather than stored: a task that is gone is
+        not running, so this cannot be left behind by a crash the way a flag
+        would be.
+        """
+        return context.is_running(self)
 
 
 # -- the activities Podlibre ships -------------------------------------------
@@ -266,15 +355,15 @@ class Activity:
 
 BUILTIN_ACTIVITIES: tuple[Activity, ...] = (
     Activity("create_show", SCOPE_APP, "start",
-             complete=lambda c: c.has_show, icon="plus"),
+             shell=True, complete=lambda c: c.has_show, icon="plus"),
     # Named by whichever plugin declares it -- manifest.activities sets
     # provides=(plugin id,) -- so the shipped table does not name one.
     Activity("import_show", SCOPE_APP, "start", icon="download"),
 
     Activity("create_episode", SCOPE_SHOW, "show",
-             complete=lambda c: c.has_episodes, icon="episode"),
+             shell=True, complete=lambda c: c.has_episodes, icon="episode"),
     Activity("show_metadata", SCOPE_SHOW, "show",
-             complete=lambda c: bool(c.show_field("description")), icon="tag"),
+             shell=True, complete=lambda c: bool(c.show_field("description")), icon="tag"),
 
     Activity("import_audio", SCOPE_EPISODE, "prepare",
              complete=lambda c: c.has_audio, icon="upload"),
@@ -381,23 +470,38 @@ def progress(workflow: Workflow, known: dict[str, Activity], context: Context,
              installed: Iterable[str] = ()) -> list[tuple[Activity, str]]:
     """``[(activity, state), …]`` in the workflow's own order.
 
-    The *current* step is the first one that is not done and can be served. One
-    step is current at a time, because "where was I" should have one answer.
+    Each state is decided on its own, in the order :data:`STATES` lists. There
+    is no "where was I" step: work on a podcast is not a queue, and several
+    steps are commonly under way or waiting on different things at once.
     """
     installed = set(installed)
     context.invalidate()
-    rows, current_taken = [], False
+    rows = []
     for activity in workflow.resolve(known):
         if not activity.is_available(installed):
             rows.append((activity, STATE_NEEDS_PLUGIN))
         elif activity.is_complete(context):
             rows.append((activity, STATE_DONE))
-        elif not current_taken:
-            rows.append((activity, STATE_CURRENT))
-            current_taken = True
+        elif activity.is_running(context):
+            rows.append((activity, STATE_ONGOING))
+        elif activity.missing(context):
+            rows.append((activity, STATE_NOT_READY))
         else:
             rows.append((activity, STATE_READY))
     return rows
+
+
+def waiting_to_start(workflow, known, context, installed) -> list:
+    """Automatic activities whose moment has come.
+
+    An automatic step runs when everything it needs exists, nothing is running
+    for it, and it is not already done. The launcher asks for this after every
+    traversal and starts what comes back; the engine itself starts nothing,
+    because it has no idea what a process is.
+    """
+    return [activity for activity, state in
+            progress(workflow, known, context, installed)
+            if activity.automatic and state == STATE_READY]
 
 
 def phase_progress(workflow: Workflow, known: dict[str, Activity],
@@ -406,9 +510,11 @@ def phase_progress(workflow: Workflow, known: dict[str, Activity],
     """The same, grouped: ``[(phase, phase_state, rows), …]``.
 
     Phases appear in the order :data:`PHASES` declares, with anything unphased
-    last, and only the phases this workflow actually uses are returned. A phase's
-    own state summarises its activities: current if it holds the current step,
-    done if every step in it is done, otherwise ready.
+    last, and only the phases this workflow actually uses are returned.
+
+    A phase takes the state of the most interesting thing in it: ongoing if
+    anything in it is running, done only if all of it is, blocked only if all of
+    it is, ready if anything can be started, and waiting otherwise.
     """
     rows = progress(workflow, known, context, installed)
     by_phase: dict[str, list[tuple[Activity, str]]] = {}
@@ -424,14 +530,16 @@ def phase_progress(workflow: Workflow, known: dict[str, Activity],
     for phase in order:
         entries = by_phase[phase]
         states = {s for _, s in entries}
-        if STATE_CURRENT in states:
-            phase_state = STATE_CURRENT
+        if STATE_ONGOING in states:
+            phase_state = STATE_ONGOING
         elif states == {STATE_DONE}:
             phase_state = STATE_DONE
         elif states == {STATE_NEEDS_PLUGIN}:
             phase_state = STATE_NEEDS_PLUGIN
-        else:
+        elif STATE_READY in states:
             phase_state = STATE_READY
+        else:
+            phase_state = STATE_NOT_READY
         out.append((phase, phase_state, entries))
     return out
 

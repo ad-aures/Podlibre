@@ -347,3 +347,101 @@ class TestAPluginWithoutTranslations(unittest.TestCase):
         from podlibre.workflow import readable
         self.assertEqual(readable("import_show"), "Import show")
         self.assertEqual(readable("note-guests"), "Note guests")
+
+
+class TestWhatAPluginNeedsAndLeaves(unittest.TestCase):
+    """A plugin says which fields it needs and which it produces.
+
+    That is what makes "waiting" computable, and what an automatic step waits
+    for. A key naming nothing can never become ready, so it is caught here --
+    where the author can still fix it -- rather than sitting in a stranger's
+    workflow saying "waiting" for ever with nothing to wait for.
+    """
+
+    BASE = '''
+        [plugin]
+        id = "notes"
+        name = "Notes"
+        version = "0.1.0"
+        api = "1"
+    '''
+
+    def manifest(self, activities: str, fields: str = ""):
+        return parse(self.BASE + fields + activities, directory="/tmp/notes")
+
+    def test_it_can_require_a_field_podlibre_ships(self):
+        manifest = self.manifest('''
+            [[activities]]
+            id = "write_notes"
+            requires = ["transcript"]
+        ''')
+        activity, = manifest.activities
+        self.assertEqual(activity.requires, ("transcript",))
+
+    def test_it_can_require_a_field_it_declares_itself(self):
+        manifest = self.manifest('''
+            [[activities]]
+            id = "write_notes"
+            requires = ["mood"]
+        ''', '''
+            [[fields]]
+            key = "mood"
+            on = "episode"
+        ''')
+        self.assertEqual(manifest.activities[0].requires, ("mood",))
+
+    def test_a_field_nobody_defines_is_refused(self):
+        with self.assertRaises(ManifestError) as caught:
+            self.manifest('''
+                [[activities]]
+                id = "write_notes"
+                requires = ["no_such_field"]
+            ''')
+        self.assertIn("no_such_field", str(caught.exception))
+
+    def test_what_it_produces_is_checked_too(self):
+        with self.assertRaises(ManifestError):
+            self.manifest('''
+                [[activities]]
+                id = "write_notes"
+                produces = ["invented"]
+            ''')
+
+    def test_a_string_instead_of_a_list_is_refused(self):
+        """`requires = "transcript"` is a mistake worth naming."""
+        with self.assertRaises(ManifestError) as caught:
+            self.manifest('''
+                [[activities]]
+                id = "write_notes"
+                requires = "transcript"
+            ''')
+        self.assertIn("list of field keys", str(caught.exception))
+
+    def test_an_automatic_step_must_wait_for_something(self):
+        """Otherwise it starts the instant the workflow is drawn, for ever."""
+        with self.assertRaises(ManifestError) as caught:
+            self.manifest('''
+                [[activities]]
+                id = "runs_itself"
+                automatic = true
+            ''')
+        self.assertIn("nothing to wait for", str(caught.exception))
+
+    def test_an_automatic_step_that_waits_is_allowed(self):
+        manifest = self.manifest('''
+            [[activities]]
+            id = "runs_itself"
+            automatic = true
+            requires = ["transcript"]
+        ''')
+        self.assertTrue(manifest.activities[0].automatic)
+
+    def test_declaring_none_of_it_is_still_fine(self):
+        """Every plugin written before this keeps working."""
+        manifest = self.manifest('''
+            [[activities]]
+            id = "plain"
+        ''')
+        activity, = manifest.activities
+        self.assertEqual((activity.requires, activity.produces,
+                          activity.automatic), ((), (), False))

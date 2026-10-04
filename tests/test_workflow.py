@@ -24,9 +24,16 @@ class WorkflowTestCase(unittest.TestCase):
         self.addCleanup(self.show.close)
         self.episode = self.show.add_episode("Le son du silence")
         self.ctx = W.Context(self.show, self.episode.id)
-        self.known = W.registry()
-        #: Everything the built-in activities can route to.
-        self.installed = {"rss_import"}
+        #: A plugin serving every episode step, so these tests are about
+        #: completion and marks rather than about availability. A shipped step
+        #: that nothing provides now reads as needs_plugin, correctly, and a
+        #: test of derived completion should not have to care.
+        self.installed = {"rss_import", "everything"}
+        self.known = W.registry([
+            W.Activity(activity.id, activity.scope, activity.phase,
+                       provides=("everything",), complete=activity.complete,
+                       icon=activity.icon)
+            for activity in W.BUILTIN_ACTIVITIES if not activity.shell])
 
     def states(self, workflow=W.FULL_EPISODE):
         return {a.id: s for a, s in
@@ -100,7 +107,7 @@ class TestRegistry(unittest.TestCase):
 class TestDerivedCompletion(WorkflowTestCase):
     def test_nothing_is_done_on_a_fresh_episode(self):
         states = self.states()
-        self.assertEqual(states["import_audio"], W.STATE_CURRENT)
+        self.assertEqual(states["import_audio"], W.STATE_READY)
         self.assertNotIn(W.STATE_DONE, states.values())
 
     def test_importing_audio_shows_as_done(self):
@@ -166,35 +173,67 @@ class TestMarks(WorkflowTestCase):
 
 
 class TestProgress(WorkflowTestCase):
-    def test_exactly_one_step_is_current(self):
-        states = list(self.states().values())
-        self.assertEqual(states.count(W.STATE_CURRENT), 1)
+    def test_every_step_is_judged_on_its_own(self):
+        """There is no single place you are.
 
-    def test_the_current_step_moves_as_work_is_done(self):
-        self.assertEqual(self.states()["import_audio"], W.STATE_CURRENT)
+        Work on a podcast is not a queue: several steps can be under way, and
+        several can be waiting on different things. A state that singles out
+        one step as *the* one hides that.
+        """
+        states = self.states()
+        self.assertEqual(set(states.values()) - set(W.STATES), set())
+        self.assertGreater(list(states.values()).count(W.STATE_READY), 1)
+
+    def test_doing_work_changes_only_that_step(self):
+        before = self.states()
         self.add_clip()
-        self.ctx.mark(W.SCOPE_EPISODE, "reduce_noise")
-        self.ctx.mark(W.SCOPE_EPISODE, "compress_audio")
-        self.ctx.mark(W.SCOPE_EPISODE, "normalise_audio")
-        self.assertEqual(self.states()["transcribe"], W.STATE_CURRENT)
+        after = self.states()
+        changed = [key for key in before if before[key] != after[key]]
+        self.assertEqual(changed, ["import_audio"])
+        self.assertEqual(after["import_audio"], W.STATE_DONE)
 
     def test_a_step_with_no_plugin_is_shown_not_hidden(self):
         """Hiding what you cannot do stops the workflow being a map."""
-        known = W.registry([W.Activity("publish_host", provides=("castopod",))])
+        known = dict(self.known)
+        known["publish_host"] = W.Activity("publish_host",
+                                           provides=("not_installed",))
         rows = dict((a.id, s) for a, s in
-                    W.progress(W.FULL_EPISODE, known, self.ctx, installed=()))
+                    W.progress(W.FULL_EPISODE, known, self.ctx, self.installed))
         self.assertEqual(rows["publish_host"], W.STATE_NEEDS_PLUGIN)
 
-    def test_an_unservable_step_is_never_the_current_one(self):
-        known = W.registry([W.Activity("import_audio", provides=("missing",))])
+    def test_a_shipped_step_nothing_provides_says_so(self):
+        """The state that could never happen before.
+
+        Every shipped activity claimed to be servable, so the workflow drew
+        thirteen steps as ready and then refused to open any of them.
+        """
         rows = dict((a.id, s) for a, s in
-                    W.progress(W.FULL_EPISODE, known, self.ctx, installed=()))
+                    W.progress(W.FULL_EPISODE, W.registry(), self.ctx,
+                               installed=()))
+        self.assertEqual(set(rows.values()), {W.STATE_NEEDS_PLUGIN})
+
+    def test_what_the_application_itself_does_never_needs_a_plugin(self):
+        rows = dict((a.id, s) for a, s in
+                    W.progress(W.SHOW_WORKFLOW, W.registry(), self.ctx,
+                               installed=()))
+        self.assertNotIn(W.STATE_NEEDS_PLUGIN, rows.values())
+
+    def test_an_unservable_step_does_not_hold_up_the_others(self):
+        known = dict(self.known)
+        known["import_audio"] = W.Activity("import_audio",
+                                           provides=("not_installed",))
+        rows = dict((a.id, s) for a, s in
+                    W.progress(W.FULL_EPISODE, known, self.ctx, self.installed))
         self.assertEqual(rows["import_audio"], W.STATE_NEEDS_PLUGIN)
-        self.assertEqual(rows["reduce_noise"], W.STATE_CURRENT)
+        self.assertEqual(rows["reduce_noise"], W.STATE_READY)
 
     def test_completion_ignores_what_cannot_be_served(self):
-        known = W.registry([W.Activity("publish_host", provides=("castopod",))])
-        done, total = W.completion(W.FULL_EPISODE, known, self.ctx, installed=())
+        """Counting a step nobody can do against you is discouraging and wrong."""
+        known = dict(self.known)
+        known["publish_host"] = W.Activity("publish_host",
+                                           provides=("not_installed",))
+        done, total = W.completion(W.FULL_EPISODE, known, self.ctx,
+                                   self.installed)
         self.assertEqual(done, 0)
         self.assertEqual(total, len(W.FULL_EPISODE.activity_ids) - 1)
 
@@ -220,11 +259,11 @@ class TestPhases(WorkflowTestCase):
                                    self.installed)]
         self.assertNotIn("show", phases)
 
-    def test_a_phase_holding_the_current_step_is_current(self):
+    def test_a_phase_with_something_startable_is_ready(self):
         rows = dict((p, s) for p, s, _ in
                     W.phase_progress(W.FULL_EPISODE, self.known, self.ctx,
                                      self.installed))
-        self.assertEqual(rows["prepare"], W.STATE_CURRENT)
+        self.assertEqual(rows["prepare"], W.STATE_READY)
 
     def test_a_phase_is_done_when_all_of_it_is(self):
         self.add_clip()
@@ -295,3 +334,150 @@ class TestAskingTheDataAgain(WorkflowTestCase):
         self.assertEqual(self.states()["reduce_noise"], W.STATE_DONE)
         self.ctx.mark(W.SCOPE_EPISODE, "reduce_noise", done=False)
         self.assertEqual(self.states()["reduce_noise"], W.STATE_READY)
+
+
+class TestWaitingOnSomething(WorkflowTestCase):
+    """A step that needs data it has not got is waiting, not ready.
+
+    Before this, every step a plugin could serve read as ready, and the only
+    way to find out it was not was to open it and be told. Saying which field
+    is missing turns "you cannot do this yet" into something the application
+    works out rather than something the user guesses.
+    """
+
+    def workflow_with(self, activity):
+        known = W.registry([activity])
+        mine = W.Workflow("test", "Test", activity_ids=(activity.id,))
+        return dict((a.id, s) for a, s in
+                    W.progress(mine, known, self.ctx, installed=("mine",)))
+
+    def test_a_step_whose_input_is_missing_is_waiting(self):
+        rows = self.workflow_with(W.Activity(
+            "needs_a_summary", provides=("mine",), requires=("summary",)))
+        self.assertEqual(rows["needs_a_summary"], W.STATE_NOT_READY)
+
+    def test_it_becomes_ready_once_the_input_exists(self):
+        self.show.set_field(F.EPISODE, self.episode.id, "summary", "A room.")
+        rows = self.workflow_with(W.Activity(
+            "needs_a_summary", provides=("mine",), requires=("summary",)))
+        self.assertEqual(rows["needs_a_summary"], W.STATE_READY)
+
+    def test_it_says_which_field_is_missing(self):
+        """"Not ready" with no reason is a slower way of saying no."""
+        activity = W.Activity("two_inputs", provides=("mine",),
+                              requires=("summary", "season"))
+        self.show.set_field(F.EPISODE, self.episode.id, "season", 2)
+        self.assertEqual(activity.missing(self.ctx), ("summary",))
+
+    def test_a_step_requiring_nothing_is_never_waiting(self):
+        rows = self.workflow_with(W.Activity("free", provides=("mine",)))
+        self.assertEqual(rows["free"], W.STATE_READY)
+
+    def test_an_empty_value_does_not_count_as_present(self):
+        self.show.set_field(F.EPISODE, self.episode.id, "summary", "")
+        rows = self.workflow_with(W.Activity(
+            "needs_a_summary", provides=("mine",), requires=("summary",)))
+        self.assertEqual(rows["needs_a_summary"], W.STATE_NOT_READY)
+
+    def test_done_still_beats_waiting(self):
+        """A step already finished is finished, whatever its inputs say."""
+        activity = W.Activity("already", provides=("mine",),
+                              requires=("summary",))
+        self.ctx.mark(W.SCOPE_EPISODE, "already")
+        self.assertEqual(self.workflow_with(activity)["already"], W.STATE_DONE)
+
+
+class TestSomethingIsRunning(WorkflowTestCase):
+    """A step with a task running for it is ongoing.
+
+    Asked of the task registry rather than stored, so a crash cannot leave the
+    state behind: a task that is gone is not running.
+    """
+
+    def running(self, *owners):
+        return W.Context(self.show, self.episode.id, running=lambda: set(owners))
+
+    def states_with(self, context, activity):
+        known = W.registry([activity])
+        mine = W.Workflow("test", "Test", activity_ids=(activity.id,))
+        return dict((a.id, s) for a, s in
+                    W.progress(mine, known, context, installed=("mine",)))
+
+    def test_a_running_task_makes_its_step_ongoing(self):
+        activity = W.Activity("works", provides=("mine",))
+        rows = self.states_with(self.running("mine"), activity)
+        self.assertEqual(rows["works"], W.STATE_ONGOING)
+
+    def test_a_task_for_another_plugin_does_not(self):
+        activity = W.Activity("works", provides=("mine",))
+        rows = self.states_with(self.running("somebody_else"), activity)
+        self.assertEqual(rows["works"], W.STATE_READY)
+
+    def test_nothing_running_is_not_ongoing(self):
+        activity = W.Activity("works", provides=("mine",))
+        rows = self.states_with(self.running(), activity)
+        self.assertEqual(rows["works"], W.STATE_READY)
+
+    def test_done_beats_ongoing(self):
+        """Finished work does not become unfinished because a task lingers."""
+        activity = W.Activity("works", provides=("mine",))
+        context = self.running("mine")
+        context.mark(W.SCOPE_EPISODE, "works")
+        self.assertEqual(self.states_with(context, activity)["works"],
+                         W.STATE_DONE)
+
+    def test_a_registry_that_cannot_be_read_does_not_stop_the_drawing(self):
+        def angry():
+            raise RuntimeError("gone")
+
+        context = W.Context(self.show, self.episode.id, running=angry)
+        activity = W.Activity("works", provides=("mine",))
+        self.assertEqual(self.states_with(context, activity)["works"],
+                         W.STATE_READY)
+
+
+class TestStartingByItself(WorkflowTestCase):
+    """An automatic step runs when what it needs appears.
+
+    The engine only says which ones are waiting to start; it starts nothing,
+    because it has no idea what a process is.
+    """
+
+    def waiting(self, context, *activities):
+        known = W.registry(list(activities))
+        mine = W.Workflow("test", "Test",
+                          activity_ids=tuple(a.id for a in activities))
+        return [a.id for a in
+                W.waiting_to_start(mine, known, context, installed=("mine",))]
+
+    def test_it_waits_while_its_input_is_missing(self):
+        activity = W.Activity("auto", provides=("mine",), automatic=True,
+                              requires=("summary",))
+        self.assertEqual(self.waiting(self.ctx, activity), [])
+
+    def test_it_is_offered_once_the_input_arrives(self):
+        self.show.set_field(F.EPISODE, self.episode.id, "summary", "A room.")
+        activity = W.Activity("auto", provides=("mine",), automatic=True,
+                              requires=("summary",))
+        self.assertEqual(self.waiting(self.ctx, activity), ["auto"])
+
+    def test_it_is_not_offered_twice_while_it_runs(self):
+        self.show.set_field(F.EPISODE, self.episode.id, "summary", "A room.")
+        context = W.Context(self.show, self.episode.id,
+                            running=lambda: {"mine"})
+        activity = W.Activity("auto", provides=("mine",), automatic=True,
+                              requires=("summary",))
+        self.assertEqual(self.waiting(context, activity), [])
+
+    def test_a_finished_one_is_not_offered_again(self):
+        self.show.set_field(F.EPISODE, self.episode.id, "summary", "A room.")
+        self.ctx.mark(W.SCOPE_EPISODE, "auto")
+        activity = W.Activity("auto", provides=("mine",), automatic=True,
+                              requires=("summary",))
+        self.assertEqual(self.waiting(self.ctx, activity), [])
+
+    def test_a_step_nobody_asked_to_be_automatic_is_never_offered(self):
+        self.show.set_field(F.EPISODE, self.episode.id, "summary", "A room.")
+        activity = W.Activity("manual", provides=("mine",),
+                              requires=("summary",))
+        self.assertEqual(self.waiting(self.ctx, activity), [])

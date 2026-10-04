@@ -141,6 +141,26 @@ class Manifest:
                     f"{definition.target}")
             seen.add(slot)
 
+        # A step that requires a field nobody defines can never become ready,
+        # and would sit in the workflow saying "waiting" for ever with nothing
+        # to wait for. Caught here, where the plugin author can still fix it,
+        # rather than at install time on a stranger's machine.
+        known = {f.key for f in F.shipped_fields()} | declared
+        for activity in self.activities:
+            for name, keys in (("requires", activity.requires),
+                               ("produces", activity.produces)):
+                for key in keys:
+                    if key not in known:
+                        raise ManifestError(
+                            f"{self.id}: activity {activity.id!r} {name} "
+                            f"{key!r}, which is neither a field Podlibre ships "
+                            f"nor one this plugin declares")
+            if activity.automatic and not activity.requires:
+                raise ManifestError(
+                    f"{self.id}: activity {activity.id!r} is automatic but "
+                    f"requires nothing, so there is nothing to wait for and it "
+                    f"would start the moment the workflow is drawn")
+
 
 def _require(table: dict, key: str, where: str, kind=str):
     if key not in table:
@@ -198,6 +218,18 @@ def _translated(translate, key: str) -> str:
     return "" if said == key else said
 
 
+def _keys(entry: dict, name: str, where: str) -> tuple[str, ...]:
+    """A list of field keys from the manifest, checked for shape."""
+    value = entry.get(name, ())
+    if isinstance(value, str) or not isinstance(value, (list, tuple)):
+        raise ManifestError(f"{where}: {name} must be a list of field keys")
+    for key in value:
+        if not isinstance(key, str) or not key:
+            raise ManifestError(f"{where}: {name} holds something that is not "
+                                f"a field key: {key!r}")
+    return tuple(value)
+
+
 def _activities(raw: list, plugin_id: str, translate) -> tuple[W.Activity, ...]:
     out = []
     for n, entry in enumerate(raw, start=1):
@@ -223,7 +255,10 @@ def _activities(raw: list, plugin_id: str, translate) -> tuple[W.Activity, ...]:
             id=activity_id, scope=scope, phase=phase, provides=(plugin_id,),
             icon=entry.get("icon"),
             title=_translated(translate, f"activity.{activity_id}.title"),
-            hint=_translated(translate, f"activity.{activity_id}.hint")))
+            hint=_translated(translate, f"activity.{activity_id}.hint"),
+            requires=_keys(entry, "requires", where),
+            produces=_keys(entry, "produces", where),
+            automatic=bool(entry.get("automatic", False))))
     return tuple(out)
 
 
