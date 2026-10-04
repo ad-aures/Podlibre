@@ -21,6 +21,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -33,45 +34,50 @@ PLAN = [
     ("Milestone 1 — Core System",
      "The backbone: a show file, a workflow, a plugin architecture with "
      "permissions, six languages, and a binary for each platform.",
-     [("Database", "Stores podcast and episode data, for easy backups and migrations"),
-      ("Core system", "Workflows and plugin integration"),
-      ("Plugin architecture", "Modular customisation for the various podcasting tasks"),
-      ("Internationalisation", "Multiple languages, so it is usable worldwide"),
-      ("Linux packaging", "Straightforward installation"),
-      ("macOS packaging", "Straightforward installation"),
-      ("Windows packaging", "Straightforward installation"),
-      ("Documentation", "Written before the code, and kept true to it")]),
+     [("Milestone 1: Database",
+       "Stores podcast and episode data, for easy backups and migrations"),
+      ("Milestone 1: Core system", "Workflows and plugin integration"),
+      ("Milestone 1: Plugin architecture",
+       "Modular customisation for the various podcasting tasks"),
+      ("Milestone 1: Internationalisation",
+       "Multiple languages, so it is usable worldwide"),
+      ("Milestone 1: Linux packaging", "Straightforward installation"),
+      ("Milestone 1: macOS packaging", "Straightforward installation"),
+      ("Milestone 1: Windows packaging", "Straightforward installation"),
+      ("Milestone 1: Documentation",
+       "Written before the code, and kept true to it")]),
     ("Milestone 2 — Audio Filter Plugins",
      "Making a recording sound like a broadcast, each step a plugin of its own.",
-     [("Plugin: audio noise reduction", "Reduces background noise for cleaner sound"),
-      ("Plugin: audio compression", "Keeps the volume consistent"),
-      ("Plugin: audio normalisation", "Balances levels for clarity"),
-      ("Plugin: loudness normalisation", "Brings loudness to the broadcast standards"),
-      ("Documentation", "")]),
+     [("Reduce background noise", "Cleaner sound from an imperfect room"),
+      ("Keep the volume consistent", "Compression, so nothing is lost or startling"),
+      ("Balance the levels for clarity", "Normalisation across an episode"),
+      ("Meet the broadcast loudness standards",
+       "Loudness normalisation, so a podcast sits where listeners expect"),
+      ("Write up the audio filters", "Documentation for this milestone")]),
     ("Milestone 3 — Transcription Plugins",
      "Transcription that runs on your own machine, and an editor worth using "
      "on what it produces.",
-     [("Plugin: automatic transcription",
+     [("Transcribe an episode on this machine",
        "Text from audio, locally, with no third-party service"),
-      ("Plugin: manual transcription correction",
+      ("Correct a transcript by hand",
        "An efficient interface for fixing what the machine got wrong"),
-      ("Documentation", "")]),
+      ("Write up transcription", "Documentation for this milestone")]),
     ("Milestone 4 — Audio Editing Plugins", "",
-     [("Plugin: audio editing", "Cutting, rearranging and refining audio"),
-      ("Plugin: music insertion", "Adding music tracks to an episode"),
-      ("Documentation", "")]),
+     [("Cut and rearrange audio", "Editing an episode into its final shape"),
+      ("Add music to an episode", "Inserting tracks alongside the voice"),
+      ("Write up the editor", "Documentation for this milestone")]),
     ("Milestone 5 — Metadata Plugins", "",
-     [("Plugin: chapter editing", "Chapters, for navigating an episode"),
-      ("Plugin: metadata editing",
-       "ID3 tags, RSS data and Podcasting 2.0 tags in one place"),
-      ("Documentation", "")]),
+     [("Add and manage chapters", "So a listener can navigate an episode"),
+      ("Edit tags and feed data",
+       "ID3, RSS and Podcasting 2.0 tags in one place"),
+      ("Write up metadata", "Documentation for this milestone")]),
     ("Milestone 6 — Export Plugins",
      "Getting the finished episode out, to a disk or to a host.",
-     [("Plugin: export locally", "Save an episode to a drive"),
-      ("Plugin: publish to Castopod", ""),
-      ("Plugin: publish to Funkwhale", "Decentralised podcast hosting"),
-      ("Plugin: publish to Faircamp", ""),
-      ("Documentation", "")]),
+     [("Save a finished episode to disk", "Export locally"),
+      ("Publish to Castopod", "Hosting by the people behind Podlibre"),
+      ("Publish to Funkwhale", "Decentralised podcast hosting"),
+      ("Publish to Faircamp", "Static, self-hosted publishing"),
+      ("Write up publishing", "Documentation for this milestone")]),
 ]
 
 #: Milestone 1 is finished, so its issues are opened and closed at once rather
@@ -79,24 +85,45 @@ PLAN = [
 DONE = {"Milestone 1 — Core System"}
 
 
-def call(token: str, method: str, path: str, body=None):
-    request = urllib.request.Request(
-        f"{API}/repos/{REPO}/{path}", method=method,
-        data=json.dumps(body).encode() if body is not None else None,
-        headers={"Authorization": f"token {token}",
-                 "Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(request, timeout=30) as answer:
-            return json.loads(answer.read() or "null")
-    except urllib.error.HTTPError as problem:
-        raise SystemExit(
-            f"{method} {path} -> {problem.code} {problem.read().decode()[:300]}")
+#: Codeberg refuses issues it considers similarly *named*. Waiting does not
+#: help -- the next title is still similar to the ones already posted -- so
+#: this retries briefly in case the limit really is about pace, then stops and
+#: says what is actually wrong.
+PATIENCE = (30,)
+
+
+def call(token: str, method: str, path: str, body=None, patient: bool = True):
+    for wait in PATIENCE + (None,):
+        request = urllib.request.Request(
+            f"{API}/repos/{REPO}/{path}", method=method,
+            data=json.dumps(body).encode() if body is not None else None,
+            headers={"Authorization": f"token {token}",
+                     "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as answer:
+                return json.loads(answer.read() or "null")
+        except urllib.error.HTTPError as problem:
+            said = problem.read().decode()[:300]
+            if problem.code == 429 and patient and wait is not None:
+                print(f"      refused; trying once more in {wait}s")
+                time.sleep(wait)
+                continue
+            if problem.code == 429:
+                raise SystemExit(
+                    f"{method} {path} -> 429 {said}\n\n"
+                    "Codeberg refuses issues whose titles resemble ones just "
+                    "posted. Waiting will not clear it: give the remaining "
+                    "lines titles that differ from each other, or create them "
+                    "in the web interface.")
+            raise SystemExit(f"{method} {path} -> {problem.code} {said}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true",
                         help="say what would be created, and create nothing")
+    parser.add_argument("--delay", type=float, default=20.0,
+                        help="seconds between issues (default 20)")
     options = parser.parse_args()
 
     token = os.environ.get("CODEBERG_TOKEN", "")
@@ -112,6 +139,7 @@ def main() -> int:
                               f"issues?state={state}&type=issues&limit=200") or []:
                 existing_issues.add(issue["title"])
 
+    delay = options.delay
     made = skipped = 0
     for title, description, lines in PLAN:
         if title in existing_milestones:
@@ -126,7 +154,11 @@ def main() -> int:
             print(f"  + {title}")
 
         for line, means in lines:
-            name = f"{title.split('—')[0].strip()}: {line}"
+            # The line is the title. Prefixing every one with its milestone
+            # made twenty-seven issues that read alike, and Codeberg refuses
+            # similarly named issues as spam -- rightly, since that is what a
+            # run of near-identical titles from one account looks like.
+            name = line
             if name in existing_issues:
                 skipped += 1
                 continue
@@ -143,6 +175,9 @@ def main() -> int:
             if title in DONE:
                 call(token, "PATCH", f"issues/{issue['number']}",
                      {"state": "closed"})
+            # Gentle on purpose. The whole plan is twenty-seven issues posted
+            # by one account in one minute, which is what spam looks like.
+            time.sleep(delay)
 
     print(f"\n  {made} issues to create, {skipped} already there")
     if options.dry_run:
