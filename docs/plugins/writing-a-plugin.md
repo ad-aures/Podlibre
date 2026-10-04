@@ -10,9 +10,23 @@ to hear about it.
 
 ## Before you start
 
-You need Podlibre installed, Python 3.12 or newer, and about twenty minutes. You do **not** need
+You need Podlibre installed, Python 3.14 or newer, and about twenty minutes. You do **not** need
 to know Qt, threads, SQL, or anything about how Podlibre draws its window. Plugins cannot draw.
 They describe what they want on screen and Podlibre builds it.
+
+### What you may import
+
+Your plugin runs in its own process, but on **Podlibre's interpreter**, so it can import anything
+Podlibre itself depends on — everything in its `requirements.txt`, and the whole standard library.
+
+What you **cannot** do is bring a dependency of your own. There is no per-plugin environment and no
+install step, and this is deliberate: a plugin that could pull packages in would make any two
+Podlibre installations different from each other, and neither reproducible nor reviewable. It would
+also put the licence of whatever it pulled into a GPLv3 application without anyone deciding to.
+
+So a plugin is written against Podlibre's own dependencies and the standard library. If yours
+genuinely needs something that is not there, that is a change to Podlibre's `requirements.txt` and
+a conversation, not something a plugin settles on its own.
 
 ## 1. Start from the template
 

@@ -9,14 +9,18 @@ killed mid-loop.
     python -m unittest discover -s tests
 """
 import os
+import re
 import shutil
 import sys
 import tempfile
 import textwrap
 import time
 import unittest
+import importlib.util
+import subprocess
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 
 from podlibre import capabilities as C                   # noqa: E402
 from podlibre import fields as F                         # noqa: E402
@@ -367,3 +371,51 @@ def needs_one(ctx, required):
         worker = self.started()
         with self.assertRaises(RemoteError):
             worker.call("demo.needs_one", wrong_name="x")
+
+
+class TestWhatAPluginMayImport(unittest.TestCase):
+    """A plugin runs on Podlibre's interpreter and may import what Podlibre
+    depends on -- and cannot bring anything of its own.
+
+    Pinned here because it is a promise to plugin authors that nothing in the
+    code states on its own: it falls out of `python or sys.executable`, which
+    is one word away from being untrue.
+    """
+
+    def test_a_plugin_runs_on_podlibres_own_interpreter(self):
+        process = PluginProcess(os.path.join(ROOT, "plugins", "rss_import"),
+                                bundled=True)
+        self.assertEqual(process.python, sys.executable)
+
+    def test_so_it_can_import_everything_podlibre_requires(self):
+        """Not a mock: the real interpreter, importing the real requirements."""
+        names = []
+        for line in open(os.path.join(ROOT, "requirements.txt"),
+                         encoding="utf-8"):
+            line = line.strip()
+            if line and not line.startswith(("#", "-")):
+                names.append(re.split(r"[><=!\[]", line)[0].strip())
+        # Only the ones installed here: the later milestones' packages are in
+        # the file before anything imports them.
+        importable = []
+        for name in names:
+            module = {"PySide6": "PySide6", "faster-whisper": "faster_whisper"}.get(
+                name, name.replace("-", "_"))
+            if importlib.util.find_spec(module) is not None:
+                importable.append(module)
+        self.assertTrue(importable, "nothing from requirements.txt is installed")
+
+        done = subprocess.run(
+            [sys.executable, "-c",
+             "import " + ", ".join(importable) + "; print('ok')"],
+            capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.stdout.strip(), "ok", done.stderr)
+
+    def test_there_is_no_per_plugin_environment_to_install_into(self):
+        """The rule holds because there is nowhere for a plugin to put one."""
+        plugin = os.path.join(ROOT, "plugins", "rss_import")
+        for intruder in ("requirements.txt", "pyproject.toml", "setup.py",
+                         "venv", ".venv"):
+            self.assertFalse(
+                os.path.exists(os.path.join(plugin, intruder)),
+                f"a plugin with {intruder} would imply it installs something")

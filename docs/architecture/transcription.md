@@ -10,8 +10,13 @@ pauses this is most of the saving.
 
 ## 2. Recognise
 
-Whisper, at a model size the user chooses against their hardware. Podlibre suggests one based on
-what the machine can do and says plainly what the trade is: smaller is faster and wronger.
+Whisper, through [faster-whisper](https://github.com/SYSTRAN/faster-whisper) — the same model
+reimplemented on CTranslate2, which is MIT, installs from PyPI, runs on a CPU, and whose models are
+not licence-gated. A fresh install can therefore transcribe without an account, a key, or anything
+leaving the machine.
+
+The model size is the user's choice against their hardware. Podlibre suggests one based on what the
+machine can do and says plainly what the trade is: smaller is faster and wronger.
 
 ## 3. Attribute
 

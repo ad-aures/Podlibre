@@ -10,12 +10,28 @@
 # The list is short on purpose. The model, the workflow engine, translation
 # (gettext), the show file (sqlite3) and manifest parsing (tomllib) are all
 # standard library, and every one of them is tested without anything installed.
+#
+# This file is also every plugin's dependency list. A plugin runs on Podlibre's
+# own interpreter, so it may import anything named here -- and nothing else. It
+# cannot bring a dependency of its own: there is no per-plugin environment and
+# no install step, by design, because a plugin that could pull packages in
+# would make a Podlibre install something nobody could reason about or
+# reproduce. A plugin needing something new is a change to this file.
 
 # --- the window -------------------------------------------------------------
 # Qt 6 under the LGPL, from the Qt Company. Chosen over PyQt6 so that a GPLv3
 # application does not force the licence on everything that might reuse a part
 # of it later.
 PySide6>=6.6
+
+# --- the plugin system ------------------------------------------------------
+# pluggy, the hook mechanism pytest, tox and devpi are built on. Podlibre's
+# plugin architecture is built on it rather than on anything written here: a
+# plugin framework is a solved problem, and a bespoke one is a liability nobody
+# asked for.
+#
+# Pure Python and MIT, so it adds nothing to a build and constrains no licence.
+pluggy>=1.5
 
 # --- the network capability -------------------------------------------------
 # Plugins never make their own requests: the capability gate does it for them,
@@ -24,12 +40,39 @@ PySide6>=6.6
 # more than urllib should be asked to survive.
 requests>=2.31
 
-# --- later milestones, listed so the shape is visible -----------------------
-# Milestone 2 (audio filters) and 4 (editing) need a decoder and an output
-# stream; milestone 3 (transcription) needs a speech model. None are imported
-# yet, and none are installed by this file.
+# --- audio ------------------------------------------------------------------
+# Milestone 2 (filters) and milestone 4 (editing) work on samples, so audio
+# arrives here as arrays and the filters are written against them. Declared
+# directly rather than leaned on as pedalboard's dependency, because Podlibre's
+# own code uses it.
+numpy>=2.1
+
+# Decoding, encoding and the effects themselves, from Spotify's Audio
+# Intelligence Lab. One library rather than a decoder plus an effects chain
+# plus a resampler, and it reads the formats podcasters actually have.
 #
-#   sounddevice     realtime output for the player
-#   pedalboard      streaming decode and effects
+# GPLv3, because its core is JUCE 6. That suits a GPLv3 application and is
+# worth knowing: it is a floor under Podlibre's own licence, not just a
+# compatible choice.
+pedalboard>=0.9
+
+# Playing it. Needed for the editor to be an editor rather than a list of
+# edits. PortAudio underneath, so a Linux machine running from source needs
+# libportaudio installed and a packaged build has to carry it.
+sounddevice>=0.5
+
+# --- transcription ----------------------------------------------------------
+# Milestone 3. Whisper reimplemented on CTranslate2: MIT, installs from PyPI,
+# runs on a CPU, and its models are not licence-gated -- so a fresh install can
+# transcribe without an account, a key, or anything sent anywhere.
+#
+# It is the heaviest thing in this file: CTranslate2 is a compiled inference
+# engine, and the models it downloads on first use are larger still. Both are
+# the price of transcription that happens on your own machine.
+faster-whisper>=1.1
+
+# --- later milestones, listed so the shape is visible -----------------------
+# Not imported yet, and not installed by this file.
+#
 #   ffmpeg-python   probing; needs an ffmpeg binary on PATH
-#   ollama          the local model client
+#   ollama          the local model client, for milestone 5
