@@ -9,7 +9,7 @@ implementations with `hookimpl`, and Podlibre calls them:
 from podlibre.loader import hookimpl
 ```
 
-All three hooks are optional. A plugin that implements none of them loads, registers and does
+All four hooks are optional. A plugin that implements none of them loads, registers and does
 nothing, which is a reasonable place to start.
 
 ## How you are found
@@ -127,6 +127,38 @@ ever having heard of your plugin.
 
 You may not redefine a field another layer already owns. Declaring `title` on `episode` is refused
 rather than silently replacing the iTunes definition — use your own key.
+
+## `podlibre_uses()`
+
+What your plugin says it does, from a fixed vocabulary.
+
+```python
+@hookimpl
+def podlibre_uses(self):
+    return ["network"]
+```
+
+| Word | Means |
+|---|---|
+| `network` | fetches things from the internet |
+| `files` | reads or writes outside the show's own folder |
+| `audio` | decodes, filters or writes the show's audio |
+| `models` | sends text to a language model, local or remote |
+| `processes` | runs other programs on the machine |
+
+The vocabulary is fixed rather than free-form, so that two plugins describing the same thing use
+the same word and a reader can compare them. Anything outside it is dropped rather than shown, so
+no plugin can invent a reassuring phrase of its own. Saying nothing is honest for a plugin that
+only reads and writes the open show.
+
+**This is a claim, not a permission.** Podlibre does not enforce it and cannot: your plugin shares
+this process and can do anything the person running Podlibre can do. The Plugins screen says so,
+in full, above the list. What the declaration is for is reading a plugin before trusting it — an
+importer that says it uses the network is unremarkable, and a spellchecker that says so is worth a
+second look.
+
+If you want a sentence rather than a word, write it in your own documentation. This list exists to
+be scanned, not read.
 
 ## Your page
 

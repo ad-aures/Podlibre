@@ -868,6 +868,12 @@ class PluginsScreen(QWidget):
         super().__init__(parent)
         page, outer, self._headings = _screen(t("plugins.title"),
                                               t("plugins.subtitle"))
+        self._heading = _label(t("uses.heading"), "SectionHeading")
+        self._caveat = _label(t("uses.caveat"), "ScreenSubtitle", wrap=True)
+        outer.addWidget(self._heading)
+        outer.addWidget(self._caveat)
+        outer.addSpacing(10)
+
         self._list = QVBoxLayout()
         self._list.setSpacing(8)
         outer.addLayout(self._list)
@@ -882,7 +888,7 @@ class PluginsScreen(QWidget):
         self.refresh()
 
     def set_plugins(self, loaded: list, failed=()) -> None:
-        """*loaded* is ``[(id, name, steps, fields), …]``; *failed* is
+        """*loaded* is ``[(id, name, steps, fields, uses), …]``; *failed* is
         ``[(where, why), …]``."""
         self._loaded = list(loaded)
         self._failed = list(failed)
@@ -895,7 +901,9 @@ class PluginsScreen(QWidget):
             self._list.addWidget(self._card(
                 where, t("plugins.did_not_load"), [why], failed=True))
 
-        for plugin_id, name, steps, fields in self._loaded:
+        for entry in self._loaded:
+            plugin_id, name, steps, fields = entry[:4]
+            uses = entry[4] if len(entry) > 4 else ()
             lines = []
             if steps:
                 lines.append(t("plugins.provides", steps=", ".join(steps)))
@@ -904,12 +912,13 @@ class PluginsScreen(QWidget):
             if not lines:
                 # Honest rather than blank: a plugin may only listen.
                 lines.append(t("plugins.listens_only"))
-            self._list.addWidget(self._card(name, plugin_id, lines))
+            self._list.addWidget(self._card(name, plugin_id, lines, uses=uses))
 
         if not self._loaded and not self._failed:
             self._list.addWidget(_label(t("plugins.none"), "ScreenSubtitle"))
 
-    def _card(self, title: str, subtitle: str, lines, failed: bool = False):
+    def _card(self, title: str, subtitle: str, lines, failed: bool = False,
+              uses=()):
         card = QWidget()
         card.setObjectName("Card")
         card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -930,9 +939,23 @@ class PluginsScreen(QWidget):
         column.addWidget(_label(subtitle, "CardSubtitle", wrap=True))
         for line in lines:
             column.addWidget(_label(line, "ScreenSubtitle", wrap=True))
+
+        # What the plugin says it does. Never a permission: see the caveat
+        # under the heading, which is deliberately not in small print.
+        if uses:
+            column.addSpacing(4)
+            for name in uses:
+                column.addWidget(_label(f"· {t('uses.' + name)}",
+                                        "ScreenSubtitle", wrap=True))
+        elif not failed:
+            column.addSpacing(4)
+            column.addWidget(_label(f"· {t('uses.nothing')}",
+                                    "ScreenSubtitle", wrap=True))
         return card
 
     def retranslate(self) -> None:
         self._headings[0].setText(t("plugins.title"))
         self._headings[1].setText(t("plugins.subtitle"))
+        self._heading.setText(t("uses.heading"))
+        self._caveat.setText(t("uses.caveat"))
         self.refresh()

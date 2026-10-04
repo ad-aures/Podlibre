@@ -19,6 +19,19 @@ PROJECT = "podlibre"
 
 hookspec = HookspecMarker(PROJECT)
 
+#: The vocabulary for :meth:`PodlibreHookSpecs.podlibre_uses`.
+#:
+#: Fixed rather than free-form, so that two plugins describing the same thing
+#: use the same word and a reader can compare them. A plugin needing a word
+#: that is not here is a conversation, not a new string.
+USES = (
+    "network",      # fetches things from the internet
+    "files",        # reads or writes outside the show's own folder
+    "audio",        # decodes, filters or writes the show's audio
+    "models",       # sends text to a language model, local or remote
+    "processes",    # runs other programs on the machine
+)
+
 
 class PodlibreHookSpecs:
     """What the shell calls on every registered plugin."""
@@ -48,6 +61,20 @@ class PodlibreHookSpecs:
 
         Returning nothing is normal: a plugin that only listens to events has no
         step of its own.
+        """
+
+    @hookspec(firstresult=False)
+    def podlibre_uses(self):
+        """What this plugin says it does, from the vocabulary in :data:`USES`.
+
+        **A claim, not a permission.** Podlibre does not enforce it and cannot:
+        a plugin shares this process and can do anything the person running
+        Podlibre can do. What this is for is reading a plugin before trusting
+        it -- an importer that says it uses the network is unremarkable, and a
+        spellchecker that says so is worth a second look.
+
+        Saying nothing is honest for a plugin that only reads and writes the
+        open show.
         """
 
     @hookspec(firstresult=False)

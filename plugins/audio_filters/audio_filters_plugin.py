@@ -101,6 +101,11 @@ class AudioFiltersPlugin:
         ]
 
     @hookimpl
+    def podlibre_uses(self):
+        """It reads and writes the show's audio, and nothing else."""
+        return ["audio"]
+
+    @hookimpl
     def on_event(self, event_name, event_data):
         if event_name == "current_info":
             self.episode_id = event_data.get("id")

@@ -604,3 +604,27 @@ msgstr "Voegt geen stap en geen veld toe; ze luistert."
 
 msgid "workflow.bar.label"
 msgstr "Werkwijze"
+
+msgid "uses.heading"
+msgstr "Wat deze extensies zeggen te doen"
+
+msgid "uses.caveat"
+msgstr "Opgegeven door de extensie, niet afgedwongen door Podlibre. Een extensie deelt het proces van de toepassing en kan alles wat u kunt, dus lees dit als waarvoor de auteur het bedoeld heeft — en installeer alleen extensies die u vertrouwt."
+
+msgid "uses.network"
+msgstr "Haalt dingen van internet"
+
+msgid "uses.files"
+msgstr "Leest of schrijft buiten de map van het programma"
+
+msgid "uses.audio"
+msgstr "Decodeert, filtert of schrijft de audio van het programma"
+
+msgid "uses.models"
+msgstr "Stuurt tekst naar een taalmodel"
+
+msgid "uses.processes"
+msgstr "Voert andere programma's op uw machine uit"
+
+msgid "uses.nothing"
+msgstr "Zegt alleen dit programma te lezen en te schrijven."

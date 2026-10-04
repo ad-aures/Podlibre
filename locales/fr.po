@@ -604,3 +604,27 @@ msgstr "N'ajoute ni étape ni champ ; elle écoute."
 
 msgid "workflow.bar.label"
 msgstr "Workflow"
+
+msgid "uses.heading"
+msgstr "Ce que ces extensions déclarent faire"
+
+msgid "uses.caveat"
+msgstr "Déclaré par l'extension, non imposé par Podlibre. Une extension partage le processus de l'application et peut faire tout ce que vous pouvez faire : lisez ceci comme ce que son auteur dit en faire, et n'installez que des extensions dignes de confiance."
+
+msgid "uses.network"
+msgstr "Récupère des choses sur internet"
+
+msgid "uses.files"
+msgstr "Lit ou écrit hors du dossier de l'émission"
+
+msgid "uses.audio"
+msgstr "Décode, filtre ou écrit l'audio de l'émission"
+
+msgid "uses.models"
+msgstr "Envoie du texte à un modèle de langage"
+
+msgid "uses.processes"
+msgstr "Exécute d'autres programmes sur votre machine"
+
+msgid "uses.nothing"
+msgstr "Déclare ne lire et n'écrire que cette émission."

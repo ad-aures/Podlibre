@@ -19,7 +19,7 @@ from . import workflow as W
 from . import fields as F
 from . import i18n, paths
 from .commands import Registry
-from . import loader
+from . import hookspecs, loader
 from .library import Library
 from .tasks import TaskRegistry
 from .show import Show
@@ -580,13 +580,33 @@ def load_plugins(window: MainWindow, show, extra=()) -> None:
               [a.display_title(i18n.t) for a in activities
                if plugin_id in a.provides],
               [f.key for declared in manager.hook.podlibre_fields()
-               for f in (declared or []) if f.owner == plugin_id])
+               for f in (declared or []) if f.owner == plugin_id],
+              _uses_of(instances))
              for plugin_id, instances in loaded.items() if instances],
             failed)
     if window.tasks_page is not None:
         window.tasks_page.owner_names = {
             plugin_id: _plugin_title(instances[0], plugin_id)
             for plugin_id, instances in loaded.items() if instances}
+
+
+def _uses_of(instances) -> list:
+    """What a plugin says it does, keeping only words from the vocabulary.
+
+    A claim, never a permission -- nothing here is enforced, and the screen
+    that shows it says so. A word outside the vocabulary is dropped rather than
+    shown, so one plugin cannot invent a reassuring phrase of its own.
+    """
+    said = []
+    for instance in instances:
+        declare = getattr(instance, "podlibre_uses", None)
+        if declare is None:
+            continue
+        try:
+            said.extend(declare() or ())
+        except Exception as exc:                            # noqa: BLE001
+            print(f"podlibre_uses: {exc}")
+    return [name for name in hookspecs.USES if name in said]
 
 
 def _page_of(plugin):

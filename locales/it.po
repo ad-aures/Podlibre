@@ -604,3 +604,27 @@ msgstr "Non aggiunge né passi né campi; ascolta."
 
 msgid "workflow.bar.label"
 msgstr "Flusso"
+
+msgid "uses.heading"
+msgstr "Ciò che queste estensioni dichiarano di fare"
+
+msgid "uses.caveat"
+msgstr "Dichiarato dall'estensione, non imposto da Podlibre. Un'estensione condivide il processo dell'applicazione e può fare tutto ciò che puoi fare tu: leggilo come ciò che il suo autore dice di farne, e installa solo estensioni di cui ti fidi."
+
+msgid "uses.network"
+msgstr "Prende cose da internet"
+
+msgid "uses.files"
+msgstr "Legge o scrive fuori dalla cartella del programma"
+
+msgid "uses.audio"
+msgstr "Decodifica, filtra o scrive l'audio del programma"
+
+msgid "uses.models"
+msgstr "Invia testo a un modello linguistico"
+
+msgid "uses.processes"
+msgstr "Esegue altri programmi sulla tua macchina"
+
+msgid "uses.nothing"
+msgstr "Dichiara di leggere e scrivere solo questo programma."

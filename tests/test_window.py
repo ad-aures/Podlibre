@@ -1871,3 +1871,85 @@ class TestThePluginsScreen(WindowTestCase):
         texts = self.texts(window)
         self.assertIn("Second", texts)
         self.assertNotIn("First", texts)
+
+
+class TestWhatAPluginSaysItDoes(WindowTestCase):
+    """A claim, shown as one.
+
+    The capability gate went when plugins moved into this process, because
+    nothing it withheld could be withheld any more. What is left is a
+    declaration -- useful for reading a plugin before trusting it, and
+    dangerous only if it is dressed up as a guarantee.
+    """
+
+    def texts(self, window):
+        return [label.text()
+                for label in window.plugins_page.findChildren(QLabel)]
+
+    def test_what_a_plugin_declares_is_shown_in_words(self):
+        window = self.window()
+        window.plugins_page.set_plugins(
+            [("rss_import", "RSS Import", [], [], ["network"])])
+        self.assertTrue(any("internet" in text for text in self.texts(window)),
+                        self.texts(window))
+
+    def test_the_screen_says_it_is_not_enforced(self):
+        """Without this the list reads as a permission screen, which would be
+        telling the user something untrue."""
+        window = self.window()
+        window.plugins_page.set_plugins(
+            [("rss_import", "RSS Import", [], [], ["network"])])
+        said = " ".join(self.texts(window))
+        self.assertIn("not enforced", said)
+        self.assertIn("can do anything you can do", said)
+
+    def test_a_plugin_declaring_nothing_says_that_too(self):
+        window = self.window()
+        window.plugins_page.set_plugins([("quiet", "Quiet", [], [], [])])
+        self.assertTrue(any("only reads and writes" in text
+                            for text in self.texts(window)), self.texts(window))
+
+    def test_a_word_outside_the_vocabulary_is_not_shown(self):
+        """Otherwise a plugin invents its own reassuring phrase."""
+        import podlibre.__main__ as launcher
+        from podlibre.loader import hookimpl
+
+        class Inventive:
+            @hookimpl
+            def podlibre_uses(self):
+                return ["network", "completely harmless, we promise"]
+
+        self.assertEqual(launcher._uses_of([Inventive()]), ["network"])
+
+    def test_the_order_is_the_vocabularys_not_the_plugins(self):
+        """So two plugins' claims can be compared down a column."""
+        import podlibre.__main__ as launcher
+        from podlibre.loader import hookimpl
+
+        class Backwards:
+            @hookimpl
+            def podlibre_uses(self):
+                return ["processes", "network"]
+
+        self.assertEqual(launcher._uses_of([Backwards()]),
+                         ["network", "processes"])
+
+    def test_a_plugin_that_raises_while_declaring_does_not_stop_the_screen(self):
+        import podlibre.__main__ as launcher
+        from podlibre.loader import hookimpl
+
+        class Angry:
+            @hookimpl
+            def podlibre_uses(self):
+                raise RuntimeError("no")
+
+        self.assertEqual(launcher._uses_of([Angry()]), [])
+
+    def test_a_plugin_that_declares_nothing_at_all_is_fine(self):
+        import podlibre.__main__ as launcher
+        self.assertEqual(launcher._uses_of([object()]), [])
+
+    def test_every_word_in_the_vocabulary_has_words_for_a_person(self):
+        from podlibre.hookspecs import USES
+        for name in USES:
+            self.assertNotEqual(i18n.t(f"uses.{name}"), f"uses.{name}", name)

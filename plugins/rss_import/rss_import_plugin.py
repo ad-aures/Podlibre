@@ -98,6 +98,11 @@ class RssImportPlugin:
         ]
 
     @hookimpl
+    def podlibre_uses(self):
+        """Fetching a feed and its audio is the whole of what this does."""
+        return ["network"]
+
+    @hookimpl
     def on_event(self, event_name, event_data):
         if event_name == "language_changed":
             # The language travels with the event: a plugin's catalogue is its

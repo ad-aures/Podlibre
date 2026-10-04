@@ -604,3 +604,27 @@ msgstr "Adds no step and no field; it listens."
 
 msgid "workflow.bar.label"
 msgstr "Workflow"
+
+msgid "uses.heading"
+msgstr "What these plugins say they do"
+
+msgid "uses.caveat"
+msgstr "Declared by the plugin, not enforced by Podlibre. A plugin shares this application's process and can do anything you can do, so read this as what its author says it is for — and install plugins you have reason to trust."
+
+msgid "uses.network"
+msgstr "Fetches things from the internet"
+
+msgid "uses.files"
+msgstr "Reads or writes outside this show's folder"
+
+msgid "uses.audio"
+msgstr "Decodes, filters or writes this show's audio"
+
+msgid "uses.models"
+msgstr "Sends text to a language model"
+
+msgid "uses.processes"
+msgstr "Runs other programs on your machine"
+
+msgid "uses.nothing"
+msgstr "Says it only reads and writes this show."

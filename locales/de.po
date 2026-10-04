@@ -604,3 +604,27 @@ msgstr "Fügt weder Schritt noch Feld hinzu; es hört zu."
 
 msgid "workflow.bar.label"
 msgstr "Workflow"
+
+msgid "uses.heading"
+msgstr "Was diese Plugins angeben zu tun"
+
+msgid "uses.caveat"
+msgstr "Vom Plugin angegeben, nicht von Podlibre erzwungen. Ein Plugin teilt sich den Prozess der Anwendung und kann alles tun, was Sie tun können — lesen Sie dies als das, wofür der Autor es bestimmt hat, und installieren Sie nur Plugins, denen Sie trauen."
+
+msgid "uses.network"
+msgstr "Holt Dinge aus dem Internet"
+
+msgid "uses.files"
+msgstr "Liest oder schreibt außerhalb des Sendungsordners"
+
+msgid "uses.audio"
+msgstr "Dekodiert, filtert oder schreibt das Audio der Sendung"
+
+msgid "uses.models"
+msgstr "Sendet Text an ein Sprachmodell"
+
+msgid "uses.processes"
+msgstr "Führt andere Programme auf Ihrem Rechner aus"
+
+msgid "uses.nothing"
+msgstr "Gibt an, nur diese Sendung zu lesen und zu schreiben."
