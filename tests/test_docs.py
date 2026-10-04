@@ -265,3 +265,44 @@ class TestNothingTeachesTheArchitectureThatWasReplaced(unittest.TestCase):
         for name in dir(PodlibreHookSpecs):
             if not name.startswith("_"):
                 self.assertIn(name, text, f"{name} is a hook and is not in the page")
+
+
+class TestTheAudioPageMatchesTheCode(unittest.TestCase):
+    """The defaults are quoted on the page, and a default that drifts from
+    what it says is worse than one that is undocumented: a reader who checks
+    will believe it."""
+
+    def setUp(self):
+        # The page sets numbers with a typographic minus, which is right for
+        # prose and not what a float formats as.
+        self.page = read("architecture/audio.md").replace("\u2212", "-")
+
+    def test_the_loudness_target_is_the_one_the_code_uses(self):
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, "plugins"))
+        try:
+            from audio_filters import filters
+        except ImportError:
+            self.skipTest("pedalboard is not installed")
+        self.assertIn(f"{filters.TARGET_LUFS:.0f} LUFS", self.page)
+        self.assertIn(f"{filters.CEILING_DBFS:.0f} dBFS", self.page)
+
+    def test_the_gate_threshold_is_too(self):
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, "plugins"))
+        try:
+            from audio_filters import filters
+        except ImportError:
+            self.skipTest("pedalboard is not installed")
+        self.assertIn(f"{filters.GATE_DB:.0f} dB", self.page)
+
+    def test_every_step_the_plugin_declares_is_described(self):
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, "plugins"))
+        try:
+            from audio_filters.audio_filters_plugin import STEPS
+        except ImportError:
+            self.skipTest("pedalboard is not installed")
+        for _step, (_how, suffix) in STEPS.items():
+            # The suffix is what a user sees in their folder.
+            self.assertIn(suffix, self.page, f"{suffix} files are undocumented")

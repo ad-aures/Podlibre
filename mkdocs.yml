@@ -62,6 +62,7 @@ nav:
       - The data model: architecture/data-model.md
       - The workflow engine: architecture/workflow.md
       - Language models: architecture/models.md
+      - Audio: architecture/audio.md
       - Transcription: architecture/transcription.md
   - Writing plugins:
       - Writing a plugin: plugins/writing-a-plugin.md
