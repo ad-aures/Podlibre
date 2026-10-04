@@ -890,6 +890,9 @@ class MainWindow(QMainWindow):
         self._activities: list = []
         #: ``{plugin id: runner}``, for starting an automatic step.
         self._runners: dict = {}
+        #: The pluggy manager, set by the launcher once plugins are loaded.
+        #: Plugins do not import one another; this is how they hear each other.
+        self.plugin_manager = None
         #: The open show, set by the launcher. A workflow belongs to a podcast,
         #: so the editor needs to know which one is in hand.
         self.current_show = None
@@ -1044,6 +1047,39 @@ class MainWindow(QMainWindow):
         except Exception:                                   # noqa: BLE001
             # A sidebar that will not draw is worse than one without bookmarks.
             return []
+
+    def emit_event(self, event_name: str, event_data: dict | None = None) -> dict:
+        """Tell every plugin something happened.
+
+        The whole of the plugin bus. One stringly-typed event is weakly checked,
+        and in exchange a plugin can be added, removed or replaced without any
+        other plugin knowing it exists -- which is the property the architecture
+        rests on. A plugin begins by checking whether the name is one it knows.
+
+        A plugin that raises is reported and the others still hear the event:
+        one broken listener must not swallow the traffic for everybody.
+        """
+        data = dict(event_data or {})
+        if self.plugin_manager is None:
+            return data
+        # Each implementation called separately, rather than through the hook
+        # in one go: a single hook call stops at the first exception, so one
+        # broken listener would swallow the event for everybody after it.
+        # Order is pluggy's own -- last registered, first heard.
+        # Reversed: get_hookimpls() lists them in registration order, while
+        # pluggy itself runs the last registered first. Iterating the list as
+        # given would quietly reverse the order plugins expect.
+        for implementation in reversed(
+                self.plugin_manager.hook.on_event.get_hookimpls()):
+            try:
+                returned = implementation.function(event_name=event_name,
+                                                   event_data=data)
+            except Exception as exc:                            # noqa: BLE001
+                self.set_status(f"{implementation.plugin_name}: {exc}")
+                continue
+            if isinstance(returned, dict):
+                data = returned
+        return data
 
     def plugin_activities(self) -> list:
         """Every activity the loaded plugins declare.

@@ -13,6 +13,7 @@ is for.
 
 Runs headless; no display needed.
 """
+import importlib.util
 import os
 import shutil
 import sqlite3
@@ -41,7 +42,14 @@ import podlibre.__main__
 from unittest import mock
 from podlibre.ui.screens import WorkflowEditor
 from PySide6.QtWidgets import QInputDialog
-from podlibre.ui.window import MainWindow                     # noqa: E402
+from podlibre.ui.window import MainWindow
+
+HAVE_PLUGGY = importlib.util.find_spec("pluggy") is not None
+if HAVE_PLUGGY:
+    from podlibre.loader import hookimpl
+else:                                   # so the class bodies below still parse
+    def hookimpl(function):
+        return function                     # noqa: E402
 
 LOCALES = os.path.join(ROOT, "locales")
 
@@ -1840,3 +1848,105 @@ class TestTheWorkflowEditor(WindowTestCase):
         self.show.use_workflow("mine")
         self.assertEqual(list(self.show.workflow().activity_ids),
                          self.editor.steps())
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestTheEventBus(WindowTestCase):
+    """Plugins do not import one another; they hear each other through this.
+
+    One stringly-typed event is weakly checked, and in exchange a plugin can be
+    added, removed or replaced without any other plugin knowing it exists.
+    """
+
+    class Listener:
+        def __init__(self):
+            self.heard = []
+
+        @hookimpl
+        def on_event(self, event_name, event_data):
+            self.heard.append((event_name, dict(event_data)))
+            return event_data
+
+    class Angry:
+        @hookimpl
+        def on_event(self, event_name, event_data):
+            raise RuntimeError("this listener is broken")
+
+    class Adding:
+        @hookimpl
+        def on_event(self, event_name, event_data):
+            return dict(event_data, extra=True)
+
+    def manager(self, *plugins):
+        from podlibre import loader
+        pm = loader.manager()
+        for plugin in plugins:
+            pm.register(plugin)
+        return pm
+
+    def test_every_plugin_hears_it(self):
+        window = self.window()
+        first, second = self.Listener(), self.Listener()
+        window.plugin_manager = self.manager(first, second)
+
+        window.emit_event("current_info", {"id": 7})
+
+        for listener in (first, second):
+            self.assertEqual(listener.heard, [("current_info", {"id": 7})])
+
+    def test_nothing_happens_when_no_plugins_are_loaded(self):
+        window = self.window()
+        self.assertEqual(window.emit_event("current_info", {"id": 7}), {"id": 7})
+
+    def test_one_broken_listener_does_not_swallow_the_event(self):
+        """A single hook call stops at the first exception. This must not."""
+        window = self.window()
+        listener = self.Listener()
+        window.plugin_manager = self.manager(listener, self.Angry())
+
+        window.emit_event("current_info", {"id": 7})
+
+        self.assertEqual(listener.heard, [("current_info", {"id": 7})])
+
+    def test_the_broken_one_is_named_rather_than_hidden(self):
+        window = self.window()
+        window.plugin_manager = self.manager(self.Angry())
+        window.emit_event("current_info", {})
+        self.assertIn("this listener is broken", window.status.text())
+
+    def test_a_plugin_can_change_what_the_next_one_sees(self):
+        window = self.window()
+        listener = self.Listener()
+        # Registered first, so it is heard last: pluggy calls in reverse.
+        window.plugin_manager = self.manager(listener, self.Adding())
+
+        result = window.emit_event("current_info", {"id": 7})
+
+        self.assertEqual(result.get("extra"), True)
+        self.assertEqual(listener.heard[0][1], {"id": 7, "extra": True})
+
+    def test_the_order_is_pluggys_own(self):
+        """Last registered, first heard. get_hookimpls() lists them the other
+        way round, and iterating it as given would silently reverse them."""
+        heard = []
+
+        class Noting:
+            def __init__(self, name):
+                self.name = name
+
+            @hookimpl
+            def on_event(self, event_name, event_data):
+                heard.append(self.name)
+
+        window = self.window()
+        window.plugin_manager = self.manager(Noting("first"), Noting("second"))
+        window.emit_event("current_info", {})
+
+        through_pluggy = []
+        pm = self.manager(Noting("first"), Noting("second"))
+        # What pluggy does when called the ordinary way, for comparison.
+        heard_before = len(heard)
+        pm.hook.on_event(event_name="current_info", event_data={})
+        through_pluggy = heard[heard_before:]
+
+        self.assertEqual(heard[:heard_before], through_pluggy)
