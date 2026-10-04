@@ -241,3 +241,29 @@ class TestTheHooks(LoaderTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestAFolderPythonCannotImport(LoaderTestCase):
+    """A plugin folder is imported as a package, so its name must be one
+    Python can import. `my-plugin` cannot be, and the hyphen is the obvious
+    thing to type."""
+
+    def test_it_is_not_discovered(self):
+        self.write(self.bundled, "my-plugin", self.SIMPLE)
+        self.assertEqual(loader.discover(self.bundled), {})
+
+    def test_but_it_is_not_silently_ignored_either(self):
+        self.write(self.bundled, "my-plugin", self.SIMPLE)
+        refused = loader.unusable(self.bundled)
+        self.assertIn("my-plugin", refused)
+        self.assertIn("identifier", refused["my-plugin"])
+
+    def test_a_name_starting_with_a_digit_is_refused_too(self):
+        self.write(self.bundled, "2nd_plugin", self.SIMPLE)
+        self.assertNotIn("2nd_plugin", loader.discover(self.bundled))
+        self.assertIn("2nd_plugin", loader.unusable(self.bundled))
+
+    def test_a_usable_name_is_not_complained_about(self):
+        self.write(self.bundled, "greeting_plugin", self.SIMPLE)
+        self.assertEqual(loader.unusable(self.bundled), {})

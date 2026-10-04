@@ -71,10 +71,6 @@ class TestWhatTheBundleMustCarry(unittest.TestCase):
         with open(SPEC, encoding="utf-8") as handle:
             return handle.read()
 
-    def test_the_plugin_host_is_a_hidden_import(self):
-        """Started by re-running the executable, so nothing imports it."""
-        self.assertIn("'podlibre.host'", self.spec_text())
-
     def test_the_data_the_application_reads_at_startup_is_bundled(self):
         """Without these it starts with no stylesheet and raw keys on screen."""
         text = self.spec_text()
@@ -99,7 +95,7 @@ class TestWhatTheBundleMustCarry(unittest.TestCase):
                 if filename.endswith(".py") and not filename.startswith("__"):
                     expected.add(f"{entry}.{filename[:-3]}")
         self.assertEqual(named, expected)
-        self.assertIn("rss_import.plugin", named)
+        self.assertIn("rss_import.rss_import_plugin", named)
         self.assertIn("rss_import.feed", named)
 
 

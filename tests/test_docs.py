@@ -18,10 +18,8 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from podlibre.capabilities import CAPABILITIES        # noqa: E402
 from podlibre import fields as F                      # noqa: E402
 from podlibre import workflow as W                    # noqa: E402
-from podlibre.ui.views import KINDS                   # noqa: E402
 
 DOCS = os.path.join(ROOT, "docs")
 
@@ -53,47 +51,6 @@ def names_in_table(page: str, heading: str) -> set[str]:
         first_column = line.split("|")[1]
         found.update(re.findall(r"`([^`]+)`", first_column))
     return found
-
-
-class TestTheWidgetVocabulary(unittest.TestCase):
-    PAGE, HEADING = "plugins/surfaces.md", "## The widget vocabulary"
-
-    def documented(self) -> set[str]:
-        return names_in_table(self.PAGE, self.HEADING)
-
-    def test_nothing_is_documented_that_cannot_be_built(self):
-        invented = self.documented() - set(KINDS)
-        self.assertEqual(invented, set(),
-                         f"{self.PAGE} promises widgets Podlibre does not "
-                         f"build: {sorted(invented)}")
-
-    def test_nothing_that_can_be_built_is_undocumented(self):
-        missing = set(KINDS) - self.documented()
-        self.assertEqual(missing, set(),
-                         f"{self.PAGE} does not mention {sorted(missing)}")
-
-
-class TestTheCapabilityList(unittest.TestCase):
-    PAGE, HEADING = "plugins/permissions.md", "|---|---|---|"
-
-    def documented(self) -> set[str]:
-        """The capability table is the first table on the page."""
-        with open(os.path.join(DOCS, self.PAGE), encoding="utf-8") as handle:
-            lines = handle.read().splitlines()
-        found, started = set(), False
-        for line in lines:
-            if line.startswith("|---"):
-                started = True
-                continue
-            if started:
-                if not line.startswith("|"):
-                    break
-                found.update(re.findall(r"`([^`]+)`", line.split("|")[1]))
-        return found
-
-    def test_every_capability_is_documented(self):
-        real = {c.name for c in CAPABILITIES}
-        self.assertEqual(self.documented(), real)
 
 
 class TestTheShowFileTables(unittest.TestCase):

@@ -1,12 +1,13 @@
-"""Tests for the RSS Import plugin.
+"""The RSS Import plugin's parser.
 
-Two halves. The parser is tested on its own against saved documents — no
-network, no show, no plugin host. Then the whole plugin is run for real: loaded
-into a worker process, talking to a supervisor, writing into a show file.
+Parsing is tested on its own, against saved documents: no network, no show
+file, no Podlibre at all. `feed.py` imports nothing from the application, which
+is what lets it be tested this way and what keeps the awkward part of podcast
+feeds -- the dialects, the missing fields, the dates in four formats -- away
+from everything else.
 
-The second half is the one that matters for the architecture. If a plugin
-written only against the public API can import a podcast, the claim that the
-public API carries real work is true.
+The plugin itself is tested in test_rss_import_plugin.py, loaded the way
+Podlibre loads it.
 
     python -m unittest discover -s tests
 """
@@ -21,10 +22,8 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "plugins", "rss_import"))
 
 import feed                                              # noqa: E402
-from podlibre import capabilities as C                   # noqa: E402
 from podlibre import fields as F                         # noqa: E402
 from podlibre.show import Show                           # noqa: E402
-from podlibre.supervisor import PluginProcess            # noqa: E402
 
 PLUGIN_DIR = os.path.join(ROOT, "plugins", "rss_import")
 
@@ -152,125 +151,3 @@ class TestParsing(unittest.TestCase):
             feed.audio_filename({"audio_url": "https://x.example/stream?id=4",
                                  "audio_type": "audio/mp4"}, "pilot"),
             "pilot.m4a")
-
-
-class FakeHTTP:
-    """Serves the feed, and bytes for anything else."""
-
-    def __init__(self):
-        self.fetched = []
-
-    def get(self, url, **kw):
-        self.fetched.append(url)
-
-        class Response:
-            status_code = 200
-            headers = {"content-type": "application/rss+xml"}
-            text = FEED if url.endswith(".xml") else "not a feed"
-            content = b"ID3 fake audio bytes"
-
-            def iter_content(self, chunk_size=0):
-                if url.endswith(".xml"):
-                    return iter([FEED.encode("utf-8")])
-                return iter([b"ID3 ", b"fake audio bytes"])
-
-        return Response()
-
-
-class TestTheWholePlugin(unittest.TestCase):
-    """The plugin, in its own process, writing into a real show."""
-
-    def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="podlibre-rss-")
-        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        self.show = Show.create(os.path.join(self.tmp, "Ondes Courtes"), "")
-        self.addCleanup(self.show.close)
-        self.http = FakeHTTP()
-
-        self.worker = PluginProcess(
-            PLUGIN_DIR, show=self.show, bundled=True,
-            gate=C.default_gate(transport=self.http))
-        self.addCleanup(self.worker.stop)
-        self.loaded = self.worker.start()
-        self.show.register_fields(self.worker.manifest.fields)
-
-    FEED_URL = "https://ondescourtes.fr/feed.xml"
-
-    def test_it_loads_with_only_what_it_asked_for(self):
-        self.assertEqual(self.loaded["id"], "rss_import")
-        self.assertEqual(set(self.loaded["permissions"]), {"files", "network"})
-        self.assertIn("rss_import.read_feed", self.loaded["commands"])
-
-    def test_reading_a_feed_writes_nothing(self):
-        found = self.worker.call("rss_import.read_feed", url=self.FEED_URL)
-        self.assertEqual(found["counts"]["episodes"], 3)
-        self.assertEqual(found["counts"]["with_transcript"], 1)
-        self.assertEqual(found["counts"]["without_audio"], 1)
-        self.assertEqual(self.show.episodes(), [],
-                         "reading a feed must not import it")
-
-    def test_importing_writes_the_show_and_its_episodes(self):
-        result = self.worker.call("rss_import.import_episodes",
-                                  url=self.FEED_URL, with_audio=False)
-        self.assertEqual(result["episodes"], 3)
-
-        self.assertEqual(self.show.show_field("title"), "Ondes Courtes")
-        self.assertEqual(self.show.show_field("author"), "Camille Roux")
-        self.assertEqual(self.show.show_field("source_feed"), self.FEED_URL)
-        self.assertEqual([e.title for e in self.show.episodes()],
-                         ["Le son du silence", "Micros de poche",
-                          "Hors-série : Radio Campus"])
-
-    def test_podcasting_2_fields_survive_the_round_trip(self):
-        self.worker.call("rss_import.import_episodes", url=self.FEED_URL,
-                         with_audio=False)
-        first = self.show.episodes()[0]
-        self.assertEqual(self.show.field(F.EPISODE, first.id, "transcript"),
-                         "https://ondescourtes.fr/14.vtt")
-        self.assertEqual(self.show.field(F.EPISODE, first.id, "chapters_url"),
-                         "https://ondescourtes.fr/14.json")
-        self.assertEqual(self.show.field(F.EPISODE, first.id, "duration"), 2284)
-        self.assertIs(self.show.show_field("locked"), True)
-
-    def test_the_feed_s_own_id_is_kept(self):
-        """So a later re-import can tell what it already has."""
-        self.worker.call("rss_import.import_episodes", url=self.FEED_URL,
-                         with_audio=False)
-        first = self.show.episodes()[0]
-        self.assertEqual(self.show.field(F.EPISODE, first.id, "source_guid"),
-                         "oc-014")
-
-    def test_only_the_chosen_episodes_are_taken(self):
-        result = self.worker.call("rss_import.import_episodes",
-                                  url=self.FEED_URL, guids=["oc-013"],
-                                  with_audio=False)
-        self.assertEqual(result["episodes"], 1)
-        self.assertEqual([e.title for e in self.show.episodes()],
-                         ["Micros de poche"])
-
-    def test_audio_lands_in_the_episode_s_folder(self):
-        result = self.worker.call("rss_import.import_episodes",
-                                  url=self.FEED_URL, with_audio=True)
-        self.assertEqual(result["audio_files"], 2)      # the third has none
-
-        first = self.show.episodes()[0]
-        landed = os.path.join(self.show.directory, first.directory, "14.mp3")
-        self.assertTrue(os.path.isfile(landed))
-        with open(landed, "rb") as handle:
-            self.assertEqual(handle.read(), b"ID3 fake audio bytes")
-
-    def test_the_bytes_never_went_through_the_plugin(self):
-        """A plugin names a URL and a path; the supervisor moves the bytes."""
-        self.worker.call("rss_import.import_episodes", url=self.FEED_URL,
-                         with_audio=True)
-        self.assertIn("https://ondescourtes.fr/audio/14.mp3", self.http.fetched)
-
-    def test_it_cannot_write_outside_the_show(self):
-        """The audio path is checked by the gate, not trusted from the plugin."""
-        ctx_files = self.worker._ctx.files
-        with self.assertRaises(C.Denied):
-            ctx_files.path("../../../tmp/escaped.mp3")
-
-
-if __name__ == "__main__":
-    unittest.main()

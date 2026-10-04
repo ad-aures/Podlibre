@@ -72,8 +72,35 @@ def discover(*directories: str) -> dict[str, str]:
             directory = os.path.join(root, entry)
             if entry.startswith((".", "__")) or not os.path.isdir(directory):
                 continue
+            # A plugin directory is imported as a package, so its name has to
+            # be one Python can import: `my-plugin` cannot be, and failing here
+            # with the reason is better than an ImportError further in that
+            # names the module rather than the folder.
+            if not entry.isidentifier():
+                continue
             found[entry] = directory
     return found
+
+
+def unusable(*directories: str) -> dict[str, str]:
+    """``{directory name: why}`` for directories that look like plugins and
+    cannot be loaded. Separated from :func:`discover` so the caller can say so
+    rather than leaving somebody wondering where their plugin went."""
+    refused = {}
+    for root in directories:
+        if not root or not os.path.isdir(root):
+            continue
+        for entry in sorted(os.listdir(root)):
+            if entry.startswith((".", "__")):
+                continue
+            if not os.path.isdir(os.path.join(root, entry)):
+                continue
+            if not entry.isidentifier():
+                refused[entry] = (
+                    "a plugin folder is imported as a Python package, so its "
+                    "name must be a valid identifier: letters, digits and "
+                    "underscores, not starting with a digit")
+    return refused
 
 
 def modules_in(directory: str) -> list[str]:

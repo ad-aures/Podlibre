@@ -15,6 +15,7 @@ Runs headless; no display needed.
 """
 import importlib.util
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -32,11 +33,9 @@ from PySide6.QtWidgets import QLabel, QMenu, QApplication, QPushButton       # n
 from podlibre import fields as F                              # noqa: E402
 from podlibre import i18n, workflow as W                      # noqa: E402
 from podlibre.commands import Registry                        # noqa: E402
-from podlibre.consent import Consent                          # noqa: E402
 from podlibre.library import Library                          # noqa: E402
 from podlibre.show import Show                                # noqa: E402
 from podlibre.tasks import TaskRegistry                       # noqa: E402
-from podlibre.ui.screens import capability_words              # noqa: E402
 from podlibre import workflow as W
 import podlibre.__main__
 from unittest import mock
@@ -78,7 +77,6 @@ class WindowTestCase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.library = Library(os.path.join(self.tmp, "library.json"))
         self.tasks = TaskRegistry()
-        self.consent = Consent(os.path.join(self.tmp, "consent.json"))
 
     def tearDown(self):
         i18n.set_language(LOCALES, "en")
@@ -87,8 +85,7 @@ class WindowTestCase(unittest.TestCase):
         if with_show:
             self.library.create(os.path.join(self.tmp, "Ondes Courtes"),
                                 "Ondes Courtes")
-        window = MainWindow(Registry(), library=self.library, tasks=self.tasks,
-                            consent=self.consent)
+        window = MainWindow(Registry(), library=self.library, tasks=self.tasks)
         self.addCleanup(window.deleteLater)
         return window
 
@@ -253,117 +250,6 @@ class TestTheTasksScreen(WindowTestCase):
         text = " ".join(l.text() for l in window.tasks_page.findChildren(
             type(window.status)))
         self.assertIn(i18n.t("tasks.nothing"), text)
-
-
-class TestTranslation(WindowTestCase):
-    def test_the_window_retranslates_without_being_rebuilt(self):
-        window = self.window(with_show=True)
-        english = window.shows_page._headings[0].text()
-        i18n.set_language(LOCALES, "fr")
-        window.retranslate()
-        self.assertNotEqual(window.shows_page._headings[0].text(), english)
-        self.assertEqual(window.shows_page._headings[0].text(), "Émissions")
-
-    def test_the_sidebar_follows(self):
-        window = self.window()
-        i18n.set_language(LOCALES, "de")
-        window.retranslate()
-        labels = [b.text() for b in window.sidebar.findChildren(QPushButton)]
-        self.assertIn("Einstellungen", labels)
-
-    def test_no_screen_shows_a_raw_key(self):
-        """A key on screen is the commonest way a missing string shows up.
-
-        The plugins screen is given a real plugin first: it draws nothing but a
-        heading when empty, so sweeping it in that state proved nothing, and
-        two raw keys were living on a card nobody had rendered.
-        """
-        import os as _os
-        from podlibre import i18n as _i18n
-        from podlibre.manifest import load as _load
-
-        window = self.window(with_show=True)
-        plugin = _os.path.join(ROOT, "plugins", "rss_import")
-        catalogue = _i18n.load(_os.path.join(plugin, "locales"))
-        window.plugins_page.set_plugins(
-            [(_load(plugin, bundled=True, translate=catalogue.get), "running")])
-        for key in window.pages:
-            window.show_page(key)
-        from PySide6.QtWidgets import QLabel
-        for label in window.findChildren(QLabel):
-            text = label.text()
-            self.assertFalse(
-                text and "." in text and " " not in text and text.islower()
-                and not text.startswith("/") and not text.startswith("~"),
-                f"{text!r} looks like an unresolved translation key")
-
-
-if __name__ == "__main__":
-    unittest.main()
-
-
-class TestEveryScreenFollowsTheLanguage(WindowTestCase):
-    """The window retranslates whatever is in its stack.
-
-    The list it used to walk named three screens, so Preferences and every
-    plugin screen stayed in the old language; the launcher worked around it by
-    removing the Preferences screen and building a new one. Walking the stack
-    means a screen added later cannot be forgotten.
-    """
-
-    def test_preferences_follows(self):
-        from podlibre.ui.screens import PreferencesScreen
-        from podlibre.ui.theme import Theme
-
-        window = self.window()
-        screen = PreferencesScreen({"light": Theme("light", "Light", {})},
-                                   {"en": "English", "fr": "Français"})
-        window.pages["preferences"] = window.stack.addWidget(screen)
-        english = screen._headings[0].text()
-
-        i18n.set_language(LOCALES, "fr")
-        window.retranslate()
-        self.assertNotEqual(screen._headings[0].text(), english)
-        self.assertEqual(screen._headings[0].text(), i18n.t("prefs.title"))
-
-    def test_a_plugin_screen_follows_through_its_own_catalogue(self):
-        from podlibre.ui.views import PluginScreen, parse
-
-        words = {"en": {"go": "Read the feed", "url": "Feed address"},
-                 "fr": {"go": "Lire le flux", "url": "Adresse du flux"}}
-        spoken = {"code": "en"}
-        screen = PluginScreen("Demo", parse(
-            '[[widgets]]\nkind = "input"\nid = "url"\nlabel = "@url"\n\n'
-            '[[widgets]]\nkind = "button"\nlabel = "@go"\ncommand = "x"'),
-            translate=lambda key: words[spoken["code"]][key])
-
-        window = self.window()
-        window.pages["demo"] = window.stack.addWidget(screen)
-        self.assertEqual(self.button_labels(screen), ["Read the feed"])
-
-        spoken["code"] = "fr"
-        window.retranslate()
-        self.assertEqual(self.button_labels(screen), ["Lire le flux"])
-
-    def test_what_the_user_typed_survives_a_language_change(self):
-        """Retranslating must not throw away the form."""
-        from podlibre.ui.views import PluginScreen, parse
-
-        screen = PluginScreen("Demo", parse(
-            '[[widgets]]\nkind = "input"\nid = "url"\nlabel = "Address"'),
-            translate=lambda key: key)
-        window = self.window()
-        window.pages["demo"] = window.stack.addWidget(screen)
-        screen._fields["url"].setText("https://ondescourtes.fr/feed.xml")
-
-        i18n.set_language(LOCALES, "de")
-        window.retranslate()
-        self.assertEqual(screen.values()["url"],
-                         "https://ondescourtes.fr/feed.xml")
-
-    @staticmethod
-    def button_labels(screen) -> list:
-        return [b.text() for b in screen.findChildren(QPushButton)]
 
 
 class TestEpisodesInThePalette(WindowTestCase):
@@ -958,35 +844,6 @@ class TestTheStatusBarTellsTheTruth(WindowTestCase):
         self.assertEqual(window.status.text(), "le-son-du-silence.mp3")
 
 
-class TestThePluginsScreenIsNeverBlank(WindowTestCase):
-    """With no plugins it showed a heading and nothing else.
-
-    An empty screen with no explanation reads as broken rather than as empty,
-    and it only drew itself when plugins arrived -- so for anyone with none it
-    never drew at all.
-    """
-
-    def test_with_none_it_says_so(self):
-        window = self.window()
-        from PySide6.QtWidgets import QLabel
-        said = [l.text() for l in window.plugins_page.findChildren(QLabel)]
-        self.assertIn(i18n.t("plugins.none"), said)
-
-    def test_with_some_it_lists_them(self):
-        import os as _os
-        from podlibre.manifest import load as load_manifest
-
-        plugin = _os.path.join(ROOT, "plugins", "rss_import")
-        manifest = load_manifest(plugin, bundled=True)
-        window = self.window()
-        window.plugins_page.set_plugins([(manifest, "running")])
-
-        from PySide6.QtWidgets import QLabel
-        said = " ".join(l.text() for l in window.plugins_page.findChildren(QLabel))
-        self.assertIn(manifest.name, said)
-        self.assertNotIn(i18n.t("plugins.none"), said)
-
-
 class TestTasksNameTheirPlugin(WindowTestCase):
     """A task is owned by a plugin id; a podcaster should see the plugin.
 
@@ -1350,101 +1207,6 @@ class TestPlaceholdersLookUnavailable(WindowTestCase):
             self.assertIn(palette.colours["text_faint"], css, name)
 
 
-class TestPluginRightsAreCheckboxes(WindowTestCase):
-    """A right is a setting with two states, not an action.
-
-    The chips these replace could only be clicked to refuse, and were drawn
-    disabled once refused -- so taking a capability away was a one-way door and
-    there was no way back to it from this screen at all.
-    """
-
-    def manifest(self):
-        from podlibre.manifest import load as load_manifest
-        return load_manifest(os.path.join(ROOT, "plugins", "rss_import"),
-                             bundled=True)
-
-    def screen_with(self, *granted):
-        from PySide6.QtWidgets import QCheckBox
-        manifest = self.manifest()
-        if granted:
-            self.consent.grant(manifest.id, manifest.version, granted)
-        window = self.window()
-        window.plugins_page.set_plugins([(manifest, "running")])
-        return window, manifest, window.plugins_page.findChildren(QCheckBox)
-
-    def test_each_right_it_asks_for_gets_a_box(self):
-        _window, manifest, boxes = self.screen_with()
-        asked = [c for c in manifest.permissions.names if c != "native"]
-        self.assertEqual(len(boxes), len(asked))
-
-    def test_a_granted_right_is_ticked(self):
-        _window, _manifest, boxes = self.screen_with("network")
-        ticked = [b.text() for b in boxes if b.isChecked()]
-        self.assertEqual(ticked, [capability_words("network")[0]])
-
-    def test_a_refused_right_is_unticked_and_still_usable(self):
-        """The whole point: it must be possible to give it back."""
-        _window, _manifest, boxes = self.screen_with()
-        self.assertTrue(all(not b.isChecked() for b in boxes))
-        self.assertTrue(all(b.isEnabled() for b in boxes))
-
-    def test_ticking_one_reports_it_as_allowed(self):
-        window, manifest, boxes = self.screen_with()
-        said = []
-        window.plugins_page.permission_changed.connect(
-            lambda *args: said.append(args))
-        box = [b for b in boxes
-               if b.text() == capability_words("network")[0]][0]
-        box.setChecked(True)
-        self.assertEqual(said, [(manifest.id, "network", True)])
-
-    def test_unticking_one_reports_it_as_refused(self):
-        window, manifest, boxes = self.screen_with("network")
-        said = []
-        window.plugins_page.permission_changed.connect(
-            lambda *args: said.append(args))
-        box = [b for b in boxes
-               if b.text() == capability_words("network")[0]][0]
-        box.setChecked(False)
-        self.assertEqual(said, [(manifest.id, "network", False)])
-
-    def test_the_box_explains_what_it_grants(self):
-        _window, _manifest, boxes = self.screen_with()
-        for box in boxes:
-            self.assertTrue(box.toolTip(), f"{box.text()} explains nothing")
-
-    def test_granting_and_revoking_reach_the_consent_file(self):
-        from podlibre.__main__ import _set_permission
-        manifest = self.manifest()
-        window = self.window()
-        versions = {manifest.id: manifest.version}
-
-        _set_permission(window, self.consent, versions, manifest.id,
-                        "network", True)
-        self.assertIn("network", self.consent.allowed(manifest.id))
-
-        _set_permission(window, self.consent, versions, manifest.id,
-                        "network", False)
-        self.assertNotIn("network", self.consent.allowed(manifest.id))
-
-    def test_granting_one_does_not_drop_the_others(self):
-        from podlibre.__main__ import _set_permission
-        manifest = self.manifest()
-        window = self.window()
-        self.consent.grant(manifest.id, manifest.version, ["files"])
-        _set_permission(window, self.consent, {manifest.id: manifest.version},
-                        manifest.id, "network", True)
-        self.assertEqual(self.consent.allowed(manifest.id), {"files", "network"})
-
-    def test_it_says_the_change_applies_at_the_next_start(self):
-        from podlibre.__main__ import _set_permission
-        manifest = self.manifest()
-        window = self.window()
-        _set_permission(window, self.consent, {manifest.id: manifest.version},
-                        manifest.id, "network", True)
-        self.assertIn(manifest.id, window.status.text())
-
-
 class TestSidebarLabelsShorten(WindowTestCase):
     """A squeezed sidebar must shorten a name, not slice it.
 
@@ -1503,53 +1265,29 @@ class TestSidebarLabelsShorten(WindowTestCase):
         self.assertEqual(shown, button.text())
 
 
-class TestThePermissionDialogMatches(WindowTestCase):
-    """It asks with the same checkbox the rest of the application uses."""
-
-    def test_it_uses_the_painted_checkbox(self):
-        from podlibre.manifest import load as load_manifest
-        from podlibre.ui.screens import CheckBox, PermissionDialog
-
-        manifest = load_manifest(os.path.join(ROOT, "plugins", "rss_import"),
-                                 bundled=True)
-        dialog = PermissionDialog(manifest, ["files", "network"])
-        self.addCleanup(dialog.deleteLater)
-        boxes = dialog.findChildren(CheckBox)
-        self.assertEqual(len(boxes), 2)
-        self.assertTrue(all(b.isChecked() for b in boxes),
-                        "a plugin asks for what it asks for; the user says no")
-
-    def test_what_it_returns_follows_the_boxes(self):
-        from podlibre.manifest import load as load_manifest
-        from podlibre.ui.screens import CheckBox, PermissionDialog
-
-        manifest = load_manifest(os.path.join(ROOT, "plugins", "rss_import"),
-                                 bundled=True)
-        dialog = PermissionDialog(manifest, ["files", "network"])
-        self.addCleanup(dialog.deleteLater)
-        for box in dialog.findChildren(CheckBox):
-            if box.text() == capability_words("network")[0]:
-                box.setChecked(False)
-        self.assertEqual(dialog.allowed(), ["files"])
-
-
 class TestStartingAStepByItself(WindowTestCase):
     """The chain the whole state model exists for.
 
     A plugin imports audio and the user marks it done; a transcription plugin
     that requires a transcript source sees its input appear and starts without
-    being asked. Nothing is stored about having started: a crash loses nothing
-    and repeats nothing.
+    being asked. It is told over the bus, like everything else a plugin hears:
+    the plugin serving the step recognises its own id and the others ignore it.
+
+    Nothing is stored about having started, so a crash loses nothing and
+    repeats nothing.
     """
 
-    class Runner:
-        """Records calls instead of starting a process."""
+    class Transcriber:
+        """Records what it was told instead of transcribing anything."""
 
         def __init__(self):
-            self.calls = []
+            self.told = []
 
-        def call(self, command, **args):
-            self.calls.append((command, args))
+        @hookimpl
+        def on_event(self, event_name, event_data):
+            if event_name == "start_activity":
+                self.told.append(event_data.get("activity"))
+            return event_data
 
     def setUp(self):
         super().setUp()
@@ -1558,14 +1296,18 @@ class TestStartingAStepByItself(WindowTestCase):
                                 "Ondes Courtes")
         self.addCleanup(self.show.close)
         self.episode = self.show.add_episode("Le son du silence")
-        self.runner = self.Runner()
-        self.transcriber = W.Activity(
+
+        self.transcriber = self.Transcriber()
+        if HAVE_PLUGGY:
+            from podlibre import loader
+            self.win.plugin_manager = loader.manager()
+            self.win.plugin_manager.register(self.transcriber)
+
+        self.activity = W.Activity(
             "transcribe", W.SCOPE_EPISODE, "transcribe",
             provides=("whisper",), requires=("transcript",), automatic=True,
             complete=lambda c: c.has_transcript)
-        self.win.remember_activities(
-            {"transcribe": "whisper"}, [self.transcriber],
-            {"whisper": self.runner})
+        self.win.remember_activities({"transcribe": "whisper"}, [self.activity])
         self.known = W.registry(self.win.plugin_activities())
 
     def start(self):
@@ -1575,18 +1317,19 @@ class TestStartingAStepByItself(WindowTestCase):
             self.win, self.show, self.episode.id, self.known, context,
             {"whisper"})
 
+    @unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
     def test_it_does_not_start_while_its_input_is_missing(self):
         self.start()
-        self.assertEqual(self.runner.calls, [])
+        self.assertEqual(self.transcriber.told, [])
 
+    @unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
     def test_it_starts_once_its_input_exists(self):
         self.show.set_field(F.EPISODE, self.episode.id, "transcript",
                             "https://example.invalid/t.vtt")
         self.start()
-        self.assertEqual([c for c, _ in self.runner.calls],
-                         ["whisper.transcribe"])
-        self.assertEqual(self.runner.calls[0][1], {"episode_id": self.episode.id})
+        self.assertEqual(self.transcriber.told, ["transcribe"])
 
+    @unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
     def test_it_does_not_start_again_once_the_work_is_there(self):
         """Its own output is what stops it: `complete` reads the transcript."""
         self.show.set_field(F.EPISODE, self.episode.id, "transcript",
@@ -1595,14 +1338,13 @@ class TestStartingAStepByItself(WindowTestCase):
             db.execute("INSERT INTO segment (episode_id, start_ms, end_ms, text)"
                        " VALUES (?, 0, 1000, 'Bienvenue')", (self.episode.id,))
         self.start()
-        self.assertEqual(self.runner.calls, [])
+        self.assertEqual(self.transcriber.told, [])
 
-    def test_a_step_with_no_plugin_loaded_is_skipped_quietly(self):
+    def test_a_step_no_plugin_serves_is_skipped_quietly(self):
         self.show.set_field(F.EPISODE, self.episode.id, "transcript", "x")
-        self.win.remember_activities({"transcribe": "whisper"},
-                                     [self.transcriber], {})
-        self.start()                     # no runner: nothing to call, no crash
-        self.assertEqual(self.runner.calls, [])
+        self.win.remember_activities({}, [self.activity])
+        self.start()                     # nothing serves it: no event, no crash
+        self.assertEqual(self.transcriber.told, [])
 
 
 class TestTheWorkflowStrip(WindowTestCase):
@@ -1950,3 +1692,81 @@ class TestTheEventBus(WindowTestCase):
         through_pluggy = heard[heard_before:]
 
         self.assertEqual(heard[:heard_before], through_pluggy)
+
+
+class TestEverythingFollowsTheLanguage(WindowTestCase):
+    """The window retranslates whatever is in its stack.
+
+    The list it used to walk named three screens, so Preferences and anything
+    added later stayed in the old language. Walking the stack means a screen
+    added afterwards cannot be forgotten.
+    """
+
+    def test_the_window_retranslates_without_being_rebuilt(self):
+        window = self.window(with_show=True)
+        english = window.shows_page._headings[0].text()
+        i18n.set_language(LOCALES, "fr")
+        window.retranslate()
+        self.assertNotEqual(window.shows_page._headings[0].text(), english)
+        self.assertEqual(window.shows_page._headings[0].text(), "Émissions")
+
+    def test_the_sidebar_follows(self):
+        window = self.window()
+        i18n.set_language(LOCALES, "de")
+        window.retranslate()
+        labels = [b.text() for b in window.sidebar.findChildren(QPushButton)]
+        self.assertIn("Einstellungen", labels)
+
+    def test_preferences_follows(self):
+        from podlibre.ui.screens import PreferencesScreen
+        from podlibre.ui.theme import Theme
+
+        window = self.window()
+        screen = PreferencesScreen({"light": Theme("light", "Light", {})},
+                                   {"en": "English", "fr": "Français"})
+        window.mount_page("preferences", screen)
+        english = screen._headings[0].text()
+
+        i18n.set_language(LOCALES, "fr")
+        window.retranslate()
+        self.assertNotEqual(screen._headings[0].text(), english)
+        self.assertEqual(screen._headings[0].text(), i18n.t("prefs.title"))
+
+    @unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+    def test_a_plugin_is_told_so_its_own_catalogue_can_follow(self):
+        """A plugin keeps its own strings, so it cannot be retranslated from
+        here -- it is told, and does it itself."""
+
+        class Listening:
+            def __init__(self):
+                self.language = None
+
+            @hookimpl
+            def on_event(self, event_name, event_data):
+                if event_name == "language_changed":
+                    self.language = event_data.get("language")
+                return event_data
+
+        from podlibre import loader
+        window = self.window()
+        window.plugin_manager = loader.manager()
+        plugin = Listening()
+        window.plugin_manager.register(plugin)
+
+        window.language = "fr"
+        window.retranslate()
+
+        self.assertEqual(plugin.language, "fr")
+
+    def test_no_screen_shows_a_raw_key(self):
+        """A key on screen is the commonest way a missing string shows up."""
+        window = self.window(with_show=True)
+        for code in ("en", "fr", "de", "es", "it", "nl"):
+            i18n.set_language(LOCALES, code)
+            window.retranslate()
+            for index in range(window.stack.count()):
+                for label in window.stack.widget(index).findChildren(QLabel):
+                    text = label.text()
+                    self.assertFalse(
+                        re.fullmatch(r"[a-z_]+(\.[a-z_]+)+", text),
+                        f"{code}: a raw key is on screen: {text!r}")

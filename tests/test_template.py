@@ -1,136 +1,174 @@
-"""Tests for `plugin-template/` — the plugin other people start from.
+"""The template must be a plugin that works.
 
-The template is documentation that runs, and documentation that runs is the kind
-that rots quietly: the API moves, nobody re-reads the example, and the first
-thing a new plugin author copies is wrong. These fail when that starts.
+It is the thing somebody copies to start, so it is held to what the
+documentation promises: Podlibre finds it by the naming convention, it declares
+a step and a field through the hooks, and it has no manifest to keep in sync.
 
-They check the template against the *current* code — the real manifest parser,
-the real view builder, the real catalogue reader — rather than against a copy of
-what the rules were when it was written.
+A template that does not load is worse than none -- whoever copies it spends
+their first hour debugging ours rather than writing theirs.
 """
+import importlib.util
 import os
-import subprocess
+import shutil
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from podlibre import capabilities as C                    # noqa: E402
-from podlibre import i18n                                 # noqa: E402
-from podlibre.manifest import load                        # noqa: E402
-from podlibre.ui import views                             # noqa: E402
+HAVE_PLUGGY = importlib.util.find_spec("pluggy") is not None
+
+from PySide6.QtWidgets import QApplication                  # noqa: E402
+
+from podlibre import fields as F                            # noqa: E402
+from podlibre import workflow as W                          # noqa: E402
+from podlibre.show import Show                              # noqa: E402
+from podlibre.tasks import TaskRegistry                     # noqa: E402
+
+if HAVE_PLUGGY:
+    from podlibre import loader
 
 TEMPLATE = os.path.join(ROOT, "plugin-template")
 
 
-class TestItIsAPlugin(unittest.TestCase):
+class Shell:
+    def __init__(self, show):
+        self.current_show = show
+        self.tasks = TaskRegistry()
+        self.said = []
+        self.language = "en"
+
+    def set_status(self, message):
+        self.said.append(message)
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TemplateTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
     def setUp(self):
-        self.manifest = load(TEMPLATE)
+        self.tmp = tempfile.mkdtemp(prefix="podlibre-template-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.show = Show.create(os.path.join(self.tmp, "Ondes Courtes"), "")
+        self.addCleanup(self.show.close)
+        self.episode = self.show.add_episode("Le son du silence")
+        self.shell = Shell(self.show)
 
-    def test_the_manifest_parses(self):
-        self.assertEqual(self.manifest.id, "my_plugin")
-        self.assertEqual(self.manifest.api, "1")
+        # Copied under a name Python can import first, which is what the
+        # instructions tell you to do and what the folder name must become: a
+        # plugin directory is a package, and `plugin-template` is not an
+        # identifier.
+        root = os.path.join(self.tmp, "plugins")
+        os.makedirs(root)
+        copied = os.path.join(root, "my_plugin")
+        shutil.copytree(TEMPLATE, copied,
+                        ignore=shutil.ignore_patterns("__pycache__", "tests"))
 
-    def test_it_declares_an_activity_a_surface_and_a_field(self):
-        self.assertTrue(self.manifest.activities)
-        self.assertTrue(self.manifest.surfaces)
-        self.assertTrue(self.manifest.fields)
+        self.manager = loader.manager()
+        self.failures = []
+        self.instances = loader.load_one(
+            self.manager, "my_plugin", copied, context=self.shell,
+            report=self.failures.append)
+        self.assertEqual(self.failures, [])
+        self.assertEqual(len(self.instances), 1,
+                         "the template should hold exactly one plugin class")
+        self.plugin = self.instances[0]
 
-    def test_its_screen_opens_from_its_own_activity(self):
-        screen = self.manifest.surfaces[0]
-        self.assertEqual(screen.kind, "screen")
-        self.assertIn(screen.activity, [a.id for a in self.manifest.activities])
-
-    def test_its_view_builds_with_the_current_vocabulary(self):
-        widgets = views.load(self.manifest.view_path(self.manifest.surfaces[0]))
-        self.assertTrue(widgets)
-        for widget in widgets:
-            self.assertIn(widget["kind"], views.KINDS)
-
-    def test_it_asks_for_no_more_than_it_uses(self):
-        """A template that over-asks teaches every plugin author to over-ask."""
-        with open(os.path.join(TEMPLATE, "plugin.py"), encoding="utf-8") as handle:
-            code = handle.read()
-        for capability, attribute in (("network", "ctx.net"),
-                                      ("transcription", "ctx.transcribe"),
-                                      ("audio", "ctx.audio")):
-            if capability in self.manifest.permissions.names:
-                self.assertIn(attribute, code,
-                              f"asks for {capability} and never uses it")
-
-    def test_this_build_can_supply_what_it_asks_for(self):
-        C.default_gate().check_installable(self.manifest)
-
-    def test_it_does_not_ask_for_what_only_bundled_plugins_may_have(self):
-        self.assertFalse(self.manifest.permissions.native)
+        for declared in self.manager.hook.podlibre_fields():
+            self.show.register_fields(declared)
 
 
-class TestItsStrings(unittest.TestCase):
-    def setUp(self):
-        self.manifest = load(TEMPLATE)
-        self.english = i18n.load(os.path.join(TEMPLATE, "locales"), "en")
+class TestItIsAPlugin(TemplateTestCase):
+    def test_the_class_is_found_by_its_name(self):
+        self.assertTrue(type(self.plugin).__name__.endswith("Plugin"))
+        self.assertTrue(self.manager.is_registered(self.plugin))
 
-    def test_its_activity_is_named(self):
-        for activity in self.manifest.activities:
-            self.assertNotEqual(self.english.get(activity.title_key),
-                                activity.title_key, activity.id)
+    def test_it_was_handed_the_window(self):
+        self.assertIs(self.plugin.window, self.shell)
 
-    def test_every_string_the_view_asks_for_exists(self):
-        widgets = views.load(self.manifest.view_path(self.manifest.surfaces[0]))
-        for widget in widgets:
-            for value in widget.values():
-                if isinstance(value, str) and value.startswith("@"):
-                    key = value[1:]
-                    self.assertNotEqual(self.english.get(key), key,
-                                        f"{key} is used but not translated")
+    def test_it_has_no_manifest_to_keep_in_sync(self):
+        for gone in ("plugin.toml", "views"):
+            self.assertFalse(os.path.exists(os.path.join(TEMPLATE, gone)),
+                             f"{gone} belongs to the old architecture")
 
-    def test_the_second_language_matches_the_first(self):
-        french = i18n.load(os.path.join(TEMPLATE, "locales"), "fr")
-        self.assertEqual(set(french.strings), set(self.english.strings))
+    def test_it_declares_a_step(self):
+        declared = [a for result in self.manager.hook.podlibre_activities()
+                    for a in result]
+        self.assertEqual([a.id for a in declared], ["my_step"])
+
+    def test_the_step_says_which_plugin_serves_it(self):
+        declared = [a for result in self.manager.hook.podlibre_activities()
+                    for a in result][0]
+        self.assertTrue(declared.provides, "a step nobody provides is blocked")
+
+    def test_the_step_is_named_rather_than_left_as_its_key(self):
+        declared = [a for result in self.manager.hook.podlibre_activities()
+                    for a in result][0]
+        self.assertTrue(declared.title)
+        self.assertNotIn("my_step", declared.title)
+
+    def test_it_declares_a_field(self):
+        declared = [f for result in self.manager.hook.podlibre_fields()
+                    for f in result]
+        self.assertEqual([f.key for f in declared], ["my_note"])
+
+    def test_the_field_is_readable_by_other_plugins(self):
+        declared = [f for result in self.manager.hook.podlibre_fields()
+                    for f in result][0]
+        self.assertTrue(declared.shared)
+
+    def test_it_has_a_page(self):
+        self.assertIsNotNone(getattr(self.plugin, "page", None))
 
 
-class TestItsOwnTests(unittest.TestCase):
-    def test_they_pass(self):
-        """Someone pressing 'Use this template' gets a green suite."""
-        result = subprocess.run(
-            [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
-            cwd=TEMPLATE, capture_output=True, text=True,
-            env=dict(os.environ, PODLIBRE=ROOT))
-        self.assertEqual(result.returncode, 0,
-                         f"the template's own tests fail:\n{result.stderr}")
+class TestItDoesSomething(TemplateTestCase):
+    def test_saving_writes_the_field(self):
+        self.plugin.on_event("current_info", {"id": self.episode.id})
+        self.plugin.note.setText("A room with a window open")
+        self.plugin.save()
+        self.assertEqual(
+            self.show.field(F.EPISODE, self.episode.id, "my_note"),
+            "A room with a window open")
+
+    def test_opening_an_episode_loads_what_is_there(self):
+        self.show.set_field(F.EPISODE, self.episode.id, "my_note", "Earlier")
+        self.plugin.on_event("current_info", {"id": self.episode.id})
+        self.assertEqual(self.plugin.note.text(), "Earlier")
+
+    def test_closing_it_lets_go(self):
+        self.plugin.on_event("current_info", {"id": self.episode.id})
+        self.plugin.on_event("episode_closed", {})
+        self.assertIsNone(self.plugin.episode_id)
+
+    def test_saving_with_no_episode_open_does_nothing(self):
+        self.plugin.note.setText("x")
+        self.plugin.save()                       # must not raise
+        self.assertEqual(self.show.field(F.EPISODE, self.episode.id,
+                                         "my_note"), None)
+
+    def test_an_event_it_does_not_know_is_ignored(self):
+        self.assertEqual(self.plugin.on_event("something_else", {"a": 1}),
+                         {"a": 1})
 
 
 class TestItsInstructions(unittest.TestCase):
-    """The files an AI assistant reads. Wrong instructions are worse than none."""
-
-    def setUp(self):
-        with open(os.path.join(TEMPLATE, "AGENT.md"), encoding="utf-8") as handle:
-            self.agent = handle.read()
+    """Whoever copies this reads these before the code."""
 
     def test_both_files_are_there(self):
-        for name in ("AGENT.md", "CLAUDE.md", "README.md"):
+        for name in ("README.md", "AGENT.md"):
             self.assertTrue(os.path.isfile(os.path.join(TEMPLATE, name)), name)
 
-    def test_it_lists_the_real_widget_kinds(self):
-        for kind in views.KINDS:
-            self.assertIn(kind, self.agent, f"{kind} is missing from AGENT.md")
-
-    def test_it_lists_the_real_surface_kinds(self):
-        from podlibre.manifest import SURFACE_KINDS
-        for kind in SURFACE_KINDS:
-            self.assertIn(kind, self.agent, f"{kind} is missing from AGENT.md")
-
-    def test_it_names_the_real_field_types(self):
-        from podlibre import fields as F
-        for type_name in F.TYPES:
-            self.assertIn(type_name, self.agent, f"{type_name} is missing")
-
-    def test_it_names_the_current_api_version(self):
-        from podlibre.manifest import API_VERSION
-        self.assertIn(f'api = "{API_VERSION}"', self.agent)
-
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_they_do_not_teach_the_architecture_that_was_replaced(self):
+        for name in ("README.md", "AGENT.md", "CLAUDE.md"):
+            path = os.path.join(TEMPLATE, name)
+            if not os.path.isfile(path):
+                continue
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            for gone in ("plugin.toml", "views/main.toml", "@plugin.command",
+                         "process of your own"):
+                self.assertNotIn(gone, text, f"{name} still teaches {gone}")

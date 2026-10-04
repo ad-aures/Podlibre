@@ -5,7 +5,7 @@
 #     pip install -r requirements-build.txt
 #     pyinstaller podlibre.spec
 #
-# Four things about this application shape the spec.
+# Three things about this application shape the spec.
 #
 # 1. **Plugins are loaded by scanning a directory**, not by importing them, so
 #    PyInstaller's static analysis never sees them. Each plugin ships as *data*
@@ -14,20 +14,14 @@
 #    plugin fails to load in the packaged build only — the worst kind of bug,
 #    because it cannot happen on the machine that built it.
 #
-# 2. **A plugin runs in a separate process**, started as
-#    `python -m podlibre.host`. There is no python in a frozen build, so the
-#    supervisor starts the executable itself with a marker argument instead;
-#    see `podlibre/supervisor.py`. `podlibre.host` must therefore be reachable
-#    in the bundle even though nothing imports it.
-#
-# 3. **Nothing writable is beside the executable.** The library of shows and the
-#    consent file live under the per-user application data directory, and a show
-#    lives wherever the user put it. This is worth stating because the obvious
+# 2. **Nothing writable is beside the executable.** The library of shows lives
+#    under the per-user application data directory, and a show lives wherever
+#    the user put it. This is worth stating because the obvious
 #    mistake — keeping state next to the application — is invisible when running
 #    from source and silently destroys a user's work in a one-file build, where
 #    "next to the application" is a temporary directory deleted on exit.
 #
-# 4. **Themes and translations are data**, read from disk at startup. Without
+# 3. **Themes and translations are data**, read from disk at startup. Without
 #    them the application starts with no stylesheet and every string showing as
 #    its key.
 import os
@@ -41,8 +35,8 @@ plugins_root = os.path.join(project_root, 'plugins')
 def plugin_modules():
     """Every plugin module, as a hidden import.
 
-    A plugin is `plugins/<id>/plugin.py` plus whatever it puts beside it, and
-    all of it is imported by path at runtime rather than by name.
+    A plugin is a directory of modules, imported by the loader by name at
+    runtime rather than by an import statement PyInstaller could follow.
     """
     modules = []
     if not os.path.isdir(plugins_root):
@@ -75,8 +69,8 @@ def present(*relative):
 
 
 hiddenimports = [
-    # Started as a subprocess, so nothing imports it.
-    'podlibre.host',
+    # Imported by the loader by name, so nothing imports them in a way
+    # PyInstaller can follow.
 ] + plugin_modules()
 
 datas = []

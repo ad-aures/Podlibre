@@ -19,17 +19,11 @@ from . import workflow as W
 from . import fields as F
 from . import i18n, paths
 from .commands import Registry
-from .capabilities import Grant
-from .consent import Consent
+from . import loader
 from .library import Library
-from .supervisor import HOST_FLAG
 from .tasks import TaskRegistry
-from .manifest import load as load_manifest
 from .show import Show
 from .ui import theme as theming
-from .ui.runner import PluginRunner
-from .ui.screens import capability_words
-from .ui.views import load as load_view
 from .ui.window import MainWindow
 
 ORGANISATION = "Ad Aures"
@@ -179,12 +173,14 @@ def start_automatic(window, show, episode_id, known, context, installed) -> None
     """
     for activity in W.waiting_to_start(show.workflow(), known, context,
                                        installed):
-        plugin_id = window.plugin_for(activity.id)
-        runner = window.runner_for(plugin_id) if plugin_id else None
-        if runner is None:
+        if window.plugin_for(activity.id) is None:
             continue
-        window.set_status(i18n.t("workflow.starting", step=activity.display_title(i18n.t)))
-        runner.call(f"{plugin_id}.{activity.id}", episode_id=episode_id)
+        window.set_status(i18n.t("workflow.starting",
+                                 step=activity.display_title(i18n.t)))
+        # Over the bus, like everything else a plugin is told. The plugin that
+        # serves the step recognises its own id and the others ignore it.
+        window.emit_event("start_activity", {"activity": activity.id,
+                                             "episode_id": episode_id})
 
 
 def add_workflow_editor(window: MainWindow, open_show) -> None:
@@ -514,92 +510,79 @@ def plugin_directories(extra=()) -> list[tuple[str, bool]]:
     return found
 
 
-def start_plugins(window: MainWindow, show, tasks=None, consent=None,
-                  extra=()) -> list[PluginRunner]:
-    """Start every bundled plugin, each in a process of its own.
+def load_plugins(window: MainWindow, show, extra=()) -> None:
+    """Find every plugin, register it with pluggy, and give it a page.
 
-    A plugin that fails to load says so on its screen and costs nothing else:
-    the window is already drawn by the time any of this happens.
+    The user's plugin directory is read after the bundled one so that a plugin
+    whose directory name matches a shipped one replaces it -- the supported way
+    to swap out stock behaviour without patching the application.
+
+    A plugin that will not import is reported and skipped. A missing optional
+    dependency should cost one feature, not Podlibre.
     """
-    runners = []
-    for directory, bundled in plugin_directories(extra):
-        # The plugin's own catalogue, before its manifest: an activity it
-        # declares is named from there, and loading the manifest without it
-        # leaves the name as `activity.<id>.title` wherever it is shown.
-        catalogue = i18n.load(os.path.join(directory, "locales"))
-        try:
-            manifest = load_manifest(directory, bundled=bundled,
-                                     translate=catalogue.get)
-        except Exception as exc:                            # noqa: BLE001
-            print(f"{os.path.basename(directory)}: {exc}")
-            continue
+    manager = loader.manager()
+    window.plugin_manager = manager
 
-        # Ask about anything new, then start the plugin with exactly what the
-        # user allowed — which may be nothing, and it still loads.
-        asking = consent.needs_asking(manifest) if consent else ()
-        if asking:
-            from .ui.screens import PermissionDialog
-            allowed = set(consent.allowed(manifest.id))
-            allowed.update(PermissionDialog.ask(manifest, asking, window))
-            consent.grant(manifest.id, manifest.version, allowed)
-        grant = Grant(plugin=manifest.id, asked=manifest.permissions,
-                      allowed=frozenset(consent.allowed(manifest.id)
-                                        if consent else
-                                        manifest.permissions.names))
-        runner = PluginRunner(directory, bundled=bundled, show=show, tasks=tasks,
-                              grant=grant, manifest=manifest, parent=window)
-        if window.tasks_page is not None:
-            runner.progressed.connect(
-                lambda *_: window.tasks_page.something_changed())
-        # A Qt signal, so this arrives on the thread that draws. The registry's
-        # own listeners fire on whichever thread the plugin runs on.
-        runner.progressed.connect(lambda *_: window.refresh_status())
-        for surface in manifest.surfaces:
-            if surface.kind != "screen" or not surface.view:
-                continue
-            widgets = load_view(manifest.view_path(surface))
-            window.mount_plugin_screen(manifest.id, manifest.name, widgets,
-                                       runner, translate=catalogue.get)
-            window.registry.register(
-                f"{manifest.id}.open", f"Go to {manifest.name}",
-                lambda key=manifest.id: window.show_page(key),
-                where=manifest.name)
-        runner.start()
-        runners.append((manifest, runner))
+    directories = [paths.PLUGINS, user_plugins_dir(), *extra]
+    for name, why in loader.unusable(*directories).items():
+        print(f"{name}: {why}")
+    loaded = loader.load_all(manager, directories, context=window,
+                             report=lambda problem: print(problem))
 
-    if window.plugins_page is not None:
-        window.plugins_page.set_plugins([(m, "running") for m, _ in runners])
-        versions = {m.id: m.version for m, _ in runners}
-        window.plugins_page.permission_changed.connect(
-            lambda plugin, capability, allowed:
-            _set_permission(window, consent, versions, plugin, capability, allowed))
+    # What each plugin declares. Asked through the hooks rather than read from a
+    # manifest, so there is nothing to keep in sync with the code.
+    for declared in manager.hook.podlibre_fields():
+        if declared and show is not None:
+            show.register_fields(declared)
+
+    activities = [a for declared in manager.hook.podlibre_activities()
+                  for a in (declared or [])]
+
+    serving, pages = {}, {}
+    for plugin_id, instances in loaded.items():
+        for instance in instances:
+            page = _page_of(instance)
+            if page is not None:
+                window.mount_page(plugin_id, page)
+                pages[plugin_id] = page
+                window.registry.register(
+                    f"{plugin_id}.open", _plugin_title(instance, plugin_id),
+                    lambda key=plugin_id: window.show_page(key),
+                    where=_plugin_title(instance, plugin_id))
+        for activity in activities:
+            if plugin_id in activity.provides:
+                serving[activity.id] = plugin_id
+
+    window.remember_activities(serving, activities)
     if window.tasks_page is not None:
-        # So a running task says "RSS Import" rather than "rss_import".
-        window.tasks_page.owner_names = {m.id: m.name for m, _ in runners}
-    window.remember_activities(
-        {a.id: m.id for m, _ in runners for a in m.activities},
-        [a for m, _ in runners for a in m.activities],
-        {m.id: runner for m, runner in runners})
-    return [runner for _, runner in runners]
+        window.tasks_page.owner_names = {
+            plugin_id: _plugin_title(instances[0], plugin_id)
+            for plugin_id, instances in loaded.items() if instances}
 
 
-def _set_permission(window, consent, versions: dict, plugin: str,
-                    capability: str, allowed: bool) -> None:
-    """Give a right or take it back.
+def _page_of(plugin):
+    """The widget a plugin wants shown, or None if it has no page.
 
-    Either way it applies the next time the plugin starts: a running plugin
-    already holds the context it was given, and quietly pulling a capability
-    out from under it mid-call is a worse failure than waiting.
+    `page` is the plain form. `dock` is accepted because that is how plugins
+    written against the earlier version expose themselves, and the shell lifts
+    its widget out exactly as that version did.
     """
-    if allowed:
-        consent.grant(plugin, versions.get(plugin, ""),
-                      consent.allowed(plugin) | {capability})
-    else:
-        consent.revoke(plugin, capability)
+    page = getattr(plugin, "page", None)
+    if page is not None:
+        return page
+    dock = getattr(plugin, "dock", None)
+    return dock.widget() if dock is not None else None
 
-    name = capability_words(capability)[0]
-    window.set_status(i18n.t("plugins.granted" if allowed else "plugins.taken_back",
-                             capability=name, plugin=plugin))
+
+def _plugin_title(plugin, plugin_id: str) -> str:
+    """What to call it on screen: its own name, else its directory name."""
+    name = getattr(plugin, "name", None)
+    return name if isinstance(name, str) and name else W.readable(plugin_id)
+
+
+def user_plugins_dir() -> str:
+    """Where a user's own plugins live, which may not exist."""
+    return os.path.join(state_dir(), "plugins")
 
 
 USAGE = """podlibre [options] [show folder]
@@ -640,14 +623,6 @@ def parse_arguments(argv: list[str]) -> dict:
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
 
-    # A frozen Podlibre is also its own plugin host: there is no python in the
-    # bundle to run `-m podlibre.host` with, so the executable re-runs itself
-    # with this flag. It must be the first thing checked -- no window, no theme,
-    # no QApplication, because stdout belongs to the protocol from here on.
-    if argv and argv[0] == HOST_FLAG:
-        from .host import main as host_main
-        return host_main(argv[1:])
-
     app = QApplication(sys.argv)
     app.setOrganizationName(ORGANISATION)
     app.setApplicationName(APPLICATION)
@@ -673,9 +648,9 @@ def main(argv: list[str] | None = None) -> int:
     theming.use(chosen)
 
     library = Library(os.path.join(state_dir(), "library.json"))
-    consent = Consent(os.path.join(state_dir(), "consent.json"))
+
     tasks = TaskRegistry()
-    window = MainWindow(library=library, tasks=tasks, consent=consent)
+    window = MainWindow(library=library, tasks=tasks)
     # The sidebar's remove cross is painted, so its colour comes as a value.
     window.sidebar.use_colour(chosen.colours["text_faint"])
     build_registry(window)
@@ -700,12 +675,10 @@ def main(argv: list[str] | None = None) -> int:
                                      fallback=window.shows_page.create))
     add_preferences(app, window, themes, chosen.id)
     add_workflow_editor(window, lambda: window.current_show)
-    runners = start_plugins(window, show, tasks, consent,
-                            extra=options["plugin_dirs"])
+    load_plugins(window, show, extra=options["plugin_dirs"])
     attach_show(window, show)
     # After the plugins, so the workflow knows which steps anything can serve.
     open_the_show(window, show)
-    app.aboutToQuit.connect(lambda: [r.stop() for r in runners])
 
 
     window.show()

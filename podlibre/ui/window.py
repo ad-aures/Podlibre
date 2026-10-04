@@ -25,10 +25,9 @@ from ..i18n import t
 from . import icons
 from ..commands import ANYWHERE, Registry
 from ..tasks import RUNNING
-from .screens import (PluginsScreen, PreferencesScreen, ShowScreen,
+from .screens import (PreferencesScreen, ShowScreen,
                       ShowsScreen,
                       TasksScreen, WelcomeScreen, _clear, _label)
-from .views import PluginScreen
 
 #: One row of the workflow. Fixed, because a list of steps that jitters as its
 #: labels change length is harder to read than one that does not.
@@ -877,7 +876,7 @@ class MainWindow(QMainWindow):
     bookmark_removed = Signal(int)
 
     def __init__(self, registry: Registry | None = None, *, library=None,
-                 tasks=None, consent=None, parent=None):
+                 tasks=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Podlibre")
         self.resize(1100, 720)
@@ -888,8 +887,6 @@ class MainWindow(QMainWindow):
         self.rebuild_commands = None
         #: Activities declared by the loaded plugins, for the registry.
         self._activities: list = []
-        #: ``{plugin id: runner}``, for starting an automatic step.
-        self._runners: dict = {}
         #: Which language the window is in, for the plugins that are told.
         self.language = "en"
         #: The pluggy manager, set by the launcher once plugins are loaded.
@@ -910,7 +907,6 @@ class MainWindow(QMainWindow):
         self._history: list[str] = []
         self.library = library
         self.tasks = tasks
-        self.consent = consent
 
         self.header = HeaderBar()
         self.sidebar = Sidebar()
@@ -935,9 +931,12 @@ class MainWindow(QMainWindow):
         self.tasks_page = TasksScreen(tasks) if tasks is not None else None
         if self.tasks_page is not None:
             self.pages["tasks"] = self.stack.addWidget(self.tasks_page)
-        self.plugins_page = PluginsScreen(consent) if consent is not None else None
-        if self.plugins_page is not None:
-            self.pages["plugins"] = self.stack.addWidget(self.plugins_page)
+        # The Plugins screen listed each plugin's permissions, and permissions
+        # were a property of running a plugin in a process of its own. Plugins
+        # share this one now, so the screen that described that is gone and the
+        # page falls back to the placeholder below until there is something
+        # worth putting there -- what is loaded, and what each contributes.
+        self.plugins_page = None
 
         for key, title, explanation in (
                 ("shows", "Shows", "Your podcasts live here."),
@@ -1095,7 +1094,11 @@ class MainWindow(QMainWindow):
         return list(self._activities)
 
     def running_plugins(self) -> set[str]:
-        """Plugin ids with a task running, for the ongoing state."""
+        """Plugin ids with a task running, for the ongoing state.
+
+        A plugin registers a task when it starts something slow, so this is
+        what makes a workflow step read as ongoing.
+        """
         if self.tasks is None:
             return set()
         return {task.owner for task in self.tasks.all()
@@ -1128,21 +1131,15 @@ class MainWindow(QMainWindow):
         """
         self.open_activity(activity_id)
 
-    def remember_activities(self, serving: dict, activities=(),
-                            runners=None) -> None:
-        """What the plugins contribute: which door each step opens, the steps
-        themselves, and how to call each plugin."""
+    def remember_activities(self, serving: dict, activities=()) -> None:
+        """What the plugins contribute: which door each step opens, and the
+        steps themselves."""
         self._serving = dict(serving)
         self._activities = list(activities)
-        self._runners = dict(runners or {})
 
     def plugin_for(self, activity_id: str) -> str | None:
         """Which plugin serves a step, if any is installed."""
         return self._serving.get(activity_id)
-
-    def runner_for(self, plugin_id: str | None):
-        """How to call a plugin, if it is loaded."""
-        return self._runners.get(plugin_id) if plugin_id else None
 
     def _stop_task(self, task_id: int) -> None:
         if self.tasks is not None:
@@ -1320,38 +1317,6 @@ class MainWindow(QMainWindow):
             self._centre_palette()
 
     # -- plugins -----------------------------------------------------------
-    def mount_plugin_screen(self, key: str, title: str, widgets: list,
-                            runner, translate=None) -> PluginScreen:
-        """Give a plugin its screen and wire it to its process.
-
-        The window builds the widgets and hands the user's input to the runner;
-        the runner waits on a thread of its own, so pressing a button here never
-        blocks a repaint. Nothing of the plugin runs in this process.
-        """
-        screen = PluginScreen(title, widgets, translate=translate)
-        self.mount_page(key, screen)
-        self._page_titles[key] = title
-
-        screen.command_requested.connect(
-            lambda command, values: self._run_plugin(runner, screen, command, values))
-        runner.finished.connect(
-            lambda command, result: self._plugin_answered(screen, command, result))
-        runner.failed.connect(
-            lambda command, message: screen.say(f"{command}: {message}"))
-        runner.said.connect(screen.say)
-        runner.progressed.connect(
-            lambda done, total, _id, note: self._plugin_progress(
-                screen, done, total, note))
-        return screen
-
-    @staticmethod
-    def _run_plugin(runner, screen: PluginScreen, command: str, values: dict) -> None:
-        screen.say(t("plugins.working"))
-        # Only what the command's own signature wants: a screen's values carry
-        # every field on it, and a plugin should not have to ignore the rest.
-        runner.call(command, **{k: v for k, v in values.items() if v not in ("", None)})
-
-    @staticmethod
     def _plugin_answered(screen: PluginScreen, command: str, result) -> None:
         """Show what came back. What it says is the plugin's to decide.
 
@@ -1366,13 +1331,6 @@ class MainWindow(QMainWindow):
         else:
             screen.say("")
 
-    def _plugin_progress(self, screen: PluginScreen, done: int, total: int,
-                         note: str) -> None:
-        for widget_id in screen._bars:                      # noqa: SLF001
-            screen.set_progress(widget_id, done, total, note)
-        self.set_status(f"{note}  —  {done}/{total}" if total else note)
-
-    # -- what the window is told -------------------------------------------
     def set_status(self, text: str) -> None:
         self.status.setText(text)
 

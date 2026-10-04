@@ -2,15 +2,20 @@
 
 A working [Podlibre](https://codeberg.org/adaures/Podlibre) plugin, meant to be
 copied. Press **Use this template** on Codeberg and you have your own repository
-with a plugin in it that already loads, shows a screen, saves a field and runs a
+with a plugin in it that already loads, shows a page, saves a field and runs a
 stoppable task.
 
 ## Make it yours
 
-1. Change `id` and `name` in `plugin.toml`, and rename the folder to match the id.
-2. Rewrite `plugin.py`. The two commands there are examples; delete them.
-3. Rewrite `views/main.toml` — what your screen looks like, described rather
-   than drawn.
+1. Rename the folder to your plugin's id — lowercase letters, digits and
+   underscores. The folder name **is** the id, and because a plugin folder is
+   imported as a Python package it has to be a name Python can import, so no
+   hyphens.
+2. Rename `template_plugin.py` and the class inside it. The only rule is that
+   the class name ends with `Plugin`; that is how Podlibre finds it.
+3. Rewrite what the class declares: `podlibre_activities` for the steps you add
+   to the workflow, `podlibre_fields` for the metadata you add, `on_event` for
+   what you want to hear about.
 4. Put your strings in `locales/en.po`.
 
 Then load it:
@@ -19,47 +24,54 @@ Then load it:
 podlibre --plugin-dir .
 ```
 
-Podlibre reloads it when you save. There is no build step.
+There is no build step and no manifest. What you contribute is declared in the
+code, so there is nothing to keep in sync.
 
 ## What a plugin can and cannot do
 
-Your code runs in a process of its own, so it cannot freeze Podlibre's window
-and the user can stop it at any moment. In exchange you never touch a widget:
-you describe a screen and Podlibre builds it, which also means you never have to
-learn a toolkit.
+You share Podlibre's process, which has two consequences worth knowing before
+you write anything.
 
-You get exactly what your manifest asked for and the user agreed to. There is no
-`ctx.net` here because `plugin.toml` does not ask for the network; adding the
-line is what makes it appear, and what makes the user be asked.
+**Anything slow needs a thread of its own.** The window stops repainting while
+you work, so a loop over every episode, a download, or a model belongs on a
+thread, with a task registered so the user can watch it and stop it. The
+template shows both.
+
+**You may import what Podlibre imports, and nothing else.** There is no
+per-plugin environment and no install step, so your plugin is written against
+Podlibre's own dependencies — see its `requirements.txt` — and the standard
+library. If you genuinely need something that is not there, that is a change to
+Podlibre and a conversation, not something a plugin settles on its own.
+
+You reach Podlibre through the window handed to your constructor: the open show,
+the task registry, the status line. You build your page with PySide6 yourself,
+reusing Podlibre's own objectNames so you look native under every theme.
 
 ## Writing it with an AI assistant
 
-`AGENT.md` and `CLAUDE.md` describe the API, the manifest schema and the house
-rules, so an assistant pointed at a fresh clone can write the plugin with you
-rather than guess at the framework. Read what it writes, and check that the
-manifest asks only for what the plugin actually uses.
+`AGENT.md` describes the hooks, the loading rules and the house style, so an
+assistant pointed at a fresh clone can write the plugin with you rather than
+guess at the framework. Read what it writes.
 
 ## Documentation
 
 - [Writing a plugin](https://codeberg.org/adaures/Podlibre/src/branch/milestone-1/docs/plugins/writing-a-plugin.md)
-- [Manifest reference](https://codeberg.org/adaures/Podlibre/src/branch/milestone-1/docs/plugins/manifest.md)
-- [Surfaces](https://codeberg.org/adaures/Podlibre/src/branch/milestone-1/docs/plugins/surfaces.md)
-- [Permissions](https://codeberg.org/adaures/Podlibre/src/branch/milestone-1/docs/plugins/permissions.md)
+- [The workflow engine](https://codeberg.org/adaures/Podlibre/src/branch/milestone-1/docs/architecture/workflow.md)
+- [The data model](https://codeberg.org/adaures/Podlibre/src/branch/milestone-1/docs/architecture/data-model.md)
 
 ## Licence
 
 **Not chosen yet — pick one before you publish your plugin.**
 
-Podlibre itself is GPLv3. A plugin runs in its own process and talks to Podlibre
-over a protocol rather than linking to it, so a plugin is not obliged to be
-GPLv3; the template is deliberately shipped without a licence file so that the
-choice is yours and visible. If you have no preference, GPLv3 keeps your plugin
-in the same family as Podlibre, and MIT lets anyone reuse parts of it.
+Podlibre is GPLv3, and a plugin now runs inside its process and imports it
+directly rather than talking to it over a protocol. Take that into account when
+you choose: GPLv3 keeps your plugin unambiguously in the same family. The
+template ships without a licence file so the choice is yours and visible.
 
 ## Running the tests
 
-Your plugin imports `podlibre` for the `@plugin.command` decorator, and this
-repository does not contain Podlibre. Point the tests at a checkout of it:
+Your plugin imports `podlibre`, and this repository does not contain it. Point
+the tests at a checkout:
 
 ```shell
 PODLIBRE=/path/to/Podlibre python -m unittest discover -s tests
