@@ -68,4 +68,5 @@ nav:
       - Surfaces: plugins/surfaces.md
       - Permissions: plugins/permissions.md
   - Project:
+      - Roadmap: project/roadmap.md
       - Milestone 1: project/milestone-1.md
