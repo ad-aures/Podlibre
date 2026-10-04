@@ -890,6 +890,8 @@ class MainWindow(QMainWindow):
         self._activities: list = []
         #: ``{plugin id: runner}``, for starting an automatic step.
         self._runners: dict = {}
+        #: Which language the window is in, for the plugins that are told.
+        self.language = "en"
         #: The pluggy manager, set by the launcher once plugins are loaded.
         #: Plugins do not import one another; this is how they hear each other.
         self.plugin_manager = None
@@ -1025,6 +1027,9 @@ class MainWindow(QMainWindow):
         # but words stayed in the language the application started in.
         if self.rebuild_commands is not None:
             self.rebuild_commands()
+        # Plugins keep their own catalogues, so they are told rather than
+        # asked: Podlibre does not publish which language it is in.
+        self.emit_event("language_changed", {"language": self.language})
         # Everything in the stack, rather than a list written here: the list
         # was missing Preferences and every plugin screen, and a page added
         # later would have been missed too, silently and only in translation.

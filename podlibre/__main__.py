@@ -258,6 +258,9 @@ def add_preferences(app, window: MainWindow, themes: dict, theme_id: str) -> Non
     def use_language(code: str) -> None:
         i18n.set_language(locales_dir(), code)
         screen.chose(language=code)
+        # Remembered so retranslate can tell the plugins, which keep their own
+        # catalogues and cannot ask Podlibre which language it is in.
+        window.language = code
         # Every screen in the stack redraws its own strings, this one included.
         window.retranslate()
 

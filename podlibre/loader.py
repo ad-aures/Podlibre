@@ -83,15 +83,19 @@ def modules_in(directory: str) -> list[str]:
 
 
 def load_one(pm: pluggy.PluginManager, plugin_id: str, directory: str,
-             *, context=None) -> list:
+             *, context=None, report=None) -> list:
     """Import a plugin directory and register what it declares.
 
     *context* is handed to each plugin's constructor when it takes one, which is
     how a plugin reaches the shell. A class taking no argument is constructed
     with none, so a plugin that needs nothing says nothing.
 
-    Returns the instances registered. Raises :class:`LoadError` naming the file
-    that failed, so the caller can report it and carry on with the others.
+    Each file is imported inside its own ``try``, and so is each class that is
+    constructed. A file that fails is reported through *report* and the rest of
+    the plugin still loads: isolation is per file, not per directory, so one
+    stale module does not discard the modules beside it.
+
+    Returns the instances registered.
     """
     parent = os.path.dirname(directory)
     if parent not in sys.path:
@@ -99,13 +103,18 @@ def load_one(pm: pluggy.PluginManager, plugin_id: str, directory: str,
         # own helpers the obvious way.
         sys.path.insert(0, parent)
 
+    def tell(where, exc):
+        if report is not None:
+            report(LoadError(where, exc))
+
     registered = []
     for filename in modules_in(directory):
         name = f"{plugin_id}.{filename[:-3]}"
         try:
             module = importlib.import_module(name)
         except Exception as exc:                            # noqa: BLE001
-            raise LoadError(os.path.join(plugin_id, filename), exc) from exc
+            tell(os.path.join(plugin_id, filename), exc)
+            continue
 
         for attribute, value in vars(module).items():
             if not (inspect.isclass(value) and attribute.endswith("Plugin")):
@@ -117,8 +126,8 @@ def load_one(pm: pluggy.PluginManager, plugin_id: str, directory: str,
             try:
                 instance = value(context) if _takes_an_argument(value) else value()
             except Exception as exc:                        # noqa: BLE001
-                raise LoadError(f"{plugin_id}/{filename}:{attribute}",
-                                exc) from exc
+                tell(f"{plugin_id}/{filename}:{attribute}", exc)
+                continue
             pm.register(instance, name=f"{plugin_id}.{attribute}")
             registered.append(instance)
     return registered
@@ -128,19 +137,22 @@ def load_all(pm: pluggy.PluginManager, directories, *, context=None,
              disabled=(), report=None) -> dict[str, list]:
     """Load every plugin found, skipping the ones that fail.
 
-    *report* is called with a :class:`LoadError` for each failure. Nothing is
-    raised: one broken plugin must not stop Podlibre starting.
+    *report* is called with a :class:`LoadError` for each file or class that
+    failed. Nothing is raised: one broken plugin must not stop Podlibre
+    starting, and a missing optional dependency should cost one feature rather
+    than the application.
     """
     loaded: dict[str, list] = {}
     for plugin_id, directory in discover(*directories).items():
         if plugin_id in set(disabled):
             continue
-        try:
-            loaded[plugin_id] = load_one(pm, plugin_id, directory,
-                                         context=context)
-        except LoadError as error:
-            if report is not None:
-                report(error)
+        registered = load_one(pm, plugin_id, directory, context=context,
+                              report=report)
+        # Only what actually contributed something. A directory whose every
+        # module failed, or that holds no class ending in Plugin, is not a
+        # plugin that loaded.
+        if registered:
+            loaded[plugin_id] = registered
     return loaded
 
 
