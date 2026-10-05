@@ -628,3 +628,15 @@ msgstr "Voert andere programma's op uw machine uit"
 
 msgid "uses.nothing"
 msgstr "Zegt alleen dit programma te lezen en te schrijven."
+
+msgid "plugins.enabled"
+msgstr "Aan"
+
+msgid "plugins.switched_off"
+msgstr "Uitgeschakeld. Haar stappen tonen “vereist een extensie” tot u ze weer inschakelt."
+
+msgid "plugins.by"
+msgstr "van {author}"
+
+msgid "plugins.incomplete"
+msgstr "Onvolledig: {problems}. Een extensie hoort te zeggen wie haar schreef en welke versie dit is."

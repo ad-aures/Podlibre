@@ -628,3 +628,15 @@ msgstr "Runs other programs on your machine"
 
 msgid "uses.nothing"
 msgstr "Says it only reads and writes this show."
+
+msgid "plugins.enabled"
+msgstr "On"
+
+msgid "plugins.switched_off"
+msgstr "Switched off. Its steps read “needs a plugin” until you switch it back on."
+
+msgid "plugins.by"
+msgstr "by {author}"
+
+msgid "plugins.incomplete"
+msgstr "Incomplete: {problems}. A plugin should say who wrote it and which version this is."

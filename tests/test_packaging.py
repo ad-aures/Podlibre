@@ -8,8 +8,9 @@ real here:
   package relatively. PyInstaller runs the entry script as a top-level module
   with no parent package, so the binary died on its first import while
   `python -m podlibre` was perfectly happy;
-* the plugin host is started by the supervisor re-running the executable, so it
-  has to be reachable in the bundle although nothing imports it.
+* plugins are imported by name from a directory the loader walks, so PyInstaller
+  -- which follows import statements -- sees none of them, and each has to be
+  named as a hidden import or it is simply missing from the binary.
 
 Building takes minutes, so these tests do not build. They check the two things
 that made the build fail, in a second, from source.
@@ -197,3 +198,47 @@ class TestTheMacBuild(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTheDesktopEntry(unittest.TestCase):
+    """What a Linux desktop reads to recognise Podlibre.
+
+    The entry and the app id have to agree: a desktop matches a window's
+    Wayland `app_id` against the entry's filename. When they disagree, the
+    window cannot be matched to the launch that produced it -- no icon in the
+    dock, and the launcher's cursor spins until it times out.
+    """
+
+    def setUp(self):
+        self.path = os.path.join(ROOT, "org.podlibre.Podlibre.desktop")
+        self.entry = {}
+        with open(self.path, encoding="utf-8") as handle:
+            for line in handle:
+                if "=" in line and not line.startswith("["):
+                    key, _, value = line.strip().partition("=")
+                    self.entry[key] = value
+
+    def test_it_is_there(self):
+        self.assertTrue(os.path.exists(self.path))
+
+    def test_its_name_is_the_app_id(self):
+        from podlibre.__main__ import APP_ID
+
+        self.assertEqual(os.path.basename(self.path), f"{APP_ID}.desktop")
+
+    def test_the_application_announces_that_id(self):
+        """Set on the QApplication, or the entry describes a window nobody
+        can find."""
+        with open(os.path.join(ROOT, "podlibre", "__main__.py"),
+                  encoding="utf-8") as handle:
+            self.assertIn("setDesktopFileName(APP_ID)", handle.read())
+
+    def test_it_asks_for_startup_feedback_and_says_how_to_end_it(self):
+        self.assertEqual(self.entry.get("StartupNotify"), "true")
+        # X11 builds WM_CLASS from the application name, not the app id.
+        self.assertEqual(self.entry.get("StartupWMClass"), "Podlibre")
+
+    def test_the_required_keys_are_present(self):
+        for key in ("Type", "Name", "Exec", "Icon", "Categories"):
+            self.assertIn(key, self.entry, f"{key} is missing")
+        self.assertEqual(self.entry["Type"], "Application")

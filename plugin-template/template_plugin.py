@@ -3,114 +3,66 @@ My Plugin.
 
 Rename this file, the class, and the folder, and you have your own.
 
-Two rules are the whole of how Podlibre finds you:
+Two rules are the whole of how Podlibre finds you: the folder name is your
+plugin's id, and a class whose **name ends with** ``Plugin`` is the plugin.
+Inherit from :class:`podlibre.plugin.Plugin` and everything below is yours.
 
-* the folder is the plugin's id, and
-* a class whose **name ends with** ``Plugin`` is instantiated and registered,
-  with the main window passed to it.
-
-There is no manifest. What you contribute, you declare in code through hooks,
-so there is nothing to keep in sync.
-
-You share Podlibre's process and its interpreter, which means two things. You
-may import anything Podlibre depends on -- see its requirements.txt -- and
-nothing else, because there is no per-plugin environment. And anything slow
-must go on a thread of its own, or the window stops repainting while you work.
+You never write threading code. ``build()`` is the only method called on the
+thread that draws; ``run()`` is always called on a worker thread, so it may
+take as long as it takes.
 """
-import threading
-
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QPushButton,
                                QVBoxLayout, QWidget)
 
 from podlibre import fields as F
-from podlibre import workflow as W
-from podlibre.loader import hookimpl
-
-#: Your id. By convention the folder name, and what tags anything you emit.
-SOURCE = "my_plugin"
+from podlibre.plugin import Field, Plugin, Step
 
 
-class _Worker(QObject):
-    """Carries results from a thread back to the thread that draws.
-
-    Qt signals cross threads safely. Touching a widget from a thread does not,
-    and the crash it causes arrives much later than the mistake.
-    """
-
-    finished = Signal(object)
-    failed = Signal(str)
-
-
-class MyPlugin:
-    """The class name must end with ``Plugin``."""
+class MyPlugin(Plugin):
+    """One sentence about what this does. It is shown in the plugin list."""
 
     #: Shown wherever Podlibre names you.
     name = "My Plugin"
 
-    def __init__(self, main_window):
-        self.window = main_window
-        self.episode_id = None
-        self.worker = _Worker()
-        self.worker.finished.connect(self._done)
-        self.worker.failed.connect(self._say)
-        self._build_page()
+    #: Reverse-DNS, rooted in a domain you control. The folder name is how
+    #: Podlibre loads you and two plugins may reasonably share one; this is
+    #: the name that cannot collide. Change it before you publish.
+    identifier = "com.example.my_plugin"
 
-    # ---- what you contribute --------------------------------------------
-    @hookimpl
-    def podlibre_activities(self):
-        """Steps you add to the workflow, which is where people look for work.
+    #: Who wrote it. A plugin runs with the user's own permissions, so this is
+    #: the most useful thing on the screen where they decide to trust it.
+    author = "Your name"
 
-        Returning an Activity whose id matches one Podlibre ships *replaces*
-        that step -- which is how you take over transcription, say, rather than
-        appearing beside it.
+    #: major.minor.patch, and the day this version was released.
+    version = "0.1.0"
+    date = "2026-10-05"
 
-        `requires` names the fields you need before you can start: Podlibre
-        shows your step as waiting until they exist, and says which are
-        missing. `produces` names what you leave behind. With `automatic = True`
-        you are started as soon as `requires` is satisfied.
-        """
-        return [W.Activity(
-            "my_step", W.SCOPE_EPISODE, "enrich",
-            provides=(SOURCE,),
-            title="My step", hint="What this plugin does for an episode.")]
+    #: What you do, from the fixed vocabulary: network, files, audio, models,
+    #: processes. A claim, not a permission -- nothing enforces it, and the
+    #: Plugins screen says so. Leave it out if you only read and write the show.
+    uses = []
 
-    @hookimpl
-    def podlibre_fields(self):
-        """Fields you add to the model.
+    #: Steps you add to the workflow, which is where people look for work to
+    #: do. An id matching one Podlibre ships *replaces* that step -- that is
+    #: how you take over transcription with your own engine.
+    steps = [Step("my_step", phase="enrich",
+                  # Fields you need before you can start. Until they exist your
+                  # step reads "waiting", and Podlibre says which is missing.
+                  requires=[],
+                  # Fields you leave behind, so a later step can wait for them.
+                  produces=["my_note"])]
 
-        They sit beside the iTunes and Podcasting 2.0 fields and are read and
-        written the same way. `shared = True` lets any other plugin read yours:
-        an exporter can put it in the feed without ever having heard of you.
-        """
-        return [F.FieldDef(key="my_note", target=F.EPISODE, type="text",
-                           owner=SOURCE, shared=True)]
-
-    @hookimpl
-    def on_event(self, event_name, event_data):
-        """Everything Podlibre tells you. Ignore what you do not recognise.
-
-        Every plugin receives every event, which is what lets one be added,
-        removed or replaced without any other knowing it exists. Returning the
-        data, changed, passes the change to the plugins after you.
-        """
-        if event_name == "current_info":
-            self.episode_id = event_data.get("id")
-            self._load()
-        elif event_name == "episode_closed":
-            self.episode_id = None
-        elif event_name == "language_changed":
-            pass          # reload your own catalogue here
-        return event_data
+    #: Metadata you add. It sits beside the iTunes and Podcasting 2.0 fields
+    #: and is read and written the same way. Shared means any other plugin may
+    #: read it -- an exporter can put it in the feed without knowing about you.
+    fields = [Field("my_note", on="episode", type="text", shared=True)]
 
     # ---- your page -------------------------------------------------------
-    def _build_page(self):
-        """Expose `self.page` and Podlibre makes it a page of its own.
-
-        Reuse its objectNames -- ScreenTitle, ScreenSubtitle, Card -- and the
-        `variant` property on buttons, so you look native under every theme. A
-        widget that sets its own background needs WA_StyledBackground.
-        """
+    def build(self):
+        """Return a widget and Podlibre makes it a page. Or return nothing:
+        a plugin with no page runs its step when the step is opened, which is
+        what an uploader wants to be."""
         page = QWidget()
         page.setObjectName("EditorPage")
         page.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -118,7 +70,9 @@ class MyPlugin:
         column.setContentsMargins(26, 22, 26, 22)
         column.setSpacing(12)
 
-        title = QLabel("My Plugin")
+        # Reuse Podlibre's own objectNames and the `variant` property and you
+        # follow every theme, including ones written after your plugin.
+        title = QLabel(self.name)
         title.setObjectName("ScreenTitle")
         column.addWidget(title)
 
@@ -134,71 +88,47 @@ class MyPlugin:
         column.addLayout(row)
 
         every = QPushButton("Note every episode")
-        every.clicked.connect(self.note_every_episode)
+        every.clicked.connect(lambda: self.start("my_step"))
         column.addWidget(every)
         column.addStretch(1)
+        return page
 
-        self.page = page
-
-    # ---- doing the work --------------------------------------------------
+    # ---- the work --------------------------------------------------------
     def save(self):
-        """Write one field. Fast enough to do on the spot."""
-        show = getattr(self.window, "current_show", None)
-        if show is None or self.episode_id is None:
+        """Fast enough to do on the spot, so it stays on this thread."""
+        if self.show is None or self.episode_id is None:
             return
-        show.set_field(F.EPISODE, self.episode_id, "my_note",
-                       self.note.text().strip())
-        self._say("Saved.")
+        self.show.set_field(F.EPISODE, self.episode_id, "my_note",
+                            self.note.text().strip())
+        self.say("Saved.")
 
-    def note_every_episode(self):
-        """The same for every episode, which is slow, so it takes a thread.
+    def run(self, step):
+        """Called on a worker thread, so this can take as long as it needs.
 
-        Register a task and it appears on Podlibre's Tasks screen with a Stop
-        button; check whether it was cancelled inside the loop, or the user
-        presses Stop and nothing happens.
+        `working` registers a task: it appears on the Tasks screen with a Stop
+        button, `w.stopped` is how that button reaches this loop, and the task
+        is finished even if something in here raises.
         """
-        show = getattr(self.window, "current_show", None)
-        if show is None:
+        if self.show is None:
             return
         note = self.note.text().strip()
+        episodes = self.show.episodes()
 
-        def work():
-            episodes = show.episodes()
-            tasks = getattr(self.window, "tasks", None)
-            task = tasks.start("Noting every episode", total=len(episodes),
-                               owner=SOURCE) if tasks else None
+        with self.working("Noting every episode", total=len(episodes)) as w:
             for number, episode in enumerate(episodes, start=1):
-                if task is not None and tasks.get(task.id).state == "cancelled":
+                if w.stopped:
                     break
-                # Writing several fields? Send them together with set_fields:
-                # each call is a transaction in the show file.
-                show.set_field(F.EPISODE, episode.id, "my_note", note)
-                if task is not None:
-                    tasks.progress(task.id, number, episode.title)
-            if task is not None:
-                tasks.finish(task.id)
-            self.worker.finished.emit(len(episodes))
+                self.show.set_field(F.EPISODE, episode.id, "my_note", note)
+                w.step(number, episode.title)
+        self.say(f"Noted {len(episodes)} episodes.")
 
-        self._in_a_thread(work)
+    # ---- what Podlibre tells you ----------------------------------------
+    def episode_opened(self, episode_id, values):
+        """`self.episode_id` is already set. Named methods rather than event
+        strings: you never match on a name."""
+        if self.show is not None:
+            self.note.setText(
+                self.show.field(F.EPISODE, episode_id, "my_note") or "")
 
-    def _load(self):
-        show = getattr(self.window, "current_show", None)
-        if show is None or self.episode_id is None:
-            return
-        self.note.setText(show.field(F.EPISODE, self.episode_id, "my_note") or "")
-
-    def _done(self, count):
-        self._say(f"Noted {count} episodes.")
-
-    def _in_a_thread(self, work):
-        def run():
-            try:
-                work()
-            except Exception as exc:                            # noqa: BLE001
-                self.worker.failed.emit(f"{type(exc).__name__}: {exc}")
-
-        threading.Thread(target=run, daemon=True, name=SOURCE).start()
-
-    def _say(self, message):
-        if hasattr(self.window, "set_status"):
-            self.window.set_status(message)
+    def episode_closed(self):
+        self.note.clear()

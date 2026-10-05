@@ -628,3 +628,15 @@ msgstr "Exécute d'autres programmes sur votre machine"
 
 msgid "uses.nothing"
 msgstr "Déclare ne lire et n'écrire que cette émission."
+
+msgid "plugins.enabled"
+msgstr "Activée"
+
+msgid "plugins.switched_off"
+msgstr "Désactivée. Ses étapes indiquent « nécessite une extension » jusqu'à réactivation."
+
+msgid "plugins.by"
+msgstr "par {author}"
+
+msgid "plugins.incomplete"
+msgstr "Incomplète : {problems}. Une extension devrait indiquer son auteur et sa version."

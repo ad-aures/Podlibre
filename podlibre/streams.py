@@ -6,9 +6,9 @@ sys.stdout and sys.stderr set to None. print() quietly drops its output then,
 so --help answers nothing, and the plugin host — whose protocol *is* stdout —
 dies on its first write.
 
-The operating system is usually more generous than that. The supervisor starts
-every worker with real pipes, and a shell that redirects hands its descriptors
-over too. So each missing stream is rebuilt from, in order:
+The operating system is usually more generous than that: a shell that redirects
+hands its descriptors over, and a parent that started the process may have given
+it real pipes. So each missing stream is rebuilt from, in order:
 
 1. its descriptor, when the parent gave it one;
 2. on Windows, the console of whoever started the .exe, so running it from cmd

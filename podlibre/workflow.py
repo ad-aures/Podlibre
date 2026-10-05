@@ -96,11 +96,15 @@ class Context:
         # cache that survives that would report work as done after it was undone.
         self._cached_counts: dict | None = None
         self._cached_marks: dict[str, set[str]] = {}
+        self._cached_fields: dict[tuple[str, str], bool] = {}
+        self._cached_running: set[str] | None = None
 
     def invalidate(self) -> None:
         """Forget what was asked. Called when a traversal begins."""
         self._cached_counts = None
         self._cached_marks.clear()
+        self._cached_fields.clear()
+        self._cached_running = None
 
     # -- the application ---------------------------------------------------
     @property
@@ -131,7 +135,17 @@ class Context:
         What "not ready" is decided from. A field that was never defined counts
         as missing rather than raising: a step requiring something no installed
         plugin provides is exactly a step that cannot start.
+
+        Cached for the traversal, like the counts and the marks: four steps
+        that all require `audio_file` asked the show file the same question four
+        times, and the tooltips asked again afterwards.
         """
+        if (scope, key) in self._cached_fields:
+            return self._cached_fields[(scope, key)]
+        self._cached_fields[(scope, key)] = answer = self._read_field(scope, key)
+        return answer
+
+    def _read_field(self, scope: str, key: str) -> bool:
         try:
             if scope == SCOPE_EPISODE:
                 value = self.episode_field(key) if self.has_episode else None
@@ -491,16 +505,16 @@ def progress(workflow: Workflow, known: dict[str, Activity], context: Context,
     return rows
 
 
-def waiting_to_start(workflow, known, context, installed) -> list:
+def waiting_to_start(rows) -> list:
     """Automatic activities whose moment has come.
 
     An automatic step runs when everything it needs exists, nothing is running
-    for it, and it is not already done. The launcher asks for this after every
-    traversal and starts what comes back; the engine itself starts nothing,
-    because it has no idea what a process is.
+    for it, and it is not already done -- which is exactly `ready`, so this
+    takes the rows a traversal already produced rather than traversing again.
+    Walking twice meant invalidating the context between, and re-reading every
+    count and mark from the show file for an answer already in hand.
     """
-    return [activity for activity, state in
-            progress(workflow, known, context, installed)
+    return [activity for activity, state in rows
             if activity.automatic and state == STATE_READY]
 
 

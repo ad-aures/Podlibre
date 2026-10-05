@@ -7,14 +7,15 @@ cancelled flag the worker doing it is expected to check. The Tasks screen is
 this registry drawn.
 
 Cancelling is cooperative first and brutal second. Setting the flag lets a
-worker stop between two files, finishing what it started and leaving the show
-consistent; killing the process works on a worker that never checks, at the cost
-of whatever it had not written. The supervisor does the first, waits, then does
-the second.
+thread stop between two files, finishing what it started and leaving the show
+consistent. It is the only kind available now that plugins share this process:
+a thread that never checks cannot be killed from outside, which is why every
+long loop in a plugin is expected to look.
 """
 from __future__ import annotations
 
 import itertools
+import threading
 import time
 from dataclasses import dataclass, field
 
@@ -54,8 +55,9 @@ class TaskRegistry:
     """Every task, running or lately finished.
 
     *on_change* is called whenever anything moves, so the window can redraw
-    without polling. It is called in the supervisor, never in the UI thread; the
-    window's own listener is responsible for getting back to its thread.
+    without polling. It is called on whichever thread moved the task, which is
+    rarely the one that draws; the window's own listener is responsible for
+    getting back to its thread.
     """
 
     def __init__(self, on_change=None, keep: int = 20):
@@ -63,6 +65,8 @@ class TaskRegistry:
         self._ids = itertools.count(1)
         self._listeners = [on_change] if on_change else []
         self._keep = keep
+        self._threads: dict[int, threading.Thread] = {}
+        self._running_here = threading.local()
 
     def listen(self, callback) -> None:
         """Be told when anything moves.
@@ -78,6 +82,56 @@ class TaskRegistry:
         self._tasks[task.id] = task
         self._changed(task)
         return task
+
+    def run(self, title: str, work, *, owner: str = "",
+            total: int | None = None, name: str | None = None) -> Task:
+        """Do *work* on a thread, as a task.
+
+        The registry owns the thread so that background work is a task by
+        construction. When the caller created the thread and merely registered
+        a task alongside it, work that forgot to register was work the user
+        could not see, could not attribute, could not stop and could not wait
+        for -- and whether it was visible was up to the plugin.
+
+        The task is finished whichever way *work* ends, so nothing is left
+        running for ever because something raised.
+        """
+        task = self.start(title, total=total, owner=owner)
+
+        def body():
+            self._running_here.task = task
+            try:
+                work()
+            except Exception as exc:                            # noqa: BLE001
+                self.finish(task.id, error=f"{type(exc).__name__}: {exc}")
+            else:
+                self.finish(task.id)
+            finally:
+                self._running_here.task = None
+
+        thread = threading.Thread(target=body, daemon=True,
+                                  name=name or f"{owner or 'task'}:{task.id}")
+        self._threads[task.id] = thread
+        thread.start()
+        return task
+
+    def current(self) -> Task | None:
+        """The task this thread is running, if the registry started it.
+
+        How a block deep inside the work can report progress against the task
+        it is already part of, rather than opening a second one for the same
+        piece of work.
+        """
+        return getattr(self._running_here, "task", None)
+
+    def rename(self, task_id: int, title: str,
+               total: int | None = None) -> None:
+        """Say what a running task is, now that the work knows."""
+        task = self.get(task_id)
+        task.title = title
+        if total is not None:
+            task.total = total
+        self._changed(task)
 
     def get(self, task_id: int) -> Task:
         try:
@@ -115,8 +169,18 @@ class TaskRegistry:
         for listener in self._listeners:
             listener(task)
 
+    def wait(self, timeout: float | None = None) -> bool:
+        """Wait for every thread this registry started. True if all finished.
+
+        For shutdown, and for a test that would otherwise race the work.
+        """
+        for thread in list(self._threads.values()):
+            thread.join(timeout)
+        return not any(t.is_alive() for t in self._threads.values())
+
     def _forget_old(self) -> None:
         """Keep the last few finished ones; a user wants to see what just ended."""
         finished = [t for t in self._tasks.values() if t.state != RUNNING]
         for task in sorted(finished, key=lambda t: t.started_at)[:-self._keep or None]:
             del self._tasks[task.id]
+            self._threads.pop(task.id, None)

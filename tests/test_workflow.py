@@ -447,8 +447,8 @@ class TestStartingByItself(WorkflowTestCase):
         known = W.registry(list(activities))
         mine = W.Workflow("test", "Test",
                           activity_ids=tuple(a.id for a in activities))
-        return [a.id for a in
-                W.waiting_to_start(mine, known, context, installed=("mine",))]
+        rows = W.progress(mine, known, context, installed=("mine",))
+        return [a.id for a in W.waiting_to_start(rows)]
 
     def test_it_waits_while_its_input_is_missing(self):
         activity = W.Activity("auto", provides=("mine",), automatic=True,

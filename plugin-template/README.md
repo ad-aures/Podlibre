@@ -13,9 +13,8 @@ stoppable task.
    hyphens.
 2. Rename `template_plugin.py` and the class inside it. The only rule is that
    the class name ends with `Plugin`; that is how Podlibre finds it.
-3. Rewrite what the class declares: `podlibre_activities` for the steps you add
-   to the workflow, `podlibre_fields` for the metadata you add, `on_event` for
-   what you want to hear about.
+3. Rewrite what the class declares — `steps`, `fields`, `uses` — and the two
+   methods that matter: `build()` for your page, `run()` for your work.
 4. Put your strings in `locales/en.po`.
 
 Then load it:
@@ -32,10 +31,10 @@ code, so there is nothing to keep in sync.
 You share Podlibre's process, which has two consequences worth knowing before
 you write anything.
 
-**Anything slow needs a thread of its own.** The window stops repainting while
-you work, so a loop over every episode, a download, or a model belongs on a
-thread, with a task registered so the user can watch it and stop it. The
-template shows both.
+**Anything slow goes in `run()`.** Podlibre calls it on a worker thread, so you
+never write threading code and cannot freeze the window by accident. Wrap the
+work in `self.working(...)` and it appears on the Tasks screen with a Stop
+button that your loop can actually honour.
 
 **You may import what Podlibre imports, and nothing else.** There is no
 per-plugin environment and no install step, so your plugin is written against

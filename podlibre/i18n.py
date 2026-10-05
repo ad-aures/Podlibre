@@ -13,6 +13,7 @@ friction that stops people writing plugins, and the parser below is forty lines.
 from __future__ import annotations
 
 import gettext
+import functools
 import os
 import re
 
@@ -134,16 +135,27 @@ class Catalogue:
         return text
 
 
+@functools.lru_cache(maxsize=None)
 def load(directory: str, language: str = DEFAULT) -> Catalogue:
     """The catalogue in *directory* for *language*, falling back to English.
 
     *directory* holds ``<language>.po`` or ``<language>.mo`` — the flat layout a
     plugin uses. Nothing here raises: a plugin with no catalogue at all shows
     its keys, which is ugly and still works.
+
+    Remembered, because the same catalogue was read and parsed again for every
+    plugin, every time the Plugins screen was rebuilt, and once more by each
+    plugin that already held it. `forget()` drops the cache for a test or a
+    translator editing a catalogue in place.
     """
     english = _read(directory, DEFAULT) if language != DEFAULT else None
     return Catalogue(_read(directory, language),
                      Catalogue(english) if english else None)
+
+
+def forget() -> None:
+    """Drop the remembered catalogues, so the next load reads from disk."""
+    load.cache_clear()
 
 
 def _read(directory: str, language: str) -> dict[str, str]:

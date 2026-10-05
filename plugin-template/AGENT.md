@@ -8,124 +8,81 @@ guessing at the framework.
 
 ```
 my_plugin/
-  __init__.py          makes the folder a package, so your modules import as part of it
-  my_plugin.py         the code: a class whose name ends with Plugin
-  locales/en.po        your strings, in gettext format
+  my_plugin.py         the code: a class ending in Plugin, inheriting from Plugin
+  locales/en.po        your strings
   tests/               your tests
 ```
 
 Two rules are the whole of how Podlibre finds a plugin:
 
-1. The **folder name is the plugin's id**. Because the folder is imported as a
-   Python package, it must be a valid identifier: lowercase letters, digits and
-   underscores, not starting with a digit. `my-plugin` will not load.
-2. Every `.py` file not starting with `__` is imported, and **every class whose
-   name ends with `Plugin`** is instantiated and registered. If the class takes
-   an argument, it is given the main window.
+1. The **folder name is the plugin's id**. It is imported as a Python package, so it must be a
+   valid identifier — lowercase letters, digits and underscores, not starting with a digit.
+   `my-plugin` will not load. No `__init__.py` is needed.
+2. A class whose **name ends with `Plugin`** is the plugin. Inherit from
+   `podlibre.plugin.Plugin`.
 
-There is no manifest. Everything a plugin contributes is declared in code.
+There is no manifest. Everything a plugin contributes, it declares in code.
 
-## The hooks
-
-Decorate with `@hookimpl` from `podlibre.loader`. All three are optional.
+## The whole of a plugin
 
 ```python
-from podlibre.loader import hookimpl
+from podlibre.plugin import Plugin, Step, Field
+
+
+class MoodPlugin(Plugin):
+    """One sentence; it is shown in the plugin list."""
+
+    name   = "Mood"
+    uses   = ["network"]                      # network files audio models processes
+    steps  = [Step("tag_mood", phase="enrich",
+                   requires=["transcript"], produces=["mood"],
+                   automatic=False)]
+    fields = [Field("mood", on="episode", type="text", shared=True)]
+
+    def build(self):
+        return my_widget                      # or nothing at all
+
+    def run(self, step):
+        with self.working(self.t("tagging"), total=n) as w:
+            for i in range(n):
+                if w.stopped:
+                    break
+                ...
+                w.step(i + 1)
 ```
 
-### `podlibre_activities()`
+## The three rules that remove the decisions
 
-Return a list of `podlibre.workflow.Activity`. Each is a step in the workflow,
-which is where people look for work to do.
+- **`build()` is the only method on the thread that draws.** Return a widget and Podlibre makes
+  it a page. Return nothing and the plugin still works: opening its step runs it, which is what
+  an uploader wants.
+- **`run()` is always on a worker thread.** Never write `threading.Thread`. Never touch a widget
+  from it — use `self.say()`.
+- **A plugin never names itself.** Its id is its folder name and Podlibre fills it in everywhere.
 
-```python
-W.Activity(
-    "my_step",                  # stable: it keys your marks, never change it
-    W.SCOPE_EPISODE,            # SCOPE_APP | SCOPE_SHOW | SCOPE_EPISODE
-    "enrich",                   # start show prepare transcribe edit enrich publish
-    provides=("my_plugin",),    # your id: this is what makes the step servable
-    requires=("transcript",),   # fields you need before you can start
-    produces=("my_note",),      # fields you leave behind
-    automatic=False,            # start by yourself once `requires` is satisfied
-    title="My step",            # from your own catalogue
-    hint="What it does.")
-```
+## What the base class hands you
 
-An id matching one Podlibre ships **replaces** that step rather than appearing
-beside it. That is how a plugin takes over transcription with a different
-engine.
+| | |
+|---|---|
+| `self.show` | the open show, or None — check it |
+| `self.episode_id` | the open episode, kept current |
+| `self.t(key, **kw)` | your own strings from `locales/` |
+| `self.say(message)` | the status line, safe from a thread |
+| `self.working(title, total)` | a task with progress and a Stop button |
+| `self.start(step)` | run a step on a thread yourself |
+| `self.settings` | your own settings, kept between runs — `get`/`set` |
 
-`requires` is what makes a step read as *waiting* rather than *ready*, and lets
-Podlibre tell the user which field is missing. An `automatic` step with no
-`requires` is a mistake: there would be nothing to wait for.
+`self.settings` lives in a section of Podlibre's settings file keyed by your plugin's id, so a
+chosen model or a server address survives a restart. Not for secrets: it is a readable file, and an
+API key belongs in the user's environment.
 
-### `podlibre_fields()`
+`working()` finishes its task even if the body raises, and `w.stopped` is the **only** way the
+Stop button reaches a loop. A long loop that never reads it is a task the user cannot interrupt.
 
-Return a list of `podlibre.fields.FieldDef`. Your fields sit beside the iTunes
-and Podcasting 2.0 ones and are read and written through the same calls.
+## What Podlibre tells you
 
-```python
-F.FieldDef(key="my_note", target=F.EPISODE, type="text",
-           owner="my_plugin", shared=True)
-```
-
-`shared=True` lets any other plugin read it — an exporter can put it in the feed
-without having heard of you. Do not declare a key another layer already owns;
-that is refused.
-
-### `on_event(event_name, event_data)`
-
-Everything Podlibre tells you. **Every plugin receives every event**, so start by
-checking whether the name is one you know, and ignore the rest. Returning the
-data, changed, passes the change to the plugins after you.
-
-Events worth knowing: `current_info` (an episode was opened; the payload holds
-its id), `episode_closed`, `language_changed` (the payload holds the language
-code), `start_activity` (an automatic step of yours should begin),
-`show_changed`.
-
-## Your page
-
-Expose `self.page`, a `QWidget`, and Podlibre makes it a page of its own. Build
-it with PySide6 — not PyQt6.
-
-Reuse Podlibre's objectNames so you look native under every theme: `EditorPage`
-for a page background, `ScreenTitle` and `ScreenSubtitle` for headings, `Card`
-for a list or a panel, and the `variant` property on a button (`primary` or
-`soft`). A widget that sets its own background needs
-`WA_StyledBackground`.
-
-## Taking your time
-
-You share Podlibre's process. **Anything slow must go on a thread**, or the
-window stops repainting while you work.
-
-```python
-threading.Thread(target=work, daemon=True).start()
-```
-
-Results come back to the thread that draws through a Qt signal — never touch a
-widget from a thread. Register a task so the user can watch and stop it:
-
-```python
-task = self.window.tasks.start("Doing the thing", total=n, owner="my_plugin")
-...
-if self.window.tasks.get(task.id).state == "cancelled":
-    break
-self.window.tasks.progress(task.id, done, note)
-...
-self.window.tasks.finish(task.id)
-```
-
-Never loop without checking for cancellation. A task that ignores Stop is worse
-than no task.
-
-## What you may import
-
-Podlibre's own dependencies — see its `requirements.txt` — and the standard
-library. **You cannot bring a dependency of your own**: there is no per-plugin
-environment and no install step. A plugin needing something new is a change to
-Podlibre's requirements and a conversation.
+Override these, not event names: `episode_opened(episode_id, values)`, `episode_closed()`,
+`show_changed()`, `retranslate()`.
 
 ## Reaching the show
 
@@ -161,6 +118,7 @@ broken plugin fails quietly: run Podlibre from a terminal while developing.
 
 - [ ] The folder name is a valid Python identifier and matches your id
 - [ ] The class name ends with `Plugin`
+- [ ] `name`, `identifier`, `author`, `version` and `date` are yours, not the template's
 - [ ] Nothing slow runs on the thread that draws
 - [ ] Every loop that can be long checks for cancellation
 - [ ] You import nothing Podlibre does not already depend on

@@ -4,8 +4,9 @@ Starting Podlibre.
     python -m podlibre
 
 Builds the window, applies a theme, registers the commands the shell itself
-provides, and opens whatever was open last. Plugins are started by the
-supervisor, in their own processes, and nothing they do happens here.
+provides, and opens whatever was open last. Plugins are found and registered
+here too -- they share this process, so anything slow one of them does belongs
+on a thread of its own.
 """
 from __future__ import annotations
 
@@ -19,7 +20,8 @@ from . import workflow as W
 from . import fields as F
 from . import i18n, paths
 from .commands import Registry
-from . import hookspecs, loader
+from . import hookspecs, loader, plugin
+from .settings import Settings
 from .library import Library
 from .tasks import TaskRegistry
 from .show import Show
@@ -28,6 +30,19 @@ from .ui.window import MainWindow
 
 ORGANISATION = "Ad Aures"
 APPLICATION = "Podlibre"
+#: Reverse-DNS, and the basename of `org.podlibre.Podlibre.desktop`.
+#:
+#: Qt sends this to Wayland as the window's `app_id`, which is how a desktop
+#: tells one application from another: it looks for `<app_id>.desktop`. Without
+#: it the window announces itself as whatever started it -- `python3`, running
+#: from source -- so the desktop cannot match the window to the thing it
+#: launched. The visible result is no icon in the dock, and a launcher whose
+#: cursor spins until it times out waiting for a window it never recognises.
+#:
+#: X11 is separate and not covered by this: there `WM_CLASS` is built from
+#: argv[0] and the application name, which is why the desktop entry also
+#: carries `StartupWMClass=Podlibre` for an X11 session.
+APP_ID = "org.podlibre.Podlibre"
 
 
 def _use_interface_font(app) -> None:
@@ -65,10 +80,6 @@ def state_dir() -> str:
         root = root or os.path.join(os.path.expanduser("~"), ".podlibre")
     os.makedirs(root, exist_ok=True)
     return root
-
-
-def locales_dir() -> str:
-    return paths.LOCALES
 
 
 def build_registry(window: MainWindow) -> Registry:
@@ -138,8 +149,15 @@ def open_the_show(window: MainWindow, show) -> None:
         description=show.show_field("description") or "")
 
 
-def open_episode(window: MainWindow, show, episode_id: int) -> None:
-    """Draw one episode's workflow. How the palette opens an episode."""
+def open_episode(window: MainWindow, show, episode_id: int,
+                 announce: bool = True) -> None:
+    """Draw one episode's workflow. How the palette opens an episode.
+
+    *announce* is false when redrawing after a plugin was switched: the open
+    episode did not change, so telling every plugin about it again is work
+    none of them asked for. The one plugin that does need telling is the one
+    that was just switched on, and `switch_plugin` tells it directly.
+    """
     if show is None:
         return
     try:
@@ -158,8 +176,13 @@ def open_episode(window: MainWindow, show, episode_id: int) -> None:
     # The workflow this show uses, which the user may have edited or replaced,
     # rather than one way of working imposed on every podcast.
     rows = W.phase_progress(show.workflow(), known, context, installed)
-    servable = [state for _phase, _state, entries in rows
-                for _activity, state in entries
+    # Flattened once and used three times: the count, the tooltips, and the
+    # automatic steps. Each of those used to walk the rows again, and the last
+    # of them traversed the whole workflow a second time.
+    steps = [(activity, state) for _phase, _state, entries in rows
+             for activity, state in entries]
+
+    servable = [state for _activity, state in steps
                 if state != W.STATE_NEEDS_PLUGIN]
     done = sum(1 for state in servable if state == W.STATE_DONE)
     window.show_episode(
@@ -167,13 +190,17 @@ def open_episode(window: MainWindow, show, episode_id: int) -> None:
         i18n.t("workflow.steps_done", done=done, total=len(servable)),
         rows, show_name=show.title, episode_id=episode.id,
         missing={activity.id: activity.missing(context)
-                 for _phase, _state, entries in rows
-                 for activity, state in entries
+                 for activity, state in steps
                  if state == W.STATE_NOT_READY})
-    start_automatic(window, show, episode.id, known, context, installed)
+    # Plugins learn which episode is open the way they learn everything else.
+    if announce:
+        window.emit_event("current_info",
+                          dict(show.all_fields(F.EPISODE, episode.id),
+                               id=episode.id, title=episode.title))
+    start_automatic(window, episode.id, steps)
 
 
-def start_automatic(window, show, episode_id, known, context, installed) -> None:
+def start_automatic(window, episode_id, steps) -> None:
     """Set off the steps that run themselves, now their inputs exist.
 
     Asked after every traversal, which is how an automatic step chains off a
@@ -184,8 +211,7 @@ def start_automatic(window, show, episode_id, known, context, installed) -> None
     again while its task runs, nor once it is done, and both of those are read
     from the data -- so a crash loses nothing and repeats nothing.
     """
-    for activity in W.waiting_to_start(show.workflow(), known, context,
-                                       installed):
+    for activity in W.waiting_to_start(steps):
         if window.plugin_for(activity.id) is None:
             continue
         window.set_status(i18n.t("workflow.starting",
@@ -265,7 +291,7 @@ def add_preferences(app, window: MainWindow, themes: dict, theme_id: str) -> Non
         screen.retranslate()
 
     def use_language(code: str) -> None:
-        i18n.set_language(locales_dir(), code)
+        i18n.set_language(paths.LOCALES, code)
         screen.chose(language=code)
         # Remembered so retranslate can tell the plugins, which keep their own
         # catalogues and cannot ask Podlibre which language it is in.
@@ -500,30 +526,9 @@ def open_show(window: MainWindow, path: str) -> None:
     open_the_show(window, show)
 
 
-def plugin_directories(extra=()) -> list[tuple[str, bool]]:
-    """``[(path, bundled), …]`` — the plugins to start.
 
-    Bundled ones first, then anything named with --plugin-dir, which is how a
-    plugin author runs the one they are writing. Only bundled plugins may ask
-    for ``native``; one loaded from a folder is an ordinary installed plugin and
-    is held to the same rules as anyone else's.
-    """
-    found = []
-    root = paths.PLUGINS
-    if os.path.isdir(root):
-        for name in sorted(os.listdir(root)):
-            directory = os.path.join(root, name)
-            if os.path.isfile(os.path.join(directory, "plugin.toml")):
-                found.append((directory, True))
-    for directory in extra:
-        if not os.path.isfile(os.path.join(directory, "plugin.toml")):
-            print(f"{directory}: no plugin.toml, so there is no plugin here")
-            continue
-        found.append((directory, False))
-    return found
-
-
-def load_plugins(window: MainWindow, show, extra=()) -> None:
+def load_plugins(window: MainWindow, show, extra=(),
+                 state: str | None = None) -> None:
     """Find every plugin, register it with pluggy, and give it a page.
 
     The user's plugin directory is read after the bundled one so that a plugin
@@ -532,62 +537,187 @@ def load_plugins(window: MainWindow, show, extra=()) -> None:
 
     A plugin that will not import is reported and skipped. A missing optional
     dependency should cost one feature, not Podlibre.
+
+    Only the once-only work lives here; what the plugins contribute is put on
+    screen by `apply_plugins`, which runs again on every switch.
     """
-    manager = loader.manager()
-    window.plugin_manager = manager
+    window.settings = Settings(
+        state or os.path.join(state_dir(), "settings.json"))
+    window.plugins = loader.Plugins(
+        [paths.PLUGINS, user_plugins_dir(), *extra], settings=window.settings)
+    # The window dispatches events, so it holds the bus the plugins are on.
+    window.plugin_manager = window.plugins.manager
+    window.plugins.load(window)
 
-    directories = [paths.PLUGINS, user_plugins_dir(), *extra]
-    # Collected rather than only printed: a plugin that will not load fails
-    # quietly now, so the Plugins screen is the only place a user can find out.
-    failed = [(name, why) for name, why in loader.unusable(*directories).items()]
+    if window.plugins_page is not None:
+        window.plugins_page.switched.connect(
+            lambda plugin_id, on: switch_plugin(window, show, plugin_id, on))
+        # Handed a way to ask rather than a list, so the rows are built when
+        # the screen is opened. Describing a plugin that is switched off means
+        # importing it, and a user who switched one off should not pay its
+        # import cost on every launch.
+        window.plugins_page.rows_from = lambda: plugin_rows(window)
 
-    def went_wrong(problem):
-        print(problem)
-        failed.append((problem.where, str(problem.cause)))
+    apply_plugins(window, show)
 
-    loaded = loader.load_all(manager, directories, context=window,
-                             report=went_wrong)
 
-    # What each plugin declares. Asked through the hooks rather than read from a
-    # manifest, so there is nothing to keep in sync with the code.
-    for declared in manager.hook.podlibre_fields():
-        if declared and show is not None:
-            show.register_fields(declared)
+def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
+    """Put what the loaded plugins contribute on screen.
 
+    The same path at startup and after every switch. It was two copies, and
+    they had already drifted: one mounted pages unguarded, the other read the
+    failure list back out of the Plugins screen because nothing owned it.
+
+    Everything is asked of the plugins again rather than remembered, so there
+    is no second record of what is installed to fall out of step with the first.
+    """
+    manager = window.plugins.manager
+    declared_fields = [f for declared in manager.hook.podlibre_fields()
+                       for f in (declared or [])]
     activities = [a for declared in manager.hook.podlibre_activities()
                   for a in (declared or [])]
+    if show is not None:
+        _register_new_fields(show, declared_fields)
 
-    serving, pages = {}, {}
-    for plugin_id, instances in loaded.items():
+    serving, names = {}, {}
+    for plugin_id, instances in window.plugins.loaded.items():
+        if not instances:
+            continue
+        title = _plugin_title(getattr(instances[0], "name", ""), plugin_id)
+        names[plugin_id] = title
         for instance in instances:
-            page = _page_of(instance)
-            if page is not None:
+            page = getattr(instance, "page", None)
+            if page is not None and plugin_id not in window.pages:
                 window.mount_page(plugin_id, page)
-                pages[plugin_id] = page
                 window.registry.register(
-                    f"{plugin_id}.open", _plugin_title(instance, plugin_id),
-                    lambda key=plugin_id: window.show_page(key),
-                    where=_plugin_title(instance, plugin_id))
+                    f"{plugin_id}.open", title,
+                    lambda key=plugin_id: window.show_page(key), where=title)
         for activity in activities:
             if plugin_id in activity.provides:
                 serving[activity.id] = plugin_id
 
     window.remember_activities(serving, activities)
-    if window.plugins_page is not None:
-        window.plugins_page.set_plugins(
-            [(plugin_id,
-              _plugin_title(instances[0], plugin_id),
-              [a.display_title(i18n.t) for a in activities
-               if plugin_id in a.provides],
-              [f.key for declared in manager.hook.podlibre_fields()
-               for f in (declared or []) if f.owner == plugin_id],
-              _uses_of(instances))
-             for plugin_id, instances in loaded.items() if instances],
-            failed)
     if window.tasks_page is not None:
-        window.tasks_page.owner_names = {
-            plugin_id: _plugin_title(instances[0], plugin_id)
-            for plugin_id, instances in loaded.items() if instances}
+        window.tasks_page.owner_names = names
+    if window.plugins_page is not None:
+        window.plugins_page.set_failures(window.plugins.failures)
+        window.plugins_page.catch_up()
+
+    if redraw and show is not None:
+        # The workflow is drawn from what can serve it, so it has to be redrawn:
+        # a step that just lost its plugin goes back to "needs a plugin".
+        if window.current_episode is not None:
+            open_episode(window, show, window.current_episode, announce=False)
+        else:
+            show_ribbon(window, show)
+
+
+def switch_plugin(window, show, plugin_id: str, on: bool) -> None:
+    """Switch a plugin on or off now, rather than at the next launch.
+
+    Switching off unregisters it so it stops hearing events, drops its page and
+    its command, and redraws the workflow -- its steps go back to reading
+    "needs a plugin", which is the truth again. Switching on loads it there and
+    then.
+
+    A plugin already loaded is not re-imported: Python would hand back the same
+    module, and a second instance would hear every event twice.
+    """
+    if not on:
+        window.plugins.disable(plugin_id)
+        window.drop_page(plugin_id)
+        window.registry.remove(f"{plugin_id}.open")
+    else:
+        fresh = window.plugins.enable(plugin_id, window)
+        if fresh:
+            _catch_up(window, show, fresh)
+
+    apply_plugins(window, show, redraw=True)
+
+
+def _catch_up(window, show, instances) -> None:
+    """Tell a just-switched-on plugin what it missed.
+
+    It was not loaded when the episode was opened, so it never heard which one
+    is open -- and a plugin that does not know that cannot do anything with it.
+    Aimed at these instances alone: the others have known all along.
+    """
+    if show is None or window.current_episode is None:
+        return
+    try:
+        episode = show.episode(window.current_episode)
+    except Exception as exc:                                # noqa: BLE001
+        window.set_status(str(exc))
+        return
+    window.emit_event("current_info",
+                      dict(show.all_fields(F.EPISODE, episode.id),
+                           id=episode.id, title=episode.title),
+                      only=instances)
+
+
+def plugin_rows(window) -> list:
+    """One row per plugin found, loaded or not.
+
+    Everything found, not everything loaded: a plugin switched off must still
+    be listed and still described, or there is nowhere to switch it back on and
+    nothing to decide from.
+    """
+    found = window.plugins.found()
+    return [_row_for(window, plugin_id, directory)
+            for plugin_id, directory in sorted(found.items())]
+
+
+def _register_new_fields(show, declared) -> None:
+    """Register only the definitions this show does not already have.
+
+    Registering writes to the show and bumps its `updated_at`, so doing it on
+    every switch would rewrite identical rows and make a show look edited when
+    nothing about it changed.
+    """
+    fresh = [d for d in declared
+             if show.catalogue.get(d.target, d.key) is None]
+    if fresh:
+        show.register_fields(fresh)
+
+
+def _row_for(window, plugin_id: str, directory: str) -> dict:
+    """One line of the Plugins screen, for a plugin loaded or not."""
+    instances = window.plugins.instances(plugin_id)
+    # A loaded plugin is read from the class already in hand; only one that is
+    # switched off has to be imported to be described.
+    said = (loader.from_class(type(instances[0])) if instances
+            else loader.describe(plugin_id, directory))
+
+    # Asked of a loaded plugin through the hook, which is the answer for any
+    # shape -- a plugin written on the raw hooks has no `uses` class attribute.
+    uses = _uses_of(instances) if instances else [
+        name for name in hookspecs.USES if name in said.get("uses", ())]
+
+    return dict(said,
+                id=plugin_id,
+                name=_plugin_title(said.get("name", ""), plugin_id),
+                enabled=window.plugins.is_enabled(plugin_id),
+                steps=_step_titles(directory, said.get("steps", ())),
+                uses=uses,
+                problems=plugin.identity_problems(said) if said else [])
+
+
+def _step_titles(directory: str, step_ids) -> list:
+    """What a plugin calls its steps, read from its own catalogue.
+
+    A plugin that ships no catalogue gets its step ids made readable rather
+    than `activity.my_step.title`, which is what the catalogue hands back when
+    it has no translation -- the same fallback `Activity.display_title` uses.
+    """
+    if not step_ids:
+        return []
+    catalogue = i18n.load(os.path.join(directory, plugin.LOCALES), i18n.DEFAULT)
+    titles = []
+    for step in step_ids:
+        key = f"activity.{step}.title"
+        said = catalogue.get(key)
+        titles.append(W.readable(step) if said == key else said)
+    return titles
 
 
 def _uses_of(instances) -> list:
@@ -609,23 +739,8 @@ def _uses_of(instances) -> list:
     return [name for name in hookspecs.USES if name in said]
 
 
-def _page_of(plugin):
-    """The widget a plugin wants shown, or None if it has no page.
-
-    `page` is the plain form. `dock` is accepted because that is how plugins
-    written against the earlier version expose themselves, and the shell lifts
-    its widget out exactly as that version did.
-    """
-    page = getattr(plugin, "page", None)
-    if page is not None:
-        return page
-    dock = getattr(plugin, "dock", None)
-    return dock.widget() if dock is not None else None
-
-
-def _plugin_title(plugin, plugin_id: str) -> str:
+def _plugin_title(name, plugin_id: str) -> str:
     """What to call it on screen: its own name, else its directory name."""
-    name = getattr(plugin, "name", None)
     return name if isinstance(name, str) and name else W.readable(plugin_id)
 
 
@@ -675,6 +790,7 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication(sys.argv)
     app.setOrganizationName(ORGANISATION)
     app.setApplicationName(APPLICATION)
+    app.setDesktopFileName(APP_ID)
     # The window, the taskbar and the switcher. An SVG so it is drawn at
     # whatever size the desktop asks for rather than scaled from one bitmap.
     if os.path.exists(paths.ICON):
@@ -685,7 +801,7 @@ def main(argv: list[str] | None = None) -> int:
         print(USAGE)
         return 0
 
-    i18n.set_language(locales_dir(),
+    i18n.set_language(paths.LOCALES,
                       options["language"]
                       or os.environ.get("PODLIBRE_LANGUAGE", "en"))
     _use_interface_font(app)

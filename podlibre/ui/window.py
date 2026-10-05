@@ -3,7 +3,7 @@ The shell: header bar, sidebar, content, status bar.
 
 What this file may and may not do is the whole architecture in one rule. It
 draws, and it reads. It never runs plugin code, never makes a network request,
-and never writes to the show file — a plugin lives in a process the supervisor
+and never writes to the show file — the show store is the only writer, and the
 owns, and so does everything slow.
 
 Shape borrowed from GNOME: a header bar instead of a menu bar, a sidebar that
@@ -585,15 +585,7 @@ class WorkflowBar(QWidget):
         self._draw()
 
     def _draw(self) -> None:
-        while self._strip.count():
-            widget = self._strip.takeAt(0).widget()
-            if widget is not None:
-                # Unparented first: deleteLater only schedules the deletion, so
-                # a widget merely taken out of the layout goes on being drawn
-                # until the event loop gets round to it -- which showed the old
-                # chips through the new ones on every toggle.
-                widget.setParent(None)
-                widget.deleteLater()
+        _clear(self._strip)
 
         for phase, phase_state, entries in self._rows:
             if self._expanded:
@@ -615,10 +607,10 @@ class WorkflowBar(QWidget):
         self._inner.setMinimumWidth(self._strip.sizeHint().width())
 
     def _chip(self, text: str, state: str, activity_id: str | None):
-        _key, style = PILL[state]
+        key, style = PILL[state]
         chip = QLabel(text)
         chip.setObjectName(style)
-        chip.setToolTip(t(PILL[state][0]))
+        chip.setToolTip(t(key))
         # Its own width, never less: a chip squeezed below its text overlaps
         # the one beside it.
         chip.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -854,7 +846,7 @@ class MainWindow(QMainWindow):
     """Podlibre's window.
 
     Holds a registry of commands and a stack of screens. Everything it shows is
-    read from the model; everything it starts is handed to the supervisor.
+    read from the model; everything slow it starts becomes a task.
     """
 
     #: A bookmark in the sidebar was clicked. Carries its id; whoever opened the
@@ -923,22 +915,26 @@ class MainWindow(QMainWindow):
 
         self.workflow_page = WorkflowPage()
         self.top_bar = WorkflowBar()
-        self.pages = {"workflow": self.stack.addWidget(self.workflow_page)}
+        # The widget, not its index on the stack: removing one page shifts
+        # every index after it, and keeping indices meant remapping the whole
+        # dict on every removal and getting it wrong when that was forgotten.
+        self.pages: dict[str, QWidget] = {}
+        self._add_page("workflow", self.workflow_page)
 
         self.welcome_page = WelcomeScreen()
-        self.pages["welcome"] = self.stack.addWidget(self.welcome_page)
+        self._add_page("welcome", self.welcome_page)
         # One show: its episodes and what it holds. Between the library of
         # shows and an episode's workflow, which is where it was missing.
         self.show_page_view = ShowScreen()
-        self.pages["show"] = self.stack.addWidget(self.show_page_view)
+        self._add_page("show", self.show_page_view)
         self.shows_page = ShowsScreen(library) if library is not None else None
         if self.shows_page is not None:
-            self.pages["shows"] = self.stack.addWidget(self.shows_page)
+            self._add_page("shows", self.shows_page)
         self.tasks_page = TasksScreen(tasks) if tasks is not None else None
         if self.tasks_page is not None:
-            self.pages["tasks"] = self.stack.addWidget(self.tasks_page)
+            self._add_page("tasks", self.tasks_page)
         self.plugins_page = PluginsScreen()
-        self.pages["plugins"] = self.stack.addWidget(self.plugins_page)
+        self._add_page("plugins", self.plugins_page)
 
         for key, title, explanation in (
                 ("shows", "Shows", "Your podcasts live here."),
@@ -1054,8 +1050,13 @@ class MainWindow(QMainWindow):
             # A sidebar that will not draw is worse than one without bookmarks.
             return []
 
-    def emit_event(self, event_name: str, event_data: dict | None = None) -> dict:
+    def emit_event(self, event_name: str, event_data: dict | None = None,
+                   only=None) -> dict:
         """Tell every plugin something happened.
+
+        *only* narrows it to one plugin's instances, for the case where a
+        plugin has just been switched on and has to be told what it missed
+        while the others already know.
 
         The whole of the plugin bus. One stringly-typed event is weakly checked,
         and in exchange a plugin can be added, removed or replaced without any
@@ -1075,8 +1076,11 @@ class MainWindow(QMainWindow):
         # Reversed: get_hookimpls() lists them in registration order, while
         # pluggy itself runs the last registered first. Iterating the list as
         # given would quietly reverse the order plugins expect.
+        wanted = None if only is None else {id(one) for one in only}
         for implementation in reversed(
                 self.plugin_manager.hook.on_event.get_hookimpls()):
+            if wanted is not None and id(implementation.plugin) not in wanted:
+                continue
             try:
                 returned = implementation.function(event_name=event_name,
                                                    event_data=data)
@@ -1180,6 +1184,11 @@ class MainWindow(QMainWindow):
         self.header.sidebar_button.setChecked(not closed)
 
     # -- navigation --------------------------------------------------------
+    def _add_page(self, key: str, widget: QWidget) -> None:
+        """Put a page on the stack and remember it by name."""
+        self.stack.addWidget(widget)
+        self.pages[key] = widget
+
     def mount_page(self, key: str, widget: QWidget) -> None:
         """Put *widget* on the stack as *key*, replacing whatever was there.
 
@@ -1187,13 +1196,30 @@ class MainWindow(QMainWindow):
         stack for the life of the window -- which is what happened to every
         placeholder the real screen later took over.
         """
-        existing = self.pages.get(key)
-        if existing is not None:
-            old = self.stack.widget(existing)
-            if old is not None:
-                self.stack.removeWidget(old)
-                old.deleteLater()
-        self.pages[key] = self.stack.addWidget(widget)
+        self._take_page(key)
+        self._add_page(key, widget)
+
+    def drop_page(self, key: str) -> None:
+        """Forget a page, taking its widget off the stack.
+
+        Used when a plugin is switched off. If it was the page on screen, go
+        somewhere that still exists rather than leaving an empty frame.
+        """
+        if key not in self.pages:
+            return
+        showing = self.current_page() == key
+        self._take_page(key)
+        self._page_titles.pop(key, None)
+        self._history = [name for name in self._history if name != key]
+        if showing:
+            self.show_page("shows" if "shows" in self.pages else "welcome")
+
+    def _take_page(self, key: str) -> None:
+        """Remove a page's widget from the stack, if it has one."""
+        going = self.pages.pop(key, None)
+        if going is not None:
+            self.stack.removeWidget(going)
+            going.deleteLater()
 
     def show_page(self, key: str, remember: bool = True) -> None:
         """Go to a page. *remember* is false when going back, so back is not
@@ -1204,7 +1230,7 @@ class MainWindow(QMainWindow):
             # A session's worth of navigation, not a lifetime's. The limit is
             # about not holding keys for pages that no longer exist.
             del self._history[:-30]
-        self.stack.setCurrentIndex(self.pages[key])
+        self.stack.setCurrentWidget(self.pages[key])
         self.header.back_button.setEnabled(bool(self._history))
         # The window's own title bar already says Podlibre. Repeating it in the
         # header, directly underneath, reads as a mistake -- so the header says
@@ -1225,9 +1251,9 @@ class MainWindow(QMainWindow):
 
     def current_page(self) -> str | None:
         """Which page is on show, by key."""
-        index = self.stack.currentIndex()
-        for key, at in self.pages.items():
-            if at == index:
+        showing = self.stack.currentWidget()
+        for key, widget in self.pages.items():
+            if widget is showing:
                 return key
         return None
 
@@ -1319,21 +1345,6 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         if self.palette.isVisible():
             self._centre_palette()
-
-    # -- plugins -----------------------------------------------------------
-    def _plugin_answered(screen: PluginScreen, command: str, result) -> None:
-        """Show what came back. What it says is the plugin's to decide.
-
-        A result key called `message` is written on the screen; everything else
-        fills the widget of the same name. The window inventing a sentence out
-        of the plugin's field names would be untranslatable and would mean the
-        window knowing one plugin's payload.
-        """
-        screen.apply(result)
-        if isinstance(result, dict) and result.get("message"):
-            screen.say(str(result["message"]))
-        else:
-            screen.say("")
 
     def set_status(self, text: str) -> None:
         self.status.setText(text)

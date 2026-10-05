@@ -105,8 +105,8 @@ def _block_power(samples: np.ndarray, rate: int) -> np.ndarray:
     # Parseval: the mean square of the weighted block, without ever building
     # the weighted block itself.
     scale = 1.0 / (size * size)
-    power = np.empty((len(list(starts)), channels))
-    for index, start in enumerate(range(0, length - size + 1, hop)):
+    power = np.empty((len(starts), channels))
+    for index, start in enumerate(starts):
         spectrum = np.fft.rfft(samples[:, start:start + size], axis=1)
         energy = np.abs(spectrum) ** 2 * gains
         # Every bin but DC and Nyquist stands for a conjugate pair.

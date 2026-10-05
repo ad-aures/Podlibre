@@ -110,6 +110,21 @@ class CheckBox(QCheckBox):
         painter.end()
 
 
+def _card_frame(margins=(14, 12, 14, 12), spacing: int = 2, across=False):
+    """The Card chrome: object name, styled background, a padded layout.
+
+    One definition, because the object name and the styled-background flag have
+    to agree with the stylesheet and were written out three times.
+    """
+    card = QWidget()
+    card.setObjectName("Card")
+    card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+    layout = QHBoxLayout(card) if across else QVBoxLayout(card)
+    layout.setContentsMargins(*margins)
+    layout.setSpacing(spacing)
+    return card
+
+
 def _clear(layout) -> None:
     """Empty a layout, destroying what was in it.
 
@@ -398,7 +413,7 @@ class ShowScreen(QWidget):
 class TasksScreen(QWidget):
     """Everything slow, with a Stop button on each.
 
-    A drawing of the task registry. The registry lives in the supervisor and is
+    A drawing of the task registry. The registry is written to from the threads
     changed from its threads, so redraws are asked for rather than taken: the
     window calls :meth:`refresh` when something has moved.
     """
@@ -463,12 +478,8 @@ class TasksScreen(QWidget):
         self._rows.addStretch(1)
 
     def _row(self, task) -> QWidget:
-        card = QWidget()
-        card.setObjectName("Card")
-        card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        layout = QHBoxLayout(card)
-        layout.setContentsMargins(14, 10, 12, 10)
-        layout.setSpacing(12)
+        card = _card_frame(margins=(14, 10, 12, 10), spacing=12, across=True)
+        layout = card.layout()
 
         lines = QVBoxLayout()
         lines.setSpacing(3)
@@ -566,11 +577,8 @@ class PreferencesScreen(QWidget):
     def _group(self, title: str, hint: str, options, chosen: str,
                signal) -> QWidget:
         card = QWidget()
-        card.setObjectName("Card")
-        card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(16, 12, 16, 14)
-        layout.setSpacing(4)
+        card = _card_frame(margins=(16, 12, 16, 14), spacing=4)
+        layout = card.layout()
         layout.addWidget(_label(title))
         layout.addWidget(_label(hint, "ScreenSubtitle", wrap=True))
 
@@ -885,73 +893,146 @@ class PluginsScreen(QWidget):
 
         self._loaded: list = []
         self._failed: list = []
+        #: Set by the launcher: how to ask for the rows, when they are wanted.
+        self.rows_from = None
+        self.refresh()
+
+    #: ``(plugin id, on)`` — the user moved a switch.
+    switched = Signal(str, bool)
+
+    def showEvent(self, event):
+        """Ask for the rows now rather than at startup.
+
+        Describing a plugin that is switched off means importing it, which is
+        most of what switching it off was meant to avoid. Asking here means a
+        launch pays for it only if this screen is opened.
+        """
+        super().showEvent(event)
+        self._rebuild()
+
+    def catch_up(self) -> None:
+        """Ask for the rows again, if anybody is looking.
+
+        What a switch calls. Redrawing the cards alone is not enough: they are
+        drawn from the rows, and rows built before the switch still say the
+        plugin is on -- so the card comes back unchanged and the switch springs
+        back to where it was.
+
+        Hidden, this does nothing, and `showEvent` asks when the screen opens.
+        """
+        if not self.isHidden():
+            self._rebuild()
+
+    def _rebuild(self) -> None:
+        if self.rows_from is not None:
+            self._loaded = list(self.rows_from())
         self.refresh()
 
     def set_plugins(self, loaded: list, failed=()) -> None:
-        """*loaded* is ``[(id, name, steps, fields, uses), …]``; *failed* is
-        ``[(where, why), …]``."""
+        """*loaded* is a list of dicts, one per plugin found -- see
+        `__main__._row_for`; *failed* is ``[(where, why), …]``."""
         self._loaded = list(loaded)
         self._failed = list(failed)
         self.refresh()
+
+    def set_failures(self, failed) -> None:
+        """What would not load, which is known before the rows are built."""
+        self._failed = list(failed)
 
     def refresh(self) -> None:
         _clear(self._list)
 
         for where, why in self._failed:
-            self._list.addWidget(self._card(
-                where, t("plugins.did_not_load"), [why], failed=True))
+            self._list.addWidget(self._failure(where, why))
 
-        for entry in self._loaded:
-            plugin_id, name, steps, fields = entry[:4]
-            uses = entry[4] if len(entry) > 4 else ()
-            lines = []
-            if steps:
-                lines.append(t("plugins.provides", steps=", ".join(steps)))
-            if fields:
-                lines.append(t("plugins.adds_fields", fields=", ".join(fields)))
-            if not lines:
-                # Honest rather than blank: a plugin may only listen.
-                lines.append(t("plugins.listens_only"))
-            self._list.addWidget(self._card(name, plugin_id, lines, uses=uses))
+        for row in self._loaded:
+            self._list.addWidget(self._card(row))
 
         if not self._loaded and not self._failed:
             self._list.addWidget(_label(t("plugins.none"), "ScreenSubtitle"))
 
-    def _card(self, title: str, subtitle: str, lines, failed: bool = False,
-              uses=()):
-        card = QWidget()
-        card.setObjectName("Card")
-        card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        column = QVBoxLayout(card)
-        column.setContentsMargins(14, 12, 14, 12)
-        column.setSpacing(2)
-
-        heading = QHBoxLayout()
-        heading.setSpacing(8)
-        heading.addWidget(_label(title, "CardTitle"))
-        heading.addStretch(1)
-        pill = _label(t("plugins.state.failed") if failed
-                      else t("plugins.state.running"),
-                      "PillBlocked" if failed else "PillDone")
-        heading.addWidget(pill)
-        column.addLayout(heading)
-
-        column.addWidget(_label(subtitle, "CardSubtitle", wrap=True))
-        for line in lines:
-            column.addWidget(_label(line, "ScreenSubtitle", wrap=True))
-
-        # What the plugin says it does. Never a permission: see the caveat
-        # under the heading, which is deliberately not in small print.
-        if uses:
-            column.addSpacing(4)
-            for name in uses:
-                column.addWidget(_label(f"· {t('uses.' + name)}",
-                                        "ScreenSubtitle", wrap=True))
-        elif not failed:
-            column.addSpacing(4)
-            column.addWidget(_label(f"· {t('uses.nothing')}",
-                                    "ScreenSubtitle", wrap=True))
+    def _failure(self, where: str, why: str):
+        card = _card_frame()
+        column = card.layout()
+        column.addLayout(self._title_row(
+            where, _label(t("plugins.state.failed"), "PillBlocked")))
+        column.addWidget(_label(t("plugins.did_not_load"), "CardSubtitle",
+                                wrap=True))
+        column.addWidget(_label(why, "ScreenSubtitle", wrap=True))
         return card
+
+    def _card(self, row: dict):
+        plugin_id = row["id"]
+        on = row.get("enabled", True)
+        card = _card_frame()
+        column = card.layout()
+
+        switch = CheckBox(t("plugins.enabled"))
+        switch.setChecked(on)
+        switch.toggled.connect(
+            lambda checked, which=plugin_id: self.switched.emit(which, checked))
+        column.addLayout(self._title_row(row["name"], switch))
+
+        # Who wrote it and which version, which is what somebody deciding
+        # whether to keep it switched on actually needs. The identifier is the
+        # name that cannot collide; the folder name is only how it is loaded.
+        column.addWidget(_label(" · ".join(part for part in (
+            row.get("identifier") or plugin_id,
+            row.get("author") and t("plugins.by", author=row["author"]),
+            row.get("version", ""), row.get("date", "")) if part),
+            "CardSubtitle", wrap=True))
+
+        # Built as a list so the order it reads in is visible in one place.
+        # Everything here is shown whether the plugin is on or off: switching
+        # one off must not hide what you would get back by switching it on.
+        steps, fields = row.get("steps", ()), row.get("fields", ())
+        lines = [row.get("description", "")]
+        if steps:
+            lines.append(t("plugins.provides", steps=", ".join(steps)))
+        if fields:
+            lines.append(t("plugins.adds_fields", fields=", ".join(fields)))
+        if not steps and not fields:
+            lines.append(t("plugins.listens_only"))
+        lines.append("")
+        # Silence should not look like an omission: a plugin that asks for
+        # nothing is saying something.
+        lines.extend(f"· {t('uses.' + name)}" for name in row.get("uses", ()))
+        if not row.get("uses"):
+            lines.append(f"· {t('uses.nothing')}")
+        if row.get("problems"):
+            lines.append("")
+            lines.append(t("plugins.incomplete",
+                           problems="; ".join(row["problems"])))
+
+        for line in lines:
+            if line:
+                column.addWidget(_label(line, "ScreenSubtitle", wrap=True))
+            else:
+                column.addSpacing(4)
+
+        # Always built, and hidden rather than left out when the plugin is on:
+        # a note that appears only when it is off is one more line, so the card
+        # grew as you switched it off and everything below jumped up the screen
+        # -- under the pointer that had just clicked. Hidden with its size kept,
+        # the card is the same height either way.
+        column.addSpacing(4)
+        note = _label(t("plugins.switched_off"), "ScreenSubtitle", wrap=True)
+        keep = note.sizePolicy()
+        keep.setRetainSizeWhenHidden(True)
+        note.setSizePolicy(keep)
+        note.setVisible(not on)
+        column.addWidget(note)
+        return card
+
+    @staticmethod
+    def _title_row(title: str, right):
+        """A card's name, and the one widget that goes opposite it."""
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(_label(title, "CardTitle"))
+        row.addStretch(1)
+        row.addWidget(right)
+        return row
 
     def retranslate(self) -> None:
         self._headings[0].setText(t("plugins.title"))

@@ -53,6 +53,11 @@ class TemplateTestCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="podlibre-template-")
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        # Each test copies the template to a fresh temp directory, so the
+        # module has to be forgotten between them: importlib would hand back
+        # the one from the previous copy, whose locales/ no longer exists, and
+        # every string would silently come back as its key.
+        self.addCleanup(self._forget)
         self.show = Show.create(os.path.join(self.tmp, "Ondes Courtes"), "")
         self.addCleanup(self.show.close)
         self.episode = self.show.add_episode("Le son du silence")
@@ -80,6 +85,10 @@ class TemplateTestCase(unittest.TestCase):
 
         for declared in self.manager.hook.podlibre_fields():
             self.show.register_fields(declared)
+
+    def _forget(self):
+        for name in [n for n in sys.modules if n.split(".")[0] == "my_plugin"]:
+            del sys.modules[name]
 
 
 class TestItIsAPlugin(TemplateTestCase):

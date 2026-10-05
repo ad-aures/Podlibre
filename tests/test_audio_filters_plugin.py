@@ -13,6 +13,7 @@ import os
 import shutil
 import sys
 import tempfile
+import textwrap
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -97,13 +98,24 @@ class AudioPluginTestCase(unittest.TestCase):
         self.plugin.episode_id = self.episode.id
 
     def run_step(self, step):
-        """Run one step and wait for the thread it does the work on."""
-        import threading
+        """Run one step the way Podlibre runs it, and wait for its thread.
 
-        self.plugin.run(step)
-        for thread in threading.enumerate():
-            if thread.name.startswith("audio_filters:"):
-                thread.join(timeout=120)
+        `start` rather than `run`: it is what puts the work on a thread and
+        what tells the other plugins afterwards, so calling `run` directly
+        would test a path nothing uses.
+        """
+        import threading
+        import time
+
+        self.plugin.start(step)
+        deadline = time.time() + 120
+        while time.time() < deadline:
+            if not any(t.name.startswith("audio_filters:")
+                       for t in threading.enumerate()):
+                break
+            time.sleep(0.01)
+        else:
+            self.fail("the worker thread did not finish")
         self.app.processEvents()
 
 
@@ -215,3 +227,34 @@ class TestWhenThereIsNothingToWorkOn(AudioPluginTestCase):
 def filters_target():
     from audio_filters import filters
     return filters.TARGET_LUFS
+
+
+class TestWhatImportingItCosts(unittest.TestCase):
+    """Listing a plugin should not load its heavy dependencies.
+
+    The Plugins screen describes a plugin by importing its module and reading
+    the class. If that pulled in numpy and pedalboard, opening the screen --
+    or, before the rows were made lazy, every launch -- paid for a plugin that
+    may well be switched off.
+    """
+
+    def test_reading_the_class_does_not_import_numpy(self):
+        import subprocess
+
+        source = textwrap.dedent('''
+            import sys
+            sys.path.insert(0, %r)
+            sys.path.insert(0, %r)
+            from podlibre import loader
+            said = loader.describe("audio_filters", %r)
+            assert said["name"], said
+            heavy = [name for name in ("numpy", "pedalboard", "soundfile")
+                     if name in sys.modules]
+            print(",".join(heavy))
+        ''') % (ROOT, os.path.join(ROOT, "plugins"),
+                os.path.join(ROOT, "plugins", "audio_filters"))
+        done = subprocess.run([sys.executable, "-c", source],
+                              capture_output=True, text=True, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), "",
+                         "describing the plugin imported its heavy dependencies")

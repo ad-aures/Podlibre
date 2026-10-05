@@ -7,7 +7,7 @@ folder can be moved, renamed, copied to another operating system or kept in a
 sync folder and still open — which is the whole reason the show *is* the folder.
 
 This module is deliberately free of Qt and of any third party: it is the model,
-it runs in the supervisor process, and it is tested without a window.
+it is tested without a window.
 """
 from __future__ import annotations
 

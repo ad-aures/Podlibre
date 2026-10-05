@@ -28,7 +28,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QSettings, Qt                      # noqa: E402
 from PySide6.QtGui import QShortcut                           # noqa: E402
-from PySide6.QtWidgets import QLabel, QMenu, QApplication, QPushButton       # noqa: E402
+from PySide6.QtWidgets import (QLabel, QMenu, QApplication,       # noqa: E402
+                               QPushButton, QWidget)
 
 from podlibre import fields as F                              # noqa: E402
 from podlibre import i18n, workflow as W                      # noqa: E402
@@ -101,16 +102,16 @@ class TestWhatIsReachable(WindowTestCase):
         window = self.window()
         for key in window.pages:
             window.show_page(key)
-            self.assertEqual(window.stack.currentIndex(), window.pages[key], key)
+            self.assertIs(window.stack.currentWidget(), window.pages[key], key)
 
     def test_an_empty_library_opens_on_welcome(self):
         """A list of nothing is a worse first impression than a sentence."""
         window = self.window()
-        self.assertEqual(window.stack.currentIndex(), window.pages["welcome"])
+        self.assertIs(window.stack.currentWidget(), window.pages["welcome"])
 
     def test_a_library_with_something_in_it_opens_on_shows(self):
         window = self.window(with_show=True)
-        self.assertEqual(window.stack.currentIndex(), window.pages["shows"])
+        self.assertIs(window.stack.currentWidget(), window.pages["shows"])
 
     def test_the_sidebar_lists_the_library(self):
         window = self.window(with_show=True)
@@ -220,10 +221,10 @@ class TestTheWorkflowScreen(WindowTestCase):
 
     def test_a_step_with_a_plugin_opens_it(self):
         window = self.window()
-        window.pages["mine"] = window.stack.addWidget(window.workflow_page)
+        window.mount_page("mine", window.workflow_page)
         window.remember_activities({"edit_audio": "mine"})
         window._open_activity("edit_audio")
-        self.assertEqual(window.stack.currentIndex(), window.pages["mine"])
+        self.assertIs(window.stack.currentWidget(), window.pages["mine"])
 
 
 class TestTheTasksScreen(WindowTestCase):
@@ -586,7 +587,7 @@ class TestAShowWithNothingInIt(WindowTestCase):
     def test_it_says_so_rather_than_showing_an_empty_page(self):
         window = self.window()
         window.show_no_episodes("Brand New")
-        self.assertEqual(window.stack.currentIndex(), window.pages["workflow"])
+        self.assertIs(window.stack.currentWidget(), window.pages["workflow"])
         self.assertEqual(window.workflow_page.subtitle.text(),
                          i18n.t("workflow.no_episodes"))
 
@@ -690,7 +691,7 @@ class TestManagingEpisodes(WindowTestCase):
         # Deleting the last episode lands on the show, which is where you are
         # when a show has nothing in it.
         self.assertIsNone(window.current_episode)
-        self.assertEqual(window.stack.currentIndex(), window.pages["show"])
+        self.assertIs(window.stack.currentWidget(), window.pages["show"])
 
     def test_deleting_an_episode_takes_its_bookmarks_with_it(self):
         show, window = self.show_and_window()
@@ -906,14 +907,14 @@ class TestAShowHasItsOwnScreen(WindowTestCase):
         from podlibre.__main__ import open_the_show
         show, window = self.a_show("First", "Second")
         open_the_show(window, show)
-        self.assertEqual(window.stack.currentIndex(), window.pages["show"])
+        self.assertIs(window.stack.currentWidget(), window.pages["show"])
 
     def test_it_does_not_land_inside_an_episode(self):
         """The bug this screen exists to fix."""
         from podlibre.__main__ import open_the_show
         show, window = self.a_show("First", "Second")
         open_the_show(window, show)
-        self.assertNotEqual(window.stack.currentIndex(), window.pages["workflow"])
+        self.assertIsNot(window.stack.currentWidget(), window.pages["workflow"])
         self.assertIsNone(window.current_episode)
 
     def test_it_lists_the_episodes(self):
@@ -1088,7 +1089,7 @@ class TestTheHeaderButtons(WindowTestCase):
         window = self.window()
         # A widget of its own: adding one the stack already holds returns the
         # index it already has, and two keys would point at one page.
-        window.pages["ghost"] = window.stack.addWidget(QWidget())
+        window.mount_page("ghost", QWidget())
         window.show_page("shows")
         window.show_page("ghost")
         window.show_page("tasks")
@@ -1313,9 +1314,9 @@ class TestStartingAStepByItself(WindowTestCase):
     def start(self):
         context = W.Context(self.show, self.episode.id,
                             running=self.win.running_plugins)
-        podlibre.__main__.start_automatic(
-            self.win, self.show, self.episode.id, self.known, context,
-            {"whisper"})
+        steps = W.progress(self.show.workflow(), self.known, context,
+                           {"whisper"})
+        podlibre.__main__.start_automatic(self.win, self.episode.id, steps)
 
     @unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
     def test_it_does_not_start_while_its_input_is_missing(self):
@@ -1802,6 +1803,17 @@ class TestEverythingFollowsTheLanguage(WindowTestCase):
                         f"{code}: a raw key is on screen: {text!r}")
 
 
+def plugin_row(**over) -> dict:
+    """One row of the Plugins screen, with only what a test cares about.
+
+    The eleven keys were spelled out in full in every case, which said nothing
+    about what each one was varying and meant a twelfth key would touch them all.
+    """
+    return {"id": "mood", "name": "Mood", "identifier": "", "author": "",
+            "version": "", "date": "", "description": "", "steps": [],
+            "fields": [], "uses": [], "problems": [], "enabled": True, **over}
+
+
 class TestThePluginsScreen(WindowTestCase):
     """What is loaded, and what did not load.
 
@@ -1818,7 +1830,9 @@ class TestThePluginsScreen(WindowTestCase):
     def test_a_loaded_plugin_is_listed_with_what_it_contributes(self):
         window = self.window()
         window.plugins_page.set_plugins(
-            [("rss_import", "RSS Import", ["Import from RSS"], ["source_feed"])])
+            [plugin_row(id="rss_import", name="RSS Import",
+                        steps=["Import from RSS"],
+                        fields=["source_feed"])])
         texts = self.texts(window)
         self.assertIn("RSS Import", texts)
         self.assertIn("rss_import", texts)
@@ -1843,7 +1857,8 @@ class TestThePluginsScreen(WindowTestCase):
 
     def test_a_plugin_that_only_listens_says_that_rather_than_nothing(self):
         window = self.window()
-        window.plugins_page.set_plugins([("quiet", "Quiet", [], [])])
+        window.plugins_page.set_plugins(
+            [plugin_row(id="quiet", name="Quiet")])
         self.assertTrue(any("listens" in t for t in self.texts(window)))
 
     def test_with_nothing_installed_it_says_so(self):
@@ -1859,18 +1874,62 @@ class TestThePluginsScreen(WindowTestCase):
 
     def test_it_follows_the_language(self):
         window = self.window()
-        window.plugins_page.set_plugins([("quiet", "Quiet", [], [])])
+        window.plugins_page.set_plugins(
+            [plugin_row(id="quiet", name="Quiet")])
         i18n.set_language(LOCALES, "fr")
         window.retranslate()
         self.assertTrue(any("écoute" in t for t in self.texts(window)))
 
     def test_redrawing_does_not_leave_the_old_entries_behind(self):
         window = self.window()
-        window.plugins_page.set_plugins([("a", "First", [], [])])
-        window.plugins_page.set_plugins([("b", "Second", [], [])])
+        window.plugins_page.set_plugins(
+            [plugin_row(id="a", name="First")])
+        window.plugins_page.set_plugins(
+            [plugin_row(id="b", name="Second")])
         texts = self.texts(window)
         self.assertIn("Second", texts)
         self.assertNotIn("First", texts)
+
+    def test_switching_one_off_does_not_hide_what_it_is(self):
+        """A plugin with no description is one nobody can decide about: you
+        can see that something is off, but not what, nor what you would get
+        back. Its class is read without loading it, so it keeps its words."""
+        window = self.window()
+        window.plugins_page.set_plugins(
+            [plugin_row(identifier="com.example.mood", author="Camille",
+                        version="2.1.0", date="2026-10-05",
+                        description="Tags how an episode feels.",
+                        steps=["Tag the mood"], fields=["mood"],
+                        uses=["network"], enabled=False)])
+        said = " ".join(self.texts(window))
+
+        self.assertIn("Mood", said)
+        self.assertIn("Tags how an episode feels.", said)
+        self.assertIn("Tag the mood", said)
+        self.assertIn("mood", said)
+        self.assertIn("internet", said)               # what it says it does
+        self.assertIn("Switched off", said)           # and that it is off
+
+    def test_who_wrote_it_and_which_version(self):
+        """What somebody deciding whether to keep it switched on needs."""
+        window = self.window()
+        window.plugins_page.set_plugins(
+            [plugin_row(identifier="com.example.mood", author="Camille",
+                        version="2.1.0", date="2026-10-05")])
+        said = " ".join(self.texts(window))
+        self.assertIn("com.example.mood", said)
+        self.assertIn("Camille", said)
+        self.assertIn("2.1.0", said)
+        self.assertIn("2026-10-05", said)
+
+    def test_a_plugin_that_says_none_of_that_is_told_so(self):
+        window = self.window()
+        window.plugins_page.set_plugins(
+            [plugin_row(id="anon", name="Anon",
+                        problems=["no author", "no version"])])
+        said = " ".join(self.texts(window))
+        self.assertIn("no author", said)
+        self.assertIn("no version", said)
 
 
 class TestWhatAPluginSaysItDoes(WindowTestCase):
@@ -1889,7 +1948,7 @@ class TestWhatAPluginSaysItDoes(WindowTestCase):
     def test_what_a_plugin_declares_is_shown_in_words(self):
         window = self.window()
         window.plugins_page.set_plugins(
-            [("rss_import", "RSS Import", [], [], ["network"])])
+            [plugin_row(id="rss_import", name="RSS Import", uses=["network"])])
         self.assertTrue(any("internet" in text for text in self.texts(window)),
                         self.texts(window))
 
@@ -1898,14 +1957,15 @@ class TestWhatAPluginSaysItDoes(WindowTestCase):
         telling the user something untrue."""
         window = self.window()
         window.plugins_page.set_plugins(
-            [("rss_import", "RSS Import", [], [], ["network"])])
+            [plugin_row(id="rss_import", name="RSS Import", uses=["network"])])
         said = " ".join(self.texts(window))
         self.assertIn("not enforced", said)
         self.assertIn("can do anything you can do", said)
 
     def test_a_plugin_declaring_nothing_says_that_too(self):
         window = self.window()
-        window.plugins_page.set_plugins([("quiet", "Quiet", [], [], [])])
+        window.plugins_page.set_plugins(
+            [plugin_row(id="quiet", name="Quiet")])
         self.assertTrue(any("only reads and writes" in text
                             for text in self.texts(window)), self.texts(window))
 
@@ -1953,3 +2013,99 @@ class TestWhatAPluginSaysItDoes(WindowTestCase):
         from podlibre.hookspecs import USES
         for name in USES:
             self.assertNotEqual(i18n.t(f"uses.{name}"), f"uses.{name}", name)
+
+
+class TestDroppingAPage(WindowTestCase):
+    """Taking a page off the stack, which is what switching a plugin off does.
+
+    The trap this guards against is a page map that quietly points at the wrong
+    screens -- Preferences showing Tasks and nobody able to say why. `pages`
+    holds each page's widget rather than its index on the stack, so removing
+    one cannot shift the others; these say so rather than assuming it.
+    """
+
+    def pages_still_point_at_themselves(self, window):
+        for name, widget in window.pages.items():
+            self.assertIsNotNone(widget, name)
+            self.assertGreaterEqual(window.stack.indexOf(widget), 0, name)
+
+    def test_the_page_goes(self):
+        window = self.window()
+        window.mount_page("mine", QLabel("Mine"))
+        window.drop_page("mine")
+        self.assertNotIn("mine", window.pages)
+
+    def test_every_other_page_still_points_at_itself(self):
+        window = self.window()
+        window.mount_page("mine", QLabel("Mine"))
+        before = {name: widget for name, widget in window.pages.items()
+                  if name != "mine"}
+        window.drop_page("mine")
+        self.pages_still_point_at_themselves(window)
+        for name, widget in before.items():
+            self.assertIs(window.pages[name], widget,
+                             f"{name} now shows a different screen")
+
+    def test_dropping_one_in_the_middle_does_not_shift_the_rest(self):
+        window = self.window()
+        for name in ("one", "two", "three"):
+            window.mount_page(name, QLabel(name))
+        window.drop_page("two")
+        self.assertEqual(window.pages["three"].text(),
+                         "three")
+
+    def test_dropping_the_page_on_screen_goes_somewhere_that_exists(self):
+        window = self.window()
+        window.mount_page("mine", QLabel("Mine"))
+        window.show_page("mine")
+        window.drop_page("mine")
+        self.assertIn(window.current_page(), window.pages)
+
+    def test_it_is_not_left_in_the_history(self):
+        window = self.window()
+        window.mount_page("mine", QLabel("Mine"))
+        window.show_page("mine")
+        window.show_page("preferences")
+        window.drop_page("mine")
+        self.assertNotIn("mine", window._history)
+
+    def test_dropping_one_that_is_not_there_is_harmless(self):
+        window = self.window()
+        window.drop_page("never_existed")
+
+
+class TestACardDoesNotResize(WindowTestCase):
+    """Switching a plugin must not change the size of its card.
+
+    The note saying it is off is one more line, so the card grew when you
+    switched it off and everything below it jumped down the screen -- under the
+    pointer that had just clicked, which is how you switch off the next plugin
+    by accident.
+    """
+
+    def cards(self, window):
+        return [widget for widget in window.plugins_page.findChildren(QWidget)
+                if widget.objectName() == "Card"]
+
+    def height_when(self, on: bool) -> int:
+        window = self.window()
+        window.plugins_page.set_plugins([plugin_row(
+            identifier="com.example.mood", author="Camille", version="2.1.0",
+            date="2026-10-05", description="Tags how an episode feels.",
+            steps=["Tag the mood"], fields=["mood"], uses=["network"],
+            enabled=on)])
+        cards = self.cards(window)
+        self.assertEqual(len(cards), 1)
+        cards[0].resize(600, cards[0].sizeHint().height())
+        return cards[0].sizeHint().height()
+
+    def test_it_is_the_same_height_either_way(self):
+        self.assertEqual(self.height_when(True), self.height_when(False))
+
+    def test_and_it_still_says_which_it_is(self):
+        window = self.window()
+        window.plugins_page.set_plugins([plugin_row(enabled=False)])
+        said = " ".join(label.text() for label
+                        in window.plugins_page.findChildren(QLabel)
+                        if label.isVisibleTo(window.plugins_page))
+        self.assertIn("Switched off", said)

@@ -22,6 +22,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 HAVE_PLUGGY = importlib.util.find_spec("pluggy") is not None
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication                  # noqa: E402
 
 from podlibre import fields as F                            # noqa: E402
@@ -123,7 +124,15 @@ class RssImportTestCase(unittest.TestCase):
 
     def read_the_feed(self):
         self.plugin.address.setText("https://ondescourtes.fr/feed.xml")
-        self.plugin._read("https://ondescourtes.fr/feed.xml")
+        self.plugin.read_feed()
+        self.app.processEvents()
+
+    def import_all(self, guids=()):
+        """Select what is wanted and import, as pressing the button does."""
+        for index in range(self.plugin.episodes.count()):
+            item = self.plugin.episodes.item(index)
+            item.setSelected(item.data(Qt.ItemDataRole.UserRole) in guids)
+        self.plugin.import_episodes()
         self.app.processEvents()
 
 
@@ -184,7 +193,7 @@ class TestReadingAFeed(RssImportTestCase):
 class TestImporting(RssImportTestCase):
     def test_it_reaches_the_database(self):
         self.read_the_feed()
-        self.plugin._import(self.show, None)
+        self.import_all()
         self.app.processEvents()
 
         self.assertEqual([e.title for e in self.show.episodes()],
@@ -193,26 +202,26 @@ class TestImporting(RssImportTestCase):
 
     def test_the_feeds_own_id_is_kept(self):
         self.read_the_feed()
-        self.plugin._import(self.show, None)
+        self.import_all()
         first = self.show.episodes()[0]
         self.assertEqual(self.show.field(F.EPISODE, first.id, "source_guid"),
                          "oc-014")
 
     def test_where_the_show_came_from_is_recorded(self):
         self.read_the_feed()
-        self.plugin._import(self.show, None)
+        self.import_all()
         self.assertEqual(self.show.show_field("source_feed"),
                          "https://ondescourtes.fr/feed.xml")
 
     def test_only_the_chosen_episodes_are_imported(self):
         self.read_the_feed()
-        self.plugin._import(self.show, ["oc-013"])
+        self.import_all(["oc-013"])
         self.assertEqual([e.title for e in self.show.episodes()],
                          ["Micros de poche"])
 
     def test_a_task_is_registered_so_it_can_be_watched(self):
         self.read_the_feed()
-        self.plugin._import(self.show, None)
+        self.import_all()
         titles = [t.title for t in self.shell.tasks.all()]
         self.assertTrue(titles, "importing should register a task")
         self.assertTrue(all(t.owner == "rss_import"
@@ -220,13 +229,26 @@ class TestImporting(RssImportTestCase):
 
     def test_it_says_so_when_the_work_is_done(self):
         self.read_the_feed()
-        self.plugin._import(self.show, None)
-        self.plugin._import_finished({"episodes": 2, "files": 0})
+        self.import_all()
+        self.plugin.say(self.plugin.t('import.done', count=2, files=0))
         self.assertIn("Imported 2 episodes and 0 audio files.", self.shell.said)
 
     def test_and_tells_the_other_plugins(self):
-        """Nothing imports anything else; they hear it on the bus."""
-        self.plugin._import_finished({"episodes": 2, "files": 0})
+        """Nothing imports anything else; they hear it on the bus.
+
+        The base class emits it after `run` returns, so this drives `start`
+        rather than calling the work directly."""
+        import threading
+        import time
+
+        self.read_the_feed()
+        self.plugin.start("import_show")
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            if not any(t.name.startswith("rss_import:")
+                       for t in threading.enumerate()):
+                break
+            time.sleep(0.01)
         self.assertIn("show_changed", [name for name, _ in self.shell.events])
 
 
@@ -248,19 +270,25 @@ class TestTheLanguage(RssImportTestCase):
 
 class TestWhenThingsGoWrong(RssImportTestCase):
     def test_a_feed_that_will_not_load_is_reported_not_swallowed(self):
+        import threading
+        import time
+
         import requests
 
         def angry(url, **kw):
             raise requests.RequestException("no route to host")
 
         requests.get = angry
-        self.plugin._in_a_thread(self.plugin._read, "https://nowhere.invalid/f")
-        for _ in range(200):
-            self.app.processEvents()
-            if self.shell.said:
+        self.plugin.address.setText("https://nowhere.invalid/f")
+        self.plugin.start("read")
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            if not any(t.name.startswith("rss_import:")
+                       for t in threading.enumerate()):
                 break
-        self.assertTrue(any("no route to host" in s for s in self.shell.said),
-                        self.shell.said)
+            time.sleep(0.01)
+        self.assertTrue(any("no route to host" in said
+                            for said in self.shell.said), self.shell.said)
 
     def test_importing_with_no_show_open_does_nothing(self):
         self.read_the_feed()

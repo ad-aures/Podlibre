@@ -14,10 +14,13 @@ what the caller thinks it is.
 from __future__ import annotations
 
 import numpy as np
-from pedalboard import (BrickwallLimiter, Compressor, Gain,
-                        HighpassFilter, NoiseGate)
 
 from . import loudness
+
+# pedalboard is imported inside the functions that use it, not here. The loader
+# imports every module of a plugin directory at startup, so a module-level
+# import of a large native extension is paid by every launch -- including the
+# launches where nobody touches audio.
 
 #: What podcast hosts expect. Apple and Spotify both aim at -16 LUFS for
 #: stereo; the Podcast Standards Project says -16 too, and -19 for mono.
@@ -67,7 +70,7 @@ def reduce_noise(samples, rate: int, *, threshold_db: float = GATE_DB,
     The default threshold is deliberately low. A gate set too high chews the
     ends off words, which is much worse than leaving some noise.
     """
-    from pedalboard import Pedalboard
+    from pedalboard import HighpassFilter, NoiseGate, Pedalboard
 
     board = Pedalboard([
         HighpassFilter(cutoff_frequency_hz=RUMBLE_HZ),
@@ -86,7 +89,7 @@ def compress(samples, rate: int, *, threshold_db: float = -18.0,
     exhausting over an hour, and a podcast is an hour. 3:1 at -18 dBFS narrows
     the range without the result sounding processed.
     """
-    from pedalboard import Pedalboard
+    from pedalboard import Compressor, Pedalboard
 
     board = Pedalboard([
         Compressor(threshold_db=threshold_db, ratio=ratio,
@@ -124,7 +127,7 @@ def normalise_loudness(samples, rate: int, *, target_lufs: float = TARGET_LUFS,
     block -- is returned untouched rather than being given the enormous gain
     that "very quiet" would imply.
     """
-    from pedalboard import Pedalboard
+    from pedalboard import BrickwallLimiter, Gain, Pedalboard
 
     audio = _as_board_input(samples)
     gain_db = loudness.gain_towards(audio, rate, target_lufs)

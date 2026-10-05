@@ -58,49 +58,48 @@ def manager() -> pluggy.PluginManager:
     return pm
 
 
+def _folders(directories):
+    """``(name, path)`` for everything in *directories* that looks like a
+    plugin folder, whether or not it can be loaded.
+
+    One definition of "looks like a plugin", so :func:`discover` and
+    :func:`unusable` cannot drift into disagreeing -- a folder neither
+    discovered nor reported is exactly the "where did my plugin go?" case
+    unusable exists to prevent.
+    """
+    for root in directories:
+        if not root or not os.path.isdir(root):
+            continue
+        for entry in sorted(os.listdir(root)):
+            path = os.path.join(root, entry)
+            if entry.startswith((".", "__")) or not os.path.isdir(path):
+                continue
+            yield entry, path
+
+
+#: Why a folder that looks like a plugin cannot be one.
+NOT_A_MODULE_NAME = ("a plugin folder is imported as a Python package, so its "
+                     "name must be a valid identifier: letters, digits and "
+                     "underscores, not starting with a digit")
+
+
 def discover(*directories: str) -> dict[str, str]:
     """``{plugin id: directory}``, later directories winning.
 
     A plugin's id is its directory name, which is what the user's settings name
-    when they disable or reorder one.
+    when they disable or reorder one. A name Python cannot import is left to
+    :func:`unusable`, which says why.
     """
-    found: dict[str, str] = {}
-    for root in directories:
-        if not root or not os.path.isdir(root):
-            continue
-        for entry in sorted(os.listdir(root)):
-            directory = os.path.join(root, entry)
-            if entry.startswith((".", "__")) or not os.path.isdir(directory):
-                continue
-            # A plugin directory is imported as a package, so its name has to
-            # be one Python can import: `my-plugin` cannot be, and failing here
-            # with the reason is better than an ImportError further in that
-            # names the module rather than the folder.
-            if not entry.isidentifier():
-                continue
-            found[entry] = directory
-    return found
+    return {name: path for name, path in _folders(directories)
+            if name.isidentifier()}
 
 
 def unusable(*directories: str) -> dict[str, str]:
-    """``{directory name: why}`` for directories that look like plugins and
-    cannot be loaded. Separated from :func:`discover` so the caller can say so
-    rather than leaving somebody wondering where their plugin went."""
-    refused = {}
-    for root in directories:
-        if not root or not os.path.isdir(root):
-            continue
-        for entry in sorted(os.listdir(root)):
-            if entry.startswith((".", "__")):
-                continue
-            if not os.path.isdir(os.path.join(root, entry)):
-                continue
-            if not entry.isidentifier():
-                refused[entry] = (
-                    "a plugin folder is imported as a Python package, so its "
-                    "name must be a valid identifier: letters, digits and "
-                    "underscores, not starting with a digit")
-    return refused
+    """``{directory name: why}`` for folders that look like plugins and cannot
+    be loaded. Separated from :func:`discover` so the caller can say so rather
+    than leaving somebody wondering where their plugin went."""
+    return {name: NOT_A_MODULE_NAME for name, _path in _folders(directories)
+            if not name.isidentifier()}
 
 
 def modules_in(directory: str) -> list[str]:
@@ -124,25 +123,40 @@ def load_one(pm: pluggy.PluginManager, plugin_id: str, directory: str,
 
     Returns the instances registered.
     """
-    parent = os.path.dirname(directory)
-    if parent not in sys.path:
-        # So `import <plugin_id>.<module>` resolves, and a plugin can import its
-        # own helpers the obvious way.
-        sys.path.insert(0, parent)
-
     def tell(where, exc):
         if report is not None:
             report(LoadError(where, exc))
 
     registered = []
-    for filename in modules_in(directory):
-        name = f"{plugin_id}.{filename[:-3]}"
+    for filename, attribute, cls in classes_in(plugin_id, directory, tell):
         try:
-            module = importlib.import_module(name)
+            instance = cls(context) if _takes_an_argument(cls) else cls()
         except Exception as exc:                            # noqa: BLE001
-            tell(os.path.join(plugin_id, filename), exc)
+            tell(f"{plugin_id}/{filename}:{attribute}", exc)
             continue
+        pm.register(instance, name=f"{plugin_id}.{attribute}")
+        registered.append(instance)
+    return registered
 
+
+def classes_in(plugin_id: str, directory: str, tell=None):
+    """``(filename, attribute, class)`` for every plugin class in a folder.
+
+    One definition of "this is the plugin class", so loading a plugin and
+    reading one cannot drift into disagreeing about what counts.
+
+    Importing a module runs it, so this is not free and not without effect --
+    see :func:`describe`, which is the only caller that does it to a plugin the
+    user has switched off.
+    """
+    _make_importable(directory)
+    for filename in modules_in(directory):
+        try:
+            module = importlib.import_module(f"{plugin_id}.{filename[:-3]}")
+        except Exception as exc:                            # noqa: BLE001
+            if tell is not None:
+                tell(os.path.join(plugin_id, filename), exc)
+            continue
         for attribute, value in vars(module).items():
             if not (inspect.isclass(value) and attribute.endswith("Plugin")):
                 continue
@@ -150,14 +164,7 @@ def load_one(pm: pluggy.PluginManager, plugin_id: str, directory: str,
             # register the same plugin twice.
             if value.__module__ != module.__name__:
                 continue
-            try:
-                instance = value(context) if _takes_an_argument(value) else value()
-            except Exception as exc:                        # noqa: BLE001
-                tell(f"{plugin_id}/{filename}:{attribute}", exc)
-                continue
-            pm.register(instance, name=f"{plugin_id}.{attribute}")
-            registered.append(instance)
-    return registered
+            yield filename, attribute, value
 
 
 def load_all(pm: pluggy.PluginManager, directories, *, context=None,
@@ -171,7 +178,7 @@ def load_all(pm: pluggy.PluginManager, directories, *, context=None,
     """
     loaded: dict[str, list] = {}
     for plugin_id, directory in discover(*directories).items():
-        if plugin_id in set(disabled):
+        if plugin_id in disabled:
             continue
         registered = load_one(pm, plugin_id, directory, context=context,
                               report=report)
@@ -181,6 +188,64 @@ def load_all(pm: pluggy.PluginManager, directories, *, context=None,
         if registered:
             loaded[plugin_id] = registered
     return loaded
+
+
+def describe(plugin_id: str, directory: str) -> dict:
+    """What a plugin says about itself, by reading its class.
+
+    A plugin that is switched off is never loaded, and one with no description
+    is one the user cannot decide about: they can see that something is off,
+    but not what, nor what they would get back by switching it on.
+
+    **This imports the plugin's modules**, which runs every top-level statement
+    in them -- their imports included. Nothing is constructed, so no page is
+    built, no event is heard and no thread starts; but "switched off" means
+    "not registered", not "not run", and a plugin whose module does work at
+    import time does that work anyway. Which is why this is called when the
+    Plugins screen is opened rather than at startup: a user who switches a
+    plugin off should not pay for it on every launch.
+
+    Returns ``{}`` when there is nothing to read.
+    """
+    for _filename, _attribute, cls in classes_in(plugin_id, directory):
+        return from_class(cls)
+    return {}
+
+
+def from_class(cls) -> dict:
+    """What a plugin class says about itself. No import, no construction."""
+    return {
+        "name": getattr(cls, "name", "") or "",
+        "identifier": getattr(cls, "identifier", "") or "",
+        "author": getattr(cls, "author", "") or "",
+        "version": getattr(cls, "version", "") or "",
+        "date": getattr(cls, "date", "") or "",
+        "description": _first_line(cls.__doc__)
+                       or _first_line(sys.modules[cls.__module__].__doc__),
+        "steps": [step.id for step in getattr(cls, "steps", ())],
+        "fields": [field.key for field in getattr(cls, "fields", ())],
+        "uses": list(getattr(cls, "uses", ())),
+    }
+
+
+def _make_importable(directory: str) -> None:
+    """Put a plugin's parent on the path, so `import <id>.<module>` resolves
+    and a plugin can import its own helpers the obvious way."""
+    parent = os.path.dirname(directory)
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+
+
+def _first_line(text: str | None) -> str:
+    """The first real line of a docstring, which is the description.
+
+    A plugin that says what it is in its docstring should not have to say it
+    again somewhere else.
+    """
+    for line in (text or "").strip().splitlines():
+        if line.strip():
+            return line.strip()
+    return ""
 
 
 def _takes_an_argument(cls) -> bool:
@@ -193,3 +258,79 @@ def _takes_an_argument(cls) -> bool:
                   if name != "self"
                   and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
     return bool(parameters)
+
+
+class Plugins:
+    """Every plugin: where they live, which are switched on, which are loaded.
+
+    The plugin system had no owner. The launcher kept its state on the window --
+    the directories, the disabled record, the loaded instances, the failures --
+    each one grafted on from outside, so "a plugin was switched on" had to be
+    written as a second copy of the startup path, and the failure list had to be
+    read back out of a screen's private attribute because nothing held it.
+
+    What belongs to the shell stays in the shell: this registers and unregisters
+    plugins, and the launcher mounts their pages.
+    """
+
+    def __init__(self, directories, settings=None):
+        self.directories = list(directories)
+        self.settings = settings
+        self.manager = manager()
+        self.loaded: dict[str, list] = {}
+        #: ``[(where, why), …]`` — kept here because the Plugins screen is built
+        #: long after loading and is the only place a user can find out.
+        self.failures: list = []
+
+    def load(self, context) -> dict:
+        """Find and register everything that is switched on."""
+        self.failures = list(unusable(*self.directories).items())
+
+        def went_wrong(problem):
+            print(problem)
+            self.failures.append((problem.where, str(problem.cause)))
+
+        self.loaded = load_all(self.manager, self.directories, context=context,
+                               disabled=self.settings if self.settings else (),
+                               report=went_wrong)
+        return self.loaded
+
+    def found(self) -> dict:
+        """``{plugin id: directory}`` for everything installed, on or off."""
+        return discover(*self.directories)
+
+    def instances(self, plugin_id: str):
+        return self.loaded.get(plugin_id, ())
+
+    def is_enabled(self, plugin_id: str) -> bool:
+        if self.settings is None:
+            return True
+        return self.settings.is_enabled(plugin_id)
+
+    def disable(self, plugin_id: str) -> None:
+        """Switch one off now: it stops hearing events immediately."""
+        if self.settings is not None:
+            self.settings.set_enabled(plugin_id, False)
+        for instance in self.loaded.get(plugin_id, ()):
+            self.manager.unregister(instance)
+        self.loaded.pop(plugin_id, None)
+
+    def enable(self, plugin_id: str, context) -> list:
+        """Switch one on now, loading it where it stands.
+
+        A plugin already loaded is not loaded again: Python would hand back the
+        same module, and a second instance would hear every event twice.
+        """
+        if self.settings is not None:
+            self.settings.set_enabled(plugin_id, True)
+        if plugin_id in self.loaded:
+            return self.loaded[plugin_id]
+
+        directory = self.found().get(plugin_id)
+        if directory is None:
+            return []
+        instances = load_one(self.manager, plugin_id, directory,
+                             context=context, report=print)
+        if instances:
+            self.loaded[plugin_id] = instances
+        return instances

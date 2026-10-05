@@ -628,3 +628,15 @@ msgstr "Führt andere Programme auf Ihrem Rechner aus"
 
 msgid "uses.nothing"
 msgstr "Gibt an, nur diese Sendung zu lesen und zu schreiben."
+
+msgid "plugins.enabled"
+msgstr "Ein"
+
+msgid "plugins.switched_off"
+msgstr "Ausgeschaltet. Seine Schritte zeigen „benötigt ein Plugin“, bis Sie es wieder einschalten."
+
+msgid "plugins.by"
+msgstr "von {author}"
+
+msgid "plugins.incomplete"
+msgstr "Unvollständig: {problems}. Ein Plugin sollte nennen, wer es geschrieben hat und welche Version das ist."

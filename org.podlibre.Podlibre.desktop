@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Podlibre
+GenericName=Podcast editor
+Comment=Record, edit and publish a podcast
+Exec=podlibre %f
+Icon=org.podlibre.Podlibre
+Terminal=false
+Categories=AudioVideo;Audio;AudioVideoEditing;
+Keywords=podcast;audio;rss;transcription;
+MimeType=application/rss+xml;
+StartupNotify=true
+StartupWMClass=Podlibre

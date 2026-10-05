@@ -628,3 +628,15 @@ msgstr "Ejecuta otros programas en su máquina"
 
 msgid "uses.nothing"
 msgstr "Declara que solo lee y escribe este programa."
+
+msgid "plugins.enabled"
+msgstr "Activada"
+
+msgid "plugins.switched_off"
+msgstr "Desactivada. Sus pasos indican «necesita una extensión» hasta que la vuelva a activar."
+
+msgid "plugins.by"
+msgstr "de {author}"
+
+msgid "plugins.incomplete"
+msgstr "Incompleta: {problems}. Una extensión debería decir quién la escribió y qué versión es."

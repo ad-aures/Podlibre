@@ -1,169 +1,233 @@
-# Hook reference
+# Plugin reference
 
-Everything a plugin contributes, it declares in code. There is no manifest.
-
-Podlibre's plugin system is [pluggy](https://pluggy.readthedocs.io/). You mark your
-implementations with `hookimpl`, and Podlibre calls them:
-
-```python
-from podlibre.loader import hookimpl
-```
-
-All four hooks are optional. A plugin that implements none of them loads, registers and does
-nothing, which is a reasonable place to start.
-
-## How you are found
+A plugin is a folder of Python. Two rules are the whole of how Podlibre finds one:
 
 | | |
 |---|---|
 | The folder name | your plugin's id |
-| A class whose name ends in `Plugin` | instantiated and registered |
-| Its constructor argument, if it takes one | the main window |
+| A class whose name ends in `Plugin` | the plugin |
 
 The folder is imported as a Python package, so its name must be one Python can import: lowercase
 letters, digits and underscores, not starting with a digit. `my-plugin` is refused, by name, with
-the reason.
+the reason. You do **not** need an `__init__.py`.
 
 Every `.py` file not starting with `__` is imported, each inside its own `try`. A file that fails
-is reported and skipped and the rest of your plugin still loads.
+is reported and skipped and the rest of your plugin still loads. A plugin folder in the user's
+plugin directory replaces a bundled one of the same name.
 
-A plugin directory in the user's plugin folder replaces a bundled one of the same name. That is the
-supported way to swap out stock behaviour without patching the application.
-
----
-
-## `on_event(event_name, event_data)`
-
-Everything Podlibre tells you.
-
-**Every plugin receives every event**, so begin by checking whether the name is one you know.
-Returning `event_data`, changed, passes the change to the plugins called after you. Returning
-nothing is fine.
-
-A single stringly-typed event is weakly checked, and in exchange a plugin can be added, removed or
-replaced without any other plugin knowing it exists. That is the property the architecture rests
-on, and it is why there are not twenty hooks here.
-
-| Event | Carries | Means |
-|---|---|---|
-| `current_info` | the episode's fields, including `id` | an episode was opened |
-| `episode_closed` | — | it was closed |
-| `show_changed` | `source` | a plugin wrote something worth redrawing |
-| `language_changed` | `language` | the user chose another language |
-| `start_activity` | `activity`, `episode_id` | an automatic step of yours should begin |
-
-The language travels with its event because a plugin keeps its own catalogue and Podlibre does not
-publish which language it is in.
-
-Implementations are called in pluggy's order — last registered, first heard. One that raises is
-named in the status bar and the others still receive the event.
+There is no manifest. Everything you contribute, you declare in code.
 
 ---
 
-## `podlibre_activities()`
-
-Return a list of [`workflow.Activity`](../architecture/workflow.md). Each is a step in the
-workflow, which is where people look for work to do.
+## The whole of a plugin
 
 ```python
-@hookimpl
-def podlibre_activities(self):
-    return [W.Activity(
-        "transcribe",                  # stable: it keys your marks and your strings
-        W.SCOPE_EPISODE,               # SCOPE_APP | SCOPE_SHOW | SCOPE_EPISODE
-        "transcribe",                  # the phase it belongs to
-        provides=("my_plugin",),       # your id: what makes the step servable
-        requires=("audio_file",),      # fields you need before you can start
-        produces=("transcript",),      # fields you leave behind
-        automatic=True,                # start by yourself once `requires` is met
-        title=self.i18n.get("activity.transcribe.title"),
-        hint=self.i18n.get("activity.transcribe.hint"))]
+from podlibre.plugin import Plugin, Step, Field
+
+
+class TranscribePlugin(Plugin):
+    """Turns an episode's audio into a transcript."""
+
+    name   = "Transcribe"
+    uses   = ["models"]
+    steps  = [Step("transcribe", phase="transcribe",
+                   requires=["audio_file"], produces=["transcript"],
+                   automatic=True)]
+    fields = [Field("transcript", on="episode", type="url")]
+
+    def build(self):
+        return my_widget                       # or nothing at all
+
+    def run(self, step):
+        with self.working(self.t("working"), total=len(chunks)) as w:
+            for n, chunk in enumerate(chunks, 1):
+                if w.stopped:
+                    break
+                ...
+                w.step(n)
 ```
 
-| Field | Meaning |
-|---|---|
-| `id` | Stable. Matching one Podlibre ships **replaces** that step rather than appearing beside it. |
-| `scope` | Which level of the work it belongs to. An activity has one; a plugin working at two levels declares two activities. |
-| `phase` | Which group of the workflow it sits in. |
-| `provides` | Plugin ids that serve it. Yours, or the step reads as *needs a plugin*. |
-| `requires` | Field keys that must have a value first. |
-| `produces` | Field keys it leaves behind. |
-| `automatic` | Start as soon as `requires` is satisfied. Needs `requires`. |
-| `icon` | A glyph name, drawn beside the step. Optional. |
-| `title`, `hint` | From your own catalogue: Podlibre's holds no keys for you. |
+Three rules remove most of the decisions:
 
-`requires` is what turns *ready* into *waiting*, and it lets Podlibre tell the user **which** field
-is missing rather than only that something is. An `automatic` activity with no `requires` would
+- **`build()` is the only method called on the thread that draws.** Return a widget and Podlibre
+  makes it a page of its own, reachable from your step and from the command palette.
+- **`run()` is always called on a worker thread.** You never write threading code, and you cannot
+  freeze the window by accident. Do not touch a widget from it — use `say()`, or do it in a
+  method the UI calls.
+- **You never name yourself.** Your id is your folder name; Podlibre fills it into everything you
+  declare.
+
+A plugin with **no page at all is a complete plugin** — opening its step runs it. That is what an
+uploader or a converter wants to be: a `Step`, a `run()`, and nothing else.
+
+## What you declare
+
+### `steps`
+
+A list of `Step`. Each is a step in the workflow, which is where people look for work to do.
+
+```python
+Step("transcribe",
+     scope="episode",          # "application" | "show" | "episode"
+     phase="transcribe",       # start show prepare transcribe edit enrich publish
+     requires=["audio_file"],  # fields you need before you can start
+     produces=["transcript"],  # fields you leave behind
+     automatic=True,           # start by yourself once `requires` is met
+     icon="text",              # optional glyph
+     complete=lambda ctx: ...) # how to tell it is already done
+```
+
+An id matching one Podlibre ships **replaces** that step rather than appearing beside it. That is
+how you take over transcription with your own engine.
+
+`requires` is what turns *ready* into *waiting*, and it lets Podlibre tell the user **which**
+field is missing rather than only that something is. An `automatic` step with no `requires` would
 start the instant the workflow was drawn, for ever.
 
-Asked again after a language change, so your titles follow it.
+`complete` is `(Context) -> bool`, for a step that can tell whether it is done by looking. Leave it
+out and the step is done when the user ticks it. Deriving it is better wherever you can: a tick is
+a second record of something the show already knows, and the two drift apart — a file deleted
+outside Podlibre leaves a step still ticked. A step that `produces` fields is already derived from
+those, so `complete` is for a step whose evidence is something else.
 
-## `podlibre_fields()`
+Your step's name and hint come from your own catalogue, as `activity.<id>.title` and
+`activity.<id>.hint`.
 
-Return a list of [`fields.FieldDef`](../architecture/data-model.md). Your fields sit beside the
-iTunes and Podcasting 2.0 layers and are read and written through the same calls.
+### `fields`
 
-```python
-@hookimpl
-def podlibre_fields(self):
-    return [F.FieldDef(key="mood", target=F.EPISODE, type="choice",
-                       choices=("calm", "tense"), owner="my_plugin",
-                       shared=True)]
-```
-
-| Field | Meaning |
-|---|---|
-| `key` | The name used in code. Unique per `target`. |
-| `target` | `F.SHOW` or `F.EPISODE`. |
-| `type` | One of the twelve: `text` `longtext` `html` `url` `email` `number` `duration` `date` `bool` `choice` `list` `image`. |
-| `choices` | For `type="choice"`. |
-| `label_key` | A translation key. Omit to use the key itself. |
-| `rss_tag`, `id3_frame` | Where it goes on the way out, if anywhere. |
-| `owner` | Your plugin id. |
-| `shared` | Whether other plugins may read it. |
-
-`shared=True` is how a field becomes useful beyond you: an exporter can put it in the feed without
-ever having heard of your plugin.
-
-You may not redefine a field another layer already owns. Declaring `title` on `episode` is refused
-rather than silently replacing the iTunes definition — use your own key.
-
-## `podlibre_uses()`
-
-What your plugin says it does, from a fixed vocabulary.
+A list of `Field`. Yours sit beside the iTunes and Podcasting 2.0 fields and are read and written
+through the same calls — see [the data model](../architecture/data-model.md).
 
 ```python
-@hookimpl
-def podlibre_uses(self):
-    return ["network"]
+Field("mood",
+      on="episode",            # "show" | "episode"
+      type="choice",           # one of the twelve
+      choices=("calm", "tense"),
+      rss="podcast:person",    # where it goes on the way out, if anywhere
+      id3=None,
+      shared=True)             # may other plugins read it
 ```
 
-| Word | Means |
-|---|---|
-| `network` | fetches things from the internet |
-| `files` | reads or writes outside the show's own folder |
-| `audio` | decodes, filters or writes the show's audio |
-| `models` | sends text to a language model, local or remote |
-| `processes` | runs other programs on the machine |
+`shared=True` is how a field becomes useful beyond you: an exporter can put it in the feed
+without ever having heard of your plugin. You may not redefine a field another layer already
+owns — use your own key.
 
-The vocabulary is fixed rather than free-form, so that two plugins describing the same thing use
-the same word and a reader can compare them. Anything outside it is dropped rather than shown, so
-no plugin can invent a reassuring phrase of its own. Saying nothing is honest for a plugin that
-only reads and writes the open show.
+### `uses`
+
+What your plugin does, from a fixed vocabulary: `network`, `files`, `audio`, `models`,
+`processes`. Fixed rather than free-form, so two plugins describing the same thing use the same
+word; anything outside it is dropped.
 
 **This is a claim, not a permission.** Podlibre does not enforce it and cannot: your plugin shares
 this process and can do anything the person running Podlibre can do. The Plugins screen says so,
-in full, above the list. What the declaration is for is reading a plugin before trusting it — an
-importer that says it uses the network is unremarkable, and a spellchecker that says so is worth a
-second look.
+in full, above the list.
 
-If you want a sentence rather than a word, write it in your own documentation. This list exists to
-be scanned, not read.
+### Who you are
 
-## Your page
+```python
+class TranscribePlugin(Plugin):
+    name       = "Transcribe"                  # what Podlibre calls you on screen
+    identifier = "org.example.transcribe"      # reverse-DNS, and yours alone
+    author     = "Your name"
+    version    = "1.0.0"                       # major.minor.patch
+    date       = "2026-10-05"                  # when this version was made
+```
 
-Not a hook. Expose `self.page`, a `QWidget`, and Podlibre mounts it as a page of its own, reachable
-from the workflow step you declared and from the command palette.
+Without `name`, your folder name is made readable, which gives "Rss import".
 
-A plugin written against the earlier version may expose `self.dock` instead; the shell lifts its
-widget out, as that version did.
+`identifier` is the name that cannot collide. Your folder name is only how Podlibre imports you,
+and two people may both reasonably call a folder `transcribe`; reverse-DNS from a domain you
+control does not have that problem.
+
+A plugin missing any of these still loads — somebody halfway through writing one should not be
+stopped by a missing date. The Plugins screen lists what is missing, on the card where a user
+decides whether to trust you.
+
+## What you are given
+
+| | |
+|---|---|
+| `self.show` | the open show, or `None` — check it |
+| `self.episode_id` | the open episode, kept current for you |
+| `self.t(key, **kw)` | your own strings, from your `locales/` |
+| `self.say(message)` | the status line; safe from a worker thread |
+| `self.working(title, total)` | a task on the Tasks screen, with Stop |
+| `self.start(step)` | run a step yourself, on a thread |
+| `self.settings` | your own settings, kept between runs — or `None` |
+| `self.id`, `self.directory` | your folder name, and where your files are |
+
+`self.settings` is `get(key, default)` and `set(key, value)`, in a section of Podlibre's settings
+file keyed by your plugin's id — so a chosen model or a server address survives a restart and no
+other plugin can read it by accident. **Not for secrets.** It is a readable file in the user's
+state directory; an API key belongs in their environment.
+
+`working()` is the one to read twice:
+
+```python
+with self.working("Tagging", total=len(episodes)) as w:
+    for n, episode in enumerate(episodes, 1):
+        if w.stopped:          # the user pressed Stop
+            break
+        ...
+        w.step(n, episode.title)
+```
+
+It registers the task, reports progress, and finishes it **even if the body raises** — a task
+left running for ever is worse than the error. `w.stopped` is the only way the Stop button
+reaches your loop; a long loop that never reads it is a task the user cannot interrupt.
+
+## What Podlibre tells you
+
+Override the ones you care about. You never match on an event name.
+
+| | |
+|---|---|
+| `episode_opened(episode_id, values)` | an episode was opened; `self.episode_id` is already set |
+| `episode_closed()` | it was closed |
+| `show_changed()` | another plugin wrote something worth redrawing |
+| `retranslate()` | the language changed; `self.t` already answers in the new one |
+
+Underneath, this is one hook — `on_event(event_name, event_data)` — that every plugin receives.
+A plugin that wants it raw can implement it directly; the base class is a convenience, not a
+second architecture. The events are `current_info`, `episode_closed`, `show_changed`,
+`language_changed` and `start_activity`.
+
+## Underneath: the hooks
+
+The base class is a convenience, not a second architecture. It implements four
+[pluggy](https://pluggy.readthedocs.io/) hooks from the attributes above, and a plugin that wants
+them raw can implement them itself with `@hookimpl` from `podlibre.loader` and inherit nothing:
+
+| Hook | Returns |
+|---|---|
+| `podlibre_activities()` | a list of `workflow.Activity` — what `steps` becomes |
+| `podlibre_fields()` | a list of `fields.FieldDef` — what `fields` becomes |
+| `podlibre_uses()` | a list of words — what `uses` becomes |
+| `on_event(event_name, event_data)` | the data, so the next plugin sees your change |
+
+Doing that means filling in `provides` and `owner` yourself, and matching event names by hand.
+There is no advantage unless you are doing something the base class does not allow.
+
+## Translating yourself
+
+Your strings live in `locales/<code>.po` beside your code, read through `self.t()`. Podlibre's
+own catalogue holds no keys for an extension it has never heard of. The language travels with the
+`language_changed` event, and your catalogue is reloaded before `retranslate()` is called.
+
+Podlibre reads `.po` directly — there is no build step.
+
+## What you may import
+
+Podlibre's own dependencies — everything in its `requirements.txt` — and the standard library.
+You **cannot** bring a dependency of your own: there is no per-plugin environment and no install
+step, so a plugin needing something new is a change to Podlibre's requirements and a conversation.
+
+## When it does not load
+
+A plugin that fails to import is reported and skipped so that Podlibre still starts — which means
+it fails quietly. It is listed on the **Plugins** screen with the file and the reason, and
+**run Podlibre from a terminal** while you are working on one.
+
+Each plugin has a switch on that screen. Switching one off unregisters it and takes its page
+away at once; its steps go back to reading *needs a plugin*. The choice is remembered in
+`plugins.json` beside your library.

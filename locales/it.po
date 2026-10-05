@@ -628,3 +628,15 @@ msgstr "Esegue altri programmi sulla tua macchina"
 
 msgid "uses.nothing"
 msgstr "Dichiara di leggere e scrivere solo questo programma."
+
+msgid "plugins.enabled"
+msgstr "Attiva"
+
+msgid "plugins.switched_off"
+msgstr "Disattivata. I suoi passi indicano «richiede un'estensione» finché non la riattivi."
+
+msgid "plugins.by"
+msgstr "di {author}"
+
+msgid "plugins.incomplete"
+msgstr "Incompleta: {problems}. Un'estensione dovrebbe dire chi l'ha scritta e di che versione si tratta."

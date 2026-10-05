@@ -7,127 +7,63 @@ people look for work to do.
 
 Nothing here does any signal processing: that is in :mod:`filters`, which knows
 nothing about Podlibre. What this module does is the part that has to know --
-finding the episode's audio, doing the work on a thread so the window keeps
-drawing, and writing the result beside the original rather than over it.
+finding the episode's audio and writing the result beside the original rather
+than over it.
 """
 import os
-import threading
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
                                QWidget)
 
 from podlibre import fields as F
-from podlibre import i18n
-from podlibre import workflow as W
-from podlibre.loader import hookimpl
-from podlibre.tasks import CANCELLED
+from podlibre.plugin import Field, Plugin, Step
 
-from . import filters
-
-SOURCE = "audio_filters"
-
-#: ``activity id -> (what it does to the samples, what it adds to a filename)``.
+#: ``activity id -> (the filter that does it, what it adds to a filename)``.
 #: Keeping them in one table is what makes the four steps one plugin rather
 #: than four copies of the same plumbing.
+#:
+#: Named rather than referenced, so that this module can be imported -- which
+#: is what listing a plugin on the Plugins screen does -- without pulling in
+#: numpy and pedalboard. They are loaded when a step is actually run.
 STEPS = {
-    "reduce_noise": (lambda audio, rate: filters.reduce_noise(audio, rate),
-                     "denoised"),
-    "compress_audio": (lambda audio, rate: filters.compress(audio, rate),
-                       "compressed"),
-    "normalise_audio": (lambda audio, rate: filters.normalise_peak(audio),
-                        "normalised"),
-    "normalise_loudness": (lambda audio, rate:
-                           filters.normalise_loudness(audio, rate),
-                           "levelled"),
+    "reduce_noise": ("reduce_noise", "denoised"),
+    "compress_audio": ("compress", "compressed"),
+    "normalise_audio": ("normalise_peak", "normalised"),
+    "normalise_loudness": ("normalise_loudness", "levelled"),
 }
 
-
-class _Worker(QObject):
-    """Carries results back to the thread that draws."""
-
-    finished = Signal(str, int)
-    failed = Signal(str)
+#: The one filter that does not want the sample rate.
+WITHOUT_RATE = {"normalise_peak"}
 
 
-class AudioFiltersPlugin:
+class AudioFiltersPlugin(Plugin):
     """Noise, dynamics and level, as four steps of the workflow."""
 
     name = "Audio filters"
+    identifier = "org.podlibre.audio_filters"
+    author = "Podlibre"
+    version = "1.0.0"
+    date = "2026-10-05"
+    uses = ["audio"]
 
-    def __init__(self, main_window):
-        self.window = main_window
-        self.episode_id = None
-        self.worker = _Worker()
-        self.worker.finished.connect(self._done)
-        self.worker.failed.connect(self._say)
-        self._load_catalogue()
-        self._build_page()
+    #: Each id matches one Podlibre ships, so these replace those steps rather
+    #: than appearing beside them -- which is what turns four rows reading
+    #: "needs a plugin" into four rows that can be opened. All four need audio
+    #: before they can start, so they read as waiting until some arrives.
+    steps = [Step(step,
+                  phase="edit" if step == "normalise_loudness" else "prepare",
+                  requires=["audio_file"])
+             for step in STEPS]
 
-    # ---- what this plugin contributes -----------------------------------
-    @hookimpl
-    def podlibre_activities(self):
-        """Four steps Podlibre ships but nothing served until now.
-
-        Each id matches one of the shipped activities, so these replace them
-        rather than appearing beside them -- which is what turns four rows
-        reading "needs a plugin" into four rows that can be opened.
-
-        Each requires the episode to have audio, so all four read as waiting
-        until something has been imported, and say so.
-        """
-        return [W.Activity(
-            step, W.SCOPE_EPISODE,
-            "edit" if step == "normalise_loudness" else "prepare",
-            provides=(SOURCE,),
-            requires=("audio_file",),
-            title=self.i18n.get(f"activity.{step}.title"),
-            hint=self.i18n.get(f"activity.{step}.hint"))
-            for step in STEPS]
-
-    @hookimpl
-    def podlibre_fields(self):
-        """What the episode's audio measures, so anything else can read it.
-
-        An exporter can check an episode is at the loudness a host wants
-        without knowing this plugin exists, and the workflow can tell that
-        there is audio to work on at all.
-        """
-        return [
-            F.FieldDef(key="audio_file", target=F.EPISODE, type="text",
-                       owner=SOURCE, shared=True),
-            F.FieldDef(key="loudness_lufs", target=F.EPISODE, type="number",
-                       owner=SOURCE, shared=True),
-        ]
-
-    @hookimpl
-    def podlibre_uses(self):
-        """It reads and writes the show's audio, and nothing else."""
-        return ["audio"]
-
-    @hookimpl
-    def on_event(self, event_name, event_data):
-        if event_name == "current_info":
-            self.episode_id = event_data.get("id")
-            self._describe()
-        elif event_name == "episode_closed":
-            self.episode_id = None
-        elif event_name == "language_changed":
-            self._load_catalogue(event_data.get("language", "en"))
-            self._retranslate()
-        elif event_name == "start_activity":
-            # An automatic step of ours, set off because its audio arrived.
-            if event_data.get("activity") in STEPS:
-                self.episode_id = event_data.get("episode_id", self.episode_id)
-                self.run(event_data["activity"])
-        return event_data
+    #: Where the episode's audio is, and how loud it turned out. Both shared,
+    #: so an exporter can check an episode is at the level a host wants without
+    #: knowing this plugin exists.
+    fields = [Field("audio_file", on="episode", type="text"),
+              Field("loudness_lufs", on="episode", type="number")]
 
     # ---- the page --------------------------------------------------------
-    def _load_catalogue(self, language="en"):
-        self.i18n = i18n.load(
-            os.path.join(os.path.dirname(__file__), "locales"), language)
-
-    def _build_page(self):
+    def build(self):
         page = QWidget()
         page.setObjectName("EditorPage")
         page.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -135,9 +71,9 @@ class AudioFiltersPlugin:
         column.setContentsMargins(26, 22, 26, 22)
         column.setSpacing(12)
 
-        self.heading = QLabel(self.i18n.get("screen.title"))
+        self.heading = QLabel(self.t("screen.title"))
         self.heading.setObjectName("ScreenTitle")
-        self.explanation = QLabel(self.i18n.get("screen.explanation"))
+        self.explanation = QLabel(self.t("screen.explanation"))
         self.explanation.setObjectName("ScreenSubtitle")
         self.explanation.setWordWrap(True)
         self.measured = QLabel("")
@@ -148,59 +84,66 @@ class AudioFiltersPlugin:
 
         self.buttons = {}
         for step in STEPS:
-            button = QPushButton(self.i18n.get(f"activity.{step}.title"))
+            button = QPushButton(self.t(f"activity.{step}.title"))
             button.clicked.connect(lambda _checked=False, which=step:
-                                   self.run(which))
+                                   self.start(which))
             row = QHBoxLayout()
             row.addWidget(button)
             row.addStretch(1)
             column.addLayout(row)
             self.buttons[step] = button
         column.addStretch(1)
-        self.page = page
+        return page
 
-    def _retranslate(self):
-        self.heading.setText(self.i18n.get("screen.title"))
-        self.explanation.setText(self.i18n.get("screen.explanation"))
+    def retranslate(self):
+        self.heading.setText(self.t("screen.title"))
+        self.explanation.setText(self.t("screen.explanation"))
         for step, button in self.buttons.items():
-            button.setText(self.i18n.get(f"activity.{step}.title"))
+            button.setText(self.t(f"activity.{step}.title"))
         self._describe()
+
+    def episode_opened(self, episode_id, values):
+        self._describe()
+
+    def episode_closed(self):
+        self.measured.setText("")
 
     def _describe(self):
         """Say how loud the episode currently is, if anyone has measured it."""
-        show = getattr(self.window, "current_show", None)
-        if show is None or self.episode_id is None:
+        if self.show is None or self.episode_id is None:
             self.measured.setText("")
             return
-        value = show.field(F.EPISODE, self.episode_id, "loudness_lufs")
+        value = self.show.field(F.EPISODE, self.episode_id, "loudness_lufs")
         self.measured.setText("" if value is None else
-                              self.i18n.get("screen.measured", lufs=value))
+                              self.t("screen.measured", lufs=value))
 
-    # ---- doing the work --------------------------------------------------
-    def run(self, step: str) -> None:
+    # ---- the work --------------------------------------------------------
+    def run(self, step):
         """Apply one step to every clip of the open episode.
 
         Each clip is read, processed and written to a new file beside the
         original; the clip is pointed at the new one. The original stays, so
         the step can be undone by hand and a mistake costs nothing.
         """
-        show = getattr(self.window, "current_show", None)
+        show = self.show
         if show is None or self.episode_id is None or step not in STEPS:
             return
         clips = show.clips(self.episode_id)
         if not clips:
-            self._say(self.i18n.get("screen.no_audio"))
+            self.say(self.t("screen.no_audio"))
             return
 
-        process, suffix = STEPS[step]
-        tasks = getattr(self.window, "tasks", None)
+        from . import filters            # numpy and pedalboard, when needed
 
-        def work():
-            task = tasks.start(self.i18n.get(f"activity.{step}.title"),
-                               total=len(clips), owner=SOURCE) if tasks else None
-            done = 0
-            for clip in clips:
-                if task is not None and tasks.get(task.id).state == CANCELLED:
+        name, suffix = STEPS[step]
+        work_on = getattr(filters, name)
+        process = ((lambda audio, _rate: work_on(audio))
+                   if name in WITHOUT_RATE else work_on)
+        measured = None
+        with self.working(self.t(f"activity.{step}.title"),
+                          total=len(clips)) as work:
+            for number, clip in enumerate(clips, start=1):
+                if work.stopped:
                     break
                 samples, rate = filters.read(clip.path)
                 result = process(samples, rate)
@@ -210,39 +153,23 @@ class AudioFiltersPlugin:
                 filters.write(os.path.join(show.directory, written), result, rate)
                 show.set_clip_source(clip.id, written)
 
-                done += 1
-                if task is not None:
-                    tasks.progress(task.id, done, os.path.basename(written))
-            if task is not None:
-                tasks.finish(task.id)
+                measured = result, rate      # the last clip's, for the label
+                work.step(number, os.path.basename(written))
 
-            # Measured after the work, so the number on screen is this audio's
-            # and not the one it had before.
-            self._measure(show)
-            self.worker.finished.emit(step, done)
+        # Measured from what is already in memory. Reading the file back to
+        # measure it decoded the whole episode a second time, and for
+        # normalise_loudness it was the third full pass over the same audio.
+        if measured is not None:
+            self._record_loudness(show, *measured)
+            self.say(self.t("screen.applied",
+                            step=self.t(f"activity.{step}.title"),
+                            count=len(clips)))
 
-        threading.Thread(target=work, daemon=True, name=f"{SOURCE}:{step}").start()
-
-    def _measure(self, show) -> None:
+    def _record_loudness(self, show, samples, rate: int) -> None:
+        """Write down how loud the audio now is, so anything else can read it."""
         from . import loudness
 
-        clips = show.clips(self.episode_id)
-        if not clips:
-            return
-        samples, rate = filters.read(clips[0].path)
         measured = loudness.integrated(samples, rate)
         if measured is not None:
             show.set_field(F.EPISODE, self.episode_id, "loudness_lufs",
                            round(measured, 1))
-
-    def _done(self, step: str, count: int) -> None:
-        self._describe()
-        self._say(self.i18n.get("screen.applied",
-                                step=self.i18n.get(f"activity.{step}.title"),
-                                count=count))
-        # So the workflow redraws: a step whose work is on disk is done.
-        self.window.emit_event("show_changed", {"source": SOURCE})
-
-    def _say(self, message: str) -> None:
-        if hasattr(self.window, "set_status"):
-            self.window.set_status(message)

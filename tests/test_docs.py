@@ -147,22 +147,39 @@ class TestTheWorkflowStatesAreDocumented(unittest.TestCase):
         self.assertNotIn("`current`", page)
 
 
-class TestWhatAnActivityCarriesIsDocumented(unittest.TestCase):
-    """The fields of an Activity are a plugin author's contract. One missing
-    from the page is a feature nobody knows to use."""
+class TestWhatAStepCarriesIsDocumented(unittest.TestCase):
+    """What a plugin may put in a Step is its contract with the workflow. One
+    missing from the page is a feature nobody knows to use."""
 
-    def test_every_field_of_an_activity_is_in_the_table(self):
-        import dataclasses
-        from podlibre.workflow import Activity
+    def test_every_argument_of_a_step_is_shown(self):
+        import inspect
 
-        documented = names_in_table("plugins/hooks.md",
-                                    "## `podlibre_activities()`")
-        for field in dataclasses.fields(Activity):
-            # `complete` and `shell` are Podlibre's own, not a plugin's.
-            if field.name in ("complete", "shell"):
+        from podlibre.plugin import Step
+
+        page = read("plugins/hooks.md")
+        for name in inspect.signature(Step.__init__).parameters:
+            if name in ("self", "id"):
                 continue
-            self.assertIn(field.name, documented,
-                          f"{field.name} is not documented")
+            self.assertIn(name, page, f"Step({name}=…) is not documented")
+
+    def test_every_argument_of_a_field_is_shown(self):
+        import inspect
+
+        from podlibre.plugin import Field
+
+        page = read("plugins/hooks.md")
+        for name in inspect.signature(Field.__init__).parameters:
+            if name in ("self", "key", "label_key"):
+                continue
+            self.assertIn(name, page, f"Field({name}=…) is not documented")
+
+    def test_what_the_base_class_hands_a_plugin_is_shown(self):
+        """A plugin author who does not know `working` exists writes their own
+        threading, which is the whole thing this is meant to prevent."""
+        page = read("plugins/hooks.md")
+        for given in ("self.show", "self.episode_id", "self.t(", "self.say(",
+                      "self.working(", "self.start(", "self.settings"):
+            self.assertIn(given, page, f"{given} is not documented")
 
 
 class TestTheDataModelIsDocumented(unittest.TestCase):
