@@ -220,6 +220,7 @@ def from_class(cls) -> dict:
         "author": getattr(cls, "author", "") or "",
         "version": getattr(cls, "version", "") or "",
         "date": getattr(cls, "date", "") or "",
+        "homepage": getattr(cls, "homepage", "") or "",
         "description": _first_line(cls.__doc__)
                        or _first_line(sys.modules[cls.__module__].__doc__),
         "steps": [step.id for step in getattr(cls, "steps", ())],

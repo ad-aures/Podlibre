@@ -79,6 +79,19 @@ class WindowTestCase(unittest.TestCase):
         self.library = Library(os.path.join(self.tmp, "library.json"))
         self.tasks = TaskRegistry()
 
+    def workflow_rows(self):
+        """The phases of a one-episode show, for the screens that draw them.
+
+        Shared because two classes had byte-identical copies of it. A class
+        wanting different rows -- another workflow, something installed --
+        still writes its own `rows()`.
+        """
+        show = Show.create(os.path.join(self.tmp, "S"), "S")
+        self.addCleanup(show.close)
+        episode = show.add_episode("E")
+        return W.phase_progress(show.workflow(), W.registry(),
+                                W.Context(show, episode.id), set())
+
     def tearDown(self):
         i18n.set_language(LOCALES, "en")
 
@@ -210,7 +223,7 @@ class TestTheWorkflowScreen(WindowTestCase):
     def test_the_header_says_where_you_are_and_the_page_what_it_is(self):
         window = self.window()
         window.show_episode("Pilot", "0 of 13", self.rows(), show_name="Show")
-        self.assertEqual(window.header.title.text(), "Show")
+        self.assertEqual(window.header.crumbs.trail(), ["Show", "Pilot"])
         self.assertEqual(window.workflow_page.title.text(), "Pilot")
 
     def test_a_step_nothing_serves_says_so_rather_than_doing_nothing(self):
@@ -775,19 +788,19 @@ class TestTheHeaderDoesNotRepeatTheApplicationName(WindowTestCase):
                               ("plugins", i18n.t("nav.plugins")),
                               ("preferences", i18n.t("nav.preferences"))):
             window.show_page(key)
-            self.assertEqual(window.header.title.text(), expected, key)
+            self.assertEqual(window.header.crumbs.trail(), [expected], key)
 
     def test_no_page_says_podlibre(self):
         window = self.window()
         for key in window.pages:
             window.show_page(key)
-            self.assertNotEqual(window.header.title.text(), "Podlibre", key)
+            self.assertNotIn("Podlibre", window.header.crumbs.trail(), key)
 
     def test_the_welcome_page_says_nothing(self):
         """It carries its own heading, and the title bar is right above it."""
         window = self.window()
         window.show_page("welcome")
-        self.assertEqual(window.header.title.text(), "")
+        self.assertEqual(window.header.crumbs.trail(), [])
 
     def test_the_workflow_page_says_the_show_and_the_episode(self):
         show = Show.create(os.path.join(self.tmp, "Show"), "Show")
@@ -799,8 +812,10 @@ class TestTheHeaderDoesNotRepeatTheApplicationName(WindowTestCase):
         window = self.window()
         window.show_episode("Pilot", "0 of 13", rows, show_name="Show",
                             episode_id=episode.id)
-        self.assertEqual(window.header.title.text(), "Show")
-        self.assertEqual(window.header.subtitle.text(), "Pilot")
+        # Podcast then episode, as a trail: a centred title could say only the
+        # last of the two, so the window named a step with no way to tell which
+        # episode of which podcast it belonged to.
+        self.assertEqual(window.header.crumbs.trail(), ["Show", "Pilot"])
 
 
 class TestTheStatusBarTellsTheTruth(WindowTestCase):
@@ -957,7 +972,7 @@ class TestAShowHasItsOwnScreen(WindowTestCase):
         from podlibre.__main__ import open_the_show
         show, window = self.a_show("First")
         open_the_show(window, show)
-        self.assertEqual(window.header.title.text(), "Ondes Courtes")
+        self.assertEqual(window.header.crumbs.trail(), ["Ondes Courtes"])
 
 
 class TestRemovingThingsFromTheSidebar(WindowTestCase):
@@ -1366,12 +1381,14 @@ class TestTheWorkflowStrip(WindowTestCase):
         context = W.Context(show, episode.id)
         return W.phase_progress(show.workflow(), known, context, {"mine"})
 
-    def test_it_is_hidden_until_there_is_a_workflow(self):
+    def test_it_is_there_from_the_start(self):
+        """It used to appear once there was a workflow and vanish otherwise,
+        which moved everything below it by the strip's own height each time."""
         # isHidden rather than isVisible: the window itself is never shown in
         # these tests, so isVisible is False for every widget in it and would
         # make each of these pass without testing anything.
         window = self.window()
-        self.assertTrue(window.top_bar.isHidden())
+        self.assertFalse(window.top_bar.isHidden())
 
     def test_collapsed_it_shows_the_phases(self):
         window = self.window()
@@ -1380,44 +1397,16 @@ class TestTheWorkflowStrip(WindowTestCase):
         self.assertIn("Prepare", texts)
         self.assertNotIn("Import audio", texts)
 
-    def test_expanded_it_shows_every_step(self):
-        window = self.window()
-        window.top_bar.show_phases(self.rows(window))
-        window.top_bar.toggle()
-        texts = self.chips(window)
-        self.assertIn("Import audio", texts)
-        self.assertNotIn("Prepare", texts)
 
-    def test_toggling_back_leaves_no_old_chips_behind(self):
+    def test_redrawing_leaves_no_old_chips_behind(self):
         """deleteLater only schedules; the chips showed through each other."""
         window = self.window()
-        window.top_bar.show_phases(self.rows(window))
-        window.top_bar.toggle()
-        window.top_bar.toggle()
+        rows = self.rows(window)        # one show; calling rows twice makes two
+        window.top_bar.show_phases(rows)
+        window.top_bar.show_phases(rows)
         texts = self.chips(window)
-        self.assertIn("Prepare", texts)
-        self.assertNotIn("Import audio", texts)
+        self.assertEqual(len(texts), len(set(texts)))
 
-    def test_a_step_can_be_clicked_to_open_it(self):
-        window = self.window()
-        window.top_bar.show_phases(self.rows(window))
-        window.top_bar.toggle()
-        seen = []
-        window.top_bar.step_chosen.connect(seen.append)
-        for chip in window.top_bar._inner.findChildren(QLabel):
-            if chip.text() == "Import audio":
-                chip.mousePressEvent(None)
-        self.assertEqual(seen, ["import_audio"])
-
-    def test_a_step_with_no_plugin_is_not_clickable(self):
-        window = self.window()
-        window.top_bar.show_phases(self.rows(window))
-        window.top_bar.toggle()
-        blocked = [c for c in window.top_bar._inner.findChildren(QLabel)
-                   if c.objectName() == "PillBlocked"]
-        self.assertTrue(blocked, "some steps should have no plugin")
-        self.assertTrue(all(c.cursor().shape() != Qt.CursorShape.PointingHandCursor
-                            for c in blocked))
 
     def chips(self, window):
         return [c.text() for c in window.top_bar._inner.findChildren(QLabel)]
@@ -1429,12 +1418,6 @@ class TestTheWorkflowStrip(WindowTestCase):
         window.top_bar.show_phases(self.rows(window))
         self.assertEqual(window.top_bar._label.text(), "WORKFLOW")
 
-    def test_its_control_says_what_it_does(self):
-        window = self.window()
-        window.top_bar.show_phases(self.rows(window))
-        self.assertEqual(window.top_bar._toggle.text(), "All steps")
-        window.top_bar.toggle()
-        self.assertEqual(window.top_bar._toggle.text(), "Phases")
 
     def test_it_is_shown_on_the_show_page_as_well(self):
         """It was only on an episode, which is not the page you land on."""
@@ -1443,11 +1426,14 @@ class TestTheWorkflowStrip(WindowTestCase):
         window.show_page("show")
         self.assertFalse(window.top_bar.isHidden())
 
-    def test_but_not_over_a_page_it_has_nothing_to_do_with(self):
+    def test_it_stays_over_every_page(self):
+        """Where you are in the process is worth knowing on the Plugins screen
+        too, and a strip that came and went shifted the page under the pointer."""
         window = self.window()
         window.top_bar.show_phases(self.rows(window))
-        window.show_page("preferences")
-        self.assertTrue(window.top_bar.isHidden())
+        for page in ("preferences", "plugins", "show", "workflow"):
+            window.show_page(page)
+            self.assertFalse(window.top_bar.isHidden(), page)
 
 
 class TestTheSidebarSaysWhereYouAre(WindowTestCase):
@@ -1490,31 +1476,47 @@ class TestTheSidebarSaysWhereYouAre(WindowTestCase):
         self.assertEqual(window.current_page(), "preferences")
 
 
-class TestTheApplicationMenu(WindowTestCase):
-    """The hamburger said "Main menu" and went quietly to Preferences."""
+class TestWhatTheMenuButtonHeld(WindowTestCase):
+    """The menu button is gone; what was only on it had to go somewhere.
 
-    def entries(self, window):
-        """The menu without showing it: exec would block on a modal popup."""
-        return [action.text() for action in window.build_main_menu().actions()]
+    Everything else it offered -- Preferences, Plugins, Tasks -- is in the
+    sidebar. About and editing the workflow were on the menu alone, so removing
+    the button would have removed them from the application.
+    """
 
-    def test_it_offers_the_application_pages(self):
+    def commands(self):
+        """The shell's own commands, which the launcher registers."""
+        import podlibre.__main__ as launcher
+
         window = self.window()
-        texts = self.entries(window)
-        for expected in ("Preferences", "Plugins", "Tasks", "About Podlibre",
-                         "Quit"):
-            self.assertIn(expected, texts)
+        launcher.build_registry(window)
+        return window, {c.id: c for c in window.registry.all()}
 
-    def test_editing_the_workflow_is_off_with_no_episode_open(self):
+    def test_there_is_no_menu_button(self):
         window = self.window()
-        self.assertIn("Edit this workflow…", self.entries(window))
+        self.assertFalse(hasattr(window.header, "menu_button"))
 
-    def test_it_is_in_the_current_language(self):
-        window = self.window()
-        i18n.set_language(LOCALES, "fr")
-        try:
-            self.assertIn("Préférences", self.entries(window))
-        finally:
-            i18n.set_language(LOCALES, "en")
+    def test_about_is_reachable(self):
+        _window, commands = self.commands()
+        self.assertIn("app.about", commands)
+
+    def test_editing_the_workflow_is_reachable(self):
+        _window, commands = self.commands()
+        self.assertIn("workflow.edit", commands)
+
+    def test_quitting_keeps_its_shortcut(self):
+        _window, commands = self.commands()
+        self.assertEqual(commands["app.quit"].shortcut, "Ctrl+Q")
+
+    def test_preferences_keeps_the_shortcut_the_menu_showed(self):
+        _window, commands = self.commands()
+        self.assertEqual(commands["preferences.open"].shortcut, "Ctrl+,")
+
+    def test_editing_the_workflow_says_so_with_no_episode_open(self):
+        """It used to be a disabled menu entry; now it says why."""
+        window, commands = self.commands()
+        commands["workflow.edit"].run()
+        self.assertTrue(window.status.text())
 
 
 class TestTheWorkflowEditor(WindowTestCase):
@@ -1609,6 +1611,47 @@ class TestTheWorkflowEditor(WindowTestCase):
             W.Workflow("mine", "My way", activity_ids=("transcribe",)))
         self.fill(in_use="mine")
         self.assertTrue(self.editor._delete.isEnabled())
+
+    def test_one_a_plugin_offers_is_listed_and_is_not_yours_to_delete(self):
+        """It arrived with a plugin and leaves with it. Delete would have
+        looked enabled and done nothing, because there is nothing of the
+        user's to delete."""
+        mine = W.Workflow("tagger.simple", "Simple",
+                          activity_ids=("transcribe",))
+        self.editor.set_workflows(
+            self.show.workflows(offered=[mine]), W.registry(),
+            "tagger.simple", self.shipped, offered={"tagger.simple"})
+        self.assertEqual(self.editor.steps(), ["transcribe"])
+        self.assertFalse(self.editor._delete.isEnabled())
+
+    def test_and_says_where_it_came_from(self):
+        """"Shipped with Podlibre" would be a lie on a plugin's workflow."""
+        mine = W.Workflow("tagger.simple", "Simple",
+                          activity_ids=("transcribe",))
+        self.editor.set_workflows(
+            self.show.workflows(offered=[mine]), W.registry(),
+            "full", self.shipped, offered={"tagger.simple"})
+        tips = [self.editor._chooser.item(n).toolTip()
+                for n in range(self.editor._chooser.count())
+                if self.editor._chooser.item(n).data(
+                    Qt.ItemDataRole.UserRole) == "tagger.simple"]
+        self.assertEqual(tips, [i18n.t("editor.offered")])
+
+    def test_saving_somebody_elses_workflow_makes_a_copy(self):
+        """A plugin's workflow is no more the user's to write over than a
+        shipped one. Delete was greyed for it and Save was not."""
+        mine = W.Workflow("tagger.simple", "Simple",
+                          activity_ids=("transcribe",))
+        self.editor.set_workflows(
+            self.show.workflows(offered=[mine]), W.registry(),
+            "tagger.simple", self.shipped, offered={"tagger.simple"})
+        saved = []
+        self.editor.workflow_saved.connect(
+            lambda wid, name, steps: saved.append(wid))
+        with mock.patch.object(QInputDialog, "getText",
+                               return_value=("Mine", True)):
+            self.editor._save_current()
+        self.assertEqual(saved, ["mine"], "it wrote over the plugin's workflow")
 
     def test_the_edit_reaches_the_show(self):
         """End to end: what the screen gives back is what the store takes."""
@@ -1811,7 +1854,8 @@ def plugin_row(**over) -> dict:
     """
     return {"id": "mood", "name": "Mood", "identifier": "", "author": "",
             "version": "", "date": "", "description": "", "steps": [],
-            "fields": [], "uses": [], "problems": [], "enabled": True, **over}
+            "fields": [], "uses": [], "problems": [], "enabled": True,
+            "homepage": "", **over}
 
 
 class TestThePluginsScreen(WindowTestCase):
@@ -2109,3 +2153,194 @@ class TestACardDoesNotResize(WindowTestCase):
                         in window.plugins_page.findChildren(QLabel)
                         if label.isVisibleTo(window.plugins_page))
         self.assertIn("Switched off", said)
+
+
+class TestTheMetadataStepsAreServed(WindowTestCase):
+    """`show_metadata` and `metadata` are marked `shell=True`.
+
+    Podlibre promises to serve them, and before the editors existed it served
+    neither -- so the workflow showed a step that could never be done, and the
+    show one could never be ticked because its completion is derived from a
+    description nobody could type.
+    """
+
+    def test_the_show_step_opens_the_show_editor(self):
+        window = self.window()
+        window.remember_activities({})
+        self.assertEqual(window.page_for("show_metadata"), "show_details")
+
+    def test_the_episode_step_opens_the_episode_editor(self):
+        window = self.window()
+        window.remember_activities({})
+        self.assertEqual(window.page_for("metadata"), "episode_details")
+
+    def test_a_plugin_may_still_take_the_step_over(self):
+        """A plugin declaring the same id replaces the shipped step, so what
+        the shell serves is a default rather than a reservation."""
+        window = self.window()
+        window.remember_activities({"metadata": "fancy_metadata"})
+        self.assertEqual(window.page_for("metadata"), "fancy_metadata")
+        self.assertEqual(window.plugin_for("metadata"), "fancy_metadata")
+
+    def test_and_a_page_of_the_shells_own_is_not_an_installed_plugin(self):
+        """`installed_plugins` is what the workflow resolves steps against.
+        Answering `episode_details` there named a page as a plugin."""
+        window = self.window()
+        window.remember_activities({})
+        self.assertEqual(window.installed_plugins(), set())
+        self.assertIsNone(window.plugin_for("metadata"))
+
+    def test_both_editors_are_pages(self):
+        window = self.window()
+        self.assertIn("show_details", window.pages)
+        self.assertIn("episode_details", window.pages)
+
+
+class TestTheBreadcrumb(WindowTestCase):
+    """Where you are, as a trail, beside the back button.
+
+    A centred title could say only the last part, so the window read "Import
+    audio" with no way to tell which episode of which podcast that was.
+    """
+
+    def test_a_plain_page_is_one_crumb(self):
+        window = self.window()
+        window.show_page("plugins")
+        self.assertEqual(len(window.header.crumbs.trail()), 1)
+
+    def test_an_episode_is_the_podcast_then_the_episode(self):
+        window = self.window()
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(), show_name="Ondes")
+        self.assertEqual(window.header.crumbs.trail(), ["Ondes", "Pilot"])
+
+    def test_opening_a_step_puts_it_on_the_end(self):
+        window = self.window()
+        window.mount_page("mine", QLabel("Mine"))
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(), show_name="Ondes")
+        window.remember_activities(
+            {"import_audio": "mine"},
+            [W.Activity("import_audio", W.SCOPE_EPISODE, "prepare",
+                        provides=("mine",), title="Import audio")])
+        window.open_activity("import_audio")
+        self.assertEqual(window.header.crumbs.trail(),
+                         ["Ondes", "Pilot", "Import audio"])
+
+    def test_the_podcast_crumb_goes_back_to_the_show(self):
+        window = self.window()
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(), show_name="Ondes")
+        crumbs = window.header.crumbs.findChildren(QPushButton)
+        self.assertTrue(crumbs, "nothing in the trail is a way back")
+        crumbs[0].click()
+        self.assertEqual(window.current_page(), "show")
+
+    def test_and_that_step_goes_back_to_the_workflow(self):
+        """The crumbs carry where each one goes back to, so the trail a step
+        is added to is the trail that takes you out of it."""
+        window = self.window()
+        window.mount_page("mine", QLabel("Mine"))
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(), show_name="Ondes")
+        window.remember_activities(
+            {"import_audio": "mine"},
+            [W.Activity("import_audio", W.SCOPE_EPISODE, "prepare",
+                        provides=("mine",), title="Import audio")])
+        window.open_activity("import_audio")
+
+        back = {b.text(): b for b in window.header.crumbs.findChildren(QPushButton)}
+        self.assertIn("Pilot", back, "the episode is not a way back")
+        back["Pilot"].click()
+        self.assertEqual(window.current_page(), "workflow")
+
+    def test_the_page_you_are_on_is_not_a_link_to_itself(self):
+        window = self.window()
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(), show_name="Ondes")
+        labels = [b.text() for b in window.header.crumbs.findChildren(QPushButton)]
+        self.assertNotIn("Pilot", labels)
+
+
+class TestAPluginsPage(WindowTestCase):
+    """A plugin may say where to read more about it."""
+
+    def test_a_plugin_with_a_page_offers_it(self):
+        window = self.window()
+        window.plugins_page.set_plugins(
+            [plugin_row(homepage="https://example.org/mood")])
+        said = [b.toolTip() for b in
+                window.plugins_page.findChildren(QPushButton)]
+        self.assertIn("https://example.org/mood", said)
+
+    def test_one_without_offers_nothing(self):
+        """A link to nowhere is worse than no link."""
+        window = self.window()
+        window.plugins_page.set_plugins([plugin_row()])
+        said = " ".join(label.text() for label
+                        in window.plugins_page.findChildren(QLabel))
+        self.assertNotIn("Visit its page", said)
+
+
+class TestHidingTheRibbon(WindowTestCase):
+    """The chevron in the title bar takes the strip away, and brings it back.
+
+    Away means away: the row goes entirely rather than leaving a thin
+    remainder. That is possible only because the control that brings it back
+    does not live on the strip -- one that did would go with it.
+    """
+
+    def bar(self):
+        window = self.window()
+        window.top_bar.show_phases(self.workflow_rows())
+        window.show()
+        self.addCleanup(window.hide)
+        QApplication.processEvents()
+        return window
+
+    def test_the_tab_takes_it_away(self):
+        window = self.bar()
+        window.workflow_tab.click()
+        QApplication.processEvents()
+        self.assertTrue(window.top_bar.isHidden())
+
+    def test_and_brings_it_back(self):
+        window = self.bar()
+        window.workflow_tab.click()
+        window.workflow_tab.click()
+        QApplication.processEvents()
+        self.assertFalse(window.top_bar.isHidden())
+
+    def test_the_control_is_not_on_the_strip_it_hides(self):
+        """On the strip it would vanish with it, leaving no way back."""
+        window = self.bar()
+        window.workflow_tab.click()
+        QApplication.processEvents()
+        self.assertFalse(window.workflow_tab.isHidden())
+
+    def test_it_stays_away_when_the_page_changes(self):
+        window = self.bar()
+        window.workflow_tab.click()
+        window.show_page("plugins")
+        QApplication.processEvents()
+        self.assertTrue(window.top_bar.isHidden())
+
+    def test_the_tab_says_which_way_it_goes(self):
+        window = self.bar()
+        self.assertEqual(window.workflow_tab.toolTip(),
+                         "Hide the workflow")
+        window.workflow_tab.click()
+        self.assertEqual(window.workflow_tab.toolTip(),
+                         "Show the workflow")
+
+    def test_the_pencil_edits_the_workflow(self):
+        window = self.bar()
+        window.mount_page("workflow_editor", QLabel("Editor"))
+        window.top_bar._edit.click()
+        self.assertEqual(window.current_page(), "workflow_editor")
+
+    def test_the_pencil_is_on_the_strip_so_it_goes_with_it(self):
+        """It edits the workflow, so it belongs to the workflow: put away with
+        the strip rather than left in the title bar with nothing to act on."""
+        window = self.bar()
+        self.assertTrue(window.top_bar._edit.isVisible())
+        window.workflow_tab.click()
+        QApplication.processEvents()
+        # isVisible, not isHidden: hiding a parent does not set the child's own
+        # hidden flag, so isHidden would be False with the strip put away.
+        self.assertFalse(window.top_bar._edit.isVisible())

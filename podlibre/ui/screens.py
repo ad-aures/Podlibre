@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import os
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtCore import (QPointF, QRectF, QSize, Qt, QTimer, QUrl,
+                            Signal)
+from PySide6.QtGui import (QColor, QDesktopServices, QFont, QPainter, QPen)
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox,
                                QFileDialog, QFrame, QHBoxLayout, QInputDialog,
                                QLabel, QListWidget, QListWidgetItem,
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox,
                                QScrollArea, QVBoxLayout, QWidget)
 
 from ..i18n import t
+from . import icons
 from .theme import TOKENS as _THEME_TOKENS
 from .theme import in_force as theme_in_force
 from ..tasks import CANCELLED, DONE, FAILED, RUNNING
@@ -576,7 +578,6 @@ class PreferencesScreen(QWidget):
 
     def _group(self, title: str, hint: str, options, chosen: str,
                signal) -> QWidget:
-        card = QWidget()
         card = _card_frame(margins=(16, 12, 16, 14), spacing=4)
         layout = card.layout()
         layout.addWidget(_label(title))
@@ -698,6 +699,7 @@ class WorkflowEditor(QWidget):
         self._known: dict = {}
         self._current = None
         self._shipped: set[str] = set()
+        self._offered: set[str] = set()
 
         page, outer, self._headings = _screen(t("editor.title"),
                                               t("editor.subtitle"))
@@ -754,12 +756,19 @@ class WorkflowEditor(QWidget):
 
     # -- filling ------------------------------------------------------------
     def set_workflows(self, workflows: list, known: dict, in_use: str,
-                      shipped: set) -> None:
+                      shipped: set, offered: set = frozenset()) -> None:
         """Everything it needs: the workflows, every activity that exists, which
-        workflow the show uses, and which of them are Podlibre's own."""
+        workflow the show uses, which of them are Podlibre's own, and which a
+        plugin offers.
+
+        The last two are the ones that are not the user's to delete. They are
+        kept apart because they say different things: one is shipped and always
+        there to go back to, the other arrived with a plugin and leaves with it.
+        """
         self._workflows = list(workflows)
         self._known = dict(known)
         self._shipped = set(shipped)
+        self._offered = set(offered)
 
         self._chooser.clear()
         for workflow in self._workflows:
@@ -767,6 +776,8 @@ class WorkflowEditor(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, workflow.id)
             if workflow.id in self._shipped:
                 item.setToolTip(t("editor.shipped"))
+            elif workflow.id in self._offered:
+                item.setToolTip(t("editor.offered"))
             self._chooser.addItem(item)
             if workflow.id == in_use:
                 self._chooser.setCurrentItem(item)
@@ -780,7 +791,7 @@ class WorkflowEditor(QWidget):
         wanted = item.data(Qt.ItemDataRole.UserRole)
         self._current = next((w for w in self._workflows if w.id == wanted), None)
         self._fill_columns()
-        self._delete.setEnabled(wanted not in self._shipped)
+        self._delete.setEnabled(self._mine(wanted))
         self.workflow_chosen.emit(wanted)
 
     def _fill_columns(self) -> None:
@@ -832,15 +843,28 @@ class WorkflowEditor(QWidget):
         if chose and name.strip():
             self.workflow_saved.emit(_slug(name), name.strip(), self.steps())
 
+    def _mine(self, workflow_id: str) -> bool:
+        """Whether this is the user's own, and so theirs to change.
+
+        One question, asked in all three places that ask it: a shipped
+        workflow and one a plugin offers are both somebody else's. They are
+        kept apart only for what the tooltip says, and the two sets had
+        already drifted -- Delete was greyed for a plugin's workflow while
+        Save would have written over it.
+        """
+        return (workflow_id not in self._shipped
+                and workflow_id not in self._offered)
+
     def _delete_current(self) -> None:
-        if self._current is not None and self._current.id not in self._shipped:
+        if self._current is not None and self._mine(self._current.id):
             self.workflow_deleted.emit(self._current.id)
 
     def _save_current(self) -> None:
-        """Saving a shipped workflow makes a copy instead of writing over it."""
+        """Saving somebody else's workflow makes a copy instead of writing
+        over it, so the original is always there to go back to."""
         if self._current is None:
             return
-        if self._current.id in self._shipped:
+        if not self._mine(self._current.id):
             self._duplicate_current()
             return
         self.workflow_saved.emit(self._current.id, self._current.name,
@@ -989,6 +1013,9 @@ class PluginsScreen(QWidget):
         lines = [row.get("description", "")]
         if steps:
             lines.append(t("plugins.provides", steps=", ".join(steps)))
+        # Which plugin actually serves a step two of them offer. Only ever a
+        # line when the step is contested, so an ordinary card is unchanged.
+        lines.extend(row.get("contested", ()))
         if fields:
             lines.append(t("plugins.adds_fields", fields=", ".join(fields)))
         if not steps and not fields:
@@ -1010,6 +1037,12 @@ class PluginsScreen(QWidget):
             else:
                 column.addSpacing(4)
 
+        # Only when the plugin gives one. A link to nowhere is worse than no
+        # link, and a plugin somebody wrote for themselves has no page.
+        if row.get("homepage"):
+            column.addSpacing(4)
+            column.addWidget(self._homepage(row["homepage"]))
+
         # Always built, and hidden rather than left out when the plugin is on:
         # a note that appears only when it is off is one more line, so the card
         # grew as you switched it off and everything below jumped up the screen
@@ -1023,6 +1056,29 @@ class PluginsScreen(QWidget):
         note.setVisible(not on)
         column.addWidget(note)
         return card
+
+    @staticmethod
+    def _homepage(address: str) -> QWidget:
+        """A link out to whatever the plugin says is its page.
+
+        Opened through the desktop, so it lands in the user's own browser.
+        """
+        link = QPushButton()
+        link.setProperty("variant", "flat")
+        link.setObjectName("Crumb")
+        link.setCursor(Qt.CursorShape.PointingHandCursor)
+        link.setToolTip(address)
+        icons.apply(link, "link",
+                    link.palette().color(link.foregroundRole()).name(),
+                    text=t("plugins.homepage"))
+        link.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl(address)))
+        row = QWidget()
+        line = QHBoxLayout(row)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.addWidget(link)
+        line.addStretch(1)
+        return row
 
     @staticmethod
     def _title_row(title: str, right):

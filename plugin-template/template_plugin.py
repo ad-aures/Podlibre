@@ -38,6 +38,9 @@ class MyPlugin(Plugin):
     version = "0.1.0"
     date = "2026-10-05"
 
+    #: Where to read more about it. Shown on the Plugins screen.
+    homepage = "https://example.com/my-plugin"
+
     #: What you do, from the fixed vocabulary: network, files, audio, models,
     #: processes. A claim, not a permission -- nothing enforces it, and the
     #: Plugins screen says so. Leave it out if you only read and write the show.

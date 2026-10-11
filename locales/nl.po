@@ -239,6 +239,12 @@ msgstr "Geen extensies geïnstalleerd."
 msgid "plugins.provides"
 msgstr "levert {steps}"
 
+msgid "plugins.contested"
+msgstr "{step}: geleverd door {plugin}"
+
+msgid "plugins.contested_off"
+msgstr "{step}: geen extensie ingeschakeld"
+
 msgid "plugins.appears"
 msgstr "verschijnt als {where}"
 
@@ -498,10 +504,10 @@ msgid "workflow.waiting_for"
 msgstr "Wacht op: {fields}"
 
 msgid "workflow.bar.expand"
-msgstr "Alle stappen"
+msgstr "Werkstroom tonen"
 
-msgid "workflow.bar.collapse"
-msgstr "Fasen"
+msgid "workflow.bar.shrink"
+msgstr "Werkstroom verbergen"
 
 msgid "menu.preferences"
 msgstr "Voorkeuren"
@@ -587,6 +593,9 @@ msgstr "Opslaan"
 msgid "editor.shipped"
 msgstr "Zit bij Podlibre. Opslaan maakt een eigen kopie."
 
+msgid "editor.offered"
+msgstr "Aangeboden door een extensie. Opslaan maakt een eigen kopie."
+
 msgid "editor.new_name"
 msgstr "Naam voor deze werkwijze"
 
@@ -640,3 +649,153 @@ msgstr "van {author}"
 
 msgid "plugins.incomplete"
 msgstr "Onvolledig: {problems}. Een extensie hoort te zeggen wie haar schreef en welke versie dit is."
+
+msgid "field.author"
+msgstr "Auteur"
+
+msgid "field.block"
+msgstr "Verbergen voor directory's"
+
+msgid "field.category"
+msgstr "Categorieën"
+
+msgid "field.chapters_url"
+msgstr "Hoofdstukkenbestand"
+
+msgid "field.complete"
+msgstr "Afgerond, geen afleveringen meer"
+
+msgid "field.copyright"
+msgstr "Auteursrecht"
+
+msgid "field.description"
+msgstr "Beschrijving"
+
+msgid "field.duration"
+msgstr "Duur"
+
+msgid "field.episode_license"
+msgstr "Licentie"
+
+msgid "field.episode_location"
+msgstr "Locatie"
+
+msgid "field.episode_number"
+msgstr "Afleveringsnummer"
+
+msgid "field.episode_type"
+msgstr "Afleveringstype"
+
+msgid "field.explicit"
+msgstr "Expliciete inhoud"
+
+msgid "field.funding"
+msgstr "Financieringslink"
+
+msgid "field.guid"
+msgstr "Unieke identificatie"
+
+msgid "field.image"
+msgstr "Omslagafbeelding"
+
+msgid "field.language"
+msgstr "Taal"
+
+msgid "field.license"
+msgstr "Licentie"
+
+msgid "field.link"
+msgstr "Website"
+
+msgid "field.location"
+msgstr "Locatie"
+
+msgid "field.locked"
+msgstr "Vergrendeld tegen overdracht"
+
+msgid "field.medium"
+msgstr "Medium"
+
+msgid "field.new_feed_url"
+msgstr "Nieuw feedadres"
+
+msgid "field.owner_email"
+msgstr "E-mail van eigenaar"
+
+msgid "field.owner_name"
+msgstr "Naam van eigenaar"
+
+msgid "field.person"
+msgstr "Personen"
+
+msgid "field.podcast_guid"
+msgstr "Podcast-GUID"
+
+msgid "field.pub_date"
+msgstr "Gepubliceerd"
+
+msgid "field.season"
+msgstr "Seizoen"
+
+msgid "field.season_name"
+msgstr "Naam van seizoen"
+
+msgid "field.show_type"
+msgstr "Programmatype"
+
+msgid "field.soundbite"
+msgstr "Geluidsfragmenten"
+
+msgid "field.subtitle"
+msgstr "Ondertitel"
+
+msgid "field.summary"
+msgstr "Samenvatting"
+
+msgid "field.title"
+msgstr "Titel"
+
+msgid "field.transcript"
+msgstr "Transcriptiebestand"
+
+msgid "fields.group.itunes"
+msgstr "Standaardvelden"
+
+msgid "fields.group.podcast2"
+msgstr "Podcasting 2.0"
+
+msgid "fields.none"
+msgstr "Hier valt nog niets te bewerken."
+
+msgid "fields.unset"
+msgstr "Niet ingesteld"
+
+msgid "fields.list_hint"
+msgstr "Scheid er meerdere met komma's"
+
+msgid "fields.browse"
+msgstr "Bladeren…"
+
+msgid "fields.choose_image"
+msgstr "Kies een afbeelding"
+
+msgid "show_details.title"
+msgstr "Programmagegevens"
+
+msgid "show_details.subtitle"
+msgstr "Wat elke podcastdirectory over dit programma leest. Wordt al doende opgeslagen."
+
+msgid "episode_details.title"
+msgstr "Afleveringsgegevens"
+
+msgid "episode_details.subtitle"
+msgstr "Wat directory's en spelers over deze aflevering tonen. Wordt al doende opgeslagen."
+
+msgid "workflow.bar.open_page"
+msgstr "Werkstroompagina openen"
+
+msgid "header.assistant_off"
+msgstr "Schakel een LLM-plug-in in om de assistent te gebruiken"
+
+msgid "plugins.homepage"
+msgstr "Bekijk de pagina"

@@ -239,6 +239,12 @@ msgstr "No plugins installed."
 msgid "plugins.provides"
 msgstr "provides {steps}"
 
+msgid "plugins.contested"
+msgstr "{step}: served by {plugin}"
+
+msgid "plugins.contested_off"
+msgstr "{step}: no plugin switched on"
+
 msgid "plugins.appears"
 msgstr "appears as {where}"
 
@@ -498,10 +504,10 @@ msgid "workflow.waiting_for"
 msgstr "Waiting for: {fields}"
 
 msgid "workflow.bar.expand"
-msgstr "All steps"
+msgstr "Show the workflow"
 
-msgid "workflow.bar.collapse"
-msgstr "Phases"
+msgid "workflow.bar.shrink"
+msgstr "Hide the workflow"
 
 msgid "menu.preferences"
 msgstr "Preferences"
@@ -587,6 +593,9 @@ msgstr "Save"
 msgid "editor.shipped"
 msgstr "Shipped with Podlibre. Saving makes a copy of your own."
 
+msgid "editor.offered"
+msgstr "Offered by a plugin. Saving makes a copy of your own."
+
 msgid "editor.new_name"
 msgstr "Name for this workflow"
 
@@ -640,3 +649,153 @@ msgstr "by {author}"
 
 msgid "plugins.incomplete"
 msgstr "Incomplete: {problems}. A plugin should say who wrote it and which version this is."
+
+msgid "field.author"
+msgstr "Author"
+
+msgid "field.block"
+msgstr "Hide from directories"
+
+msgid "field.category"
+msgstr "Categories"
+
+msgid "field.chapters_url"
+msgstr "Chapters file"
+
+msgid "field.complete"
+msgstr "Finished, no more episodes"
+
+msgid "field.copyright"
+msgstr "Copyright"
+
+msgid "field.description"
+msgstr "Description"
+
+msgid "field.duration"
+msgstr "Duration"
+
+msgid "field.episode_license"
+msgstr "Licence"
+
+msgid "field.episode_location"
+msgstr "Location"
+
+msgid "field.episode_number"
+msgstr "Episode number"
+
+msgid "field.episode_type"
+msgstr "Episode type"
+
+msgid "field.explicit"
+msgstr "Explicit content"
+
+msgid "field.funding"
+msgstr "Funding link"
+
+msgid "field.guid"
+msgstr "Unique identifier"
+
+msgid "field.image"
+msgstr "Artwork"
+
+msgid "field.language"
+msgstr "Language"
+
+msgid "field.license"
+msgstr "Licence"
+
+msgid "field.link"
+msgstr "Website"
+
+msgid "field.location"
+msgstr "Location"
+
+msgid "field.locked"
+msgstr "Locked against transfer"
+
+msgid "field.medium"
+msgstr "Medium"
+
+msgid "field.new_feed_url"
+msgstr "New feed address"
+
+msgid "field.owner_email"
+msgstr "Owner email"
+
+msgid "field.owner_name"
+msgstr "Owner name"
+
+msgid "field.person"
+msgstr "People"
+
+msgid "field.podcast_guid"
+msgstr "Podcast GUID"
+
+msgid "field.pub_date"
+msgstr "Published"
+
+msgid "field.season"
+msgstr "Season"
+
+msgid "field.season_name"
+msgstr "Season name"
+
+msgid "field.show_type"
+msgstr "Show type"
+
+msgid "field.soundbite"
+msgstr "Soundbites"
+
+msgid "field.subtitle"
+msgstr "Subtitle"
+
+msgid "field.summary"
+msgstr "Summary"
+
+msgid "field.title"
+msgstr "Title"
+
+msgid "field.transcript"
+msgstr "Transcript file"
+
+msgid "fields.group.itunes"
+msgstr "Standard fields"
+
+msgid "fields.group.podcast2"
+msgstr "Podcasting 2.0"
+
+msgid "fields.none"
+msgstr "Nothing to edit here yet."
+
+msgid "fields.unset"
+msgstr "Not set"
+
+msgid "fields.list_hint"
+msgstr "Separate several with commas"
+
+msgid "fields.browse"
+msgstr "Browse…"
+
+msgid "fields.choose_image"
+msgstr "Choose an image"
+
+msgid "show_details.title"
+msgstr "Show details"
+
+msgid "show_details.subtitle"
+msgstr "What every podcast directory reads about this show. Saved as you go."
+
+msgid "episode_details.title"
+msgstr "Episode details"
+
+msgid "episode_details.subtitle"
+msgstr "What directories and players show about this episode. Saved as you go."
+
+msgid "workflow.bar.open_page"
+msgstr "Open the workflow page"
+
+msgid "header.assistant_off"
+msgstr "Enable an LLM plugin to use the assistant"
+
+msgid "plugins.homepage"
+msgstr "Visit its page"

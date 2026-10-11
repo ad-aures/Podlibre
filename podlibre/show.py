@@ -608,31 +608,40 @@ class Show:
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                     (key, value))
 
-    def workflows(self, scope: str = W.SCOPE_EPISODE) -> list:
-        """Every workflow available at *scope*: the shipped ones, then yours."""
+    def workflows(self, scope: str = W.SCOPE_EPISODE, offered=()) -> list:
+        """Every workflow available at *scope*: the shipped ones, what the
+        plugins offer, then yours.
+
+        *offered* is passed in rather than looked up, so this module goes on
+        knowing nothing about plugins -- the same way `W.registry` is handed
+        the activities they declare. The shipped ones stay first because the
+        first in the list is what a show with no choice recorded falls back to.
+        """
         mine = [W.Workflow(row["id"], row["name"],
                            scope=row.get("scope", W.SCOPE_EPISODE),
                            activity_ids=tuple(row["activity_ids"]))
                 for row in json.loads(self._state(self.CUSTOM, "[]"))
                 if row.get("scope", W.SCOPE_EPISODE) == scope]
-        return list(W.builtin_workflows(scope)) + mine
+        return (list(W.builtin_workflows(scope))
+                + [w for w in offered if w.scope == scope] + mine)
 
-    def workflow(self, scope: str = W.SCOPE_EPISODE):
+    def workflow(self, scope: str = W.SCOPE_EPISODE, offered=()):
         """The one this show uses, falling back to the first shipped one.
 
         A workflow that has been deleted, or that belonged to a plugin now
         gone, falls back rather than leaving the show with no way of working.
         """
-        available = self.workflows(scope)
+        available = self.workflows(scope, offered)
         wanted = self._state(self.IN_USE + scope)
         for candidate in available:
             if candidate.id == wanted:
                 return candidate
         return available[0] if available else None
 
-    def use_workflow(self, workflow_id: str, scope: str = W.SCOPE_EPISODE) -> None:
+    def use_workflow(self, workflow_id: str, scope: str = W.SCOPE_EPISODE,
+                     offered=()) -> None:
         """Choose which one this show uses."""
-        if workflow_id not in {w.id for w in self.workflows(scope)}:
+        if workflow_id not in {w.id for w in self.workflows(scope, offered)}:
             raise ShowError(f"no workflow called {workflow_id!r}")
         self._set_state(self.IN_USE + scope, workflow_id)
 

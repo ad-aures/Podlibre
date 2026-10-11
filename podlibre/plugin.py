@@ -100,6 +100,43 @@ class Step:
             hint=translate(f"activity.{self.id}.hint"))
 
 
+class Flow:
+    """A workflow this plugin offers: steps in an order, under a name.
+
+    The same thing as :class:`podlibre.workflow.Workflow` without the two
+    fields a plugin should not fill in: whether it is Podlibre's own (it is
+    not), and the id it is known by, which is prefixed with yours so that
+    offering a ``simple`` cannot collide with a shipped workflow or with
+    somebody else's.
+
+    A plugin serving several steps could not say how they go together; this is
+    how. Name the ids in the order they should be done, your own steps and
+    Podlibre's alike -- an id nothing serves yet is still drawn, reading "needs
+    a plugin", which is what keeps a workflow a map of the work rather than a
+    list of what happens to be installed.
+
+    **Offered, not imposed.** It joins the shipped workflows and the user's own
+    in the editor, and the user chooses.
+
+    :param name: shown in the editor, as written. Not translated, because the
+        shipped workflows are not either -- translating a workflow's name is one
+        change for all of them, in one place, rather than a convention a plugin
+        has to know about.
+    """
+
+    def __init__(self, id: str, name: str, *, scope: str = W.SCOPE_EPISODE,
+                 steps=()):
+        self.id = id
+        self.name = name
+        self.scope = scope
+        self.steps = tuple(steps)
+
+    def workflow(self, plugin_id: str) -> W.Workflow:
+        """The engine's own type, with this plugin filled into the id."""
+        return W.Workflow(f"{plugin_id}.{self.id}", self.name,
+                          scope=self.scope, activity_ids=self.steps)
+
+
 class Field:
     """A metadata field this plugin adds.
 
@@ -230,6 +267,9 @@ class Plugin:
 
     #: When this version was released, as `YYYY-MM-DD`.
     date: str = ""
+    #: Where to read more about it: its own page, repository or documentation.
+    #: Optional -- a plugin somebody wrote for themselves has nowhere to point.
+    homepage: str = ""
 
     #: What this plugin does, from the vocabulary in hookspecs.USES. A claim,
     #: never a permission: nothing enforces it and the Plugins screen says so.
@@ -240,6 +280,10 @@ class Plugin:
 
     #: Metadata fields, as :class:`Field`.
     fields: list = []
+
+    #: Workflows this plugin offers, as :class:`Flow`. For a plugin that serves
+    #: several steps and knows the order they go in.
+    workflows: list = []
 
     def __init__(self, window):
         self.window = window
@@ -398,6 +442,10 @@ class Plugin:
     @hookimpl
     def podlibre_fields(self):
         return [field.definition(self.id) for field in self.fields]
+
+    @hookimpl
+    def podlibre_workflows(self):
+        return [flow.workflow(self.id) for flow in self.workflows]
 
     @hookimpl
     def podlibre_uses(self):

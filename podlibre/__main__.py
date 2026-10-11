@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections import Counter
 
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
@@ -102,7 +103,7 @@ def build_registry(window: MainWindow) -> Registry:
              lambda: window.show_page("plugins")),
             ("tasks.open", "command.tasks", "Tasks", "",
              lambda: window.show_page("tasks")),
-            ("preferences.open", "command.preferences", "Preferences", "",
+            ("preferences.open", "command.preferences", "Preferences", "Ctrl+,",
              lambda: window.show_page("preferences")),
             # Guarded: before an episode is open there is no workflow to go to,
             # and this used to land on a blank page.
@@ -112,6 +113,13 @@ def build_registry(window: MainWindow) -> Registry:
              else window.set_status(i18n.t("workflow.no_episode"))),
             ("view.sidebar", "command.sidebar", "Podlibre", "Ctrl+B",
              window.toggle_sidebar),
+            # Both of these lived only on the menu button that has gone. The
+            # palette is where everything else is reached from, so they are
+            # findable rather than merely still present.
+            ("workflow.edit", "menu.edit_workflow", "Workflow", "",
+             window.open_workflow_editor),
+            ("app.about", "menu.about", "Podlibre", "",
+             window.about_requested.emit),
             ("app.quit", "command.quit", "Podlibre", "Ctrl+Q",
              QApplication.quit)):
         registry.register(command_id, i18n.t(title_key), run, where=where,
@@ -127,8 +135,9 @@ def show_ribbon(window: MainWindow, show) -> None:
     known = W.registry(window.plugin_activities())
     context = W.Context(show, None, running=window.running_plugins)
     window.top_bar.show_phases(
-        W.phase_progress(show.workflow(W.SCOPE_SHOW), known, context,
-                         window.installed_plugins()))
+        W.phase_progress(show.workflow(W.SCOPE_SHOW,
+                                       window.plugin_workflows()),
+                         known, context, window.installed_plugins()))
 
 
 def open_the_show(window: MainWindow, show) -> None:
@@ -175,7 +184,8 @@ def open_episode(window: MainWindow, show, episode_id: int,
     # from its rows is two sums over a list that is already in hand.
     # The workflow this show uses, which the user may have edited or replaced,
     # rather than one way of working imposed on every podcast.
-    rows = W.phase_progress(show.workflow(), known, context, installed)
+    rows = W.phase_progress(show.workflow(offered=window.plugin_workflows()),
+                            known, context, installed)
     # Flattened once and used three times: the count, the tooltips, and the
     # automatic steps. Each of those used to walk the rows again, and the last
     # of them traversed the whole workflow a second time.
@@ -239,15 +249,18 @@ def add_workflow_editor(window: MainWindow, open_show) -> None:
         if show is None:
             return
         scope = W.SCOPE_EPISODE
+        offered = window.plugin_workflows()
         screen.set_workflows(
-            show.workflows(scope), W.registry(window.plugin_activities()),
-            show.workflow(scope).id,
-            {w.id for w in W.builtin_workflows(scope)})
+            show.workflows(scope, offered),
+            W.registry(window.plugin_activities()),
+            show.workflow(scope, offered).id,
+            {w.id for w in W.builtin_workflows(scope)},
+            offered={w.id for w in offered})
 
     def use(workflow_id: str) -> None:
         show = open_show()
         if show is not None:
-            show.use_workflow(workflow_id)
+            show.use_workflow(workflow_id, offered=window.plugin_workflows())
 
     def save(workflow_id: str, name: str, steps: list) -> None:
         show = open_show()
@@ -328,7 +341,7 @@ def attach_show(window: MainWindow, show) -> None:
 
     if show is None:
         for command in ("episode.new", "episode.rename", "episode.delete",
-                        "bookmark.add"):
+                        "bookmark.add", "show.details", "episode.details"):
             window.registry.remove(command)
         window.refresh_sidebar()
         return
@@ -336,6 +349,21 @@ def attach_show(window: MainWindow, show) -> None:
     def wire(signal, slot):
         signal.connect(slot)
         window._show_wiring.append((signal, slot))
+
+    # Asked for when the page is opened, so the form shows what is in the show
+    # now rather than what was there when it was last drawn -- and nothing is
+    # drawn here, where neither page can be on screen.
+    window.show_details_page.fields_from = lambda: (
+        show.catalogue.for_target(F.SHOW), show.all_fields(F.SHOW, 1))
+    window.episode_details_page.fields_from = lambda: (
+        show.catalogue.for_target(F.EPISODE),
+        show.all_fields(F.EPISODE, window.current_episode)
+        if window.current_episode is not None else {})
+    wire(window.show_details_page.edited,
+         lambda key, value: save_detail(window, show, F.SHOW, 1, key, value))
+    wire(window.episode_details_page.edited,
+         lambda key, value: save_detail(window, show, F.EPISODE,
+                                        window.current_episode, key, value))
 
     wire(window.palette.episode_chosen,
          lambda episode_id: open_episode(window, show, episode_id))
@@ -350,7 +378,7 @@ def attach_show(window: MainWindow, show) -> None:
     wire(window.folder_requested, lambda: reveal_folder(window, show))
 
     for command in ("episode.new", "episode.rename", "episode.delete",
-                    "bookmark.add"):
+                    "bookmark.add", "show.details", "episode.details"):
         window.registry.remove(command)
     window.registry.register(
         "episode.new", i18n.t("command.new_episode"),
@@ -364,6 +392,14 @@ def attach_show(window: MainWindow, show) -> None:
         "episode.delete", i18n.t("command.delete_episode"),
         lambda: delete_episode(window, show), where="Podlibre",
         keywords=("episode", "delete", "remove"))
+    window.registry.register(
+        "show.details", i18n.t("show_details.title"),
+        lambda: window.show_page("show_details"), where="Podlibre",
+        keywords=("show", "details", "metadata", "fields"))
+    window.registry.register(
+        "episode.details", i18n.t("episode_details.title"),
+        lambda: window.show_page("episode_details"), where="Podlibre",
+        keywords=("episode", "details", "metadata", "fields"))
     window.registry.register(
         "bookmark.add", i18n.t("command.bookmark_here"),
         window.bookmark_requested.emit, shortcut="Ctrl+D",
@@ -513,6 +549,30 @@ def forget_show(window: MainWindow, path: str) -> None:
                              name=entry.name if entry else os.path.basename(path)))
 
 
+def save_detail(window: MainWindow, show, target: str, target_id, key, value) -> None:
+    """Write one edited field, and redraw what it may have changed.
+
+    A step's completion is derived from the values -- `show_metadata` is done
+    when the show has a description -- so the workflow has to be drawn again or
+    the step the user has just satisfied goes on saying it is waiting.
+
+    A value the field will not accept says so in the status line rather than
+    being dropped: the editor shows what was typed, and silently keeping the
+    old value would leave the two disagreeing.
+    """
+    if show is None or target_id is None:
+        return
+    try:
+        show.set_field(target, target_id, key, value)
+    except Exception as exc:                                # noqa: BLE001
+        window.set_status(f"{key}: {exc}")
+        return
+    if target == F.EPISODE and window.current_episode is not None:
+        open_episode(window, show, window.current_episode, announce=False)
+    else:
+        show_ribbon(window, show)
+
+
 def open_show(window: MainWindow, path: str) -> None:
     """Open a show from the library and show its first episode's workflow."""
     try:
@@ -579,7 +639,7 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
     if show is not None:
         _register_new_fields(show, declared_fields)
 
-    serving, names = {}, {}
+    names = {}
     for plugin_id, instances in window.plugins.loaded.items():
         if not instances:
             continue
@@ -592,11 +652,13 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
                 window.registry.register(
                     f"{plugin_id}.open", title,
                     lambda key=plugin_id: window.show_page(key), where=title)
-        for activity in activities:
-            if plugin_id in activity.provides:
-                serving[activity.id] = plugin_id
 
-    window.remember_activities(serving, activities)
+    # Ordered once, here, and handed on ordered: every later reader runs it
+    # through `W.registry` again, and they must all land on the same winner.
+    activities = _winner_last(window, activities)
+    window.remember_activities(_serving(window, activities), activities)
+    window.remember_workflows([w for declared in manager.hook.podlibre_workflows()
+                               for w in (declared or [])])
     if window.tasks_page is not None:
         window.tasks_page.owner_names = names
     if window.plugins_page is not None:
@@ -630,9 +692,30 @@ def switch_plugin(window, show, plugin_id: str, on: bool) -> None:
     else:
         fresh = window.plugins.enable(plugin_id, window)
         if fresh:
+            _take_contested_steps(window, plugin_id, fresh)
             _catch_up(window, show, fresh)
 
     apply_plugins(window, show, redraw=True)
+
+
+def _take_contested_steps(window, plugin_id: str, instances) -> None:
+    """Record that this plugin serves the steps it declares, from now on.
+
+    Switching a plugin on is the whole of the gesture for choosing between two
+    that serve the same step, so it is the moment to write the choice down.
+    Asked through the hook rather than read off `steps`, because a plugin
+    written on the raw hooks has no such attribute.
+    """
+    serves = []
+    for instance in instances:
+        declared = getattr(instance, "podlibre_activities", None)
+        if declared is None:
+            continue
+        serves.extend(activity.id for activity in declared() or ())
+    # One write, not one per step: saving the settings file is a write, a
+    # flush and a rename, and a plugin declaring four steps did it four times
+    # on the thread that draws.
+    window.settings.set_holders({step: plugin_id for step in serves})
 
 
 def _catch_up(window, show, instances) -> None:
@@ -663,8 +746,90 @@ def plugin_rows(window) -> list:
     nothing to decide from.
     """
     found = window.plugins.found()
-    return [_row_for(window, plugin_id, directory)
-            for plugin_id, directory in sorted(found.items())]
+    return _say_who_serves(window, [
+        _row_for(window, plugin_id, directory)
+        for plugin_id, directory in sorted(found.items())])
+
+
+def _say_who_serves(window, rows) -> list:
+    """Name the plugin serving each step that more than one plugin offers.
+
+    Two plugins for one step is the supported way to replace one, and which of
+    them is live is then the only thing this screen is being read for -- and the
+    one thing it could not say: both cards read "provides Transcribe" and
+    neither said which was serving it.
+
+    Said on every card that offers the step, whether it is the one serving it
+    or not. A line that appeared only on the card that lost would change that
+    card's height as the user switched it, which sends everything below it up
+    the screen, under the pointer that has just clicked.
+    """
+    offers = Counter(step for row in rows for step in row["step_ids"])
+    names = {row["id"]: row["name"] for row in rows}
+    for row in rows:
+        said = []
+        for step, title in zip(row["step_ids"], row["steps"]):
+            if offers[step] < 2:
+                continue
+            holder = names.get(window.plugin_for(step))
+            said.append(i18n.t("plugins.contested", step=title, plugin=holder)
+                        if holder else
+                        i18n.t("plugins.contested_off", step=title))
+        row["contested"] = said
+    return rows
+
+
+def _winner_last(window, activities) -> list:
+    """The activities ordered so that the one that should win comes last.
+
+    `W.registry` keeps the last declaration of a step, so this is where a
+    contested one is decided. Two things decide it, in this order:
+
+    1. **what the user chose**, which is the plugin they switched on -- read
+       back from the settings, so it survives a relaunch;
+    2. failing that, the order the plugins loaded in.
+
+    Arrival alone was the rule and it only held for the length of a session:
+    the next launch loads in discovery order, which is alphabetical, so a user
+    who switched on the plugin they wanted found the other one serving the step
+    again -- and nothing on screen to say why.
+    """
+    order = list(window.plugins.loaded)
+    chosen = window.settings
+
+    def rank(activity):
+        for plugin_id in activity.provides:
+            if plugin_id in order:
+                return (1, chosen.holder(activity.id) == plugin_id,
+                        order.index(plugin_id))
+        return (0, False, 0)    # the shell's own, outranked by any plugin
+
+    return sorted(activities, key=rank)
+
+
+def _serving(window, activities) -> dict:
+    """``{step id: the plugin that serves it}``, from the resolved workflow.
+
+    Resolved **once**, by `W.registry`, and read back from the activity it
+    chose. Two plugins may declare the same step -- that is the supported way
+    to replace one -- and this used to be worked out twice over two different
+    orderings: the workflow kept the last activity declared, while this kept
+    the last plugin loaded. With two transcription plugins installed they
+    disagreed, so the step opened one plugin's page while the workflow
+    believed the other served it, decided the believed one was not installed,
+    and drew the step as "needs a plugin" with a working page behind it.
+
+    Installing a second plugin for a step must not break the first. One
+    resolution, read in one direction, is what makes that true.
+    """
+    known = W.registry(activities)
+    serving = {}
+    for activity in known.values():
+        for plugin_id in activity.provides:
+            if window.plugins.loaded.get(plugin_id):
+                serving[activity.id] = plugin_id
+                break
+    return serving
 
 
 def _register_new_fields(show, declared) -> None:
@@ -697,6 +862,9 @@ def _row_for(window, plugin_id: str, directory: str) -> dict:
                 id=plugin_id,
                 name=_plugin_title(said.get("name", ""), plugin_id),
                 enabled=window.plugins.is_enabled(plugin_id),
+                # Both, because the titles are what a user reads and the ids
+                # are what two plugins share when they contest a step.
+                step_ids=tuple(said.get("steps", ())),
                 steps=_step_titles(directory, said.get("steps", ())),
                 uses=uses,
                 problems=plugin.identity_problems(said) if said else [])
@@ -791,6 +959,15 @@ def main(argv: list[str] | None = None) -> int:
     app.setOrganizationName(ORGANISATION)
     app.setApplicationName(APPLICATION)
     app.setDesktopFileName(APP_ID)
+    # The desktop's own icons where it has them, so a button looks like every
+    # other application's. Falls back to the shapes drawn in `ui/icons.py`,
+    # which is what Windows and macOS get.
+    from .ui import icons as _icons
+    # Only the desktop's theme has to be named before the first icon is asked
+    # for. PodcastFont registers itself the first time a podcasting icon is
+    # wanted -- 4.6 ms of font and glyph-map parsing that a launch drawing none
+    # of them should not pay.
+    _icons.use_desktop()
     # The window, the taskbar and the switcher. An SVG so it is drawn at
     # whatever size the desktop asks for rather than scaled from one bitmap.
     if os.path.exists(paths.ICON):

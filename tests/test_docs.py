@@ -173,6 +173,19 @@ class TestWhatAStepCarriesIsDocumented(unittest.TestCase):
                 continue
             self.assertIn(name, page, f"Field({name}=…) is not documented")
 
+    def test_every_argument_of_a_flow_is_shown(self):
+        """A plugin can offer a whole workflow, which is no use to anybody who
+        cannot find out that it can."""
+        import inspect
+
+        from podlibre.plugin import Flow
+
+        page = read("plugins/hooks.md")
+        for name in inspect.signature(Flow.__init__).parameters:
+            if name in ("self", "id"):
+                continue
+            self.assertIn(name, page, f"Flow({name}=…) is not documented")
+
     def test_what_the_base_class_hands_a_plugin_is_shown(self):
         """A plugin author who does not know `working` exists writes their own
         threading, which is the whole thing this is meant to prevent."""
@@ -247,7 +260,8 @@ class TestNothingTeachesTheArchitectureThatWasReplaced(unittest.TestCase):
             # Claims that were true of the out-of-process design and are not
             # true now. Each one promises the reader something Podlibre no
             # longer does, which is worse than saying nothing.
-            "own process", "out-of-process", "the supervisor",
+            "own process", "out-of-process", "out of process",
+            "the supervisor", "the plugin host", "permission gate",
             "cannot hang", "never freezes", "granted by you")
 
     def pages(self):
@@ -328,3 +342,73 @@ class TestTheAudioPageMatchesTheCode(unittest.TestCase):
         for _step, (_how, suffix) in STEPS.items():
             # The suffix is what a user sees in their folder.
             self.assertIn(suffix, self.page, f"{suffix} files are undocumented")
+
+
+class TestEveryEventIsReal(unittest.TestCase):
+    """An event that nobody sends is a promise the code does not keep.
+
+    `episode_closed` was declared in the hookspec, routed by the base class,
+    documented on two pages and overridden in the template -- and emitted by
+    nobody, for as long as it had existed. `update_time_cursor` was worse: it
+    was named in the same docstring with no sender *and* no listener anywhere.
+
+    The four typed hooks were already guarded against drift. This is the one
+    hook that is not typed, and it carries nearly all the traffic, so nothing
+    but these checks can tell a real event name from a sentence somebody wrote.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        """Read the package once, not once per test: the source cannot change
+        between them, and this was 23 files read five times over."""
+        from podlibre.hookspecs import EVENTS
+
+        cls.events = EVENTS
+        shell = []
+        for folder, _dirs, files in os.walk(os.path.join(ROOT, "podlibre")):
+            if "__pycache__" in folder:
+                continue
+            for name in sorted(files):
+                if name.endswith(".py"):
+                    with open(os.path.join(folder, name), encoding="utf-8") as h:
+                        shell.append(h.read())
+        source = "".join(shell)
+        cls.emitted = set(re.findall(r'emit_event\(\s*"([a-z_]+)"', source))
+        with open(os.path.join(ROOT, "podlibre", "plugin.py"),
+                  encoding="utf-8") as handle:
+            cls.handled = set(
+                re.findall(r'event_name == "([a-z_]+)"', handle.read()))
+
+    def sent(self) -> set:
+        return self.emitted
+
+    def routed(self) -> set:
+        return self.handled
+
+    def test_every_event_has_something_that_sends_it(self):
+        for name in self.events:
+            self.assertIn(name, self.sent(),
+                          f"{name} is in EVENTS and nothing emits it")
+
+    def test_every_event_reaches_a_method_on_the_base_class(self):
+        for name in self.events:
+            self.assertIn(name, self.routed(),
+                          f"{name} is in EVENTS and the base class drops it")
+
+    def test_nothing_is_sent_that_is_not_an_event(self):
+        for name in self.sent():
+            self.assertIn(name, self.events,
+                          f"{name} is emitted and is not in EVENTS")
+
+    def test_nothing_is_routed_that_is_not_an_event(self):
+        for name in self.routed():
+            self.assertIn(name, self.events,
+                          f"{name} is routed and is not in EVENTS")
+
+    def test_the_page_names_them_all(self):
+        page = read("plugins/hooks.md")
+        for name in self.events:
+            # assertTrue, not assertIn: the failure message for a missing
+            # substring prints the whole page, which buries the one word.
+            self.assertTrue(name in page,
+                            f"{name} is an event and is not documented")

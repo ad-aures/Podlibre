@@ -206,11 +206,23 @@ class TestProgress(WorkflowTestCase):
 
         Every shipped activity claimed to be servable, so the workflow drew
         thirteen steps as ready and then refused to open any of them.
+
+        The steps Podlibre serves itself are excluded: they need no plugin, and
+        the test below is the one that says so.
         """
+        known = W.registry()
+        rows = [(a, s) for a, s in
+                W.progress(W.FULL_EPISODE, known, self.ctx, installed=())]
+        needing = [s for a, s in rows if not known[a.id].shell]
+        self.assertTrue(needing, "no step needs a plugin, which cannot be right")
+        self.assertEqual(set(needing), {W.STATE_NEEDS_PLUGIN})
+
+    def test_and_the_ones_it_serves_itself_are_offered(self):
+        """`metadata` is one: Podlibre edits an episode's fields itself."""
+        known = W.registry()
         rows = dict((a.id, s) for a, s in
-                    W.progress(W.FULL_EPISODE, W.registry(), self.ctx,
-                               installed=()))
-        self.assertEqual(set(rows.values()), {W.STATE_NEEDS_PLUGIN})
+                    W.progress(W.FULL_EPISODE, known, self.ctx, installed=()))
+        self.assertNotEqual(rows["metadata"], W.STATE_NEEDS_PLUGIN)
 
     def test_what_the_application_itself_does_never_needs_a_plugin(self):
         rows = dict((a.id, s) for a, s in

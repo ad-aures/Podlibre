@@ -287,6 +287,27 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
     background: {c['surface']};
 }}
 #BarToggle:hover {{ color: {c['text']}; border-color: {c['text_faint']}; }}
+/* The tab the strip is pulled down by. The row behind it is the page's own
+   ground, so the tab alone carries the strip's colour: rolled up, that small
+   shape hanging under the title bar is all that is left of the strip, which is
+   what says where it went and how to get it back. */
+#WorkflowTab {{
+    color: {c['text_dim']};
+    /* `surface`, not the strip's own `sunk`: in the dark theme sunk is darker
+       than the page behind it, so a tab in the strip's colour disappeared into
+       the background exactly when it was the only thing left to click. */
+    background: {c['surface']};
+    border: 1px solid {c['line']};
+    border-top: none;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-bottom-left-radius: 6px;
+    border-bottom-right-radius: 6px;
+    padding: 0 10px 0 8px;
+    font-size: 8pt;
+    letter-spacing: 1px;
+}}
+#WorkflowTab:hover {{ color: {c['text']}; background: {c['surface']}; }}
 /* A card's own heading and the dim line under it: the plugin's name, then
    its id, which is what a bug report needs and a reader does not. */
 #CardTitle {{ font-weight: bold; }}
@@ -347,7 +368,7 @@ QPushButton[variant="flat"] {{ background: transparent; border-color: transparen
 QPushButton[variant="flat"]:hover {{ background: {c['surface']}; border-color: {c['line']}; }}
 
 /* --- inputs --- */
-QLineEdit, QTextEdit, QComboBox {{
+QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDateEdit {{
     background: {c['surface']};
     border: 1px solid {c['line']};
     border-radius: 7px;
@@ -355,7 +376,11 @@ QLineEdit, QTextEdit, QComboBox {{
     selection-background-color: {c['accent']};
     selection-color: {c['accent_text']};
 }}
-QLineEdit:focus, QTextEdit:focus {{ border-color: {c['accent']}; }}
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus,
+QSpinBox:focus, QDateEdit:focus {{ border-color: {c['accent']}; }}
+/* A text box left unstyled keeps the platform's own white, which in the dark
+   theme is a white panel with grey-on-white text in it. */
+QPlainTextEdit {{ color: {c['text']}; }}
 #PaletteInput {{ font-size: 13pt; border: none; background: transparent; }}
 
 /* --- state pills ---
@@ -425,7 +450,18 @@ QScrollBar::handle:vertical {{
     margin: 0 4px;
 }}
 QScrollBar::handle:vertical:hover {{ background: {c['text_faint']}; }}
-QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
+/* The horizontal one was never styled, so the workflow strip -- the one place
+   that scrolls sideways -- drew the platform's own white bar across a dark
+   theme. */
+QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px 4px; }}
+QScrollBar::handle:horizontal {{
+    background: {c['line']};
+    border-radius: 4px;
+    min-width: 24px;
+}}
+QScrollBar::handle:horizontal:hover {{ background: {c['text_faint']}; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 QProgressBar {{
     background: {c['sunk']};
     border: none;

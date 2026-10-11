@@ -23,8 +23,11 @@ from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineE
 from .. import workflow as W
 from ..i18n import t
 from . import icons
+from .theme import in_force as theme_in_force
 from ..commands import ANYWHERE, Registry
 from ..tasks import RUNNING
+from .. import fields as F
+from .fields_editor import FieldsEditor
 from .screens import (PluginsScreen, PreferencesScreen, ShowScreen,
                       ShowsScreen,
                       TasksScreen, WelcomeScreen, _clear, _label)
@@ -59,7 +62,7 @@ class HeaderBar(QWidget):
     """Title, subtitle, and the two buttons GNOME would put there."""
 
     palette_requested = Signal()
-    menu_requested = Signal()
+    assistant_requested = Signal()
     sidebar_toggled = Signal()
     back_requested = Signal()
     bookmark_requested = Signal()
@@ -100,15 +103,20 @@ class HeaderBar(QWidget):
         self.bookmark_button.clicked.connect(self.bookmark_requested)
         self.bookmark_button.setEnabled(False)
 
-        self.title = _label(t("app.name"), "HeaderTitle")
+        # Beside the back button rather than centred: a trail says where you
+        # are *and* what you are inside, and the back button is the other half
+        # of that question. Centred text could only ever say the last part.
         self.subtitle = _label("", "HeaderSubtitle")
+        self.crumbs = Breadcrumb()
         titles = QWidget()
         column = QVBoxLayout(titles)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
-        for widget in (self.title, self.subtitle):
-            widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            column.addWidget(widget)
+        column.addStretch(1)
+        column.addWidget(self.crumbs)
+        column.addWidget(self.subtitle)
+        column.addStretch(1)
+        self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         search = QPushButton()
         search.setProperty("variant", "flat")
@@ -116,12 +124,20 @@ class HeaderBar(QWidget):
         search.setToolTip(f"{t('header.find')}  (Ctrl+K)")
         search.clicked.connect(self.palette_requested)
 
-        # Kept as an attribute: the menu it opens has to be placed under it.
-        self.menu_button = menu = QPushButton()
-        menu.setProperty("variant", "flat")
-        menu.setFixedWidth(32)
-        menu.setToolTip(t("header.menu"))
-        menu.clicked.connect(self.menu_requested)
+        # Beside the palette, because both are ways of asking rather than
+        # places to go. Off until something can answer: an assistant nobody has
+        # enabled is a button that does nothing, so it says what would make it
+        # work instead of being hidden -- a feature nobody can find is one
+        # nobody enables.
+        # The workflow's own controls, in the title bar rather than on the
+        # strip they act on: the strip goes away entirely when it is hidden, so
+        # a control living on it would go with it and leave no way back.
+        self.assistant_button = assistant = QPushButton()
+        assistant.setProperty("variant", "flat")
+        assistant.setFixedWidth(32)
+        assistant.setEnabled(False)
+        assistant.setToolTip(t("header.assistant_off"))
+        assistant.clicked.connect(self.assistant_requested)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 6, 8, 6)
@@ -131,21 +147,35 @@ class HeaderBar(QWidget):
         layout.addWidget(self.bookmark_button)
         layout.addWidget(titles, 1)
         layout.addWidget(search)
-        layout.addWidget(menu)
+        layout.addWidget(assistant)
         self._buttons = ((self.sidebar_button, "sidebar"),
                          (self.back_button, "back"),
                          (self.bookmark_button, "bookmark"),
-                         (search, "search"), (menu, "menu"))
+                         (search, "search"), (assistant, "assistant"))
         self.repaint_icons()
 
     def repaint_icons(self) -> None:
-        """Redraw the icons in the current text colour, after a theme change."""
-        colour = self.palette().color(self.foregroundRole()).name()
+        """Redraw the icons in the current text colour, after a theme change.
+
+        A button that is off is drawn in the faint ink rather than the text
+        one. Qt greys a disabled icon itself only when the icon offers no
+        pixmap for that state, and these are built from a single pixmap -- so
+        the assistant, which is off until a plugin can answer it, was drawn at
+        full strength and looked merely unresponsive rather than unavailable.
+        """
+        colours = theme_in_force().colours
+        ink = self.palette().color(self.foregroundRole()).name()
+        faint = colours["text_faint"]
         for button, name in self._buttons:
-            icons.apply(button, name, colour)
+            icons.apply(button, name, ink if button.isEnabled() else faint)
 
     def set_titles(self, title: str, subtitle: str = "") -> None:
-        self.title.setText(title)
+        """One crumb and a line under it, for a page that is not inside a show."""
+        self.set_trail([(title, None)] if title else [], subtitle)
+
+    def set_trail(self, parts, subtitle: str = "") -> None:
+        """*parts* is ``[(label, go_there_or_None), …]``, outermost first."""
+        self.crumbs.set_trail(parts)
         self.subtitle.setText(subtitle)
 
 
@@ -507,34 +537,152 @@ class WorkflowPage(QWidget):
         self._phases.addStretch(1)
 
 
-class WorkflowBar(QWidget):
-    """The workflow across the top, collapsed to its phases.
+class Breadcrumb(QWidget):
+    """Where you are, as a trail: the podcast, the episode, then the step.
 
-    The page below is where work is chosen; this is for knowing where you are
-    without leaving what you are doing. Collapsed it is seven phases with their
-    state; expanded it is every step, and a step can be clicked to open it.
-    Nothing here edits the workflow -- that is the editor's job, and a strip
-    you might click through by accident is the wrong place for it.
+    A centred title could say only the last of those, so the window said
+    "Import audio" with no way to tell which episode of which podcast it
+    belonged to. Each crumb before the last is a way back to that level.
     """
 
-    step_chosen = Signal(str)
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._row = QHBoxLayout(self)
+        self._row.setContentsMargins(0, 0, 0, 0)
+        self._row.setSpacing(4)
+        self._row.addStretch(1)
+        self._parts: list = []
+
+    def set_trail(self, parts) -> None:
+        self._parts = list(parts)
+        _clear(self._row)
+
+        # Stretch on both sides, so the trail is centred rather than pushed
+        # against whatever is to its left.
+        self._row.addStretch(1)
+        for index, (label, go) in enumerate(self._parts):
+            if index:
+                self._row.addWidget(_label("›", "CrumbSeparator"))
+            last = index == len(self._parts) - 1
+            if go is None or last:
+                # The page you are on is not a link to itself.
+                self._row.addWidget(_label(label, "HeaderTitle" if last
+                                           else "Crumb"))
+                continue
+            step = QPushButton(label)
+            step.setProperty("variant", "flat")
+            step.setObjectName("Crumb")
+            step.setCursor(Qt.CursorShape.PointingHandCursor)
+            step.clicked.connect(lambda _checked=False, run=go: run())
+            self._row.addWidget(step)
+        self._row.addStretch(1)
+
+    def trail(self) -> list:
+        """What it is showing, by label. For tests and for the title bar."""
+        return [label for label, _go in self._parts]
+
+    def parts(self) -> list:
+        """What it is showing, with each crumb's way back. For adding to it."""
+        return list(self._parts)
+
+
+class WorkflowTab(QToolButton):
+    """The handle the workflow strip is pulled down by, and rolled up into.
+
+    A button in the title bar did the same job and read as one more global
+    action beside search: nothing about it said which thing it would hide. This
+    is drawn in the strip's own shape -- square on top, rounded below, no top
+    border -- and hangs from the title bar's lower edge, so it reads as part of
+    the strip whether the strip is there or not. Rolled up, it is the only
+    thing left of it, which is what says where it went.
+
+    It floats over whatever is beneath it rather than sitting in the column: a
+    row of its own cost a band of empty space across the whole width, for one
+    small control at one end of it.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("WorkflowTab")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFixedHeight(20)
+        self.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+
+    def place_under(self, header) -> None:
+        """Hang it from the bottom edge of *header*, at the right.
+
+        Only the position is worked out here, because only the position depends
+        on the window: this runs on every resize event, which Qt delivers once
+        a frame while a window is being dragged. What the tab is *made of*
+        changes in `show_as`, which is where it is sized.
+        """
+        parent = self.parentWidget()
+        if parent is None:
+            return
+        self.move(parent.width() - self.width() - 14, header.height())
+
+    def show_as(self, showing: bool) -> None:
+        """Point the tab at what the next click does.
+
+        The colour comes from the theme rather than the widget's palette: the
+        tab is coloured by the stylesheet, and a stylesheet `color:` does not
+        reach the palette -- so asking the widget gave the default dark ink and
+        drew a mark nobody could see on the dark theme.
+        """
+        colour = theme_in_force()["text_dim"]
+        # The word as well as the sign: a bare mark at the top right of the
+        # window says nothing about what it will fold away.
+        icons.apply(self, "collapse" if showing else "expand", colour,
+                    text=t("workflow.bar.label"))
+        # The sign and the word are what it is as wide as, and both just
+        # changed. Its position is put back by the next `place_under`.
+        self.adjustSize()
+        self.raise_()
+        said = t("workflow.bar.shrink" if showing else "workflow.bar.expand")
+        self.setToolTip(said)
+        self.setAccessibleName(said)
+
+
+class WorkflowBar(QWidget):
+    """The workflow across the top, as its phases.
+
+    For knowing where you are without leaving what you are doing. It shows the
+    phases and their state, and nothing else: the page is where steps are read
+    and chosen, and the button beside the strip goes there.
+
+    It used to have a second mode listing every step, which was the only way to
+    click one from here. That is what the page does, with room for the state
+    and the reason beside each step, so the strip no longer tries to be a
+    cramped sideways copy of it.
+
+    The tab in the corner puts the whole strip away, and the pencil here goes
+    with it: it edits the workflow, so it belongs to the workflow rather than
+    sitting in the title bar with nothing to act on.
+    """
+
+    #: The pencil: change the workflow itself.
+    edit_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("WorkflowBar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._rows = []
-        self._expanded = False
 
         # Named, so the strip reads as the workflow rather than as a row of
         # pills somebody left above the page.
         self._label = QLabel()
         self._label.setObjectName("BarLabel")
 
-        self._toggle = QToolButton()
-        self._toggle.setObjectName("BarToggle")
-        self._toggle.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._toggle.clicked.connect(self.toggle)
+        # Beside the name, not at the far end: the tab hangs over the strip's
+        # right corner, and two controls in the same corner would sit on top of
+        # one another. Next to the word it edits is clear enough anyway.
+        self._edit = QToolButton()
+        self._edit.setObjectName("BarToggle")
+        self._edit.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._edit.setFixedHeight(22)
+        self._edit.clicked.connect(self.edit_requested.emit)
 
         # Expanded, this is every step of the workflow -- thirteen of them in
         # the shipped one, more with plugins. Laid out directly they squeeze
@@ -561,22 +709,17 @@ class WorkflowBar(QWidget):
         outer.setContentsMargins(12, 6, 12, 6)
         outer.setSpacing(8)
         outer.addWidget(self._label)
+        outer.addWidget(self._edit)
         outer.addWidget(self._scroll, 1)
-        outer.addWidget(self._toggle)
         self.retranslate()
-        self.hide()
 
     def retranslate(self) -> None:
         self._label.setText(t("workflow.bar.label").upper())
-        self._toggle.setText(t("workflow.bar.collapse" if self._expanded
-                               else "workflow.bar.expand"))
-        self._toggle.setToolTip(self._toggle.text())
-        self._toggle.setAccessibleName(self._toggle.text())
-
-    def toggle(self) -> None:
-        self._expanded = not self._expanded
-        self.retranslate()
-        self._draw()
+        said = t("menu.edit_workflow")
+        icons.apply(self._edit, "edit",
+                    theme_in_force().colours.get("text_dim", "#777"))
+        self._edit.setToolTip(said)
+        self._edit.setAccessibleName(said)
 
     def show_phases(self, rows) -> None:
         """Take the same rows the page below is drawn from."""
@@ -587,15 +730,9 @@ class WorkflowBar(QWidget):
     def _draw(self) -> None:
         _clear(self._strip)
 
-        for phase, phase_state, entries in self._rows:
-            if self._expanded:
-                for activity, state in entries:
-                    self._strip.addWidget(
-                        self._chip(activity.display_title(t), state,
-                                   activity.id))
-            else:
-                self._strip.addWidget(
-                    self._chip(t(W.phase_title_key(phase)), phase_state, None))
+        for phase, phase_state, _entries in self._rows:
+            self._strip.addWidget(
+                self._chip(t(W.phase_title_key(phase)), phase_state))
         self._strip.addStretch(1)
         # A resizable scroll area sizes its widget to the viewport, which would
         # squeeze thirteen chips past their own minimum until they overlapped.
@@ -606,7 +743,7 @@ class WorkflowBar(QWidget):
         # words, so holding the row to the minimum still clipped the first chips.
         self._inner.setMinimumWidth(self._strip.sizeHint().width())
 
-    def _chip(self, text: str, state: str, activity_id: str | None):
+    def _chip(self, text: str, state: str):
         key, style = PILL[state]
         chip = QLabel(text)
         chip.setObjectName(style)
@@ -614,10 +751,6 @@ class WorkflowBar(QWidget):
         # Its own width, never less: a chip squeezed below its text overlaps
         # the one beside it.
         chip.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        if activity_id is not None and state != W.STATE_NEEDS_PLUGIN:
-            chip.setCursor(Qt.CursorShape.PointingHandCursor)
-            chip.mousePressEvent = (
-                lambda _event, which=activity_id: self.step_chosen.emit(which))
         return chip
 
 
@@ -885,6 +1018,8 @@ class MainWindow(QMainWindow):
         self.rebuild_commands = None
         #: Activities declared by the loaded plugins, for the registry.
         self._activities: list = []
+        #: Workflows the loaded plugins offer, for the show to choose from.
+        self._workflows: list = []
         #: Which language the window is in, for the plugins that are told.
         self.language = "en"
         #: The pluggy manager, set by the launcher once plugins are loaded.
@@ -900,7 +1035,7 @@ class MainWindow(QMainWindow):
         #: no show is open, which is why the sidebar can draw before one is.
         self.find_bookmarks = None
         #: The episode on screen, or ``None``. Set by :meth:`show_episode`.
-        self.current_episode: int | None = None
+        self._current_episode: int | None = None
         #: Page keys, oldest first. What the back button walks.
         self._history: list[str] = []
         self.library = library
@@ -935,6 +1070,15 @@ class MainWindow(QMainWindow):
             self._add_page("tasks", self.tasks_page)
         self.plugins_page = PluginsScreen()
         self._add_page("plugins", self.plugins_page)
+        # The metadata editors. Podlibre serves `show_metadata` and `metadata`
+        # itself -- both are marked `shell=True` -- and before these existed it
+        # served neither, so a step the workflow promised could never be done.
+        self.show_details_page = FieldsEditor(
+            "show_details.title", "show_details.subtitle")
+        self._add_page("show_details", self.show_details_page)
+        self.episode_details_page = FieldsEditor(
+            "episode_details.title", "episode_details.subtitle")
+        self._add_page("episode_details", self.episode_details_page)
 
         for key, title, explanation in (
                 ("shows", "Shows", "Your podcasts live here."),
@@ -960,14 +1104,19 @@ class MainWindow(QMainWindow):
         column.setSpacing(0)
         column.addWidget(self.header)
         column.addWidget(self.top_bar)
+        # A child of the central widget rather than a row in the column, so it
+        # floats over what is under it and costs no height of its own.
+        self.workflow_tab = WorkflowTab(centre)
         column.addWidget(body, 1)
         column.addWidget(self.status)
         self.setCentralWidget(centre)
 
         self.header.sidebar_toggled.connect(self.toggle_sidebar)
         self.header.palette_requested.connect(self.open_palette)
-        self.header.menu_requested.connect(self.open_main_menu)
-        self.top_bar.step_chosen.connect(self._open_activity)
+        self.workflow_tab.clicked.connect(self.toggle_workflow_bar)
+        self.top_bar.edit_requested.connect(self.open_workflow_editor)
+        self.workflow_tab.show_as(True)
+        self.workflow_tab.place_under(self.header)
         self.sidebar.chosen.connect(self._sidebar_chosen)
         self.header.back_requested.connect(self.go_back)
         self.header.bookmark_requested.connect(self.bookmark_requested.emit)
@@ -1015,7 +1164,6 @@ class MainWindow(QMainWindow):
         Cheaper and less startling than rebuilding the window, which would lose
         where the user was.
         """
-        self.header.title.setText(t("app.name"))
         self.palette.input.setPlaceholderText(t("palette.placeholder"))
         self.status.setText(t("status.nothing"))
         self.refresh_sidebar()
@@ -1099,6 +1247,15 @@ class MainWindow(QMainWindow):
         """
         return list(self._activities)
 
+    def plugin_workflows(self) -> list:
+        """Every workflow the loaded plugins offer.
+
+        Handed to the show, which merges them with the shipped ones and the
+        user's own. Offered, never imposed: the user still chooses which
+        workflow a show uses.
+        """
+        return list(self._workflows)
+
     def running_plugins(self) -> set[str]:
         """Plugin ids with a task running, for the ongoing state.
 
@@ -1109,6 +1266,13 @@ class MainWindow(QMainWindow):
             return set()
         return {task.owner for task in self.tasks.all()
                 if task.state == RUNNING and task.owner}
+
+    def open_workflow_editor(self) -> None:
+        """The pencil on the strip, and the command of the same name."""
+        if "workflow_editor" in self.pages:
+            self.show_page("workflow_editor")
+        else:
+            self.set_status(t("workflow.no_episode"))
 
     def installed_plugins(self) -> set[str]:
         """Which plugins are loaded, for the workflow to resolve steps against.
@@ -1121,13 +1285,37 @@ class MainWindow(QMainWindow):
 
     def open_activity(self, activity_id: str, fallback=None) -> None:
         """Go to whichever plugin serves *activity_id*, or do *fallback*."""
-        plugin = self._serving.get(activity_id)
+        plugin = self.page_for(activity_id)
         if plugin and plugin in self.pages:
+            # Read before navigating: `show_page` sets the trail to the page it
+            # is going to, so asking afterwards gives the page, not the way in.
+            was = self.header.crumbs.parts()
             self.show_page(plugin)
+            self._add_crumb(was, self._activity_title(activity_id))
         elif fallback is not None:
             fallback()
         else:
             self.set_status(t("workflow.needs_plugin"))
+
+    def _activity_title(self, activity_id: str) -> str:
+        for activity in self._activities:
+            if activity.id == activity_id:
+                return activity.display_title(t)
+        return W.readable(activity_id)
+
+    def _add_crumb(self, was, label: str) -> None:
+        """Put the step on the end of the trail it was opened from.
+
+        Only under an episode: a step reached from somewhere with no episode in
+        the trail has nothing to hang from, and a lone crumb saying "Import
+        audio" is what the centred title already did badly.
+        """
+        if len(was) < 2 or was[-1][0] == label:
+            return
+        # Added to rather than rebuilt: the crumbs already carry where each one
+        # goes back to, and writing those targets again here was a second copy
+        # of the navigation that the first page key change would have broken.
+        self.header.crumbs.set_trail(list(was) + [(label, None)])
 
     def _open_activity(self, activity_id: str) -> None:
         """Go to whichever plugin serves this step, if one does.
@@ -1137,11 +1325,30 @@ class MainWindow(QMainWindow):
         """
         self.open_activity(activity_id)
 
+    #: The steps Podlibre serves itself, and the page each one opens. A plugin
+    #: declaring the same step replaces the shipped one, so these are defaults
+    #: rather than reservations.
+    SHELL_PAGES = {"show_metadata": "show_details", "metadata": "episode_details"}
+
     def remember_activities(self, serving: dict, activities=()) -> None:
         """What the plugins contribute: which door each step opens, and the
         steps themselves."""
         self._serving = dict(serving)
         self._activities = list(activities)
+
+    def page_for(self, activity_id: str) -> str | None:
+        """Which page a step opens: its plugin's, or one of Podlibre's own.
+
+        Kept apart from `_serving`, which holds plugin ids and nothing else.
+        Folding the shell's own pages into it made `installed_plugins()`
+        answer `episode_details` as though it were a plugin -- in the method
+        whose docstring says a generic layer must not name one.
+        """
+        return self._serving.get(activity_id) or self.SHELL_PAGES.get(activity_id)
+
+    def remember_workflows(self, workflows=()) -> None:
+        """The workflows the loaded plugins offer."""
+        self._workflows = list(workflows)
 
     def plugin_for(self, activity_id: str) -> str | None:
         """Which plugin serves a step, if any is installed."""
@@ -1155,6 +1362,18 @@ class MainWindow(QMainWindow):
     # -- the sidebar -------------------------------------------------------
     #: Its width when open. Narrow enough to leave the work the room.
     SIDEBAR_WIDTH = Sidebar.WIDTH
+
+    def toggle_workflow_bar(self) -> None:
+        """Show the workflow strip or take it away entirely.
+
+        Away means away: no strip, no thin remainder. The chevron that brings
+        it back lives in the title bar, which is why this one can go completely
+        -- a control on the strip would go with it and leave no way back.
+        """
+        showing = self.top_bar.isHidden()
+        self.top_bar.setVisible(showing)
+        self.workflow_tab.show_as(showing)
+        self.workflow_tab.place_under(self.header)
 
     def toggle_sidebar(self, *, remember: bool = True) -> None:
         """Slide the sidebar out of the way, or back.
@@ -1242,11 +1461,6 @@ class MainWindow(QMainWindow):
         # it, through the palette, through a step in the workflow, or back.
         # Highlighting only on a click meant it was usually wrong.
         self.sidebar.mark_current(key)
-        # The ribbon belongs wherever there is a workflow to show -- the show
-        # and its episodes -- and nowhere else, so it does not hang over
-        # Preferences or the plugin list.
-        self.top_bar.setVisible(key in ("workflow", "show")
-                                and bool(self.top_bar._rows))
         self.page_opened.emit(key)
 
     def current_page(self) -> str | None:
@@ -1292,48 +1506,6 @@ class MainWindow(QMainWindow):
         if kind in self.pages:
             self.show_page(kind)
 
-    def build_main_menu(self) -> QMenu:
-        """The application menu, under the button that has always said "Main
-        menu" and until now went quietly to Preferences.
-
-        Built fresh each time so it is in the current language and reflects
-        what is actually available -- there is no workflow to edit when no
-        episode is open.
-        """
-        menu = QMenu(self)
-        for page, key, shortcut in (
-                ("preferences", "menu.preferences", "Ctrl+,"),
-                ("plugins", "menu.plugins", None),
-                ("tasks", "menu.tasks", None)):
-            action = menu.addAction(t(key))
-            if shortcut:
-                action.setShortcut(QKeySequence(shortcut))
-            action.setEnabled(page in self.pages)
-            action.triggered.connect(lambda _checked=False, which=page:
-                                     self.show_page(which))
-
-        menu.addSeparator()
-        editor = menu.addAction(t("menu.edit_workflow"))
-        editor.setEnabled("workflow_editor" in self.pages
-                          and self.current_episode is not None)
-        editor.triggered.connect(
-            lambda: self.show_page("workflow_editor"))
-
-        menu.addSeparator()
-        about = menu.addAction(t("menu.about"))
-        about.triggered.connect(self.about_requested.emit)
-        quit_action = menu.addAction(t("menu.quit"))
-        quit_action.setShortcut(QKeySequence.StandardKey.Quit)
-        quit_action.triggered.connect(QApplication.instance().quit)
-
-        return menu
-
-    def open_main_menu(self) -> None:
-        """Show it under the button that opens it."""
-        menu = self.build_main_menu()
-        menu.exec(self.header.menu_button.mapToGlobal(
-            self.header.menu_button.rect().bottomLeft()))
-
     def open_palette(self) -> None:
         self.palette.open()
         self._centre_palette()
@@ -1345,6 +1517,9 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         if self.palette.isVisible():
             self._centre_palette()
+        # It is placed by hand rather than by a layout, so it has to be put
+        # back on the right edge whenever the window changes width.
+        self.workflow_tab.place_under(self.header)
 
     def set_status(self, text: str) -> None:
         self.status.setText(text)
@@ -1364,34 +1539,64 @@ class MainWindow(QMainWindow):
         else:
             self.status.setText(t("status.running", count=len(running)))
 
+    @property
+    def current_episode(self) -> int | None:
+        """Which episode is open. Read-only -- see :meth:`set_open_episode`."""
+        return self._current_episode
+
+    def set_open_episode(self, episode_id: int | None) -> None:
+        """Say which episode is open, and everything that follows from it.
+
+        The one writer, so that everything derived from "which episode is
+        open" is here rather than repeated beside each caller: the plugins are
+        told when one is left, and the bookmark button follows. Both used to be
+        the caller's job, and `episode_closed` was declared, routed by the base
+        class, documented and listened for while being sent by nobody -- so a
+        plugin kept showing the episode it was last told about, and could start
+        work against an id the user had already left.
+
+        `current_episode` is read-only for the same reason: assigning it
+        directly would skip all of this, and now cannot.
+
+        Silent when the same episode is set again: the workflow is redrawn
+        whenever a plugin is switched, and nothing was left.
+        """
+        was = self._current_episode
+        self._current_episode = episode_id
+        self.header.bookmark_button.setEnabled(episode_id is not None)
+        if was is not None and was != episode_id:
+            # No payload: the contract is `episode_closed()` with no arguments,
+            # so anything put here would be unreachable from a plugin.
+            self.emit_event("episode_closed")
+
     def show_the_show(self, name: str, where: str, episodes: list,
                       author: str = "", description: str = "") -> None:
         """Land on the show itself, which is what opening a show should do."""
-        self.current_episode = None
-        self.header.bookmark_button.setEnabled(False)
+        self.set_open_episode(None)
         self._page_titles["show"] = name
         self.show_page_view.show_this(name, where, episodes, author, description)
         self.show_page("show")
 
     def show_no_episodes(self, show_name: str) -> None:
         """A show is open and has nothing in it yet."""
-        self.current_episode = None
-        self.header.bookmark_button.setEnabled(False)
-        self.header.set_titles(show_name, t("workflow.no_episodes"))
+        self.set_open_episode(None)
+        self.header.set_trail([(show_name, None)], t("workflow.no_episodes"))
         self.workflow_page.show_nothing_yet(show_name)
         self.show_page("workflow")
 
     def show_episode(self, title: str, subtitle: str, rows,
                      show_name: str = "", episode_id: int | None = None,
                      missing=None) -> None:
-        # Remembered so that anything acting on "this episode" -- bookmarking
-        # it, in the first instance -- knows which one is meant without being
-        # told again.
-        self.current_episode = episode_id
-        self.header.bookmark_button.setEnabled(episode_id is not None)
-        # The header says where you are; the page says what this is. Printing
-        # the episode's name twice, one above the other, reads as a mistake.
-        self.header.set_titles(show_name or "Podlibre", title)
+        self.set_open_episode(episode_id)
+        # Podcast › episode, and the step on top of that when one is open.
+        # The page itself says what the episode is, so the subtitle carries the
+        # progress rather than repeating the name underneath itself.
+        # The episode carries its own way back even though it is the last
+        # crumb and drawn as plain text: a step opened from here is added after
+        # it, and then it is the way back to the workflow.
+        self.header.set_trail(
+            [(show_name or t("app.name"), lambda: self.show_page("show")),
+             (title, lambda: self.show_page("workflow"))], subtitle)
         self.workflow_page.show_workflow(title, subtitle, rows, missing)
         self.top_bar.show_phases(rows)
         self.show_page("workflow")

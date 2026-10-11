@@ -239,6 +239,12 @@ msgstr "Nessuna estensione installata."
 msgid "plugins.provides"
 msgstr "offre {steps}"
 
+msgid "plugins.contested"
+msgstr "{step}: gestito da {plugin}"
+
+msgid "plugins.contested_off"
+msgstr "{step}: nessuna estensione attiva"
+
 msgid "plugins.appears"
 msgstr "compare come {where}"
 
@@ -498,10 +504,10 @@ msgid "workflow.waiting_for"
 msgstr "In attesa di: {fields}"
 
 msgid "workflow.bar.expand"
-msgstr "Tutti i passi"
+msgstr "Mostra il flusso di lavoro"
 
-msgid "workflow.bar.collapse"
-msgstr "Fasi"
+msgid "workflow.bar.shrink"
+msgstr "Nascondi il flusso di lavoro"
 
 msgid "menu.preferences"
 msgstr "Preferenze"
@@ -587,6 +593,9 @@ msgstr "Salva"
 msgid "editor.shipped"
 msgstr "Fornito con Podlibre. Salvando se ne crea una copia tua."
 
+msgid "editor.offered"
+msgstr "Proposto da un'estensione. Salvando se ne crea una copia tua."
+
 msgid "editor.new_name"
 msgstr "Nome per questo flusso di lavoro"
 
@@ -640,3 +649,153 @@ msgstr "di {author}"
 
 msgid "plugins.incomplete"
 msgstr "Incompleta: {problems}. Un'estensione dovrebbe dire chi l'ha scritta e di che versione si tratta."
+
+msgid "field.author"
+msgstr "Autore"
+
+msgid "field.block"
+msgstr "Nascondi dalle directory"
+
+msgid "field.category"
+msgstr "Categorie"
+
+msgid "field.chapters_url"
+msgstr "File dei capitoli"
+
+msgid "field.complete"
+msgstr "Concluso, nessun altro episodio"
+
+msgid "field.copyright"
+msgstr "Copyright"
+
+msgid "field.description"
+msgstr "Descrizione"
+
+msgid "field.duration"
+msgstr "Durata"
+
+msgid "field.episode_license"
+msgstr "Licenza"
+
+msgid "field.episode_location"
+msgstr "Luogo"
+
+msgid "field.episode_number"
+msgstr "Numero di episodio"
+
+msgid "field.episode_type"
+msgstr "Tipo di episodio"
+
+msgid "field.explicit"
+msgstr "Contenuto esplicito"
+
+msgid "field.funding"
+msgstr "Link per il sostegno"
+
+msgid "field.guid"
+msgstr "Identificatore univoco"
+
+msgid "field.image"
+msgstr "Immagine"
+
+msgid "field.language"
+msgstr "Lingua"
+
+msgid "field.license"
+msgstr "Licenza"
+
+msgid "field.link"
+msgstr "Sito web"
+
+msgid "field.location"
+msgstr "Luogo"
+
+msgid "field.locked"
+msgstr "Bloccato contro il trasferimento"
+
+msgid "field.medium"
+msgstr "Mezzo"
+
+msgid "field.new_feed_url"
+msgstr "Nuovo indirizzo del feed"
+
+msgid "field.owner_email"
+msgstr "Email del proprietario"
+
+msgid "field.owner_name"
+msgstr "Nome del proprietario"
+
+msgid "field.person"
+msgstr "Persone"
+
+msgid "field.podcast_guid"
+msgstr "GUID del podcast"
+
+msgid "field.pub_date"
+msgstr "Pubblicato"
+
+msgid "field.season"
+msgstr "Stagione"
+
+msgid "field.season_name"
+msgstr "Nome della stagione"
+
+msgid "field.show_type"
+msgstr "Tipo di programma"
+
+msgid "field.soundbite"
+msgstr "Estratti audio"
+
+msgid "field.subtitle"
+msgstr "Sottotitolo"
+
+msgid "field.summary"
+msgstr "Riepilogo"
+
+msgid "field.title"
+msgstr "Titolo"
+
+msgid "field.transcript"
+msgstr "File della trascrizione"
+
+msgid "fields.group.itunes"
+msgstr "Campi standard"
+
+msgid "fields.group.podcast2"
+msgstr "Podcasting 2.0"
+
+msgid "fields.none"
+msgstr "Non c'è ancora nulla da modificare qui."
+
+msgid "fields.unset"
+msgstr "Non impostato"
+
+msgid "fields.list_hint"
+msgstr "Separane più d'uno con virgole"
+
+msgid "fields.browse"
+msgstr "Sfoglia…"
+
+msgid "fields.choose_image"
+msgstr "Scegli un'immagine"
+
+msgid "show_details.title"
+msgstr "Dettagli del programma"
+
+msgid "show_details.subtitle"
+msgstr "Ciò che ogni directory di podcast legge su questo programma. Salvato man mano."
+
+msgid "episode_details.title"
+msgstr "Dettagli dell'episodio"
+
+msgid "episode_details.subtitle"
+msgstr "Ciò che directory e lettori mostrano di questo episodio. Salvato man mano."
+
+msgid "workflow.bar.open_page"
+msgstr "Apri la pagina del flusso di lavoro"
+
+msgid "header.assistant_off"
+msgstr "Attiva un plugin LLM per usare l'assistente"
+
+msgid "plugins.homepage"
+msgstr "Vai alla sua pagina"

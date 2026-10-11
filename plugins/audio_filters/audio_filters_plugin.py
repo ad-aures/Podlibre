@@ -45,6 +45,9 @@ class AudioFiltersPlugin(Plugin):
     author = "Podlibre"
     version = "1.0.0"
     date = "2026-10-05"
+
+    #: Where to read more about it. Shown on the Plugins screen.
+    homepage = "https://codeberg.org/adaures/Podlibre"
     uses = ["audio"]
 
     #: Each id matches one Podlibre ships, so these replace those steps rather

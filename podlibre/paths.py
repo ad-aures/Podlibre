@@ -17,6 +17,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCALES = os.path.join(ROOT, "locales")
 THEMES = os.path.join(ROOT, "themes")
 PLUGINS = os.path.join(ROOT, "plugins")
+#: PodcastFont and its glyph map: the icons only podcasting has.
+FONTS = os.path.join(ROOT, "fonts")
 
 #: The application's own mark, drawn from the vector at whatever size the
 #: desktop asks for. `tools/make-icons.py` turns the same file into the .ico and

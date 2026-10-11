@@ -395,7 +395,7 @@ BUILTIN_ACTIVITIES: tuple[Activity, ...] = (
 
     Activity("chapters", SCOPE_EPISODE, "enrich",
              complete=lambda c: c.has_chapters, icon="list"),
-    Activity("metadata", SCOPE_EPISODE, "enrich",
+    Activity("metadata", SCOPE_EPISODE, "enrich", shell=True,
              complete=lambda c: bool(c.episode_field("description")), icon="tag"),
 
     Activity("export_local", SCOPE_EPISODE, "publish",

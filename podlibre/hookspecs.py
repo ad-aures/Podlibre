@@ -24,6 +24,24 @@ hookspec = HookspecMarker(PROJECT)
 #: Fixed rather than free-form, so that two plugins describing the same thing
 #: use the same word and a reader can compare them. A plugin needing a word
 #: that is not here is a conversation, not a new string.
+#: Every event a plugin can be sent, and the whole of the vocabulary.
+#:
+#: Fixed rather than free-form for the same reason as :data:`USES`, and for one
+#: more: this is the only hook that is not typed, so nothing but this tuple can
+#: say whether a name is real. It was prose in a docstring, and the prose named
+#: an event -- ``update_time_cursor`` -- that had no sender and no listener and
+#: never had: an event could be written down, documented and shipped without
+#: existing, and nothing noticed. `tests/test_docs.py` now checks this tuple
+#: against what the shell sends and what the base class routes, so a name here
+#: is a promise that something keeps.
+EVENTS = (
+    "current_info",         # an episode was opened; the data is its fields
+    "episode_closed",       # the episode that was open is not open any more
+    "show_changed",         # a plugin wrote something worth redrawing
+    "language_changed",     # the user chose another language
+    "start_activity",       # run this step, now
+)
+
 USES = (
     "network",      # fetches things from the internet
     "files",        # reads or writes outside the show's own folder
@@ -41,12 +59,9 @@ class PodlibreHookSpecs:
         """Something happened. Handle it, or ignore it.
 
         Every registered plugin receives every event, so an implementation
-        begins by checking whether the name is one it knows. The shell itself is
-        registered too, and hears its own traffic.
+        begins by checking whether the name is one it knows.
 
-        :param event_name: what happened -- ``current_info`` when an episode is
-            opened, ``episode_closed``, ``update_time_cursor`` for the shared
-            playhead, ``language_changed``.
+        :param event_name: one of :data:`EVENTS`.
         :param event_data: a dict. Returning it, changed, passes the change on.
         """
 
@@ -61,6 +76,22 @@ class PodlibreHookSpecs:
 
         Returning nothing is normal: a plugin that only listens to events has no
         step of its own.
+        """
+
+    @hookspec(firstresult=False)
+    def podlibre_workflows(self):
+        """Workflows this plugin offers.
+
+        A list of :class:`podlibre.workflow.Workflow`. They join the shipped
+        ones and the user's own in the workflow editor, so a plugin that serves
+        several steps can also say how they go together -- which is what a
+        plugin covering a whole way of working needs, and what it could not say
+        before.
+
+        **Offered, not imposed.** Which workflow a show uses stays the user's
+        choice, and a workflow naming steps nothing serves still draws them,
+        reading "needs a plugin": the workflow is a map of the work, and hiding
+        the parts you cannot do yet is what stops it being one.
         """
 
     @hookspec(firstresult=False)

@@ -65,6 +65,49 @@ class Settings:
         self._data.setdefault("app", {})[key] = value
         self.save()
 
+    # ---- who serves a contested step -------------------------------------
+    # Two plugins may declare the same step -- that is the supported way to
+    # replace one -- and switching a plugin on is how the user says which of
+    # them should serve it. Recorded here because the choice has to outlive the
+    # session: at the next launch plugins load in discovery order, which is
+    # alphabetical, and that handed the step straight back to whichever plugin
+    # sorts last.
+    #
+    # Kept in the settings rather than in the show file, where the workflow
+    # itself lives: which steps a podcast has and in what order is how *that
+    # podcast* is made and travels with it, while which plugin serves a step is
+    # a fact about this machine -- a show copied elsewhere may not have it.
+    HOLDERS = "steps"
+
+    def holder(self, step_id: str) -> str | None:
+        """Which plugin the user last chose to serve *step_id*, if any."""
+        held = self._data.get(self.HOLDERS)
+        if not isinstance(held, dict):
+            return None
+        plugin_id = held.get(step_id)
+        return plugin_id if isinstance(plugin_id, str) else None
+
+    def set_holders(self, holders: dict) -> None:
+        """Record who serves each of these steps from now on.
+
+        Takes the whole mapping because a plugin is switched on as one act and
+        may declare several steps: a write per step is a write, a flush and a
+        rename per step, on the thread that draws.
+
+        A choice is kept when that plugin is switched off rather than cleared:
+        switching it off is how you try the other one, and switching it back on
+        is how you say you meant it. The other plugin serves the step in the
+        meantime because this one is not loaded, not because the choice was
+        forgotten.
+        """
+        if not holders:
+            return
+        held = self._data.get(self.HOLDERS)
+        if not isinstance(held, dict):
+            held = self._data[self.HOLDERS] = {}
+        held.update(holders)
+        self.save()
+
     # ---- a plugin's own --------------------------------------------------
     def plugin(self, plugin_id: str) -> "PluginSettings":
         """The section belonging to one plugin."""

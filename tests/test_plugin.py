@@ -29,7 +29,7 @@ from PySide6.QtWidgets import QApplication, QLabel           # noqa: E402
 from podlibre import fields as F                             # noqa: E402
 from podlibre import i18n                                    # noqa: E402
 from podlibre import workflow as W                           # noqa: E402
-from podlibre.show import Show                               # noqa: E402
+from podlibre.show import Show, ShowError                    # noqa: E402
 from podlibre.tasks import CANCELLED, TaskRegistry           # noqa: E402
 
 if HAVE_PLUGGY:
@@ -117,14 +117,51 @@ class PluginTestCase(unittest.TestCase):
                     h.write(f'msgid "{key}"\nmsgstr "{value}"\n\n')
         return directory
 
-    def load(self, plugin_id: str, body: str, locales=None):
+    def load(self, plugin_id: str, body: str, locales=None, into=None):
+        """Write a plugin and load it. *into* is a real window, if one is wanted.
+
+        Everything a plugin may assume about the shell is on the stand-in
+        `Window` below; a test needs the real one only when it is about what the
+        shell itself does with an event.
+        """
         self.write(plugin_id, body, locales)
+        return self.load_written(plugin_id, into=into)
+
+    def load_written(self, plugin_id: str | None = None, into=None):
+        """Load every plugin `write()` has put on disk.
+
+        Returns the one named, or `{id: instance}` for all of them when no name
+        is given -- they share one manager, which is what a test about several
+        plugins hearing the same event needs.
+        """
+        context = into if into is not None else self.window
         self.manager = loader.manager()
+        if into is not None:
+            into.plugin_manager = self.manager
         failures = []
-        loaded = loader.load_all(self.manager, [self.root], context=self.window,
+        loaded = loader.load_all(self.manager, [self.root], context=context,
                                  report=failures.append)
         self.assertEqual([str(f) for f in failures], [])
-        return loaded[plugin_id][0]
+        if plugin_id is not None:
+            return loaded[plugin_id][0]
+        return {name: instances[0] for name, instances in loaded.items()}
+
+    def real_window(self):
+        """A real MainWindow on this test's show.
+
+        Deliberately does not load any plugins: the tests that want one differ
+        on whether they go through the loader or the launcher, and that
+        difference is the point of several of them.
+        """
+        from podlibre.commands import Registry
+        from podlibre.library import Library
+        from podlibre.ui.window import MainWindow
+
+        library = Library(os.path.join(self.tmp, "library.json"))
+        window = MainWindow(Registry(), library=library, tasks=TaskRegistry())
+        self.addCleanup(window.deleteLater)
+        window.current_show = self.show
+        return window
 
 
     def _settle(self, seconds=10.0):
@@ -339,17 +376,9 @@ class TestSwitchingAPluginOff(PluginTestCase):
     def setUp(self):
         super().setUp()
         import podlibre.__main__ as launcher
-        from podlibre.commands import Registry
-        from podlibre.library import Library
-        from podlibre.ui.window import MainWindow
-
         self.launcher = launcher
         self.write("mood_plugin", A_WHOLE_PLUGIN)
-        library = Library(os.path.join(self.tmp, "library.json"))
-        self.real = MainWindow(Registry(), library=library,
-                               tasks=TaskRegistry())
-        self.addCleanup(self.real.deleteLater)
-        self.real.current_show = self.show
+        self.real = self.real_window()
         launcher.load_plugins(self.real, self.show, extra=[self.root],
                               state=os.path.join(self.tmp, "settings.json"))
 
@@ -555,26 +584,11 @@ class TestTellingOnePluginOnly(PluginTestCase):
 
     def setUp(self):
         super().setUp()
-        from podlibre.commands import Registry
-        from podlibre.library import Library
-        from podlibre.ui.window import MainWindow
-
         self.write("first_plugin", self.LISTENER)
         self.write("second_plugin", self.LISTENER.replace("Counting", "Other"))
-
-        library = Library(os.path.join(self.tmp, "library.json"))
-        self.real = MainWindow(Registry(), library=library, tasks=TaskRegistry())
-        self.addCleanup(self.real.deleteLater)
-        self.real.current_show = self.show
-
-        manager = loader.manager()
-        self.real.plugin_manager = manager
-        failures = []
-        loaded = loader.load_all(manager, [self.root], context=self.real,
-                                 report=failures.append)
-        self.assertEqual([str(f) for f in failures], [])
-        self.first = loaded["first_plugin"][0]
-        self.second = loaded["second_plugin"][0]
+        self.real = self.real_window()
+        loaded = self.load_written(into=self.real)
+        self.first, self.second = loaded["first_plugin"], loaded["second_plugin"]
 
     def test_only_the_named_plugin_hears_it(self):
         self.real.emit_event("current_info", {"id": 1}, only=[self.second])
@@ -709,16 +723,9 @@ class TestTheScreenKeepsUpWithTheSwitch(PluginTestCase):
     def setUp(self):
         super().setUp()
         import podlibre.__main__ as launcher
-        from podlibre.commands import Registry
-        from podlibre.library import Library
-        from podlibre.ui.window import MainWindow
-
         self.launcher = launcher
         self.write("mood_plugin", A_WHOLE_PLUGIN)
-        library = Library(os.path.join(self.tmp, "library.json"))
-        self.real = MainWindow(Registry(), library=library, tasks=TaskRegistry())
-        self.addCleanup(self.real.deleteLater)
-        self.real.current_show = self.show
+        self.real = self.real_window()
         launcher.load_plugins(self.real, self.show, extra=[self.root],
                               state=os.path.join(self.tmp, "settings.json"))
         self.real.show_page("plugins")
@@ -771,3 +778,411 @@ class TestTheScreenKeepsUpWithTheSwitch(PluginTestCase):
         self.assertNotIn("Switched off", self.said())
         self.assertEqual(self.switches().count(False), 0)
         self.assertTrue(self.real.plugins.is_enabled("mood_plugin"))
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestBeingToldAnEpisodeClosed(PluginTestCase):
+    """`episode_closed` was declared, routed and listened for by nobody sending.
+
+    A plugin that is never told keeps showing the episode it was last told
+    about: a transcript beside a show that is no longer open, and work started
+    against an id the user has left. The base class already clears
+    `self.episode_id` on this event -- it simply never arrived.
+    """
+
+    WATCHER = '''
+        from podlibre.plugin import Plugin
+
+
+        class WatchingPlugin(Plugin):
+            name = "Watching"
+
+            def build(self):
+                self.closed = 0
+                return None
+
+            def episode_closed(self):
+                self.closed += 1
+    '''
+
+    def setUp(self):
+        super().setUp()
+        self.real = self.real_window()
+        self.plugin = self.load("watching_plugin", self.WATCHER, into=self.real)
+
+    def open_one(self, episode_id):
+        self.real.show_episode("An episode", "", [], episode_id=episode_id)
+
+    def test_leaving_an_episode_for_the_show_closes_it(self):
+        self.open_one(7)
+        self.real.show_the_show("Show", "/tmp", [])
+
+        self.assertEqual(self.plugin.closed, 1, "nobody said it closed")
+        self.assertIsNone(self.plugin.episode_id)
+
+    def test_an_empty_show_closes_it_too(self):
+        self.open_one(7)
+        self.real.show_no_episodes("Show")
+        self.assertEqual(self.plugin.closed, 1)
+
+    def test_opening_another_closes_the_one_before(self):
+        self.open_one(7)
+        self.open_one(8)
+        self.assertEqual(self.plugin.closed, 1,
+                         "the episode left behind was never closed")
+
+    def test_redrawing_the_same_episode_does_not_close_it(self):
+        """The workflow is redrawn whenever a plugin is switched."""
+        self.open_one(7)
+        self.open_one(7)
+        self.assertEqual(self.plugin.closed, 0, "it was never left")
+
+    def test_nothing_is_closed_when_nothing_was_open(self):
+        self.real.show_the_show("Show", "/tmp", [])
+        self.assertEqual(self.plugin.closed, 0)
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestTheOrderOfLeavingAndArriving(PluginTestCase):
+    """Closing the old episode must come before opening the new one.
+
+    The other way round, the close wipes the `episode_id` just set for the
+    episode now on screen, and a plugin ends up believing nothing is open while
+    the user is looking at something.
+    """
+
+    DIARY = '''
+        from podlibre.plugin import Plugin
+
+
+        class DiaryPlugin(Plugin):
+            name = "Diary"
+
+            def build(self):
+                self.diary = []
+                return None
+
+            def episode_opened(self, episode_id, values):
+                self.diary.append(("opened", episode_id))
+
+            def episode_closed(self):
+                self.diary.append(("closed", None))
+    '''
+
+    def test_through_the_real_path(self):
+        import podlibre.__main__ as launcher
+        second = self.show.add_episode("Two")
+        self.write("diary_plugin", self.DIARY)
+        real = self.real_window()
+        launcher.load_plugins(real, self.show, extra=[self.root],
+                              state=os.path.join(self.tmp, "settings.json"))
+        plugin = real.plugins.loaded["diary_plugin"][0]
+
+        launcher.open_episode(real, self.show, self.episode.id)
+        launcher.open_episode(real, self.show, second.id)
+
+        self.assertEqual(plugin.diary, [("opened", self.episode.id),
+                                        ("closed", None),
+                                        ("opened", second.id)])
+        self.assertEqual(plugin.episode_id, second.id,
+                         "the close wiped the episode that is on screen")
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestTwoPluginsForOneStep(PluginTestCase):
+    """Podlibre is a workflow, so a step must be swappable between plugins.
+
+    Installing a second plugin for a step must not break the first. Who serves
+    a step was worked out twice, over two different orderings -- the workflow
+    kept the last activity declared, the shell kept the last plugin loaded --
+    so with two installed they disagreed: the step opened one plugin's page
+    while the workflow believed the other served it, decided that one was not
+    installed, and drew "needs a plugin" over a working page.
+    """
+
+    SOURCE = '''
+        from podlibre.plugin import Plugin, Step
+
+
+        class {cls}Plugin(Plugin):
+            """Serves transcribe."""
+
+            name = "{cls}"
+            steps = [Step("transcribe", phase="transcribe")]
+
+            def build(self):
+                from PySide6.QtWidgets import QLabel
+                return QLabel("{cls}")
+    '''
+
+    def setUp(self):
+        super().setUp()
+        import podlibre.__main__ as launcher
+
+        self.launcher = launcher
+        for folder, cls in (("alpha_plugin", "Alpha"), ("zeta_plugin", "Zeta")):
+            self.write(folder, self.SOURCE.format(cls=cls))
+        self.state = os.path.join(self.tmp, "settings.json")
+        self.real = self.real_window()
+        launcher.load_plugins(self.real, self.show, extra=[self.root],
+                              state=self.state)
+        launcher.attach_show(self.real, self.show)
+        launcher.open_episode(self.real, self.show, self.episode.id)
+
+    def relaunch(self):
+        """A fresh window loading the same plugins from the same settings.
+
+        What the next launch does, which is where the choice used to be lost.
+        """
+        window = self.real_window()
+        self.launcher.load_plugins(window, self.show, extra=[self.root],
+                                   state=self.state)
+        self.launcher.attach_show(window, self.show)
+        return window
+
+    def drawn(self):
+        """The state the workflow draws the contested step in."""
+        import podlibre.workflow as W
+
+        context = W.Context(self.show, self.episode.id,
+                            running=self.real.running_plugins)
+        rows = W.phase_progress(self.show.workflow(),
+                                W.registry(self.real.plugin_activities()),
+                                context, self.real.installed_plugins())
+        return next(s for _p, _s, entries in rows
+                    for activity, s in entries if activity.id == "transcribe")
+
+    def test_with_both_installed_the_step_still_works(self):
+        import podlibre.workflow as W
+
+        self.assertNotEqual(self.drawn(), W.STATE_NEEDS_PLUGIN,
+                            "a second plugin for the step broke the first")
+        self.assertIn(self.real.plugin_for("transcribe"),
+                      ("alpha_plugin", "zeta_plugin"))
+
+    def test_the_page_and_the_workflow_agree_on_who_serves_it(self):
+        """They were resolved separately and could name different plugins."""
+        import podlibre.workflow as W
+
+        known = W.registry(self.real.plugin_activities())
+        self.assertEqual(known["transcribe"].provides,
+                         (self.real.plugin_for("transcribe"),))
+
+    def test_switching_the_one_in_use_off_hands_it_to_the_other(self):
+        """The swap: no reinstall, no ordering, no restart."""
+        import podlibre.workflow as W
+
+        held = self.real.plugin_for("transcribe")
+        self.launcher.switch_plugin(self.real, self.show, held, False)
+
+        other = self.real.plugin_for("transcribe")
+        self.assertIsNotNone(other, "the step lost its other plugin too")
+        self.assertNotEqual(other, held)
+        self.assertNotEqual(self.drawn(), W.STATE_NEEDS_PLUGIN)
+
+    def test_and_switching_it_back_on_takes_it_again(self):
+        held = self.real.plugin_for("transcribe")
+        self.launcher.switch_plugin(self.real, self.show, held, False)
+        self.launcher.switch_plugin(self.real, self.show, held, True)
+        self.assertEqual(self.real.plugin_for("transcribe"), held)
+
+    def test_with_both_off_it_says_so(self):
+        import podlibre.workflow as W
+
+        for plugin_id in ("alpha_plugin", "zeta_plugin"):
+            self.launcher.switch_plugin(self.real, self.show, plugin_id, False)
+        self.assertEqual(self.drawn(), W.STATE_NEEDS_PLUGIN)
+        self.assertIsNone(self.real.plugin_for("transcribe"))
+
+    def test_the_choice_survives_a_relaunch(self):
+        """The one thing arrival order could not do.
+
+        Plugins load in discovery order, which is alphabetical, so the choice
+        has to be written down: without that, the user switches on the plugin
+        they want, restarts, and the other one has the step again.
+        """
+        held = self.real.plugin_for("transcribe")
+        other = "alpha_plugin" if held == "zeta_plugin" else "zeta_plugin"
+        self.launcher.switch_plugin(self.real, self.show, other, False)
+        self.launcher.switch_plugin(self.real, self.show, other, True)
+        self.assertEqual(self.real.plugin_for("transcribe"), other)
+
+        self.assertEqual(self.relaunch().plugin_for("transcribe"), other)
+
+    def test_and_a_relaunch_with_nobody_chosen_still_serves_the_step(self):
+        """Nothing is written until somebody chooses, so a first launch with
+        two plugins for one step must still open one of them."""
+        import podlibre.workflow as W
+
+        fresh = self.relaunch()
+        self.assertIn(fresh.plugin_for("transcribe"),
+                      ("alpha_plugin", "zeta_plugin"))
+        self.assertNotEqual(self.drawn(), W.STATE_NEEDS_PLUGIN)
+
+    def test_the_screen_names_the_plugin_serving_it(self):
+        """Both cards said "provides Transcribe" and neither said which one was
+        serving it, which is the only thing two of them make you ask."""
+        held = self.real.plugin_for("transcribe")
+        names = {row["id"]: row["name"]
+                 for row in self.launcher.plugin_rows(self.real)}
+        for row in self.launcher.plugin_rows(self.real):
+            if row["id"] not in ("alpha_plugin", "zeta_plugin"):
+                continue
+            self.assertEqual(
+                row["contested"],
+                [f"Transcribe: served by {names[held]}"], row["id"])
+
+    def test_and_says_when_neither_is_switched_on(self):
+        for plugin_id in ("alpha_plugin", "zeta_plugin"):
+            self.launcher.switch_plugin(self.real, self.show, plugin_id, False)
+        rows = {row["id"]: row for row in self.launcher.plugin_rows(self.real)}
+        self.assertEqual(rows["alpha_plugin"]["contested"],
+                         ["Transcribe: no plugin switched on"])
+
+    def test_and_the_card_shows_it(self):
+        """The row carries the line; this is that the card puts it on screen."""
+        self.real.show_page("plugins")
+        self.real.show()
+        self.addCleanup(self.real.hide)
+        QApplication.processEvents()
+
+        page = self.real.plugins_page
+        said = " ".join(label.text() for label in page.findChildren(QLabel)
+                        if label.isVisibleTo(page))
+        held = self.real.plugin_for("transcribe")
+        name = next(row["name"] for row in self.launcher.plugin_rows(self.real)
+                    if row["id"] == held)
+        self.assertIn(f"Transcribe: served by {name}", said)
+
+    def test_a_step_only_one_plugin_offers_is_not_called_contested(self):
+        """The line is for a step two of them offer. On an ordinary card it
+        would be one more line saying what the card above it already says."""
+        rows = {row["id"]: row for row in self.launcher.plugin_rows(self.real)}
+        self.assertEqual(rows["audio_filters"]["contested"], [])
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestAPluginOffersAWorkflow(PluginTestCase):
+    """Podlibre is organised around the workflow, and a plugin could serve
+    every step of one without being able to say how they went together.
+
+    A plugin covering a whole way of working -- record, transcribe, publish --
+    left the user to assemble the steps in the editor and to guess the order.
+    """
+
+    SOURCE = '''
+        from podlibre.plugin import Plugin, Step, Flow
+
+
+        class SimplePlugin(Plugin):
+            """A way of working, and the one step of it that is ours."""
+
+            name = "Simple"
+            steps = [Step("transcribe", phase="transcribe")]
+            workflows = [Flow("simple", "Simple",
+                              steps=["import_audio", "transcribe",
+                                     "metadata"])]
+
+            def build(self):
+                from PySide6.QtWidgets import QLabel
+                return QLabel("Simple")
+    '''
+
+    def setUp(self):
+        super().setUp()
+        import podlibre.__main__ as launcher
+
+        self.launcher = launcher
+        self.write("simple_plugin", self.SOURCE)
+        self.real = self.real_window()
+        launcher.load_plugins(self.real, self.show, extra=[self.root],
+                              state=os.path.join(self.tmp, "settings.json"))
+        launcher.attach_show(self.real, self.show)
+
+    def offered(self):
+        return self.real.plugin_workflows()
+
+    def test_it_is_offered_beside_the_shipped_ones(self):
+        ids = {w.id for w in self.show.workflows(offered=self.offered())}
+        self.assertIn("simple_plugin.simple", ids)
+        self.assertIn("full", ids)
+
+    def test_its_id_carries_the_plugin_that_offers_it(self):
+        """Two plugins may each offer a `simple`, and the show records an id."""
+        offered, = self.offered()
+        self.assertEqual(offered.id, "simple_plugin.simple")
+        self.assertEqual(offered.name, "Simple")
+        self.assertEqual(offered.activity_ids,
+                         ("import_audio", "transcribe", "metadata"))
+
+    def test_it_is_offered_and_not_imposed(self):
+        """Switching a plugin on must not change how a podcast is made."""
+        self.assertEqual(self.show.workflow(offered=self.offered()).id, "full")
+
+    def test_the_show_can_be_set_to_use_it(self):
+        self.show.use_workflow("simple_plugin.simple", offered=self.offered())
+        self.assertEqual(self.show.workflow(offered=self.offered()).id,
+                         "simple_plugin.simple")
+
+    def test_a_workflow_nobody_offers_is_still_refused(self):
+        with self.assertRaises(ShowError):
+            self.show.use_workflow("invented", offered=self.offered())
+
+    def test_its_steps_are_drawn_in_the_order_it_names_them(self):
+        self.show.use_workflow("simple_plugin.simple", offered=self.offered())
+        context = W.Context(self.show, self.episode.id,
+                            running=self.real.running_plugins)
+        rows = W.progress(self.show.workflow(offered=self.offered()),
+                          W.registry(self.real.plugin_activities()),
+                          context, self.real.installed_plugins())
+        self.assertEqual([activity.id for activity, _state in rows],
+                         ["import_audio", "transcribe", "metadata"])
+
+    def test_a_step_in_it_that_nothing_serves_says_so(self):
+        """It names `import_audio`, which no plugin here provides. A workflow
+        that hid it would stop being a map of the work."""
+        self.show.use_workflow("simple_plugin.simple", offered=self.offered())
+        context = W.Context(self.show, self.episode.id,
+                            running=self.real.running_plugins)
+        states = dict((activity.id, state) for activity, state in W.progress(
+            self.show.workflow(offered=self.offered()),
+            W.registry(self.real.plugin_activities()),
+            context, self.real.installed_plugins()))
+        self.assertEqual(states["import_audio"], W.STATE_NEEDS_PLUGIN)
+        self.assertNotEqual(states["transcribe"], W.STATE_NEEDS_PLUGIN)
+
+    def test_switching_the_plugin_off_takes_its_workflow_away(self):
+        """And the show falls back rather than being left with no way of
+        working. The id stays recorded, so switching it on brings it back."""
+        self.show.use_workflow("simple_plugin.simple", offered=self.offered())
+        self.launcher.switch_plugin(self.real, self.show, "simple_plugin",
+                                    False)
+        self.assertEqual(self.offered(), [])
+        self.assertEqual(self.show.workflow(offered=self.offered()).id, "full")
+
+        self.launcher.switch_plugin(self.real, self.show, "simple_plugin", True)
+        self.assertEqual(self.show.workflow(offered=self.offered()).id,
+                         "simple_plugin.simple")
+
+    def test_the_editor_lists_it_and_what_is_chosen_reaches_the_show(self):
+        """The wiring, end to end: the screen is filled with what the plugins
+        offer, and what the user picks is what the show records."""
+        from PySide6.QtCore import Qt
+
+        self.launcher.add_workflow_editor(self.real, lambda: self.show)
+        self.real.show_page("workflow_editor")
+        QApplication.processEvents()
+
+        screen = self.real.pages["workflow_editor"]
+        listed = [screen._chooser.item(n).data(Qt.ItemDataRole.UserRole)
+                  for n in range(screen._chooser.count())]
+        self.assertIn("simple_plugin.simple", listed)
+
+        screen.workflow_chosen.emit("simple_plugin.simple")
+        self.assertEqual(self.show.workflow(offered=self.offered()).id,
+                         "simple_plugin.simple")
+
+    def test_a_plugin_offering_none_offers_none(self):
+        """The hook returning nothing is the normal case."""
+        self.assertEqual(
+            [w for w in self.offered() if w.id.startswith("audio_filters")], [])

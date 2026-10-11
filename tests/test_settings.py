@@ -57,6 +57,85 @@ class TestSwitchingAPluginOff(unittest.TestCase):
         self.assertEqual(list(Settings(self.path)), [])
 
 
+class TestWhoServesAContestedStep(unittest.TestCase):
+    """Two plugins may serve one step, and which of them does has to be kept.
+
+    Plugins load in discovery order, which is alphabetical, so a choice that
+    lived only in the loaded order was handed back to whichever plugin sorts
+    last at every launch.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="podlibre-holders-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.path = os.path.join(self.tmp, "settings.json")
+
+    def test_a_step_nobody_chose_has_no_holder(self):
+        self.assertIsNone(Settings(self.path).holder("transcribe"))
+
+    def test_choosing_one_is_remembered(self):
+        Settings(self.path).set_holders({"transcribe": "zeta_whisper"})
+        self.assertEqual(Settings(self.path).holder("transcribe"),
+                         "zeta_whisper")
+
+    def test_choosing_another_replaces_it(self):
+        settings = Settings(self.path)
+        settings.set_holders({"transcribe": "zeta_whisper"})
+        settings.set_holders({"transcribe": "alpha_whisper"})
+        self.assertEqual(Settings(self.path).holder("transcribe"),
+                         "alpha_whisper")
+
+    def test_each_step_is_held_on_its_own(self):
+        settings = Settings(self.path)
+        settings.set_holders({"transcribe": "zeta_whisper"})
+        settings.set_holders({"chapters": "alpha_whisper"})
+        self.assertEqual(settings.holder("transcribe"), "zeta_whisper")
+        self.assertEqual(settings.holder("chapters"), "alpha_whisper")
+
+    def test_a_plugins_steps_are_recorded_together(self):
+        """A plugin is switched on as one act. Four steps used to mean four
+        writes of the whole file, on the thread that draws."""
+        settings = Settings(self.path)
+        writes = []
+        settings.save = lambda: writes.append(True)
+        settings.set_holders(dict.fromkeys(
+            ("reduce_noise", "compress_audio", "normalise_audio"), "filters"))
+        self.assertEqual(len(writes), 1)
+        self.assertEqual(settings.holder("compress_audio"), "filters")
+
+    def test_recording_nothing_writes_nothing(self):
+        """A plugin with no steps at all is the normal case."""
+        settings = Settings(self.path)
+        writes = []
+        settings.save = lambda: writes.append(True)
+        settings.set_holders({})
+        self.assertEqual(writes, [])
+
+    def test_switching_a_plugin_off_does_not_forget_it_was_chosen(self):
+        """Switching off is how you try the other one; switching back on is how
+        you say you meant it."""
+        settings = Settings(self.path)
+        settings.set_holders({"transcribe": "zeta_whisper"})
+        settings.set_enabled("zeta_whisper", False)
+        self.assertEqual(settings.holder("transcribe"), "zeta_whisper")
+
+    def test_a_hand_edited_file_holding_nonsense_reads_as_no_choice(self):
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write('{"steps": "whatever"}')
+        self.assertIsNone(Settings(self.path).holder("transcribe"))
+
+    def test_and_so_does_a_holder_that_is_not_a_name(self):
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write('{"steps": {"transcribe": 7}}')
+        self.assertIsNone(Settings(self.path).holder("transcribe"))
+
+    def test_a_choice_does_not_disturb_what_is_switched_off(self):
+        settings = Settings(self.path)
+        settings.set_enabled("noisy", False)
+        settings.set_holders({"transcribe": "zeta_whisper"})
+        self.assertEqual(list(Settings(self.path)), ["noisy"])
+
+
 class TestAPluginsOwnSettings(unittest.TestCase):
     """A plugin had nowhere to keep anything at all.
 
