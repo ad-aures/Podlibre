@@ -69,7 +69,8 @@ A list of `Step`. Each is a step in the workflow, which is where people look for
 ```python
 Step("transcribe",
      scope="episode",          # "application" | "show" | "episode"
-     phase="transcribe",       # start show prepare transcribe edit enrich publish
+     phase="transcribe",       # start show episodes prepare transcribe
+                               # edit enrich export publish
      requires=["audio_file"],  # fields you need before you can start
      produces=["transcript"],  # fields you leave behind
      automatic=True,           # start by yourself once `requires` is met
@@ -124,7 +125,7 @@ Flow("simple", "Simple",          # your id, and the name shown in the editor
      steps=["import_audio",       # ids in the order they should be done —
             "transcribe",         # yours and Podlibre's alike
             "metadata",
-            "publish_host"])
+            "export_local"])
 ```
 
 It is **offered, not imposed**: it joins the shipped workflows and the user's own in the workflow

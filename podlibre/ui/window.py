@@ -45,6 +45,30 @@ PILL = {W.STATE_DONE: ("workflow.done", "PillDone"),
         W.STATE_NEEDS_PLUGIN: ("workflow.needs_plugin", "PillBlocked")}
 
 
+class Chip(QLabel):
+    """A phase on the strip. A label, because the stylesheet paints the pills
+    by object name and a button brings a frame, a focus ring and a press
+    state nobody asked for -- and a thing that is clicked.
+
+    They looked like buttons and did nothing, which is the worst of both: the
+    colour said "press me" and pressing did not even say no.
+    """
+
+    clicked = Signal()
+
+    def __init__(self, text: str, parent=None):
+        super().__init__(text, parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mouseReleaseEvent(self, event):
+        """On release, not press: a press that leaves the widget is not a
+        click anywhere else, and should not be one here."""
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(
+                event.position().toPoint()):
+            self.clicked.emit()
+        super().mouseReleaseEvent(event)
+
+
 def _row(*widgets, spacing: int = 8, margins=(0, 0, 0, 0)) -> QWidget:
     holder = QWidget()
     layout = QHBoxLayout(holder)
@@ -456,15 +480,17 @@ class WorkflowPage(QWidget):
         outer.addWidget(self.subtitle)
         outer.addSpacing(12)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
         self._body = QWidget()
         self._phases = QVBoxLayout(self._body)
         self._phases.setContentsMargins(0, 0, 0, 0)
         self._phases.setSpacing(8)
-        scroll.setWidget(self._body)
-        outer.addWidget(scroll, 1)
+        self._scroll.setWidget(self._body)
+        outer.addWidget(self._scroll, 1)
+        #: Each phase's heading, so the strip above can send you to one.
+        self._headings: dict[str, QWidget] = {}
 
     def show_nothing_yet(self, show_name: str) -> None:
         """A show with no episodes: say so, and offer the way out.
@@ -476,6 +502,7 @@ class WorkflowPage(QWidget):
         self.title.setText(show_name)
         self.subtitle.setText(t("workflow.no_episodes"))
         _clear(self._phases)
+        self._headings.clear()
 
         button = QPushButton(t("workflow.first_episode"))
         button.setProperty("variant", "primary")
@@ -491,11 +518,13 @@ class WorkflowPage(QWidget):
         self.title.setText(title)
         self.subtitle.setText(subtitle)
         _clear(self._phases)
+        self._headings.clear()
 
         missing = dict(missing or {})
         for phase, _phase_state, entries in rows:
-            self._phases.addWidget(
-                _label(t(W.phase_title_key(phase)).upper(), "PhaseHeading"))
+            heading = _label(t(W.phase_title_key(phase)).upper(), "PhaseHeading")
+            self._headings[phase] = heading
+            self._phases.addWidget(heading)
             listing = QListWidget()
             listing.setObjectName("Card")
             listing.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
@@ -535,6 +564,19 @@ class WorkflowPage(QWidget):
                         item.data(Qt.ItemDataRole.UserRole)))
             self._phases.addWidget(listing)
         self._phases.addStretch(1)
+
+    def show_phase(self, phase: str) -> bool:
+        """Bring one phase into view, and say whether there was one.
+
+        What a chip on the strip above does. The page is where steps are read
+        and chosen, so the strip's job is to put you at the right part of it
+        rather than to be a second place to choose from.
+        """
+        heading = self._headings.get(phase)
+        if heading is None:
+            return False
+        self._scroll.ensureWidgetVisible(heading, 0, self._scroll.height())
+        return True
 
 
 class Breadcrumb(QWidget):
@@ -663,12 +705,16 @@ class WorkflowBar(QWidget):
 
     #: The pencil: change the workflow itself.
     edit_requested = Signal()
+    #: A phase was clicked. Carries the phase id.
+    phase_chosen = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("WorkflowBar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._rows = []
+        #: The phase the page on screen belongs to, emphasised on the strip.
+        self._current = None
 
         # Named, so the strip reads as the workflow rather than as a row of
         # pills somebody left above the page.
@@ -721,10 +767,41 @@ class WorkflowBar(QWidget):
         self._edit.setToolTip(said)
         self._edit.setAccessibleName(said)
 
+    def steps_in(self, phase: str) -> list:
+        """The ids of the steps in one phase, in the order it shows them."""
+        for name, _state, entries in self._rows:
+            if name == phase:
+                return [activity.id for activity, _state in entries]
+        return []
+
+    def rows(self) -> list:
+        """The phase rows it is drawn from. For asking which phase a step is in."""
+        return list(self._rows)
+
+    def phase_of(self, activity_id: str) -> str | None:
+        """Which phase holds that step, or nothing if the strip has not got it."""
+        for phase, _state, entries in self._rows:
+            for activity, _entry_state in entries:
+                if activity.id == activity_id:
+                    return phase
+        return None
+
     def show_phases(self, rows) -> None:
         """Take the same rows the page below is drawn from."""
         self._rows = list(rows)
         self.setVisible(bool(self._rows))
+        self._draw()
+
+    def mark_current(self, phase: str | None) -> None:
+        """Emphasise the phase the window is showing work from.
+
+        The strip said how every phase was going and nothing at all about
+        which one you were in, so after opening a step there was no way to
+        read where you were from the one control whose job that is.
+        """
+        if phase == self._current:
+            return
+        self._current = phase
         self._draw()
 
     def _draw(self) -> None:
@@ -732,7 +809,7 @@ class WorkflowBar(QWidget):
 
         for phase, phase_state, _entries in self._rows:
             self._strip.addWidget(
-                self._chip(t(W.phase_title_key(phase)), phase_state))
+                self._chip(t(W.phase_title_key(phase)), phase_state, phase))
         self._strip.addStretch(1)
         # A resizable scroll area sizes its widget to the viewport, which would
         # squeeze thirteen chips past their own minimum until they overlapped.
@@ -743,11 +820,16 @@ class WorkflowBar(QWidget):
         # words, so holding the row to the minimum still clipped the first chips.
         self._inner.setMinimumWidth(self._strip.sizeHint().width())
 
-    def _chip(self, text: str, state: str):
+    def _chip(self, text: str, state: str, phase: str):
         key, style = PILL[state]
-        chip = QLabel(text)
+        chip = Chip(text)
         chip.setObjectName(style)
-        chip.setToolTip(t(key))
+        # A property rather than another object name: the chip keeps its
+        # state's colour and the stylesheet adds the emphasis on top, so
+        # "where I am" and "how it is going" stay two separate signals.
+        chip.setProperty("current", phase == self._current)
+        chip.setToolTip(f"{t(key)} — {t('workflow.bar.go')}")
+        chip.clicked.connect(lambda p=phase: self.phase_chosen.emit(p))
         # Its own width, never less: a chip squeezed below its text overlaps
         # the one beside it.
         chip.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -1115,6 +1197,7 @@ class MainWindow(QMainWindow):
         self.header.palette_requested.connect(self.open_palette)
         self.workflow_tab.clicked.connect(self.toggle_workflow_bar)
         self.top_bar.edit_requested.connect(self.open_workflow_editor)
+        self.top_bar.phase_chosen.connect(self.open_phase)
         self.workflow_tab.show_as(True)
         self.workflow_tab.place_under(self.header)
         self.sidebar.chosen.connect(self._sidebar_chosen)
@@ -1267,6 +1350,34 @@ class MainWindow(QMainWindow):
         return {task.owner for task in self.tasks.all()
                 if task.state == RUNNING and task.owner}
 
+    def open_phase(self, phase: str) -> None:
+        """Open the work in that phase: its first step that has a door.
+
+        The same thing clicking that step on the page below does, so a chip
+        on the strip is a shortcut to the work rather than a second way of
+        looking at it.
+
+        It scrolled the page to the phase before, which is no use: with five
+        phases in a window this size the phase is usually already on screen,
+        so four clicks in five changed nothing a user could see -- which is
+        indistinguishable from a button that does nothing. Before that it
+        refused outright whenever no episode was open. Both were me making
+        the strip's colours a lie.
+        """
+        for activity_id in self.top_bar.steps_in(phase):
+            if self.page_for(activity_id) in self.pages:
+                self.open_activity(activity_id)
+                return
+        # Nothing in this phase can be opened yet. Go to the page and say so:
+        # the phase is on the strip precisely because it is part of the work,
+        # and silence is what made these look broken in the first place. The
+        # chip stays marked -- it is still where the user asked to be.
+        if self.current_episode is not None:
+            self.show_page("workflow")
+            self.top_bar.mark_current(phase)
+            self.workflow_page.show_phase(phase)
+        self.set_status(t("workflow.needs_plugin"))
+
     def open_workflow_editor(self) -> None:
         """The pencil on the strip, and the command of the same name."""
         if "workflow_editor" in self.pages:
@@ -1291,6 +1402,13 @@ class MainWindow(QMainWindow):
             # is going to, so asking afterwards gives the page, not the way in.
             was = self.header.crumbs.parts()
             self.show_page(plugin)
+            # The step opened rather than the page it opened: one plugin's
+            # page serves steps in several phases -- the filters are in
+            # Prepare and in Edit -- and the page alone cannot say which of
+            # them you went to, so the mark stayed on the first.
+            phase = self.top_bar.phase_of(activity_id)
+            if phase is not None:
+                self.top_bar.mark_current(phase)
             self._add_crumb(was, self._activity_title(activity_id))
         elif fallback is not None:
             fallback()
@@ -1301,16 +1419,25 @@ class MainWindow(QMainWindow):
         for activity in self._activities:
             if activity.id == activity_id:
                 return activity.display_title(t)
+        # `_activities` holds what the plugins declared, so a step Podlibre
+        # serves itself was not in it and fell through to the id with its
+        # underscores taken out: the trail read "Show metadata" for the step
+        # the page beside it calls "Describe the show".
+        shipped = W.builtin_registry().get(activity_id)
+        if shipped is not None:
+            return shipped.display_title(t)
         return W.readable(activity_id)
 
     def _add_crumb(self, was, label: str) -> None:
         """Put the step on the end of the trail it was opened from.
 
-        Only under an episode: a step reached from somewhere with no episode in
-        the trail has nothing to hang from, and a lone crumb saying "Import
-        audio" is what the centred title already did badly.
+        Any trail will do, as long as there is one: a step opened on top of a
+        podcast hangs off the podcast's crumb, the way one opened on top of an
+        episode hangs off the episode's. What it must not do is stand alone --
+        a lone crumb reading "Import audio" is what the centred title already
+        did badly, with no way to tell which episode of which podcast it meant.
         """
-        if len(was) < 2 or was[-1][0] == label:
+        if not was or was[-1][0] == label:
             return
         # Added to rather than rebuilt: the crumbs already carry where each one
         # goes back to, and writing those targets again here was a second copy
@@ -1328,7 +1455,11 @@ class MainWindow(QMainWindow):
     #: The steps Podlibre serves itself, and the page each one opens. A plugin
     #: declaring the same step replaces the shipped one, so these are defaults
     #: rather than reservations.
-    SHELL_PAGES = {"show_metadata": "show_details", "metadata": "episode_details"}
+    SHELL_PAGES = {"show_metadata": "show_details",
+                   "metadata": "episode_details",
+                   # The list of episodes is the show's own page, which is
+                   # also where the button to make another one is.
+                   "episodes": "show"}
 
     def remember_activities(self, serving: dict, activities=()) -> None:
         """What the plugins contribute: which door each step opens, and the
@@ -1461,7 +1592,21 @@ class MainWindow(QMainWindow):
         # it, through the palette, through a step in the workflow, or back.
         # Highlighting only on a click meant it was usually wrong.
         self.sidebar.mark_current(key)
+        self.top_bar.mark_current(self._phase_of(key))
         self.page_opened.emit(key)
+
+    def _phase_of(self, page_key: str) -> str | None:
+        """Which phase on the strip holds the step *page_key* is the page for.
+
+        Read from the page rather than from the click, so the strip is right
+        however the page was reached: a chip, the workflow page, the palette,
+        the sidebar or the back button.
+        """
+        for phase, _state, entries in self.top_bar.rows():
+            for activity, _entry_state in entries:
+                if self.page_for(activity.id) == page_key:
+                    return phase
+        return None
 
     def current_page(self) -> str | None:
         """Which page is on show, by key."""
@@ -1571,11 +1716,48 @@ class MainWindow(QMainWindow):
 
     def show_the_show(self, name: str, where: str, episodes: list,
                       author: str = "", description: str = "") -> None:
-        """Land on the show itself, which is what opening a show should do."""
+        """Draw the podcast's own page: what it holds, and the way in.
+
+        Opening a podcast goes on from here to the first step of its
+        workflow, so the trail is set afterwards -- `show_page` would have
+        overwritten it -- and the podcast's crumb carries the way back to
+        this page, which is what the step is then opened on top of.
+        """
         self.set_open_episode(None)
         self._page_titles["show"] = name
         self.show_page_view.show_this(name, where, episodes, author, description)
         self.show_page("show")
+        self.header.set_trail([(name, lambda: self.show_page("show"))])
+
+    def show_the_workflow(self, show_name: str, subtitle: str, rows,
+                          missing=None) -> None:
+        """Draw the podcast's own workflow, without going to it.
+
+        Filled rather than opened because this runs when a show is opened,
+        and opening a show lands on the show -- what it holds and the way
+        into each episode. The page is there for when the strip, the
+        command or the back button sends somebody to it.
+        """
+        self.workflow_page.show_workflow(show_name, subtitle, rows, missing)
+
+    def open_first_step(self, rows) -> None:
+        """Open the first step of *rows* that has a page, from phase rows.
+
+        What opening a podcast or an episode does. Both used to land on the
+        workflow page -- every step of the workflow with its state beside it
+        -- which answers a question nobody opening an episode is asking.
+        The list is a map; the user wanted the work. The map is still one
+        click away, on the strip's tab and on the breadcrumb.
+
+        The page is the fallback for a workflow nothing can serve yet, where
+        it is the only thing there is to show.
+        """
+        for _phase, _state, entries in rows:
+            for activity, _entry_state in entries:
+                if self.page_for(activity.id) in self.pages:
+                    self.open_activity(activity.id)
+                    return
+        self.show_page("workflow")
 
     def show_no_episodes(self, show_name: str) -> None:
         """A show is open and has nothing in it yet."""
@@ -1599,4 +1781,4 @@ class MainWindow(QMainWindow):
              (title, lambda: self.show_page("workflow"))], subtitle)
         self.workflow_page.show_workflow(title, subtitle, rows, missing)
         self.top_bar.show_phases(rows)
-        self.show_page("workflow")
+        self.open_first_step(rows)

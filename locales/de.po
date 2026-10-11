@@ -176,6 +176,18 @@ msgstr "Aus RSS importieren"
 msgid "activity.create_episode.title"
 msgstr "Episode anlegen"
 
+msgid "activity.episodes.title"
+msgstr "Folgen"
+
+msgid "activity.episodes.hint"
+msgstr "Die Folgen dieses Podcasts: eine öffnen, um daran zu arbeiten, oder eine weitere anlegen."
+
+msgid "activity.publish_show.title"
+msgstr "Podcast veröffentlichen"
+
+msgid "activity.publish_show.hint"
+msgstr "Den ganzen Podcast und seinen Feed dorthin bringen, wo Hörerinnen und Hörer sie erreichen."
+
 msgid "activity.show_metadata.title"
 msgstr "Sendung beschreiben"
 
@@ -216,13 +228,16 @@ msgid "activity.export_local.title"
 msgstr "Lokal exportieren"
 
 msgid "activity.publish_host.title"
-msgstr "Veröffentlichen"
+msgstr "Bei einem Hoster veröffentlichen"
 
 msgid "phase.start.title"
 msgstr "Start"
 
 msgid "phase.show.title"
 msgstr "Sendung"
+
+msgid "phase.episodes.title"
+msgstr "Folgen"
 
 msgid "phase.prepare.title"
 msgstr "Vorbereiten"
@@ -236,6 +251,9 @@ msgstr "Bearbeiten"
 msgid "phase.enrich.title"
 msgstr "Anreichern"
 
+msgid "phase.export.title"
+msgstr "Exportieren"
+
 msgid "phase.publish.title"
 msgstr "Veröffentlichen"
 
@@ -247,6 +265,18 @@ msgstr "Keine Erweiterungen installiert."
 
 msgid "plugins.provides"
 msgstr "stellt {steps} bereit"
+
+msgid "plugins.needs"
+msgstr "wartet auf {fields}"
+
+msgid "plugins.needs_from"
+msgstr "{field}, von {plugin}"
+
+msgid "plugins.needs_off"
+msgstr "{field}, von {plugin} — ausgeschaltet"
+
+msgid "plugins.needs_nobody"
+msgstr "{field} — keine Erweiterung stellt es bereit"
 
 msgid "plugins.contested"
 msgstr "{step}: bereitgestellt von {plugin}"
@@ -425,11 +455,12 @@ msgstr "Erste Episode anlegen"
 msgid "command.new_episode"
 msgstr "Neue Episode"
 
-msgid "episode.title"
-msgstr "Neue Episode"
 
 msgid "episode.prompt"
 msgstr "Wie heißt sie?"
+
+msgid "episode.numbered"
+msgstr "Folge {number}"
 
 msgid "episode.untitled"
 msgstr "Episode ohne Titel"
@@ -622,6 +653,9 @@ msgstr "Fügt weder Schritt noch Feld hinzu; es hört zu."
 
 msgid "workflow.bar.label"
 msgstr "Workflow"
+
+msgid "workflow.bar.go"
+msgstr "unten öffnen"
 
 msgid "uses.heading"
 msgstr "Was diese Plugins angeben zu tun"

@@ -405,6 +405,17 @@ QPlainTextEdit {{ color: {c['text']}; }}
 #PillWaiting {{ color: {c['text_faint']}; background: transparent;
                 border-color: {c['line']}; font-weight: normal; }}
 #PillBlocked {{ color: {c['warn']}; background: {c['warn_soft']}; }}
+/* The phase you are in, on the strip. It keeps its state's colour and gains
+   the accent around it, so "where I am" and "how this is going" stay two
+   signals instead of one fighting the other. The strip said how every phase
+   was going and nothing about which one you were in, which is the one
+   question the control is there to answer. */
+#PillDone[current="true"], #PillOngoing[current="true"],
+#PillReady[current="true"], #PillWaiting[current="true"],
+#PillBlocked[current="true"] {{
+    border-color: {c['accent']};
+    font-weight: bold;
+}}
 
 /* --- status bar --- */
 #StatusBar {{

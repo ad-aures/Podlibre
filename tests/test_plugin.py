@@ -1062,6 +1062,231 @@ class TestTwoPluginsForOneStep(PluginTestCase):
 
 
 @unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestAShowOpenedAfterTheLaunch(PluginTestCase):
+    """Podlibre starts with no show open more often than not.
+
+    A plugin's fields were registered into the show only when the plugins
+    were applied -- at launch, with whatever show was open then, and on a
+    switch. Open a show afterwards and it had never heard of them, so the
+    first plugin to write one raised `no field 'publish_to' on show` in the
+    user's face, from inside a file chooser.
+    """
+
+    SOURCE = '''
+        from podlibre.plugin import Field, Plugin, Step
+
+
+        class SettlerPlugin(Plugin):
+            """Writes a field of its own."""
+
+            name = "Settler"
+            fields = [Field("where_to", on="show", type="text"),
+                      Field("how_loud", on="episode", type="number")]
+            steps = [Step("publish_host", phase="publish")]
+    '''
+
+    def setUp(self):
+        super().setUp()
+        import podlibre.__main__ as launcher
+
+        self.launcher = launcher
+        self.write("settler_plugin", self.SOURCE)
+        self.real = self.real_window()
+        # The launch nobody has a show open for, which is the common one.
+        launcher.load_plugins(self.real, None, extra=[self.root],
+                              state=os.path.join(self.tmp, "settings.json"))
+
+    def test_the_show_knows_the_plugins_fields(self):
+        self.launcher.attach_show(self.real, self.show)
+        for target, key in ((F.SHOW, "where_to"), (F.EPISODE, "how_loud")):
+            self.assertIsNotNone(self.show.catalogue.get(target, key),
+                                 f"{key} was never registered")
+
+    def test_so_the_plugin_can_write_one(self):
+        """What the user actually did: chose a folder, and was shown a
+        KeyError out of the file chooser."""
+        self.launcher.attach_show(self.real, self.show)
+        self.show.set_show_field("where_to", "/home/somebody/upload")
+        self.assertEqual(self.show.show_field("where_to"),
+                         "/home/somebody/upload")
+
+    def test_and_the_form_offers_it(self):
+        """The metadata form is generated from the catalogue, so a field
+        missing from the catalogue is a field with nowhere to type it."""
+        self.launcher.attach_show(self.real, self.show)
+        keys = {d.key for d in self.show.catalogue.for_target(F.SHOW)}
+        self.assertIn("where_to", keys)
+
+    def test_a_plugin_switched_on_later_still_reaches_the_show(self):
+        self.launcher.attach_show(self.real, self.show)
+        self.write("latecomer_plugin", self.SOURCE.replace(
+            "SettlerPlugin", "LatecomerPlugin").replace(
+            "where_to", "arrived_late").replace("Settler", "Latecomer"))
+        self.launcher.switch_plugin(self.real, self.show,
+                                    "latecomer_plugin", True)
+        self.assertIsNotNone(self.show.catalogue.get(F.SHOW, "arrived_late"))
+
+    def test_attaching_no_show_at_all_is_not_an_error(self):
+        """Closing a show goes through the same call."""
+        self.launcher.attach_show(self.real, None)
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestThePodcastsOwnWorkflow(PluginTestCase):
+    """A podcast is made as well as an episode is: describe it, work through
+    its episodes, publish it. It had a workflow of two steps that nobody
+    could see, because the page behind the strip was always an episode's."""
+
+    def setUp(self):
+        super().setUp()
+        import podlibre.__main__ as launcher
+
+        self.launcher = launcher
+        self.real = self.real_window()
+        launcher.load_plugins(self.real, self.show, extra=[self.root],
+                              state=os.path.join(self.tmp, "settings.json"))
+        launcher.attach_show(self.real, self.show)
+        launcher.open_the_show(self.real, self.show)
+
+    def rows(self) -> list:
+        from PySide6.QtWidgets import QLabel, QListWidget
+
+        page = self.real.workflow_page
+        said = []
+        for listing in page.findChildren(QListWidget):
+            for n in range(listing.count()):
+                widget = listing.itemWidget(listing.item(n))
+                said.append(widget.findChildren(QLabel)[0].text())
+        return said
+
+    def test_it_is_the_three_things_making_a_podcast_is(self):
+        self.assertEqual(W.SHOW_WORKFLOW.activity_ids,
+                         ("show_metadata", "episodes", "publish_show"))
+
+    def test_opening_a_podcast_draws_it(self):
+        self.assertEqual(len(self.rows()), 3, self.rows())
+        self.assertEqual(self.real.workflow_page.title.text(), self.show.title)
+
+    def test_without_going_to_it(self):
+        """The strip and the page are drawn, and what opens is the work: the
+        podcast's first step. Landing on the list of its steps instead
+        answers a question nobody opening a podcast is asking."""
+        self.assertNotEqual(self.real.current_page(), "workflow")
+        self.assertEqual(self.real.current_page(), "show_details")
+
+    def test_the_episodes_step_opens_the_list(self):
+        self.real.show_page("plugins")
+        self.real.open_activity("episodes")
+        self.assertEqual(self.real.current_page(), "show")
+
+    def test_the_fields_step_opens_the_form(self):
+        self.real.open_activity("show_metadata")
+        self.assertEqual(self.real.current_page(), "show_details")
+
+    def test_publishing_is_a_step_of_the_podcast_not_of_an_episode(self):
+        """One feed covers every episode."""
+        self.assertEqual(W.builtin_registry()["publish_show"].scope,
+                         W.SCOPE_SHOW)
+
+    def test_the_command_reaches_it_with_no_episode_open(self):
+        """It used to say "open an episode first", which is now untrue: the
+        podcast has a workflow of its own to show."""
+        self.real.registry = self.launcher.build_registry(self.real)
+        commands = {c.id: c for c in self.real.registry.all()}
+        self.real.show_page("plugins")
+        commands["workflow.open"].run()
+        self.assertEqual(self.real.current_page(), "workflow")
+
+    def test_its_steps_tick_themselves_from_the_data(self):
+        from PySide6.QtWidgets import QLabel, QListWidget
+
+        def state_of(name):
+            page = self.real.workflow_page
+            for listing in page.findChildren(QListWidget):
+                for n in range(listing.count()):
+                    labels = listing.itemWidget(
+                        listing.item(n)).findChildren(QLabel)
+                    if labels[0].text() == name:
+                        return labels[-1].text()
+            return None
+
+        title = i18n.t("activity.show_metadata.title")
+        self.assertEqual(state_of(title), i18n.t("workflow.ready"))
+        self.show.set_show_field("description", "Short waves, long talks.")
+        self.launcher.open_the_show(self.real, self.show)
+        self.assertEqual(state_of(title), i18n.t("workflow.done"))
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestWhatOnePluginNeedsFromAnother(PluginTestCase):
+    """The Plugins screen could say what a plugin provides and not what it
+    waits for, so a plugin whose steps never start looked broken when it was
+    merely alone. The four shipped audio filters were in that state for a
+    whole milestone."""
+
+    WAITER = '''
+        from podlibre.plugin import Plugin, Step
+
+
+        class WaiterPlugin(Plugin):
+            """Waits for something."""
+
+            name = "Waiter"
+            steps = [Step("chapters", phase="enrich",
+                          requires=["transcript"])]
+    '''
+
+    GIVER = '''
+        from podlibre.plugin import Field, Plugin
+
+
+        class GiverPlugin(Plugin):
+            """Gives it."""
+
+            name = "Giver"
+            fields = [Field("transcript", on="episode", type="url")]
+    '''
+
+    def setUp(self):
+        super().setUp()
+        import podlibre.__main__ as launcher
+
+        self.launcher = launcher
+        self.write("waiter_plugin", self.WAITER)
+        self.real = self.real_window()
+        launcher.load_plugins(self.real, self.show, extra=[self.root],
+                              state=os.path.join(self.tmp, "settings.json"))
+
+    def rows(self) -> dict:
+        return {row["id"]: row for row in self.launcher.plugin_rows(self.real)}
+
+    def test_with_nobody_to_provide_it_the_card_says_so(self):
+        said, = self.rows()["waiter_plugin"]["needs"]
+        self.assertIn("transcript", said)
+        self.assertIn("no plugin provides it", said)
+
+    def test_with_a_provider_the_card_names_it(self):
+        self.write("giver_plugin", self.GIVER)
+        self.launcher.switch_plugin(self.real, self.show, "giver_plugin", True)
+        said, = self.rows()["waiter_plugin"]["needs"]
+        self.assertIn("from Giver", said)
+
+    def test_a_provider_that_is_switched_off_is_named_as_switched_off(self):
+        """Which is the answer -- switch it on -- rather than a dead end."""
+        self.write("giver_plugin", self.GIVER)
+        self.launcher.switch_plugin(self.real, self.show, "giver_plugin", True)
+        self.launcher.switch_plugin(self.real, self.show, "giver_plugin", False)
+        said, = self.rows()["waiter_plugin"]["needs"]
+        self.assertIn("from Giver", said)
+        self.assertIn("switched off", said)
+
+    def test_a_plugin_that_waits_for_nothing_waits_for_nothing(self):
+        """`local_audio` is the start of the chain: it produces the field
+        every audio step after it requires, and requires none itself."""
+        self.assertEqual(self.rows()["local_audio"]["needs"], [])
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
 class TestAPluginOffersAWorkflow(PluginTestCase):
     """Podlibre is organised around the workflow, and a plugin could serve
     every step of one without being able to say how they went together.
@@ -1080,7 +1305,7 @@ class TestAPluginOffersAWorkflow(PluginTestCase):
             name = "Simple"
             steps = [Step("transcribe", phase="transcribe")]
             workflows = [Flow("simple", "Simple",
-                              steps=["import_audio", "transcribe",
+                              steps=["edit_audio", "transcribe",
                                      "metadata"])]
 
             def build(self):
@@ -1102,6 +1327,10 @@ class TestAPluginOffersAWorkflow(PluginTestCase):
     def offered(self):
         return self.real.plugin_workflows()
 
+    def mine(self):
+        """Only this test's plugin: the bundled ones offer workflows too."""
+        return [w for w in self.offered() if w.id.startswith("simple_plugin.")]
+
     def test_it_is_offered_beside_the_shipped_ones(self):
         ids = {w.id for w in self.show.workflows(offered=self.offered())}
         self.assertIn("simple_plugin.simple", ids)
@@ -1109,11 +1338,11 @@ class TestAPluginOffersAWorkflow(PluginTestCase):
 
     def test_its_id_carries_the_plugin_that_offers_it(self):
         """Two plugins may each offer a `simple`, and the show records an id."""
-        offered, = self.offered()
+        offered, = self.mine()
         self.assertEqual(offered.id, "simple_plugin.simple")
         self.assertEqual(offered.name, "Simple")
         self.assertEqual(offered.activity_ids,
-                         ("import_audio", "transcribe", "metadata"))
+                         ("edit_audio", "transcribe", "metadata"))
 
     def test_it_is_offered_and_not_imposed(self):
         """Switching a plugin on must not change how a podcast is made."""
@@ -1136,11 +1365,11 @@ class TestAPluginOffersAWorkflow(PluginTestCase):
                           W.registry(self.real.plugin_activities()),
                           context, self.real.installed_plugins())
         self.assertEqual([activity.id for activity, _state in rows],
-                         ["import_audio", "transcribe", "metadata"])
+                         ["edit_audio", "transcribe", "metadata"])
 
     def test_a_step_in_it_that_nothing_serves_says_so(self):
-        """It names `import_audio`, which no plugin here provides. A workflow
-        that hid it would stop being a map of the work."""
+        """It names `edit_audio`, which nothing provides yet. A workflow that
+        hid it would stop being a map of the work."""
         self.show.use_workflow("simple_plugin.simple", offered=self.offered())
         context = W.Context(self.show, self.episode.id,
                             running=self.real.running_plugins)
@@ -1148,7 +1377,7 @@ class TestAPluginOffersAWorkflow(PluginTestCase):
             self.show.workflow(offered=self.offered()),
             W.registry(self.real.plugin_activities()),
             context, self.real.installed_plugins()))
-        self.assertEqual(states["import_audio"], W.STATE_NEEDS_PLUGIN)
+        self.assertEqual(states["edit_audio"], W.STATE_NEEDS_PLUGIN)
         self.assertNotEqual(states["transcribe"], W.STATE_NEEDS_PLUGIN)
 
     def test_switching_the_plugin_off_takes_its_workflow_away(self):
@@ -1157,7 +1386,7 @@ class TestAPluginOffersAWorkflow(PluginTestCase):
         self.show.use_workflow("simple_plugin.simple", offered=self.offered())
         self.launcher.switch_plugin(self.real, self.show, "simple_plugin",
                                     False)
-        self.assertEqual(self.offered(), [])
+        self.assertEqual(self.mine(), [])
         self.assertEqual(self.show.workflow(offered=self.offered()).id, "full")
 
         self.launcher.switch_plugin(self.real, self.show, "simple_plugin", True)
@@ -1186,3 +1415,9 @@ class TestAPluginOffersAWorkflow(PluginTestCase):
         """The hook returning nothing is the normal case."""
         self.assertEqual(
             [w for w in self.offered() if w.id.startswith("audio_filters")], [])
+
+    def test_two_plugins_may_each_offer_one(self):
+        """The bundled publisher offers its own, and both are listed."""
+        ids = {w.id for w in self.offered()}
+        self.assertIn("simple_plugin.simple", ids)
+        self.assertIn("local_publish.minimal", ids)

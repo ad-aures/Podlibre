@@ -96,8 +96,8 @@ class TestWhatTheBundleMustCarry(unittest.TestCase):
                 if filename.endswith(".py") and not filename.startswith("__"):
                     expected.add(f"{entry}.{filename[:-3]}")
         self.assertEqual(named, expected)
-        self.assertIn("rss_import.rss_import_plugin", named)
-        self.assertIn("rss_import.feed", named)
+        self.assertIn("local_publish.local_publish_plugin", named)
+        self.assertIn("local_publish.feed", named)
 
 
 class TestTheIcons(unittest.TestCase):

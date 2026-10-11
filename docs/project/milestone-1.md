@@ -16,9 +16,12 @@ internationalisation, packaging for three platforms, and documentation.
 | **Packaging** | Built and verified on all three platforms: one file on Linux and Windows, an application bundle on macOS |
 | **Documentation** | This site, written before the code |
 
-Plus one plugin written end to end against the public API: **RSS import**. It is not in the
-original project description. It earns its place by proving the plugin API carries real work, and
-by letting a podcaster with an existing show be useful inside a minute.
+Plus three plugins written end to end against the public API: **Local audio**, which brings a
+recording into an episode and plays it back; **Audio filters**, milestone 2's four filters; and
+**Publish to a folder**, which mixes an episode down and writes the whole podcast as a folder
+with its feed. None is in milestone 1's own description. They earn their place by proving the
+plugin API carries real work — between them they make the smallest thing that is actually a
+podcast: import audio, describe it, publish it.
 
 ### Where packaging actually stands
 

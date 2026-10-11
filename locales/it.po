@@ -176,6 +176,18 @@ msgstr "Importare da RSS"
 msgid "activity.create_episode.title"
 msgstr "Creare un episodio"
 
+msgid "activity.episodes.title"
+msgstr "Episodi"
+
+msgid "activity.episodes.hint"
+msgstr "Gli episodi di questo podcast: aprine uno per lavorarci, o creane un altro."
+
+msgid "activity.publish_show.title"
+msgstr "Pubblica il podcast"
+
+msgid "activity.publish_show.hint"
+msgstr "Mettere tutto il podcast e il suo feed dove gli ascoltatori possono raggiungerli."
+
 msgid "activity.show_metadata.title"
 msgstr "Descrivere il programma"
 
@@ -216,13 +228,16 @@ msgid "activity.export_local.title"
 msgstr "Esportare in locale"
 
 msgid "activity.publish_host.title"
-msgstr "Pubblicare"
+msgstr "Pubblicare su un host"
 
 msgid "phase.start.title"
 msgstr "Iniziare"
 
 msgid "phase.show.title"
 msgstr "Programma"
+
+msgid "phase.episodes.title"
+msgstr "Episodi"
 
 msgid "phase.prepare.title"
 msgstr "Preparare"
@@ -236,6 +251,9 @@ msgstr "Montare"
 msgid "phase.enrich.title"
 msgstr "Arricchire"
 
+msgid "phase.export.title"
+msgstr "Esportare"
+
 msgid "phase.publish.title"
 msgstr "Pubblicare"
 
@@ -247,6 +265,18 @@ msgstr "Nessuna estensione installata."
 
 msgid "plugins.provides"
 msgstr "offre {steps}"
+
+msgid "plugins.needs"
+msgstr "attende {fields}"
+
+msgid "plugins.needs_from"
+msgstr "{field}, da {plugin}"
+
+msgid "plugins.needs_off"
+msgstr "{field}, da {plugin} — disattivata"
+
+msgid "plugins.needs_nobody"
+msgstr "{field} — nessuna estensione lo fornisce"
 
 msgid "plugins.contested"
 msgstr "{step}: gestito da {plugin}"
@@ -425,11 +455,12 @@ msgstr "Crea il primo episodio"
 msgid "command.new_episode"
 msgstr "Nuovo episodio"
 
-msgid "episode.title"
-msgstr "Nuovo episodio"
 
 msgid "episode.prompt"
 msgstr "Come si chiama?"
+
+msgid "episode.numbered"
+msgstr "Episodio {number}"
 
 msgid "episode.untitled"
 msgstr "Episodio senza titolo"
@@ -622,6 +653,9 @@ msgstr "Non aggiunge né passi né campi; ascolta."
 
 msgid "workflow.bar.label"
 msgstr "Flusso"
+
+msgid "workflow.bar.go"
+msgstr "aprirla sotto"
 
 msgid "uses.heading"
 msgstr "Ciò che queste estensioni dichiarano di fare"

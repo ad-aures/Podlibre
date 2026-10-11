@@ -176,6 +176,18 @@ msgstr "Importer depuis RSS"
 msgid "activity.create_episode.title"
 msgstr "Créer un épisode"
 
+msgid "activity.episodes.title"
+msgstr "Épisodes"
+
+msgid "activity.episodes.hint"
+msgstr "Les épisodes de ce podcast : ouvrez-en un pour y travailler, ou créez-en un autre."
+
+msgid "activity.publish_show.title"
+msgstr "Publier le podcast"
+
+msgid "activity.publish_show.hint"
+msgstr "Mettre tout le podcast et son flux là où les auditeurs peuvent y accéder."
+
 msgid "activity.show_metadata.title"
 msgstr "Décrire l'émission"
 
@@ -216,13 +228,16 @@ msgid "activity.export_local.title"
 msgstr "Exporter localement"
 
 msgid "activity.publish_host.title"
-msgstr "Publier"
+msgstr "Publier chez un hébergeur"
 
 msgid "phase.start.title"
 msgstr "Démarrer"
 
 msgid "phase.show.title"
 msgstr "Émission"
+
+msgid "phase.episodes.title"
+msgstr "Épisodes"
 
 msgid "phase.prepare.title"
 msgstr "Préparer"
@@ -236,6 +251,9 @@ msgstr "Monter"
 msgid "phase.enrich.title"
 msgstr "Enrichir"
 
+msgid "phase.export.title"
+msgstr "Exporter"
+
 msgid "phase.publish.title"
 msgstr "Publier"
 
@@ -247,6 +265,18 @@ msgstr "Aucune extension installée."
 
 msgid "plugins.provides"
 msgstr "fournit {steps}"
+
+msgid "plugins.needs"
+msgstr "attend {fields}"
+
+msgid "plugins.needs_from"
+msgstr "{field}, fourni par {plugin}"
+
+msgid "plugins.needs_off"
+msgstr "{field}, fourni par {plugin} — désactivée"
+
+msgid "plugins.needs_nobody"
+msgstr "{field} — aucune extension ne le fournit"
 
 msgid "plugins.contested"
 msgstr "{step} : pris en charge par {plugin}"
@@ -425,11 +455,12 @@ msgstr "Créer le premier épisode"
 msgid "command.new_episode"
 msgstr "Nouvel épisode"
 
-msgid "episode.title"
-msgstr "Nouvel épisode"
 
 msgid "episode.prompt"
 msgstr "Comment s'appelle-t-il ?"
+
+msgid "episode.numbered"
+msgstr "Épisode {number}"
 
 msgid "episode.untitled"
 msgstr "Épisode sans titre"
@@ -622,6 +653,9 @@ msgstr "N'ajoute ni étape ni champ ; elle écoute."
 
 msgid "workflow.bar.label"
 msgstr "Workflow"
+
+msgid "workflow.bar.go"
+msgstr "l'ouvrir ci-dessous"
 
 msgid "uses.heading"
 msgstr "Ce que ces extensions déclarent faire"

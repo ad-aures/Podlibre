@@ -176,6 +176,18 @@ msgstr "Importeren uit RSS"
 msgid "activity.create_episode.title"
 msgstr "Een aflevering maken"
 
+msgid "activity.episodes.title"
+msgstr "Afleveringen"
+
+msgid "activity.episodes.hint"
+msgstr "De afleveringen van deze podcast: open er een om eraan te werken, of maak er nog een."
+
+msgid "activity.publish_show.title"
+msgstr "De podcast publiceren"
+
+msgid "activity.publish_show.hint"
+msgstr "De hele podcast en de feed neerzetten waar luisteraars erbij kunnen."
+
 msgid "activity.show_metadata.title"
 msgstr "Het programma beschrijven"
 
@@ -216,13 +228,16 @@ msgid "activity.export_local.title"
 msgstr "Lokaal exporteren"
 
 msgid "activity.publish_host.title"
-msgstr "Publiceren"
+msgstr "Publiceren bij een host"
 
 msgid "phase.start.title"
 msgstr "Beginnen"
 
 msgid "phase.show.title"
 msgstr "Programma"
+
+msgid "phase.episodes.title"
+msgstr "Afleveringen"
 
 msgid "phase.prepare.title"
 msgstr "Voorbereiden"
@@ -236,6 +251,9 @@ msgstr "Monteren"
 msgid "phase.enrich.title"
 msgstr "Verrijken"
 
+msgid "phase.export.title"
+msgstr "Exporteren"
+
 msgid "phase.publish.title"
 msgstr "Publiceren"
 
@@ -247,6 +265,18 @@ msgstr "Geen extensies geïnstalleerd."
 
 msgid "plugins.provides"
 msgstr "levert {steps}"
+
+msgid "plugins.needs"
+msgstr "wacht op {fields}"
+
+msgid "plugins.needs_from"
+msgstr "{field}, van {plugin}"
+
+msgid "plugins.needs_off"
+msgstr "{field}, van {plugin} — uitgeschakeld"
+
+msgid "plugins.needs_nobody"
+msgstr "{field} — geen enkele extensie levert het"
 
 msgid "plugins.contested"
 msgstr "{step}: geleverd door {plugin}"
@@ -425,11 +455,12 @@ msgstr "Maak de eerste aflevering"
 msgid "command.new_episode"
 msgstr "Nieuwe aflevering"
 
-msgid "episode.title"
-msgstr "Nieuwe aflevering"
 
 msgid "episode.prompt"
 msgstr "Hoe heet hij?"
+
+msgid "episode.numbered"
+msgstr "Aflevering {number}"
 
 msgid "episode.untitled"
 msgstr "Naamloze aflevering"
@@ -622,6 +653,9 @@ msgstr "Voegt geen stap en geen veld toe; ze luistert."
 
 msgid "workflow.bar.label"
 msgstr "Werkwijze"
+
+msgid "workflow.bar.go"
+msgstr "hieronder openen"
 
 msgid "uses.heading"
 msgstr "Wat deze extensies zeggen te doen"

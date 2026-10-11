@@ -1,0 +1,58 @@
+# Dutch strings for the Local Audio plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: local_audio 1.0.0\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.import_audio.title"
+msgstr "Audio importeren"
+
+msgid "activity.import_audio.hint"
+msgstr "Een opname van deze computer in de aflevering halen."
+
+msgid "screen.title"
+msgstr "Audio importeren"
+
+msgid "screen.explanation"
+msgstr "Kies een opname op deze computer. Die wordt naar de map van de aflevering gekopieerd, zodat de show één map blijft die u kunt verplaatsen, kopiëren en back-uppen."
+
+msgid "screen.choose"
+msgstr "Opname kiezen…"
+
+msgid "screen.nothing"
+msgstr "Nog geen audio in deze aflevering."
+
+msgid "screen.clip"
+msgstr "{name} — {length}"
+
+msgid "screen.no_episode"
+msgstr "Open eerst een aflevering."
+
+msgid "dialog.title"
+msgstr "Opname kiezen"
+
+msgid "dialog.audio"
+msgstr "Audiobestanden"
+
+msgid "import.working"
+msgstr "Audio importeren"
+
+msgid "import.done"
+msgstr "{name} geïmporteerd"
+
+msgid "import.unreadable"
+msgstr "{name} is geen audio die Podlibre kan lezen."
+
+msgid "activity.play.title"
+msgstr "De audio speelt"
+
+msgid "screen.play"
+msgstr "Afspelen"
+
+msgid "screen.stop"
+msgstr "Stoppen"
+
+msgid "play.unavailable"
+msgstr "Deze machine heeft geen audio-uitvoer die Podlibre kan gebruiken: PortAudio ontbreekt."

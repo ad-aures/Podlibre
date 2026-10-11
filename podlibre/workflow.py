@@ -40,9 +40,15 @@ SCOPES = (SCOPE_APP, SCOPE_SHOW, SCOPE_EPISODE)
 
 #: The columns of the workflow diagram in the project description. Phases are how
 #: a long workflow stays readable: the bar shows the phases and expands the one
-#: you are in. The first two belong to the shorter scopes, which have no need of
-#: grouping and are shown whole.
-PHASES = ("start", "show", "prepare", "transcribe", "edit", "enrich", "publish")
+#: you are in. The first three belong to the shorter scopes, which have no need
+#: of grouping and are shown whole.
+#:
+#: `show` and `episodes` are separate because the strip draws one chip per
+#: phase: with both steps under `show`, the podcast's three-step workflow
+#: appeared as two chips and its episodes were not reachable from the strip at
+#: all. A phase holding two unrelated kinds of work is a phase too few.
+PHASES = ("start", "show", "episodes", "prepare", "transcribe", "edit",
+          "enrich", "export", "publish")
 
 #: Where an activity goes when it names no phase — a plugin's own, usually.
 #: Rendered after the known phases rather than dropped.
@@ -374,10 +380,22 @@ BUILTIN_ACTIVITIES: tuple[Activity, ...] = (
     # provides=(plugin id,) -- so the shipped table does not name one.
     Activity("import_show", SCOPE_APP, "start", icon="download"),
 
-    Activity("create_episode", SCOPE_SHOW, "show",
+    Activity("create_episode", SCOPE_SHOW, "episodes",
+             shell=True, complete=lambda c: c.has_episodes, icon="plus"),
+    Activity("episodes", SCOPE_SHOW, "episodes",
              shell=True, complete=lambda c: c.has_episodes, icon="episode"),
     Activity("show_metadata", SCOPE_SHOW, "show",
              shell=True, complete=lambda c: bool(c.show_field("description")), icon="tag"),
+    # Publishing the podcast, as against one episode of it: one feed covers
+    # every episode, so this is work on the show. Named here with nobody to
+    # serve it, like every other step a plugin provides -- the bundled
+    # folder publisher replaces it, and so could a plugin for a host.
+    Activity("publish_show", SCOPE_SHOW, "publish", icon="rss"),
+    # To a host rather than to a folder, and so the podcast's work too: a host
+    # is handed the whole feed. Shipped but outside the default workflow, like
+    # `create_episode` -- it is Milestone 6's, and a podcast with no host has
+    # no use for the step.
+    Activity("publish_host", SCOPE_SHOW, "publish", icon="rss"),
 
     Activity("import_audio", SCOPE_EPISODE, "prepare",
              complete=lambda c: c.has_audio, icon="upload"),
@@ -398,10 +416,13 @@ BUILTIN_ACTIVITIES: tuple[Activity, ...] = (
     Activity("metadata", SCOPE_EPISODE, "enrich", shell=True,
              complete=lambda c: bool(c.episode_field("description")), icon="tag"),
 
-    Activity("export_local", SCOPE_EPISODE, "publish",
+    # The end of one episode's work is a file, and `export`, not `publish`, is
+    # what that is. Publishing is the podcast's: one feed covers every episode,
+    # so there is nothing an episode on its own can publish -- it sat in the
+    # publish phase, which gave every episode a Publish chip whose only
+    # possible outcome was a file on this machine.
+    Activity("export_local", SCOPE_EPISODE, "export",
              complete=lambda c: c.has_export, icon="save"),
-    Activity("publish_host", SCOPE_EPISODE, "publish",
-             complete=lambda c: bool(c.episode_field("guid")), icon="rss"),
 )
 
 
@@ -455,19 +476,24 @@ FULL_EPISODE = Workflow(
     activity_ids=("import_audio", "reduce_noise", "compress_audio",
                   "normalise_audio", "transcribe", "correct_transcript",
                   "edit_audio", "insert_music", "normalise_loudness",
-                  "chapters", "metadata", "export_local", "publish_host"))
+                  "chapters", "metadata", "export_local"))
 
 #: For a podcaster who records clean and publishes fast.
 QUICK_EPISODE = Workflow(
     "quick", "Quick", SCOPE_EPISODE, builtin=True,
     activity_ids=("import_audio", "transcribe", "edit_audio", "metadata",
-                  "export_local", "publish_host"))
+                  "export_local"))
 
 START = Workflow("start", "Start", SCOPE_APP, builtin=True,
                  activity_ids=("create_show", "import_show"))
 
+#: Making a podcast, as against making one episode of it: describe it, work
+#: through its episodes, publish it. `create_episode` is left out of the
+#: default on purpose -- `episodes` opens the list, which is where the button
+#: to make one is, so the shorter workflow does not lose it.
 SHOW_WORKFLOW = Workflow("show", "Show", SCOPE_SHOW, builtin=True,
-                         activity_ids=("create_episode", "show_metadata"))
+                         activity_ids=("show_metadata", "episodes",
+                                       "publish_show"))
 
 BUILTIN_WORKFLOWS: tuple[Workflow, ...] = (
     START, SHOW_WORKFLOW, FULL_EPISODE, QUICK_EPISODE)

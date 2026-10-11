@@ -139,7 +139,7 @@ class TestThePluginsOwnCatalogue(unittest.TestCase):
     """A plugin is translated independently of Podlibre, so its catalogue is
     checked the same way and in the same six languages."""
 
-    WHERE = os.path.join(ROOT, "plugins", "rss_import", "locales")
+    WHERE = os.path.join(ROOT, "plugins", "local_publish", "locales")
 
     def keys(self, code: str) -> set[str]:
         with open(os.path.join(self.WHERE, f"{code}.po"), encoding="utf-8") as h:
@@ -159,8 +159,8 @@ class TestThePluginsOwnCatalogue(unittest.TestCase):
         english = i18n.load(self.WHERE, "en")
         for code in [c for c in PROMISED if c != "en"]:
             catalogue = i18n.load(self.WHERE, code)
-            self.assertNotEqual(catalogue.get("import.read"),
-                                english.get("import.read"), code)
+            self.assertNotEqual(catalogue.get("publish.working"),
+                                english.get("publish.working"), code)
 
     def test_the_substitutions_survive(self):
         english = i18n.load(self.WHERE, "en")

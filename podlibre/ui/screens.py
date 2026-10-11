@@ -15,6 +15,7 @@ from PySide6.QtCore import (QPointF, QRectF, QSize, Qt, QTimer, QUrl,
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QPainter, QPen)
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox,
                                QFileDialog, QFrame, QHBoxLayout, QInputDialog,
+                               QLayout,
                                QLabel, QListWidget, QListWidgetItem,
                                QMessageBox, QProgressBar, QPushButton,
                                QSizePolicy,
@@ -68,6 +69,17 @@ class CheckBox(QCheckBox):
         text = self.fontMetrics().horizontalAdvance(self.text())
         return QSize(self.BOX + self.GAP + text + 2,
                      max(hint.height(), self.BOX + 4))
+
+    def hitButton(self, pos) -> bool:
+        """The whole widget takes a click, not the style's own rectangle.
+
+        Qt works the clickable area out from the indicator and the text --
+        112 pixels of it here. Stretched across a form, this widget was 806
+        pixels wide, so seven eighths of what looked like the control did
+        nothing at all when clicked, and the metadata forms had five such
+        fields. A control is clickable where it looks clickable.
+        """
+        return self.rect().contains(pos)
 
     def paintEvent(self, event):
         colours = theme_in_force().colours
@@ -614,9 +626,11 @@ class WelcomeScreen(QWidget):
     missing"; this says "here is where to start", which is the same screen
     doing a different job.
 
-    Importing a feed is offered first, deliberately. A podcaster with a show
-    already published is working inside a minute, and that is the whole argument
-    for shipping the RSS importer in the first version.
+    Importing a feed is offered first when anything can do it: a podcaster
+    with a show already published is working inside a minute. Nothing ships
+    that can at the moment, so the button is not drawn -- a primary button
+    reading "Import from RSS" that opens the create dialog instead is worse
+    than no button at all.
     """
 
     import_requested = Signal()
@@ -658,13 +672,13 @@ class WelcomeScreen(QWidget):
         buttons = QHBoxLayout()
         buttons.setSpacing(10)
         buttons.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        importer = QPushButton(t("welcome.import"))
-        importer.setProperty("variant", "primary")
-        importer.clicked.connect(self.import_requested)
-        create = QPushButton(t("welcome.create"))
-        create.clicked.connect(self.create_requested)
-        buttons.addWidget(importer)
-        buttons.addWidget(create)
+        self._import = QPushButton(t("welcome.import"))
+        self._import.setProperty("variant", "primary")
+        self._import.clicked.connect(self.import_requested)
+        self._create = QPushButton(t("welcome.create"))
+        self._create.clicked.connect(self.create_requested)
+        buttons.addWidget(self._import)
+        buttons.addWidget(self._create)
         middle.addLayout(buttons)
         middle.addSpacing(26)
 
@@ -674,6 +688,21 @@ class WelcomeScreen(QWidget):
 
         outer.addWidget(column, alignment=Qt.AlignmentFlag.AlignHCenter)
         outer.addStretch(2)
+
+    def offer_import(self, available: bool) -> None:
+        """Whether a plugin can import a feed. Called once, after loading.
+
+        The accent moves to whichever button is the thing to do, which means
+        restyling after the stylesheet has been applied -- Qt matches a
+        property selector when it polishes, and a property changed afterwards
+        is not noticed until it polishes again.
+        """
+        self._import.setVisible(available)
+        for button, variant in ((self._import, "primary"),
+                                (self._create, "" if available else "primary")):
+            button.setProperty("variant", variant)
+            button.style().unpolish(button)
+            button.style().polish(button)
 
 
 class AboutWindow(QDialog):
@@ -808,6 +837,11 @@ class WorkflowEditor(QWidget):
         self._add.clicked.connect(self._add_chosen)
         self._remove = QPushButton(t("editor.remove"))
         self._remove.clicked.connect(self._remove_chosen)
+        # Each one moves whatever is selected in its own list, so with
+        # nothing selected there is nothing to move: enabled, they were two
+        # buttons that did nothing and said nothing about why.
+        self._in.itemSelectionChanged.connect(self._only_what_can_move)
+        self._out.itemSelectionChanged.connect(self._only_what_can_move)
         self._duplicate = QPushButton(t("editor.duplicate"))
         self._duplicate.clicked.connect(self._duplicate_current)
         self._delete = QPushButton(t("editor.delete"))
@@ -869,6 +903,7 @@ class WorkflowEditor(QWidget):
     def _fill_columns(self) -> None:
         self._in.clear()
         self._out.clear()
+        self._only_what_can_move()
         if self._current is None:
             return
         inside = list(self._current.activity_ids)
@@ -889,6 +924,11 @@ class WorkflowEditor(QWidget):
         return item
 
     # -- editing ------------------------------------------------------------
+    def _only_what_can_move(self) -> None:
+        """Add and Remove follow the selection in the list each one reads."""
+        self._add.setEnabled(self._out.currentItem() is not None)
+        self._remove.setEnabled(self._in.currentItem() is not None)
+
     def _move(self, source: QListWidget, target: QListWidget) -> None:
         item = source.currentItem()
         if item is None:
@@ -978,10 +1018,24 @@ class PluginsScreen(QWidget):
         outer.addWidget(self._caveat)
         outer.addSpacing(10)
 
-        self._list = QVBoxLayout()
+        # Scrolled, like the Tasks screen: a card is twelve lines tall and
+        # four plugins already run off the bottom of the window. The heading
+        # and the caveat above stay put, because the caveat is the one thing
+        # on this screen a user should not be able to scroll away unread.
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        body = QWidget()
+        self._list = QVBoxLayout(body)
+        self._list.setContentsMargins(0, 0, 0, 0)
         self._list.setSpacing(8)
-        outer.addLayout(self._list)
-        outer.addStretch(1)
+        # Without this the scroll area sizes the body to its viewport and the
+        # layout squashes every card to fit, drawing twelve wrapped lines on
+        # top of one another. The constraint makes the body as tall as its
+        # cards need, which is what gives the scroll area something to scroll.
+        self._list.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        scroll.setWidget(body)
+        outer.addWidget(scroll, 1)
 
         holder = QVBoxLayout(self)
         holder.setContentsMargins(0, 0, 0, 0)
@@ -1088,6 +1142,10 @@ class PluginsScreen(QWidget):
         # Which plugin actually serves a step two of them offer. Only ever a
         # line when the step is contested, so an ordinary card is unchanged.
         lines.extend(row.get("contested", ()))
+        # What it waits for, and who provides it. A plugin whose steps never
+        # start looks broken; usually it is waiting for another plugin.
+        if row.get("needs"):
+            lines.append(t("plugins.needs", fields=", ".join(row["needs"])))
         if fields:
             lines.append(t("plugins.adds_fields", fields=", ".join(fields)))
         if not steps and not fields:

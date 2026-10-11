@@ -113,6 +113,60 @@ class TestEpisodes(ShowTestCase):
                         "hours of recording must not vanish with a list entry")
 
 
+class TestPuttingAudioOnAnEpisode(ShowTestCase):
+    """The clip tables were in the schema from the first version with nothing
+    able to write to them, so audio on disk was audio the workflow could not
+    see: `import_audio` stayed undone, the filters had nothing to work
+    through, and an exporter had nothing to mix."""
+
+    def setUp(self):
+        super().setUp()
+        self.episode = self.show.add_episode("One")
+
+    def test_a_clip_makes_the_episode_have_audio(self):
+        self.show.add_clip(self.episode.id, "episodes/one/take.wav", 61_000)
+        counts = self.show.counts(self.episode.id)
+        self.assertEqual((counts["tracks"], counts["clips"]), (1, 1))
+
+    def test_it_comes_back_with_a_path_inside_the_show(self):
+        self.show.add_clip(self.episode.id, "episodes/one/take.wav", 61_000)
+        clip, = self.show.clips(self.episode.id)
+        self.assertEqual(clip.source, "episodes/one/take.wav")
+        self.assertTrue(clip.path.startswith(self.dir))
+        self.assertEqual(clip.duration_ms, 61_000)
+
+    def test_a_second_clip_joins_the_same_track(self):
+        """One recording per episode is the ordinary case; a second piece of
+        audio should not invent a second track for itself."""
+        self.show.add_clip(self.episode.id, "a.wav", 1000)
+        self.show.add_clip(self.episode.id, "b.wav", 1000, start_ms=1000)
+        counts = self.show.counts(self.episode.id)
+        self.assertEqual((counts["tracks"], counts["clips"]), (1, 2))
+
+    def test_it_survives_closing_the_show(self):
+        self.show.add_clip(self.episode.id, "take.wav", 1000)
+        self.assertEqual(len(self.reopen().clips(self.episode.id)), 1)
+
+    def test_the_workflow_calls_the_step_done(self):
+        """`import_audio` is complete when the episode has audio, which is
+        asked of the data rather than read from a flag."""
+        context = W.Context(self.show, self.episode.id)
+        step = W.builtin_registry()["import_audio"]
+        self.assertFalse(step.is_complete(context))
+        self.show.add_clip(self.episode.id, "take.wav", 1000)
+        context.invalidate()
+        self.assertTrue(step.is_complete(context))
+
+    def test_an_episode_that_is_not_there_is_an_error(self):
+        with self.assertRaises(ShowError):
+            self.show.add_clip(9999, "take.wav", 1000)
+
+    def test_and_so_is_audio_of_no_length(self):
+        """A clip of no length reads as audio everywhere and plays as none."""
+        with self.assertRaises(ShowError):
+            self.show.add_clip(self.episode.id, "take.wav", 0)
+
+
 class TestFields(ShowTestCase):
     def setUp(self):
         super().setUp()

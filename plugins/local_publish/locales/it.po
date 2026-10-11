@@ -1,0 +1,66 @@
+# Italian strings for the Publish to a folder plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: local_publish 1.0.0\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.export_local.title"
+msgstr "Esporta"
+
+msgid "activity.export_local.hint"
+msgstr "Mettere in fila l'audio dell'episodio in un solo file."
+
+msgid "activity.publish_show.title"
+msgstr "Pubblica in una cartella"
+
+msgid "activity.publish_show.hint"
+msgstr "Scrivere in una sola cartella ogni episodio esportato e il feed che li indica, pronta da caricare."
+
+msgid "screen.title"
+msgstr "Pubblica in una cartella"
+
+msgid "screen.explanation"
+msgstr "Una cartella con ogni episodio esportato e il feed che li indica. Caricala dove vuoi ed è un podcast. Dove va, e l'indirizzo che i file avranno una volta online, sono campi del programma — modificali insieme al resto dei dati."
+
+msgid "screen.choose"
+msgstr "Scegli la cartella…"
+
+msgid "screen.publish"
+msgstr "Pubblica"
+
+msgid "screen.where"
+msgstr "Pubblicazione verso {folder}"
+
+
+msgid "screen.ready"
+msgstr "{count} episodio/i esportato/i e pronto/i."
+
+msgid "screen.no_show"
+msgstr "Apri prima un podcast."
+
+msgid "screen.no_episode"
+msgstr "Apri prima un episodio."
+
+msgid "dialog.title"
+msgstr "Scegli dove pubblicare"
+
+msgid "export.working"
+msgstr "Esportazione dell'episodio"
+
+msgid "export.done"
+msgstr "{name} scritto"
+
+msgid "export.nothing"
+msgstr "Questo episodio non ha audio da esportare."
+
+msgid "publish.working"
+msgstr "Pubblicazione"
+
+msgid "publish.done"
+msgstr "{count} episodio/i pubblicato/i in {folder}"
+
+msgid "publish.nothing"
+msgstr "Niente da pubblicare per ora: esporta prima un episodio."
+

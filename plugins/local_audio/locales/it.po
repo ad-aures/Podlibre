@@ -1,0 +1,58 @@
+# Italian strings for the Local Audio plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: local_audio 1.0.0\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.import_audio.title"
+msgstr "Importa l'audio"
+
+msgid "activity.import_audio.hint"
+msgstr "Portare nell'episodio una registrazione presente su questa macchina."
+
+msgid "screen.title"
+msgstr "Importa l'audio"
+
+msgid "screen.explanation"
+msgstr "Scegli una registrazione su questa macchina. Viene copiata nella cartella dell'episodio, così il programma resta una sola cartella che puoi spostare, copiare e salvare."
+
+msgid "screen.choose"
+msgstr "Scegli una registrazione…"
+
+msgid "screen.nothing"
+msgstr "Nessun audio in questo episodio per ora."
+
+msgid "screen.clip"
+msgstr "{name} — {length}"
+
+msgid "screen.no_episode"
+msgstr "Apri prima un episodio."
+
+msgid "dialog.title"
+msgstr "Scegli una registrazione"
+
+msgid "dialog.audio"
+msgstr "File audio"
+
+msgid "import.working"
+msgstr "Importazione dell'audio"
+
+msgid "import.done"
+msgstr "{name} importato"
+
+msgid "import.unreadable"
+msgstr "{name} non è un audio che Podlibre sa leggere."
+
+msgid "activity.play.title"
+msgstr "Riproduzione dell'audio"
+
+msgid "screen.play"
+msgstr "Riprodurre"
+
+msgid "screen.stop"
+msgstr "Fermare"
+
+msgid "play.unavailable"
+msgstr "Questa macchina non ha un'uscita audio utilizzabile da Podlibre: PortAudio non c'è."

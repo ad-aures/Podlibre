@@ -28,7 +28,7 @@ class WorkflowTestCase(unittest.TestCase):
         #: completion and marks rather than about availability. A shipped step
         #: that nothing provides now reads as needs_plugin, correctly, and a
         #: test of derived completion should not have to care.
-        self.installed = {"rss_import", "everything"}
+        self.installed = {"local_audio", "everything"}
         self.known = W.registry([
             W.Activity(activity.id, activity.scope, activity.phase,
                        provides=("everything",), complete=activity.complete,
@@ -59,11 +59,36 @@ class WorkflowTestCase(unittest.TestCase):
 
 class TestActivities(unittest.TestCase):
     def test_the_shipped_set_matches_the_project_description(self):
-        """Fifteen activities are drawn on page 7; these are them, plus import."""
+        """The diagram on page 7 draws fifteen activities as an episode's
+        work. Twelve of them are: publishing turns out to belong to the
+        podcast, because one feed covers every episode of it. The rest is
+        what Podlibre puts around them -- making and importing a show,
+        describing it, listing its episodes."""
         episode_steps = [a for a in W.BUILTIN_ACTIVITIES
                          if a.scope == W.SCOPE_EPISODE]
-        self.assertEqual(len(episode_steps), 13)
-        self.assertEqual(len(W.BUILTIN_ACTIVITIES), 17)
+        self.assertEqual(len(episode_steps), 12)
+        self.assertEqual(len(W.BUILTIN_ACTIVITIES), 19)
+        added = {a.id for a in W.BUILTIN_ACTIVITIES
+                 if a.scope != W.SCOPE_EPISODE}
+        self.assertEqual(added, {"create_show", "import_show",
+                                 "create_episode", "episodes",
+                                 "show_metadata", "publish_show",
+                                 "publish_host"})
+
+    def test_publishing_is_the_podcasts_work_and_nothing_elses(self):
+        """One feed covers every episode, so there is nothing an episode on
+        its own can publish. It had a Publish phase whose only possible
+        outcome was a file sitting on this machine."""
+        publishing = [a for a in W.BUILTIN_ACTIVITIES if a.phase == "publish"]
+        self.assertEqual({a.id for a in publishing},
+                         {"publish_show", "publish_host"})
+        for activity in publishing:
+            self.assertEqual(activity.scope, W.SCOPE_SHOW, activity.id)
+
+    def test_what_an_episode_ends_with_is_an_export(self):
+        """A file, which is what `export` means and `publish` does not."""
+        self.assertEqual([a.id for a in W.BUILTIN_ACTIVITIES
+                          if a.phase == "export"], ["export_local"])
 
     def test_ids_are_unique(self):
         ids = [a.id for a in W.BUILTIN_ACTIVITIES]
@@ -195,11 +220,11 @@ class TestProgress(WorkflowTestCase):
     def test_a_step_with_no_plugin_is_shown_not_hidden(self):
         """Hiding what you cannot do stops the workflow being a map."""
         known = dict(self.known)
-        known["publish_host"] = W.Activity("publish_host",
+        known["export_local"] = W.Activity("export_local",
                                            provides=("not_installed",))
         rows = dict((a.id, s) for a, s in
                     W.progress(W.FULL_EPISODE, known, self.ctx, self.installed))
-        self.assertEqual(rows["publish_host"], W.STATE_NEEDS_PLUGIN)
+        self.assertEqual(rows["export_local"], W.STATE_NEEDS_PLUGIN)
 
     def test_a_shipped_step_nothing_provides_says_so(self):
         """The state that could never happen before.
@@ -225,10 +250,16 @@ class TestProgress(WorkflowTestCase):
         self.assertNotEqual(rows["metadata"], W.STATE_NEEDS_PLUGIN)
 
     def test_what_the_application_itself_does_never_needs_a_plugin(self):
+        """Describing a podcast and listing its episodes are Podlibre's own
+        work. Publishing is not: it is in the podcast's workflow because
+        publishing is part of making one, and it says `needs a plugin` until
+        something serves it, like every other step nobody provides."""
         rows = dict((a.id, s) for a, s in
                     W.progress(W.SHOW_WORKFLOW, W.registry(), self.ctx,
                                installed=()))
-        self.assertNotIn(W.STATE_NEEDS_PLUGIN, rows.values())
+        self.assertNotEqual(rows["show_metadata"], W.STATE_NEEDS_PLUGIN)
+        self.assertNotEqual(rows["episodes"], W.STATE_NEEDS_PLUGIN)
+        self.assertEqual(rows["publish_show"], W.STATE_NEEDS_PLUGIN)
 
     def test_an_unservable_step_does_not_hold_up_the_others(self):
         known = dict(self.known)
@@ -242,7 +273,7 @@ class TestProgress(WorkflowTestCase):
     def test_completion_ignores_what_cannot_be_served(self):
         """Counting a step nobody can do against you is discouraging and wrong."""
         known = dict(self.known)
-        known["publish_host"] = W.Activity("publish_host",
+        known["export_local"] = W.Activity("export_local",
                                            provides=("not_installed",))
         done, total = W.completion(W.FULL_EPISODE, known, self.ctx,
                                    self.installed)
@@ -262,8 +293,19 @@ class TestPhases(WorkflowTestCase):
         phases = [p for p, _, _ in
                   W.phase_progress(W.FULL_EPISODE, self.known, self.ctx,
                                    self.installed)]
+        # Not `publish`: an episode is exported, and it is the podcast that
+        # is published.
         self.assertEqual(phases, ["prepare", "transcribe", "edit", "enrich",
-                                  "publish"])
+                                  "export"])
+
+    def test_the_podcasts_steps_are_three_phases_not_two(self):
+        """The strip draws one chip per phase. With `episodes` sharing the
+        `show` phase, three steps drew two chips and the episode list was
+        not reachable from the strip at all."""
+        phases = [p for p, _, _ in
+                  W.phase_progress(W.SHOW_WORKFLOW, self.known, self.ctx,
+                                   self.installed)]
+        self.assertEqual(phases, ["show", "episodes", "publish"])
 
     def test_only_the_phases_in_use_are_returned(self):
         phases = [p for p, _, _ in
@@ -298,7 +340,7 @@ class TestPhases(WorkflowTestCase):
 class TestWorkflows(unittest.TestCase):
     def test_the_full_workflow_follows_the_project_description(self):
         self.assertEqual(W.FULL_EPISODE.activity_ids[0], "import_audio")
-        self.assertEqual(W.FULL_EPISODE.activity_ids[-1], "publish_host")
+        self.assertEqual(W.FULL_EPISODE.activity_ids[-1], "export_local")
 
     def test_every_shipped_id_resolves(self):
         known = W.builtin_registry()

@@ -59,11 +59,14 @@ class AudioFiltersPlugin(Plugin):
                   requires=["audio_file"])
              for step in STEPS]
 
-    #: Where the episode's audio is, and how loud it turned out. Both shared,
-    #: so an exporter can check an episode is at the level a host wants without
-    #: knowing this plugin exists.
-    fields = [Field("audio_file", on="episode", type="text"),
-              Field("loudness_lufs", on="episode", type="number")]
+    #: How loud it turned out. Shared, so an exporter can check an episode is
+    #: at the level a host wants without knowing this plugin exists.
+    #:
+    #: `audio_file`, which these steps require, is declared by whatever
+    #: imports audio -- the plugin that sets a field is the one that should
+    #: define it. Without such a plugin the field does not exist, and a step
+    #: requiring a field nothing defines reads as "not ready", which is true.
+    fields = [Field("loudness_lufs", on="episode", type="number")]
 
     # ---- the page --------------------------------------------------------
     def build(self):

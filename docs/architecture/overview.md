@@ -14,7 +14,7 @@ One process, drawn by Qt, with plugins inside it and anything slow on a thread o
 │         │         fields · workflows · uses │                │
 │         └─────────────────┬─────────────────┘                │
 │                           │                                  │
-│  plugins: RSS import · transcription · audio · publishing    │
+│  plugins: audio · filters · transcription · publishing       │
 │                                                              │
 │  workflow engine · show store · task registry                │
 └───────────────────────────┬──────────────────────────────────┘

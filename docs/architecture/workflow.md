@@ -63,7 +63,7 @@ the user in this order:
 
 | Source | Where it lives |
 |---|---|
-| Shipped | `full` and `quick` for an episode, plus one for a show and one for the application |
+| Shipped | `full` and `quick` for an episode, one for a podcast, one for the application |
 | Offered by a plugin | declared through `podlibre_workflows`; arrives with the plugin and leaves with it |
 | The show's own | saved in the show file when the user edits one |
 
@@ -82,6 +82,28 @@ A workflow keeps an id nothing defines any more rather than dropping it, so unin
 and putting it back brings its step back where it was. A show using a workflow that has gone —
 because the plugin offering it was switched off — falls back to a shipped one rather than being
 left with no way of working, and gets it back when the plugin returns.
+
+### A podcast has one too
+
+Making a podcast is not only making its episodes, so the show scope carries a
+workflow of its own: **describe it**, **work through its episodes**, **publish
+it**. The same engine draws it from the same kind of rows, and its completion
+is derived the same way — the podcast is described when it has a description,
+its episodes step is done when it has episodes, and it is published when the
+feed is where it says it will be.
+
+Publishing is a step of the podcast rather than of an episode because one feed
+covers every episode. Podlibre ships the step and serves none of it: the
+bundled folder publisher provides it, and a plugin for a host would provide
+the same step. An episode's own last phase is **export** — laying its audio
+out as one file — because there is nothing one episode on its own can publish.
+
+Its three steps are three phases, and that is deliberate rather than an
+accident of grouping: the strip above the page draws one chip per phase, so
+two unrelated kinds of work sharing a phase is a step the strip cannot reach.
+Opening a podcast or an episode opens the first step of its workflow, not the
+list of them: the list is a map, and a map is what you consult, not where you
+stand.
 
 ## Plugins contribute
 

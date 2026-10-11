@@ -550,6 +550,40 @@ class Show:
             return False
 
     # ---- audio -----------------------------------------------------------
+    def add_clip(self, episode_id: int, source: str, duration_ms: int,
+                 *, start_ms: int = 0, track: str = "Audio") -> int:
+        """Put a piece of audio on an episode, and say which clip it is.
+
+        *source* is relative to the show's folder, like every path stored
+        here, so a show copied to another machine still finds its audio.
+
+        The only way audio becomes part of an episode. Without it a plugin
+        could write the `audio_file` field and nothing else would agree that
+        the episode had any: `import_audio` is done when there are clips, the
+        filters work through `clips()`, and an exporter has nothing to mix.
+        The tables have been in the schema since the first version and had no
+        writer.
+
+        A track is made on demand, because an episode with one recording on it
+        should not ask the user to think about tracks first.
+        """
+        if duration_ms <= 0:
+            raise ShowError("a clip needs a duration")
+        with self._write() as db:
+            if not db.execute("SELECT 1 FROM episode WHERE id = ?",
+                              (episode_id,)).fetchone():
+                raise ShowError(f"no episode {episode_id}")
+            row = db.execute(
+                "SELECT id FROM track WHERE episode_id = ? "
+                "ORDER BY position, id LIMIT 1", (episode_id,)).fetchone()
+            track_id = row[0] if row else db.execute(
+                "INSERT INTO track (episode_id, name, position) VALUES (?,?,0)",
+                (episode_id, track)).lastrowid
+            return db.execute(
+                "INSERT INTO clip (track_id, source, start_ms, duration_ms) "
+                "VALUES (?,?,?,?)",
+                (track_id, source, start_ms, duration_ms)).lastrowid
+
     def clips(self, episode_id: int) -> list:
         """Every clip on an episode, in the order it plays.
 

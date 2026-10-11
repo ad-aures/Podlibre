@@ -224,6 +224,12 @@ def from_class(cls) -> dict:
         "description": _first_line(cls.__doc__)
                        or _first_line(sys.modules[cls.__module__].__doc__),
         "steps": [step.id for step in getattr(cls, "steps", ())],
+        # What its steps wait for. The only dependency one plugin can have on
+        # another here -- plugins never import each other, so what couples
+        # them is a field one declares and another's step requires.
+        "requires": list(dict.fromkeys(
+            key for step in getattr(cls, "steps", ())
+            for key in getattr(step, "requires", ()))),
         "fields": [field.key for field in getattr(cls, "fields", ())],
         "uses": list(getattr(cls, "uses", ())),
     }

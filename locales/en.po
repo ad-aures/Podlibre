@@ -176,6 +176,18 @@ msgstr "Import from RSS"
 msgid "activity.create_episode.title"
 msgstr "Create an episode"
 
+msgid "activity.episodes.title"
+msgstr "Episodes"
+
+msgid "activity.episodes.hint"
+msgstr "The episodes of this podcast: open one to work on it, or make another."
+
+msgid "activity.publish_show.title"
+msgstr "Publish the podcast"
+
+msgid "activity.publish_show.hint"
+msgstr "Put the whole podcast and its feed where listeners can reach them."
+
 msgid "activity.show_metadata.title"
 msgstr "Describe the show"
 
@@ -216,13 +228,16 @@ msgid "activity.export_local.title"
 msgstr "Export locally"
 
 msgid "activity.publish_host.title"
-msgstr "Publish"
+msgstr "Publish to a host"
 
 msgid "phase.start.title"
 msgstr "Start"
 
 msgid "phase.show.title"
 msgstr "Show"
+
+msgid "phase.episodes.title"
+msgstr "Episodes"
 
 msgid "phase.prepare.title"
 msgstr "Prepare"
@@ -236,6 +251,9 @@ msgstr "Edit"
 msgid "phase.enrich.title"
 msgstr "Enrich"
 
+msgid "phase.export.title"
+msgstr "Export"
+
 msgid "phase.publish.title"
 msgstr "Publish"
 
@@ -247,6 +265,18 @@ msgstr "No plugins installed."
 
 msgid "plugins.provides"
 msgstr "provides {steps}"
+
+msgid "plugins.needs"
+msgstr "waits for {fields}"
+
+msgid "plugins.needs_from"
+msgstr "{field}, from {plugin}"
+
+msgid "plugins.needs_off"
+msgstr "{field}, from {plugin} — switched off"
+
+msgid "plugins.needs_nobody"
+msgstr "{field} — no plugin provides it"
 
 msgid "plugins.contested"
 msgstr "{step}: served by {plugin}"
@@ -425,11 +455,12 @@ msgstr "Create the first episode"
 msgid "command.new_episode"
 msgstr "New episode"
 
-msgid "episode.title"
-msgstr "New episode"
 
 msgid "episode.prompt"
 msgstr "What is it called?"
+
+msgid "episode.numbered"
+msgstr "Episode {number}"
 
 msgid "episode.untitled"
 msgstr "Untitled episode"
@@ -622,6 +653,9 @@ msgstr "Adds no step and no field; it listens."
 
 msgid "workflow.bar.label"
 msgstr "Workflow"
+
+msgid "workflow.bar.go"
+msgstr "open it below"
 
 msgid "uses.heading"
 msgstr "What these plugins say they do"

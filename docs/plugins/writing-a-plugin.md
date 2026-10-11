@@ -200,8 +200,8 @@ event and your catalogue is reloaded before `retranslate()` is called, so you on
 ## 9. Test without a window
 
 Write the part that thinks separately from the part that draws, and the thinking is testable with
-no Qt, no show file and no network. The bundled RSS importer keeps its whole feed parser in a
-module that imports nothing from Podlibre, and that module has the most tests in the plugin.
+no Qt, no show file and no network. The bundled folder publisher keeps its whole feed writer in
+a module that imports nothing from Podlibre, and that module has the most tests in the plugin.
 
 ## When it does not load
 

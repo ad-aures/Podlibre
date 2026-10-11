@@ -219,7 +219,7 @@ written for it.
 ### Workflow — `podlibre.workflow`
 
 Scopes `SCOPE_APP`, `SCOPE_SHOW`, `SCOPE_EPISODE`. `PHASES` — `start`, `show`,
-`prepare`, `transcribe`, `edit`, `enrich`, `publish`. States
+`episodes`, `prepare`, `transcribe`, `edit`, `enrich`, `export`, `publish`. States
 `STATE_NEEDS_PLUGIN`, `STATE_READY`, `STATE_NOT_READY`, `STATE_ONGOING`,
 `STATE_DONE`. Types `Activity`, `Workflow`, `Context`; `readable(id)`.
 
@@ -321,7 +321,10 @@ class CastopodPlugin(Plugin):
     # `requires` is what turns *ready* into *waiting*: without audio there is
     # nothing to upload, and Podlibre says which field is missing rather than
     # letting the user press a button that cannot work.
-    steps = [Step("publish_host", phase="publish",
+    # Its own id, not the shipped `publish_host`: that one is the podcast
+    # handed to a host whole, and this uploads one episode. A step a plugin
+    # invents is in the workflow like any other.
+    steps = [Step("castopod_upload", phase="export",
                   requires=["audio_file", "title"],
                   produces=["castopod_url"],
                   complete=lambda c: bool(c.episode_field("castopod_url")))]
@@ -508,8 +511,10 @@ for the request shape, which is theirs to change, not Podlibre's.
 
 ## Worked example: downloading
 
-`plugins/rss_import/rss_import_plugin.py` is the real one in the repository.
-The pattern that matters:
+Nothing bundled downloads anything today, so this one is written out rather
+than pointed at. It is the shape an importer takes, and `publish_show` in
+`plugins/local_publish/local_publish_plugin.py` is the same loop over local
+files. The pattern that matters:
 
 ```python
 with self.working(self.t("import.downloading"), total=len(episodes)) as work:
@@ -556,9 +561,9 @@ supported paths, not loopholes.
 The alternative is a fork. Somebody who wants a different transcription engine,
 an audio chain built on `ffmpeg` rather than `pedalboard`, or a metadata editor
 with their newsroom's own required fields should not have to maintain a copy of
-Podlibre to get it. Nor should they wait for a release: if the shipped RSS
-importer breaks on a feed they depend on, they can ship a fixed one themselves
-on the same afternoon.
+Podlibre to get it. Nor should they wait for a release: if the shipped
+publisher writes a feed their host chokes on, they can ship a fixed one
+themselves on the same afternoon.
 
 It is also what keeps the shipped features honest. Podlibre's own metadata
 editor is served through the same mechanism a plugin uses, so it enjoys no
@@ -620,7 +625,7 @@ why their editor looks different.
 
 `loader.discover()` reads the plugin directories in order and **later ones
 win**, with the user's own directory read after the bundled one. A folder named
-`rss_import` in the user's plugin directory replaces the shipped `rss_import`
+`local_audio` in the user's plugin directory replaces the shipped `local_audio`
 entirely — its steps, its fields, its page.
 
 This is the supported way to swap out stock behaviour without patching the
@@ -658,20 +663,26 @@ honest version of "you will need something for this".
 
 ### The steps the shipped workflow leaves open
 
-The episode workflow names thirteen steps. Five are served today — four audio
-filters and the metadata editor — and the rest read *needs a plugin*:
+The episode workflow names twelve steps. Seven are served today — the audio
+importer, the four filters, the metadata editor and the exporter — and the
+rest read *needs a plugin*:
 
-`import_audio` · `transcribe` · `correct_transcript` · `edit_audio` ·
-`insert_music` · `chapters` · `export_local` · `publish_host`
+`transcribe` · `correct_transcript` · `edit_audio` · `insert_music` ·
+`chapters`
+
+The podcast's own workflow has three, of which `publish_show` is a plugin's
+slot too; `publish_host` is shipped beside it, outside the default, for a
+plugin that hands the whole podcast to a host.
 
 Each is a plugin's slot, already named, already in the right phase, already
 translated. Declaring `Step("chapters", …)` puts you in it.
 
 Worth reading as a lesson in how `requires`/`produces` chain: the four audio
-filters all require `audio_file`, and **no shipped step produces it**, so they
-stay at *waiting* until something does. That is the mechanism working as
-designed — a step is reachable only when its inputs exist — and it is why
-`produces` is worth declaring even when nothing consumes it yet.
+filters all require `audio_file`, and for a long time **nothing produced it**,
+so they stayed at *waiting* — finished, tested, and unreachable. One plugin
+that writes that one field turned all four on. That is the mechanism working
+as designed, and it is why `produces` is worth declaring even when nothing
+consumes it yet.
 
 ### Podcasting 2.0
 

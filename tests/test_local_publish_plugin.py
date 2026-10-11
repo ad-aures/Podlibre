@@ -1,0 +1,318 @@
+"""Exporting an episode and publishing a folder, the way Podlibre does it.
+
+The feed itself is tested in test_feed_writing.py and the arithmetic of the
+mixdown is tested here against known lengths. What this file is for is the
+part that touches Podlibre: that the steps reach the workflow, that the
+mixdown lands where `has_export` looks for it, and that publishing writes a
+folder somebody could upload as it stands.
+"""
+import importlib.util
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from xml.etree import ElementTree
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "plugins"))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+HAVE_ALL = all(importlib.util.find_spec(name) is not None
+               for name in ("pluggy", "numpy", "pedalboard"))
+
+from PySide6.QtWidgets import QApplication                  # noqa: E402
+
+if HAVE_ALL:
+    import numpy as np
+    from podlibre import fields as F
+    from podlibre import i18n, loader
+    from podlibre import workflow as W
+    from podlibre.show import Show
+    from podlibre.tasks import TaskRegistry
+    from local_publish import feed
+
+PLUGINS = os.path.join(ROOT, "plugins")
+RATE = 44100
+
+
+class Shell:
+    def __init__(self, show, tasks):
+        self.current_show = show
+        self.tasks = tasks
+        self.said = []
+        self.events = []
+        self.language = "en"
+
+    def set_status(self, message):
+        self.said.append(message)
+
+    def emit_event(self, name, data=None):
+        self.events.append((name, data or {}))
+        return data or {}
+
+
+@unittest.skipUnless(HAVE_ALL, "pluggy, numpy or pedalboard is not installed")
+class PublishTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        i18n.set_language(os.path.join(ROOT, "locales"), "en")
+        self.tmp = tempfile.mkdtemp(prefix="podlibre-publish-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.out = os.path.join(self.tmp, "upload")
+        self.show = Show.create(os.path.join(self.tmp, "Ondes Courtes"),
+                                "Ondes Courtes")
+        self.addCleanup(self.show.close)
+        self.episode = self.show.add_episode("Le son du silence")
+
+        self.shell = Shell(self.show, TaskRegistry())
+        self.manager = loader.manager()
+        failures = []
+        loaded = loader.load_all(self.manager, [PLUGINS], context=self.shell,
+                                 report=failures.append)
+        self.assertEqual(failures, [])
+        self.plugin, = loaded["local_publish"]
+        for declared in self.manager.hook.podlibre_fields():
+            self.show.register_fields(
+                [d for d in declared
+                 if self.show.catalogue.get(d.target, d.key) is None])
+        self.plugin.episode_id = self.episode.id
+        self.show.set_fields(F.SHOW, 1, {
+            "description": "Short waves, long talks.",
+            "author": "Benjamin", "language": "fr"})
+
+    def a_clip(self, seconds=2, name="take.wav"):
+        """Real audio on the episode, the way the importer leaves it."""
+        from pedalboard.io import AudioFile
+
+        relative = os.path.join(self.episode.directory, name)
+        path = os.path.join(self.show.directory, relative)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        t = np.arange(int(seconds * RATE)) / RATE
+        with AudioFile(path, "w", samplerate=RATE, num_channels=1) as handle:
+            handle.write((0.2 * np.sin(2 * np.pi * 220 * t))
+                         .astype(np.float32).reshape(1, -1))
+        self.show.add_clip(self.episode.id, relative, seconds * 1000,
+                           start_ms=self.at_the_end())
+        self.show.set_field(F.EPISODE, self.episode.id, "audio_file", relative)
+        return path
+
+    def at_the_end(self) -> int:
+        return max((c.start_ms + c.duration_ms
+                    for c in self.show.clips(self.episode.id)), default=0)
+
+    def run_step(self, step):
+        self.plugin.start(step)
+        deadline = time.time() + 120
+        while time.time() < deadline:
+            if not any(t.name.startswith("local_publish:")
+                       for t in threading.enumerate()):
+                break
+            time.sleep(0.01)
+        else:
+            self.fail("the worker thread did not finish")
+        self.app.processEvents()
+
+    def export_name(self) -> str:
+        return os.path.join(self.show.directory, self.episode.directory,
+                            "export.mp3")
+
+    def channel(self, folder=None):
+        """The published feed, parsed. Read as XML by something that knows
+        nothing about podcasts, which is what a feed reader is."""
+        where = os.path.join(folder or self.out, "feed.xml")
+        with open(where, encoding="utf-8") as handle:
+            root = ElementTree.fromstring(handle.read())
+        return root.find("channel")
+
+
+class TestWhatItAddsToTheWorkflow(PublishTestCase):
+    def test_it_serves_the_shipped_export_step(self):
+        declared = {a.id for result in self.manager.hook.podlibre_activities()
+                    for a in result if a.provides == ("local_publish",)}
+        self.assertEqual(declared, {"export_local", "publish_show"})
+
+    def test_publishing_is_a_step_of_the_show_rather_than_an_episode(self):
+        """One feed covers every episode."""
+        declared = [a for result in self.manager.hook.podlibre_activities()
+                    for a in result if a.id == "publish_show"]
+        self.assertEqual(declared[0].scope, W.SCOPE_SHOW)
+
+    def test_it_offers_a_workflow_for_an_episode(self):
+        offered = {w.id: w for result in self.manager.hook.podlibre_workflows()
+                   for w in result}
+        self.assertEqual(offered["local_publish.minimal"].activity_ids,
+                         ("import_audio", "metadata", "export_local"))
+
+    def test_the_podcast_needs_no_workflow_from_a_plugin(self):
+        """Describe it, work through its episodes, publish it: that is what
+        making a podcast is, so Podlibre ships it rather than waiting for a
+        plugin to suggest it."""
+        self.assertEqual(W.SHOW_WORKFLOW.activity_ids,
+                         ("show_metadata", "episodes", "publish_show"))
+
+    def test_the_fields_belong_to_the_podcast(self):
+        """Not to this installation: copy the folder and the address the
+        files will have goes with it."""
+        for key in ("publish_to", "base_url"):
+            definition = self.show.catalogue.get(F.SHOW, key)
+            self.assertIsNotNone(definition, key)
+            self.assertEqual(definition.target, F.SHOW)
+
+
+class TestExportingAnEpisode(PublishTestCase):
+    def test_it_writes_one_file_where_podlibre_looks_for_it(self):
+        self.a_clip()
+        self.run_step("export_local")
+        self.assertTrue(os.path.isfile(self.export_name()))
+        self.assertTrue(self.show.has_export(self.episode.id))
+
+    def test_the_step_then_reads_as_done(self):
+        known = W.registry([a for result in
+                            self.manager.hook.podlibre_activities()
+                            for a in result])
+        context = W.Context(self.show, self.episode.id)
+        self.a_clip()
+        self.assertFalse(known["export_local"].is_complete(context))
+        self.run_step("export_local")
+        context.invalidate()
+        self.assertTrue(known["export_local"].is_complete(context))
+
+    def test_two_clips_come_out_end_to_end(self):
+        from pedalboard.io import AudioFile
+
+        self.a_clip(seconds=2, name="one.wav")
+        self.a_clip(seconds=2, name="two.wav")
+        self.run_step("export_local")
+        with AudioFile(self.export_name()) as handle:
+            seconds = handle.frames / handle.samplerate
+        self.assertAlmostEqual(seconds, 4.0, delta=0.2)
+
+    def test_an_episode_with_no_audio_says_so_rather_than_writing_nothing(self):
+        self.run_step("export_local")
+        self.assertFalse(os.path.isfile(self.export_name()))
+        self.assertTrue(self.shell.said)
+
+
+class TestPublishingTheFolder(PublishTestCase):
+    def setUp(self):
+        super().setUp()
+        self.a_clip()
+        self.run_step("export_local")
+        self.show.set_show_field("publish_to", self.out)
+        self.show.set_show_field("base_url", "https://ondes.example/audio/")
+
+    def published(self) -> list:
+        return sorted(os.listdir(self.out))
+
+    def test_it_writes_the_audio_and_the_feed_into_one_folder(self):
+        self.run_step("publish_show")
+        self.assertEqual(self.published(),
+                         ["feed.xml", "le-son-du-silence.mp3"])
+
+    def test_the_feed_is_a_feed_a_reader_can_parse(self):
+        self.run_step("publish_show")
+        channel = self.channel()
+        self.assertEqual(channel.findtext("title"), "Ondes Courtes")
+        self.assertEqual(
+            channel.findtext("itunes:author", namespaces=feed.NAMESPACES),
+            "Benjamin")
+        self.assertEqual(channel.find("item").findtext("title"),
+                         "Le son du silence")
+
+    def test_the_enclosure_points_where_the_files_will_be(self):
+        self.run_step("publish_show")
+        enclosure = self.channel().find("item/enclosure")
+        self.assertEqual(enclosure.get("url"),
+                         "https://ondes.example/audio/le-son-du-silence.mp3")
+        self.assertEqual(int(enclosure.get("length")),
+                         os.path.getsize(os.path.join(
+                             self.out, "le-son-du-silence.mp3")))
+
+    def test_with_no_address_yet_the_names_stand_alone(self):
+        """A folder you have not uploaded anywhere still has a working feed
+        beside its files."""
+        self.show.set_show_field("base_url", "")
+        self.run_step("publish_show")
+        self.assertEqual(self.channel().find("item/enclosure").get("url"),
+                         "le-son-du-silence.mp3")
+
+    def test_an_episode_with_no_guid_is_given_one(self):
+        """A feed whose items have no guid is re-downloaded whole by every
+        app each time a file name changes."""
+        self.run_step("publish_show")
+        self.assertEqual(self.show.field(F.EPISODE, self.episode.id, "guid"),
+                         "ondes-courtes-le-son-du-silence")
+
+    def test_a_field_a_plugin_invented_reaches_the_feed(self):
+        """The promise `rss_tag` has made since the data model was written,
+        kept by walking the catalogue instead of a list in the publisher."""
+        self.show.register_fields([F.FieldDef(
+            key="mood", target=F.EPISODE, type="text", owner="mood",
+            rss_tag="podcast:mood", shared=True)])
+        self.show.set_field(F.EPISODE, self.episode.id, "mood", "calm")
+        self.run_step("publish_show")
+        with open(os.path.join(self.out, "feed.xml"), encoding="utf-8") as h:
+            self.assertIn("<podcast:mood>calm</podcast:mood>", h.read())
+
+    def test_the_step_reads_as_done_once_the_feed_is_there(self):
+        known = W.registry([a for result in
+                            self.manager.hook.podlibre_activities()
+                            for a in result])
+        context = W.Context(self.show, None)
+        self.assertFalse(known["publish_show"].is_complete(context))
+        self.run_step("publish_show")
+        context.invalidate()
+        self.assertTrue(known["publish_show"].is_complete(context))
+
+    def test_and_goes_back_to_undone_if_the_folder_is_emptied(self):
+        """Derived from the folder, not remembered: a flag would go on saying
+        published after somebody deleted it."""
+        self.run_step("publish_show")
+        shutil.rmtree(self.out)
+        context = W.Context(self.show, None)
+        known = W.registry([a for result in
+                            self.manager.hook.podlibre_activities()
+                            for a in result])
+        self.assertFalse(known["publish_show"].is_complete(context))
+
+    def test_with_no_folder_named_it_publishes_inside_the_podcast(self):
+        """`publish` in the podcast's own folder. It refused to publish at all
+        until somebody chose a folder, which is a question with an obvious
+        right answer standing in front of the work."""
+        self.show.set_show_field("publish_to", "")
+        self.run_step("publish_show")
+        self.assertEqual(
+            sorted(os.listdir(os.path.join(self.show.directory, "publish"))),
+            ["feed.xml", "le-son-du-silence.mp3"])
+
+    def test_the_default_is_also_where_done_is_read_from(self):
+        """Or the step would publish and go on reading as not published."""
+        self.show.set_show_field("publish_to", "")
+        known = W.registry([a for result in
+                            self.manager.hook.podlibre_activities()
+                            for a in result])
+        context = W.Context(self.show, None)
+        self.assertFalse(known["publish_show"].is_complete(context))
+        self.run_step("publish_show")
+        context.invalidate()
+        self.assertTrue(known["publish_show"].is_complete(context))
+
+    def test_what_the_field_names_is_read_inside_the_podcast_when_relative(self):
+        """Which is what lets the default travel with the folder: `./publish/`
+        means the same thing on whatever machine the podcast is copied to."""
+        self.show.set_show_field("publish_to", "./site/")
+        self.run_step("publish_show")
+        self.assertTrue(os.path.isfile(
+            os.path.join(self.show.directory, "site", "feed.xml")))
+
+    def test_an_absolute_folder_is_left_where_it_points(self):
+        self.show.set_show_field("publish_to", self.out)
+        self.run_step("publish_show")
+        self.assertTrue(os.path.isfile(os.path.join(self.out, "feed.xml")))

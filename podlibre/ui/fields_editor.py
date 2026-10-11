@@ -22,7 +22,8 @@ import os
 from PySide6.QtCore import QDate, Qt, Signal
 from PySide6.QtWidgets import (QComboBox, QDateEdit, QFileDialog, QHBoxLayout,
                                QLayout, QLineEdit, QPlainTextEdit, QPushButton,
-                               QScrollArea, QSpinBox, QVBoxLayout, QWidget)
+                               QScrollArea, QSizePolicy, QSpinBox, QVBoxLayout,
+                               QWidget)
 
 from .. import fields as F
 from .. import workflow as W
@@ -233,6 +234,10 @@ class FieldsEditor(QWidget):
             return box
         if kind == "bool":
             box = CheckBox(label_for(definition))
+            # As wide as it is drawn, so the row holds no blank space that
+            # looks like part of the control.
+            box.setSizePolicy(QSizePolicy.Policy.Fixed,
+                              QSizePolicy.Policy.Fixed)
             box.toggled.connect(lambda on, d=definition: self._report(d, on))
             return box
         if kind == "choice":

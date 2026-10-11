@@ -36,18 +36,30 @@ in the audio, not merely at a file.
 
 ## First run
 
-Two ways in: import a show you already publish, or create a new one. A podcaster with an existing
-feed is working inside a minute, which is the whole argument for shipping RSS import in the first
-version.
+Create a podcast — and, when a plugin can do it, import one you already publish. A podcaster with
+an existing feed would be working inside a minute, which is the whole argument for an importer;
+nothing bundled does it at the moment, so the button is not drawn at all. A primary button
+offering something the installation cannot do is worse than no button.
 
 ## A show, and an episode
 
 Two levels, and the difference matters because everything else follows from it.
 
 **A show has files and episodes.** Its folder, its own metadata — title, author, description,
-the feed it came from — and the episodes in it. Opening a show lands here: what it holds, where
-it lives on disk, and the way into each episode. Making a new episode belongs here, because an
-episode belongs to a show.
+the feed it came from — and the episodes in it. The show's own page is what it holds, where it
+lives on disk, and the way into each episode. Making a new episode belongs here, because an
+episode belongs to a show — and it is made on the spot, numbered, with nothing asked. The title
+is the last thing a podcaster decides, usually after there is a recording to name, so a dialog
+demanding one first stands between the user and the work with nothing to offer. It is an
+ordinary field afterwards, edited in the form or by the rename command.
+
+A show has a **workflow** of its own as well: describe the podcast, work through its episodes,
+publish it. The strip above shows its phases wherever you are in the show, and the workflow page
+shows the three steps with their state, exactly as it does for an episode.
+
+**Opening either one opens the first step of its workflow**, not the list of its steps: a
+podcast opens on describing it, an episode on bringing its audio in. The list is a map, and a
+map is what you consult, not where you stand — the strip's tab and the breadcrumb both go to it.
 
 **An episode has fields and a workflow.** Its own metadata as rows in the model, and the
 sequence of work to be done on it.
@@ -59,13 +71,18 @@ data says so plainly.
 
 ## The workflow is the episode's home
 
-Opening an episode shows the work, grouped into phases — Prepare, Transcribe, Edit, Enrich and
-publish — with each step's state beside it. Finished steps stay visible. Steps that no installed
+An episode's work is grouped into phases — Prepare, Transcribe, Edit, Enrich and Export — with
+each step's state beside it. There is no Publish among them: one feed covers every episode, so
+publishing is the podcast's own phase, and what an episode ends with is a file. Finished steps stay visible. Steps that no installed
 plugin provides stay visible too, greyed, saying *Needs a plugin*.
 
 Above the page, a **strip** shows the phases and their state, so you can tell where you are
-without leaving what you are doing. It shows the phases and nothing else: the page is where steps
-are read and chosen. A **tab** hangs from the bottom edge of the header bar, labelled *Workflow*
+without leaving what you are doing. The phase you are in is ringed in the accent colour and its
+name set in bold — it keeps its state's colour, so *where I am* and *how this is going* stay two
+signals rather than one fighting the other. It shows the phases and nothing else: the page is
+where steps are read and chosen — and clicking a phase on the strip opens the work in it, the
+same step clicking the row below would. A phase nothing can serve yet says so rather than going
+quiet. A **tab** hangs from the bottom edge of the header bar, labelled *Workflow*
 with a `−` when the strip is showing and a `+` when it is not; it is drawn in the strip's own
 shape, and rolled up it is the only thing left of the strip, which is what says where the strip
 went. A **pencil** on the strip opens the workflow editor — it edits the workflow, so it belongs
@@ -126,7 +143,16 @@ are always there to go back to.
 
 One card per plugin found — switched on or off, loaded or not. Each says what it is, who wrote it,
 its version and date, what steps it provides, what fields it adds, and what it says it does, from
-a fixed vocabulary: *network*, *files*, *audio*, *models*, *processes*.
+a fixed vocabulary: *network*, *files*, *audio*, *models*, *processes*. The list scrolls; the
+caveat below stays above it, because it is the one thing here nobody should be able to scroll
+past unread.
+
+A card also says **what the plugin waits for**, and which plugin provides it. Plugins never
+import one another, so the only dependency one can have on another is a field its steps require
+and another declares — and a plugin stuck waiting for one looks broken when it is merely alone.
+The four audio filters spent a whole milestone saying nothing about why they would not start.
+Where the plugin that provides it is installed but switched off, the card says that too, because
+that is the answer rather than a dead end.
 
 Above the list, the thing that matters most: those claims are **declared by the plugin, not
 enforced by Podlibre**. A plugin shares this application's process and can do anything you can do.

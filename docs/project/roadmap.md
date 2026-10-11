@@ -44,9 +44,9 @@ Making a recording sound like a broadcast, each step a plugin of its own.
 | Documentation | | |
 
 Where this stands: the four filters are written and tested against the EBU's own conformance
-signals — see [Audio](../architecture/audio.md) — and ship as one plugin. Nothing imports audio
-into an episode yet, so in practice the four steps read *waiting for `audio_file`*. The processing
-is done; the step before it is not.
+signals — see [Audio](../architecture/audio.md) — and ship as one plugin, now reachable: the
+bundled **Local audio** plugin imports a recording into an episode, which is the step they were
+all waiting for.
 
 ## Milestone 3 — Transcription Plugins
 

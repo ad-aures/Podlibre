@@ -91,16 +91,23 @@ of an MP3 encoder clipped.
 
 | Field | |
 |---|---|
-| `audio_file` | where the episode's audio is. **Declared, not written** — it is what these steps require, and something that imports audio is what sets it |
 | `loudness_lufs` | what the meter read, written after the last step that changed it |
 
-Both are shared, so an exporter can check an episode is at the level a host wants without knowing
+It is shared, so an exporter can check an episode is at the level a host wants without knowing
 this plugin exists. See [the data model](data-model.md).
 
-Which means the four steps read *waiting for `audio_file`* in this version: nothing ships that
-imports audio into an episode yet — `import_audio` has no provider — so there is nothing for them
-to work on. The plumbing, the meter and the filters are finished and tested against signals whose
-answer is known; what is missing is the step before them.
+`audio_file`, which all four steps require, belongs to whatever imports audio — the plugin that
+*sets* a field is the one that should define it. The bundled **Local audio** plugin does both:
+it copies a recording into the episode's folder, registers it as a clip, and writes the field,
+which is what turns these four steps from *waiting* into *ready*. With no such plugin switched
+on, the field does not exist and the steps read *not ready*, which is the truth.
+
+It plays back what it imported, too, through PortAudio: a page that lists a recording and will
+not let you hear it asks the user to open a file manager to find out whether the right file
+arrived, and every step after it is about audio nobody has listened to. The clips are played in
+the order the page lists them and streamed a block at a time, which is also where Stop is read
+— a recording is as long as the interview was, and neither reading it into memory nor making
+Stop wait for the end of it would do.
 
 ## Testing it
 

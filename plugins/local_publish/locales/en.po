@@ -1,0 +1,66 @@
+# English strings for the Publish to a folder plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: local_publish 1.0.0\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.export_local.title"
+msgstr "Export"
+
+msgid "activity.export_local.hint"
+msgstr "Lay the episode's audio end to end as one file."
+
+msgid "activity.publish_show.title"
+msgstr "Publish to a folder"
+
+msgid "activity.publish_show.hint"
+msgstr "Write every exported episode and the feed into one folder, ready to upload."
+
+msgid "screen.title"
+msgstr "Publish to a folder"
+
+msgid "screen.explanation"
+msgstr "One folder holding every exported episode and the feed that points at them. Upload it anywhere and it is a podcast. Where it goes, and the address the files will have once they are online, are fields on the show — edit them with the rest of the podcast's details."
+
+msgid "screen.choose"
+msgstr "Choose the folder…"
+
+msgid "screen.publish"
+msgstr "Publish"
+
+msgid "screen.where"
+msgstr "Publishing to {folder}"
+
+
+msgid "screen.ready"
+msgstr "{count} episode(s) exported and ready to publish."
+
+msgid "screen.no_show"
+msgstr "Open a podcast first."
+
+msgid "screen.no_episode"
+msgstr "Open an episode first."
+
+msgid "dialog.title"
+msgstr "Choose where to publish"
+
+msgid "export.working"
+msgstr "Exporting the episode"
+
+msgid "export.done"
+msgstr "Wrote {name}"
+
+msgid "export.nothing"
+msgstr "This episode has no audio to export."
+
+msgid "publish.working"
+msgstr "Publishing"
+
+msgid "publish.done"
+msgstr "Published {count} episode(s) to {folder}"
+
+msgid "publish.nothing"
+msgstr "Nothing to publish yet: export an episode first."
+

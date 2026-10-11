@@ -28,6 +28,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QSettings, Qt                      # noqa: E402
 from PySide6.QtGui import QShortcut                           # noqa: E402
+from PySide6.QtTest import QTest                              # noqa: E402
 from PySide6.QtWidgets import (QLabel, QMenu, QApplication,       # noqa: E402
                                QPushButton, QWidget)
 
@@ -210,7 +211,7 @@ class TestTheWorkflowScreen(WindowTestCase):
         episode = show.add_episode("Pilot")
         context = W.Context(show, episode.id)
         return W.phase_progress(W.FULL_EPISODE, W.registry(), context,
-                                installed={"rss_import"})
+                                installed={"local_audio"})
 
     def test_it_draws_a_card_for_every_phase(self):
         window = self.window()
@@ -223,7 +224,8 @@ class TestTheWorkflowScreen(WindowTestCase):
     def test_the_header_says_where_you_are_and_the_page_what_it_is(self):
         window = self.window()
         window.show_episode("Pilot", "0 of 13", self.rows(), show_name="Show")
-        self.assertEqual(window.header.crumbs.trail(), ["Show", "Pilot"])
+        # Podcast, episode, and the step opening an episode lands on.
+        self.assertEqual(window.header.crumbs.trail()[:2], ["Show", "Pilot"])
         self.assertEqual(window.workflow_page.title.text(), "Pilot")
 
     def test_a_step_nothing_serves_says_so_rather_than_doing_nothing(self):
@@ -682,6 +684,30 @@ class TestManagingEpisodes(WindowTestCase):
         offered = self.commands(window)
         self.assertEqual(len(offered), len(set(offered)))
 
+    def test_making_an_episode_does_not_ask_for_a_title(self):
+        """The title is the last thing a podcaster decides, usually after
+        there is a recording to name. A dialog demanding one first stands
+        between the user and the work with nothing to offer."""
+        from unittest import mock
+
+        from podlibre.__main__ import new_episode
+        show, window = self.show_and_window()
+        with mock.patch("PySide6.QtWidgets.QInputDialog.getText") as asked:
+            new_episode(window, show)
+        self.assertFalse(asked.called, "it stopped to ask for a title")
+        episode, = show.episodes()
+        self.assertEqual(episode.title, "Episode 1")
+        self.assertEqual(window.current_episode, episode.id)
+
+    def test_and_numbers_each_one_after_the_last(self):
+        """`Untitled episode` three times over is a list nobody can read."""
+        from podlibre.__main__ import new_episode
+        show, window = self.show_and_window()
+        new_episode(window, show)
+        new_episode(window, show)
+        self.assertEqual([e.title for e in show.episodes()],
+                         ["Episode 1", "Episode 2"])
+
     def test_renaming_leaves_the_audio_folder_alone(self):
         """The slug names a folder on disk; a rename must not move files."""
         show, _window = self.show_and_window()
@@ -701,10 +727,10 @@ class TestManagingEpisodes(WindowTestCase):
 
         show.remove_episode(episode.id)
         open_the_show(window, show)
-        # Deleting the last episode lands on the show, which is where you are
-        # when a show has nothing in it.
+        # No episode is open any more, and what is on screen is the podcast's
+        # own work -- its first step -- rather than an episode that is gone.
         self.assertIsNone(window.current_episode)
-        self.assertIs(window.stack.currentWidget(), window.pages["show"])
+        self.assertEqual(window.current_page(), "show_details")
 
     def test_deleting_an_episode_takes_its_bookmarks_with_it(self):
         show, window = self.show_and_window()
@@ -815,7 +841,7 @@ class TestTheHeaderDoesNotRepeatTheApplicationName(WindowTestCase):
         # Podcast then episode, as a trail: a centred title could say only the
         # last of the two, so the window named a step with no way to tell which
         # episode of which podcast it belonged to.
-        self.assertEqual(window.header.crumbs.trail(), ["Show", "Pilot"])
+        self.assertEqual(window.header.crumbs.trail()[:2], ["Show", "Pilot"])
 
 
 class TestTheStatusBarTellsTheTruth(WindowTestCase):
@@ -918,11 +944,26 @@ class TestAShowHasItsOwnScreen(WindowTestCase):
         listing = window.show_page_view._episodes
         return [listing.item(n).text() for n in range(listing.count())]
 
-    def test_opening_a_show_lands_on_the_show(self):
+    def test_opening_a_show_opens_the_first_step_of_its_workflow(self):
+        """Describing it. Landing on the list of its steps instead answers a
+        question nobody opening a podcast is asking."""
         from podlibre.__main__ import open_the_show
         show, window = self.a_show("First", "Second")
         open_the_show(window, show)
-        self.assertIs(window.stack.currentWidget(), window.pages["show"])
+        self.assertEqual(window.current_page(), "show_details")
+
+    def test_the_podcasts_own_page_is_drawn_and_is_the_way_back(self):
+        """It is the `episodes` step of the podcast's workflow, and the first
+        crumb goes back to it."""
+        from PySide6.QtWidgets import QPushButton
+        from podlibre.__main__ import open_the_show
+        show, window = self.a_show("First", "Second")
+        open_the_show(window, show)
+        back = {b.text(): b for b in window.header.crumbs.findChildren(QPushButton)}
+        self.assertIn("Ondes Courtes", back, "no way back to the podcast")
+        back["Ondes Courtes"].click()
+        self.assertEqual(window.current_page(), "show")
+        self.assertEqual(self.rows(window), ["First", "Second"])
 
     def test_it_does_not_land_inside_an_episode(self):
         """The bug this screen exists to fix."""
@@ -965,14 +1006,45 @@ class TestAShowHasItsOwnScreen(WindowTestCase):
         from podlibre.__main__ import open_the_show
         show, window = self.a_show()
         open_the_show(window, show)
-        self.assertFalse(window.show_page_view._episodes.isVisible())
-        self.assertFalse(window.show_page_view._open.isEnabled())
+        page = window.show_page_view
+        # `isVisibleTo`, not `isVisible`: the page is not the one on screen
+        # -- opening a podcast goes on to its first step -- and everything on
+        # a hidden page is invisible, which would make the question vacuous.
+        self.assertFalse(page._episodes.isVisibleTo(page))
+        self.assertTrue(page._empty.isVisibleTo(page))
+        self.assertFalse(page._open.isEnabled())
 
     def test_the_header_names_the_show(self):
         from podlibre.__main__ import open_the_show
         show, window = self.a_show("First")
         open_the_show(window, show)
-        self.assertEqual(window.header.crumbs.trail(), ["Ondes Courtes"])
+        self.assertEqual(window.header.crumbs.trail()[0], "Ondes Courtes")
+
+
+class TestTheWelcomeScreensButtons(WindowTestCase):
+    """Importing a feed is offered first when anything can do it. Nothing
+    ships that can at the moment, and a primary button reading "Import from
+    RSS" that opens the create dialog instead is worse than no button."""
+
+    def test_with_an_importer_it_is_offered(self):
+        window = self.window()
+        window.welcome_page.offer_import(True)
+        self.assertTrue(window.welcome_page._import.isVisibleTo(
+            window.welcome_page))
+        self.assertEqual(window.welcome_page._import.property("variant"),
+                         "primary")
+
+    def test_without_one_it_is_not_drawn_at_all(self):
+        window = self.window()
+        window.welcome_page.offer_import(False)
+        self.assertFalse(window.welcome_page._import.isVisibleTo(
+            window.welcome_page))
+
+    def test_and_making_one_becomes_the_thing_to_do(self):
+        window = self.window()
+        window.welcome_page.offer_import(False)
+        self.assertEqual(window.welcome_page._create.property("variant"),
+                         "primary")
 
 
 class TestRemovingThingsFromTheSidebar(WindowTestCase):
@@ -1653,6 +1725,29 @@ class TestTheWorkflowEditor(WindowTestCase):
             self.editor._save_current()
         self.assertEqual(saved, ["mine"], "it wrote over the plugin's workflow")
 
+    def test_add_and_remove_wait_for_something_to_move(self):
+        """Enabled with nothing selected, they were two buttons that did
+        nothing and said nothing about why."""
+        self.fill()
+        self.assertFalse(self.editor._add.isEnabled())
+        self.assertFalse(self.editor._remove.isEnabled())
+
+        self.editor._in.setCurrentRow(0)
+        self.assertTrue(self.editor._remove.isEnabled())
+        self.assertFalse(self.editor._add.isEnabled())
+
+    def test_and_follow_the_selection_as_it_moves(self):
+        """The invariant, rather than one case of it: a button is enabled
+        exactly when the list it reads has something selected."""
+        self.fill(in_use="quick")
+        self.editor._out.setCurrentRow(0)
+        self.assertTrue(self.editor._add.isEnabled())
+        self.editor._add_chosen()
+        self.assertEqual(self.editor._add.isEnabled(),
+                         self.editor._out.currentItem() is not None)
+        self.assertEqual(self.editor._remove.isEnabled(),
+                         self.editor._in.currentItem() is not None)
+
     def test_the_edit_reaches_the_show(self):
         """End to end: what the screen gives back is what the store takes."""
         self.fill()
@@ -1855,7 +1950,7 @@ def plugin_row(**over) -> dict:
     return {"id": "mood", "name": "Mood", "identifier": "", "author": "",
             "version": "", "date": "", "description": "", "steps": [],
             "fields": [], "uses": [], "problems": [], "enabled": True,
-            "homepage": "", **over}
+            "homepage": "", "needs": [], "contested": [], **over}
 
 
 class TestThePluginsScreen(WindowTestCase):
@@ -2211,7 +2306,7 @@ class TestTheBreadcrumb(WindowTestCase):
     def test_an_episode_is_the_podcast_then_the_episode(self):
         window = self.window()
         window.show_episode("Pilot", "0 of 13", self.workflow_rows(), show_name="Ondes")
-        self.assertEqual(window.header.crumbs.trail(), ["Ondes", "Pilot"])
+        self.assertEqual(window.header.crumbs.trail()[:2], ["Ondes", "Pilot"])
 
     def test_opening_a_step_puts_it_on_the_end(self):
         window = self.window()
@@ -2222,8 +2317,23 @@ class TestTheBreadcrumb(WindowTestCase):
             [W.Activity("import_audio", W.SCOPE_EPISODE, "prepare",
                         provides=("mine",), title="Import audio")])
         window.open_activity("import_audio")
-        self.assertEqual(window.header.crumbs.trail(),
-                         ["Ondes", "Pilot", "Import audio"])
+        self.assertEqual(window.header.crumbs.trail()[:2], ["Ondes", "Pilot"])
+        self.assertEqual(window.header.crumbs.trail()[-1], "Import audio")
+
+    def test_a_step_podlibre_serves_itself_is_named_as_the_page_names_it(self):
+        """The trail read "Show metadata" beside a page headed "Describe the
+        show": the window knows the steps the plugins declared, and fell
+        through to the id with its underscores taken out for its own."""
+        window = self.window()
+        show = Show.create(os.path.join(self.tmp, "Named"), "Named")
+        self.addCleanup(show.close)
+        window.top_bar.show_phases(
+            W.phase_progress(W.SHOW_WORKFLOW, W.registry(),
+                             W.Context(show, None), set()))
+        window.header.set_trail([("Named", lambda: window.show_page("show"))])
+        window.open_activity("show_metadata")
+        self.assertEqual(window.header.crumbs.trail()[-1],
+                         i18n.t("activity.show_metadata.title"))
 
     def test_the_podcast_crumb_goes_back_to_the_show(self):
         window = self.window()
@@ -2254,7 +2364,65 @@ class TestTheBreadcrumb(WindowTestCase):
         window = self.window()
         window.show_episode("Pilot", "0 of 13", self.workflow_rows(), show_name="Ondes")
         labels = [b.text() for b in window.header.crumbs.findChildren(QPushButton)]
-        self.assertNotIn("Pilot", labels)
+        self.assertNotIn(window.header.crumbs.trail()[-1], labels)
+
+
+class TestThePluginsScreenScrolls(WindowTestCase):
+    """Four plugins already run off the bottom of the window, and a card is
+    a dozen lines tall."""
+
+    def page(self, how_many: int):
+        window = self.window()
+        window.plugins_page.set_plugins(
+            [plugin_row(id=f"p{n}", name=f"Plugin {n}",
+                        description="A plugin that does something useful.",
+                        steps=["One", "Two"], fields=["a", "b"],
+                        uses=["audio"]) for n in range(how_many)])
+        return window.plugins_page
+
+    def test_the_cards_are_in_a_scroll_area(self):
+        from PySide6.QtWidgets import QScrollArea
+
+        self.assertEqual(len(self.page(6).findChildren(QScrollArea)), 1)
+
+    def test_the_caveat_above_them_does_not_scroll_away(self):
+        """It is the one thing on this screen a user should not be able to
+        scroll past unread."""
+        from PySide6.QtWidgets import QScrollArea
+
+        page = self.page(6)
+        scroll, = page.findChildren(QScrollArea)
+        inside = scroll.widget().findChildren(QLabel)
+        self.assertNotIn(i18n.t("uses.caveat"), [l.text() for l in inside])
+
+    def test_the_cards_keep_their_height_rather_than_being_squashed(self):
+        """A word-wrapped label in a scroll area reports one line until it is
+        told how wide it is, and the cards draw on top of one another."""
+        from PySide6.QtWidgets import QScrollArea
+
+        one, many = self.page(1), self.page(8)
+        tall = [p.findChildren(QScrollArea)[0].widget().sizeHint().height()
+                for p in (one, many)]
+        self.assertGreater(tall[1], tall[0] * 5, "the cards were compressed")
+
+
+class TestWhatAPluginWaitsFor(WindowTestCase):
+    """Plugins never import one another, so the only dependency one can have
+    on another is a field it requires and another declares."""
+
+    def said(self, row) -> str:
+        window = self.window()
+        window.plugins_page.set_plugins([row])
+        return " ".join(label.text() for label
+                        in window.plugins_page.findChildren(QLabel))
+
+    def test_a_plugin_that_waits_for_nothing_says_nothing(self):
+        self.assertNotIn(i18n.t("plugins.needs", fields=""),
+                         self.said(plugin_row()))
+
+    def test_one_that_does_says_what_and_from_whom(self):
+        said = self.said(plugin_row(needs=["audio_file, from Local audio"]))
+        self.assertIn("audio_file, from Local audio", said)
 
 
 class TestTheAboutWindow(WindowTestCase):
@@ -2331,6 +2499,185 @@ class TestAPluginsPage(WindowTestCase):
         said = " ".join(label.text() for label
                         in window.plugins_page.findChildren(QLabel))
         self.assertNotIn("Visit its page", said)
+
+
+class TestTheRibbonsButtons(WindowTestCase):
+    """The strip's phases looked like buttons and were labels.
+
+    The worst of both: the colour said "press me" and pressing did not even
+    say no.
+    """
+
+    def episode(self):
+        window = self.window()
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(),
+                            show_name="Ondes", episode_id=1)
+        return window
+
+    def chips(self, window) -> list:
+        from podlibre.ui.window import Chip
+
+        return window.top_bar.findChildren(Chip)
+
+    def test_every_phase_is_something_you_can_click(self):
+        window = self.episode()
+        self.assertTrue(self.chips(window), "the strip has no phases on it")
+        for chip in self.chips(window):
+            self.assertEqual(chip.cursor().shape(),
+                             Qt.CursorShape.PointingHandCursor, chip.text())
+
+    def click(self, widget) -> None:
+        """A real mouse press and release, not the signal underneath.
+
+        Emitting `clicked` tests that something is connected to it and
+        nothing about whether a click arrives: these phases were labels for
+        weeks, and a test written that way passed the whole time.
+        """
+        QTest.mouseClick(widget, Qt.MouseButton.LeftButton)
+        QApplication.processEvents()
+
+    def chip_named(self, window, name: str):
+        return next(c for c in self.chips(window) if c.text() == name)
+
+    def test_clicking_one_opens_the_work_in_it(self):
+        """Not a scroll to it. With five phases in a window this size the
+        phase is usually already on screen, so scrolling changed nothing a
+        user could see in four clicks out of five."""
+        window = self.episode()
+        window.mount_page("tagger", QLabel("Tagger"))
+        window.remember_activities(
+            {"chapters": "tagger"},
+            [W.Activity("chapters", W.SCOPE_EPISODE, "enrich",
+                        provides=("tagger",), title="Chapters")])
+        window.show_page("plugins")
+
+        self.click(self.chip_named(window, i18n.t("phase.enrich.title")))
+        self.assertEqual(window.current_page(), "tagger")
+
+    def test_and_the_trail_says_where_that_came_from(self):
+        window = self.episode()
+        window.mount_page("tagger", QLabel("Tagger"))
+        window.remember_activities(
+            {"chapters": "tagger"},
+            [W.Activity("chapters", W.SCOPE_EPISODE, "enrich",
+                        provides=("tagger",), title="Chapters")])
+        self.click(self.chip_named(window, i18n.t("phase.enrich.title")))
+        self.assertEqual(window.header.crumbs.trail()[-1], "Chapters")
+
+    def test_a_phase_nothing_can_serve_yet_says_so(self):
+        """Rather than going quiet, which is how these came to look dead."""
+        window = self.episode()
+        window.remember_activities({})
+        window.show_page("plugins")
+        self.click(self.chip_named(window, i18n.t("phase.transcribe.title")))
+        self.assertEqual(window.status.text(), i18n.t("workflow.needs_plugin"))
+        self.assertEqual(window.current_page(), "workflow")
+
+    def test_a_phase_the_page_does_not_have_does_not_pretend(self):
+        window = self.episode()
+        self.assertFalse(window.workflow_page.show_phase("invented"))
+
+    def test_with_no_episode_open_it_opens_the_step_itself(self):
+        """The strip shows the *show's* phases then -- making an episode,
+        describing the show -- which the episode's page does not hold. It
+        used to refuse, which is how the screen people land on came to have
+        a row of coloured buttons that did nothing."""
+        window = self.window()
+        show = Show.create(os.path.join(self.tmp, "S2"), "S2")
+        self.addCleanup(show.close)
+        rows = W.phase_progress(W.SHOW_WORKFLOW, W.registry(),
+                                W.Context(show, None), set())
+        window.remember_activities({})
+        window.top_bar.show_phases(rows)
+        window.show_page("plugins")
+
+        self.click(self.chips(window)[0])
+        self.assertEqual(window.current_page(), "show_details")
+
+    def test_the_pencil_opens_the_workflow_editor(self):
+        window = self.episode()
+        window.mount_page("workflow_editor", QLabel("Editor"))
+        self.click(window.top_bar._edit)
+        self.assertEqual(window.current_page(), "workflow_editor")
+
+
+class TestTheStripSaysWhereYouAre(WindowTestCase):
+    """It said how every phase was going and nothing at all about which one
+    you were in -- on the one control whose job that is."""
+
+    def chips(self, window) -> list:
+        from podlibre.ui.window import Chip
+
+        return window.top_bar.findChildren(Chip)
+
+    def marked(self, window) -> list:
+        return [c.text() for c in self.chips(window) if c.property("current")]
+
+    def episode(self):
+        window = self.window()
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(),
+                            show_name="Ondes", episode_id=1)
+        return window
+
+    def test_the_phase_the_page_belongs_to_is_the_marked_one(self):
+        """Opening an episode lands on its first step with a page, which is
+        `metadata` -- so the Enrich chip is the one you are in."""
+        window = self.episode()
+        self.assertEqual(self.marked(window), [i18n.t("phase.enrich.title")])
+
+    def test_the_mark_follows_you(self):
+        window = self.episode()
+        window.mount_page("tagger", QLabel("Tagger"))
+        window.remember_activities(
+            {"import_audio": "tagger"},
+            [W.Activity("import_audio", W.SCOPE_EPISODE, "prepare",
+                        provides=("tagger",), title="Import audio")])
+        window.open_activity("import_audio")
+        self.assertEqual(self.marked(window), [i18n.t("phase.prepare.title")])
+
+    def test_a_page_serving_two_phases_marks_the_one_you_opened(self):
+        """The filters are in Prepare and in Edit, so the page alone cannot
+        say which of them you went to: the mark stayed on the first."""
+        window = self.episode()
+        window.mount_page("filters", QLabel("Filters"))
+        window.remember_activities(
+            {"reduce_noise": "filters", "normalise_loudness": "filters"},
+            [W.Activity("reduce_noise", W.SCOPE_EPISODE, "prepare",
+                        provides=("filters",)),
+             W.Activity("normalise_loudness", W.SCOPE_EPISODE, "edit",
+                        provides=("filters",))])
+        window.open_activity("normalise_loudness")
+        self.assertEqual(self.marked(window), [i18n.t("phase.edit.title")])
+
+    def test_a_phase_nothing_serves_is_marked_where_you_asked_to_be(self):
+        window = self.episode()
+        window.remember_activities({})
+        window.open_phase("transcribe")
+        self.assertEqual(window.current_page(), "workflow")
+        self.assertEqual(self.marked(window),
+                         [i18n.t("phase.transcribe.title")])
+
+    def test_a_page_that_is_no_part_of_the_workflow_marks_nothing(self):
+        """Rather than leaving the last one lit, which would say you were
+        somewhere you had left."""
+        window = self.episode()
+        window.show_page("preferences")
+        self.assertEqual(self.marked(window), [])
+
+    def test_the_podcasts_three_steps_are_three_chips(self):
+        """Describe it, its episodes, publish it. With `episodes` sharing the
+        `show` phase the strip drew two chips for three steps, and the list
+        of episodes could not be reached from the strip at all."""
+        window = self.window()
+        show = Show.create(os.path.join(self.tmp, "S3"), "S3")
+        self.addCleanup(show.close)
+        window.top_bar.show_phases(
+            W.phase_progress(W.SHOW_WORKFLOW, W.registry(),
+                             W.Context(show, None), set()))
+        self.assertEqual([c.text() for c in self.chips(window)],
+                         [i18n.t("phase.show.title"),
+                          i18n.t("phase.episodes.title"),
+                          i18n.t("phase.publish.title")])
 
 
 class TestHidingTheRibbon(WindowTestCase):

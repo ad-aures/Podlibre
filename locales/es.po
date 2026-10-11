@@ -176,6 +176,18 @@ msgstr "Importar desde RSS"
 msgid "activity.create_episode.title"
 msgstr "Crear un episodio"
 
+msgid "activity.episodes.title"
+msgstr "Episodios"
+
+msgid "activity.episodes.hint"
+msgstr "Los episodios de este pódcast: abra uno para trabajar en él, o cree otro."
+
+msgid "activity.publish_show.title"
+msgstr "Publicar el pódcast"
+
+msgid "activity.publish_show.hint"
+msgstr "Poner todo el pódcast y su feed donde los oyentes puedan alcanzarlos."
+
 msgid "activity.show_metadata.title"
 msgstr "Describir el programa"
 
@@ -216,13 +228,16 @@ msgid "activity.export_local.title"
 msgstr "Exportar localmente"
 
 msgid "activity.publish_host.title"
-msgstr "Publicar"
+msgstr "Publicar en un alojamiento"
 
 msgid "phase.start.title"
 msgstr "Empezar"
 
 msgid "phase.show.title"
 msgstr "Programa"
+
+msgid "phase.episodes.title"
+msgstr "Episodios"
 
 msgid "phase.prepare.title"
 msgstr "Preparar"
@@ -236,6 +251,9 @@ msgstr "Montar"
 msgid "phase.enrich.title"
 msgstr "Enriquecer"
 
+msgid "phase.export.title"
+msgstr "Exportar"
+
 msgid "phase.publish.title"
 msgstr "Publicar"
 
@@ -247,6 +265,18 @@ msgstr "No hay extensiones instaladas."
 
 msgid "plugins.provides"
 msgstr "aporta {steps}"
+
+msgid "plugins.needs"
+msgstr "espera {fields}"
+
+msgid "plugins.needs_from"
+msgstr "{field}, de {plugin}"
+
+msgid "plugins.needs_off"
+msgstr "{field}, de {plugin} — desactivada"
+
+msgid "plugins.needs_nobody"
+msgstr "{field} — ninguna extensión lo aporta"
 
 msgid "plugins.contested"
 msgstr "{step}: a cargo de {plugin}"
@@ -425,11 +455,12 @@ msgstr "Crear el primer episodio"
 msgid "command.new_episode"
 msgstr "Nuevo episodio"
 
-msgid "episode.title"
-msgstr "Nuevo episodio"
 
 msgid "episode.prompt"
 msgstr "¿Cómo se llama?"
+
+msgid "episode.numbered"
+msgstr "Episodio {number}"
 
 msgid "episode.untitled"
 msgstr "Episodio sin título"
@@ -622,6 +653,9 @@ msgstr "No añade ningún paso ni campo; escucha."
 
 msgid "workflow.bar.label"
 msgstr "Flujo"
+
+msgid "workflow.bar.go"
+msgstr "abrirla abajo"
 
 msgid "uses.heading"
 msgstr "Lo que estas extensiones declaran hacer"

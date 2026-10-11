@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox,      # noqa: E402
                                QComboBox, QLineEdit, QPlainTextEdit,
                                QSpinBox, QDateEdit)
 
+from PySide6.QtWidgets import QApplication                    # noqa: E402
+
 from podlibre import fields as F, i18n                        # noqa: E402
 from podlibre.show import Show                                # noqa: E402
 from podlibre.ui.fields_editor import (FieldsEditor,          # noqa: E402
@@ -176,6 +178,54 @@ class TestReadingAndWriting(EditorTestCase):
     def test_and_refreshing_without_a_way_to_ask_is_not_an_error(self):
         """The page exists before a show is open."""
         self.editor().refresh()
+
+
+class TestABoolFieldCanBeClicked(EditorTestCase):
+    """The control was stretched across the card -- 806 pixels wide -- while
+    Qt worked its clickable area out from the box and the words: 112 of them.
+    Seven eighths of what looked like the control did nothing, in five fields
+    across the two forms, and `setChecked` in a test could not tell."""
+
+    def box(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QHBoxLayout, QWidget
+
+        from podlibre.ui.screens import CheckBox
+
+        page = self.editor()
+        page.show_fields(self.show.catalogue.for_target(F.SHOW), {})
+        box = page._controls["explicit"]
+        self.assertIsInstance(box, CheckBox)
+        # Stretched the way a form stretches it, and then some.
+        holder = QWidget()
+        self.addCleanup(holder.deleteLater)
+        QHBoxLayout(holder).addWidget(box)
+        holder.resize(800, 40)
+        holder.show()
+        QApplication.processEvents()
+        return page, box
+
+    def test_a_click_in_the_middle_of_it_toggles_it(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        page, box = self.box()
+        said = []
+        page.edited.connect(lambda key, value: said.append((key, value)))
+        QTest.mouseClick(box, Qt.MouseButton.LeftButton)
+        QApplication.processEvents()
+        self.assertTrue(box.isChecked(), "a click in the middle did nothing")
+        self.assertEqual(said, [("explicit", True)])
+
+    def test_and_so_does_one_at_its_right_edge(self):
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
+
+        _page, box = self.box()
+        QTest.mouseClick(box, Qt.MouseButton.LeftButton,
+                         pos=QPoint(box.width() - 3, box.height() // 2))
+        QApplication.processEvents()
+        self.assertTrue(box.isChecked())
 
 
 class TestItsLabels(EditorTestCase):

@@ -1,0 +1,58 @@
+# French strings for the Local Audio plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: local_audio 1.0.0\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.import_audio.title"
+msgstr "Importer l'audio"
+
+msgid "activity.import_audio.hint"
+msgstr "Faire entrer dans l'épisode un enregistrement présent sur cette machine."
+
+msgid "screen.title"
+msgstr "Importer l'audio"
+
+msgid "screen.explanation"
+msgstr "Choisissez un enregistrement sur cette machine. Il est copié dans le dossier de l'épisode, afin que l'émission reste un seul dossier que vous pouvez déplacer, copier et sauvegarder."
+
+msgid "screen.choose"
+msgstr "Choisir un enregistrement…"
+
+msgid "screen.nothing"
+msgstr "Aucun audio dans cet épisode pour l'instant."
+
+msgid "screen.clip"
+msgstr "{name} — {length}"
+
+msgid "screen.no_episode"
+msgstr "Ouvrez d'abord un épisode."
+
+msgid "dialog.title"
+msgstr "Choisir un enregistrement"
+
+msgid "dialog.audio"
+msgstr "Fichiers audio"
+
+msgid "import.working"
+msgstr "Importation de l'audio"
+
+msgid "import.done"
+msgstr "{name} importé"
+
+msgid "import.unreadable"
+msgstr "{name} n'est pas un audio que Podlibre sait lire."
+
+msgid "activity.play.title"
+msgstr "Lecture de l'audio"
+
+msgid "screen.play"
+msgstr "Écouter"
+
+msgid "screen.stop"
+msgstr "Arrêter"
+
+msgid "play.unavailable"
+msgstr "Cette machine n'a pas de sortie audio utilisable par Podlibre : PortAudio est absent."

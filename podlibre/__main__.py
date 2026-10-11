@@ -105,11 +105,12 @@ def build_registry(window: MainWindow) -> Registry:
              lambda: window.show_page("tasks")),
             ("preferences.open", "command.preferences", "Preferences", "Ctrl+,",
              lambda: window.show_page("preferences")),
-            # Guarded: before an episode is open there is no workflow to go to,
-            # and this used to land on a blank page.
+            # A podcast has a workflow as well as an episode, so this needs
+            # only a show. It is still guarded: with nothing open at all the
+            # page has nothing on it.
             ("workflow.open", "command.workflow", "Workflow", "",
              lambda: window.show_page("workflow")
-             if window.current_episode is not None
+             if window.current_show is not None
              else window.set_status(i18n.t("workflow.no_episode"))),
             ("view.sidebar", "command.sidebar", "Podlibre", "Ctrl+B",
              window.toggle_sidebar),
@@ -127,35 +128,58 @@ def build_registry(window: MainWindow) -> Registry:
     return registry
 
 
-def show_ribbon(window: MainWindow, show) -> None:
-    """Draw the ribbon for the show itself, so it is there on the page you land
-    on rather than only once an episode is open."""
+def show_ribbon(window: MainWindow, show):
+    """Draw the podcast's own workflow: the strip, and the page behind it.
+
+    A podcast is made as well as an episode is -- describe it, work through
+    its episodes, publish it -- so it has a workflow of its own, and the two
+    are drawn by the same engine from the same kind of rows.
+
+    The page as well as the strip, because the page is where a step is read
+    with its state and its reason beside it. Gives back the rows, which is
+    what opening a podcast needs to land on its first step.
+    """
     if show is None:
-        return
+        return []
     known = W.registry(window.plugin_activities())
     context = W.Context(show, None, running=window.running_plugins)
-    window.top_bar.show_phases(
-        W.phase_progress(show.workflow(W.SCOPE_SHOW,
-                                       window.plugin_workflows()),
-                         known, context, window.installed_plugins()))
+    rows = W.phase_progress(
+        show.workflow(W.SCOPE_SHOW, window.plugin_workflows()),
+        known, context, window.installed_plugins())
+    window.top_bar.show_phases(rows)
+
+    steps = [(activity, state) for _phase, _state, entries in rows
+             for activity, state in entries]
+    done = sum(1 for _activity, state in steps if state == W.STATE_DONE)
+    window.show_the_workflow(
+        show.title,
+        i18n.t("workflow.steps_done", done=done, total=len(steps)), rows,
+        missing={activity.id: activity.missing(context)
+                 for activity, state in steps
+                 if state == W.STATE_NOT_READY})
+    return rows
 
 
 def open_the_show(window: MainWindow, show) -> None:
-    """Land on the show itself: what it holds, and the way into each episode.
+    """Open a podcast: its own page drawn, and its first step opened.
 
     A show has files and episodes; an episode has fields and a workflow. There
     was nothing between the library and an episode's workflow, so opening a
     show dropped the user into whichever episode came first -- which is not
     what opening a show means.
+
+    The podcast's page is drawn either way, because that page is the
+    `episodes` step of its workflow and the trail goes back to it.
     """
     if show is None:
         window.show_page("shows" if window.library.all() else "welcome")
         return
-    show_ribbon(window, show)
+    rows = show_ribbon(window, show)
     window.show_the_show(
         show.title, show.directory, show.episodes(),
         author=show.show_field("author") or "",
         description=show.show_field("description") or "")
+    window.open_first_step(rows)
 
 
 def open_episode(window: MainWindow, show, episode_id: int,
@@ -357,6 +381,13 @@ def attach_show(window: MainWindow, show) -> None:
         window.refresh_sidebar()
         return
 
+    # Here, because this is what runs for every show: a show opened after
+    # launch had never heard of any plugin's fields, so the first plugin to
+    # write one raised `no field 'publish_to' on show` at the user. It used
+    # to be done only when the plugins were applied, which happens at launch
+    # -- with whatever show was open then, usually none -- and on a switch.
+    _register_new_fields(show, _declared_fields(window))
+
     def wire(signal, slot):
         signal.connect(slot)
         window._show_wiring.append((signal, slot))
@@ -438,16 +469,16 @@ def new_episode(window: MainWindow, show) -> None:
     Podlibre had no episodes and no way to get any without installing a plugin,
     so the workflow -- which is the point of the application -- was unreachable
     from a standing start.
-    """
-    from PySide6.QtWidgets import QInputDialog
 
-    title, said_yes = QInputDialog.getText(
-        window, i18n.t("episode.title"), i18n.t("episode.prompt"))
-    if not said_yes:
-        return
-    # An untitled episode is a real thing -- you often record before you name
-    # it -- so an empty answer is accepted rather than refused.
-    episode = show.add_episode(title.strip() or i18n.t("episode.untitled"))
+    It asked for a title first and would not make the episode until it had an
+    answer. That is the wrong order: the title is the last thing a podcaster
+    decides, usually after the recording exists, so the question stood between
+    the user and the work with nothing useful to offer. The episode is created
+    straight away under its number, and the title is an ordinary field edited
+    whenever it is known -- in the metadata form, or by the rename command.
+    """
+    episode = show.add_episode(
+        i18n.t("episode.numbered", number=len(show.episodes()) + 1))
     window.set_status(i18n.t("episode.added", title=episode.title))
     open_episode(window, show, episode.id)
 
@@ -643,12 +674,11 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
     is no second record of what is installed to fall out of step with the first.
     """
     manager = window.plugins.manager
-    declared_fields = [f for declared in manager.hook.podlibre_fields()
-                       for f in (declared or [])]
     activities = [a for declared in manager.hook.podlibre_activities()
                   for a in (declared or [])]
-    if show is not None:
-        _register_new_fields(show, declared_fields)
+    # Again here, for the plugin switched on while a show is open: it was not
+    # loaded when the show was attached, so the show has not heard of it.
+    _register_new_fields(show, _declared_fields(window))
 
     names = {}
     for plugin_id, instances in window.plugins.loaded.items():
@@ -757,9 +787,40 @@ def plugin_rows(window) -> list:
     nothing to decide from.
     """
     found = window.plugins.found()
-    return _say_who_serves(window, [
-        _row_for(window, plugin_id, directory)
-        for plugin_id, directory in sorted(found.items())])
+    rows = [_row_for(window, plugin_id, directory)
+            for plugin_id, directory in sorted(found.items())]
+    return _say_what_is_needed(_say_who_serves(window, rows))
+
+
+def _say_what_is_needed(rows) -> list:
+    """Say what each plugin waits for, and which plugin provides it.
+
+    Plugins never import one another, so the only dependency one can have on
+    another is this: a field one declares and another's step requires. It is
+    also the commonest way for a plugin to look broken when it is merely
+    alone -- the four audio filters sat at "not ready" for a whole milestone
+    because nothing defined `audio_file`, and nothing on this screen said so.
+
+    Read from the classes rather than from the loaded instances, so a plugin
+    that is switched off still counts as the one that would provide a field.
+    "Switch that one on" is the answer in that case, and the card says it.
+    """
+    gives = {key: (row["name"], row.get("enabled", True))
+             for row in rows for key in row.get("fields", ())}
+    for row in rows:
+        needs = []
+        for key in row.get("requires", ()):
+            name, enabled = gives.get(key, ("", False))
+            if not name:
+                needs.append(i18n.t("plugins.needs_nobody", field=key))
+            elif enabled:
+                needs.append(i18n.t("plugins.needs_from", field=key,
+                                    plugin=name))
+            else:
+                needs.append(i18n.t("plugins.needs_off", field=key,
+                                    plugin=name))
+        row["needs"] = needs
+    return rows
 
 
 def _say_who_serves(window, rows) -> list:
@@ -843,6 +904,15 @@ def _serving(window, activities) -> dict:
     return serving
 
 
+def _declared_fields(window) -> list:
+    """Every field the loaded plugins declare, or none before they load."""
+    plugins = getattr(window, "plugins", None)
+    if plugins is None:
+        return []
+    return [f for declared in plugins.manager.hook.podlibre_fields()
+            for f in (declared or [])]
+
+
 def _register_new_fields(show, declared) -> None:
     """Register only the definitions this show does not already have.
 
@@ -850,6 +920,8 @@ def _register_new_fields(show, declared) -> None:
     every switch would rewrite identical rows and make a show look edited when
     nothing about it changed.
     """
+    if show is None:
+        return
     fresh = [d for d in declared
              if show.catalogue.get(d.target, d.key) is None]
     if fresh:
@@ -877,6 +949,7 @@ def _row_for(window, plugin_id: str, directory: str) -> dict:
                 # are what two plugins share when they contest a step.
                 step_ids=tuple(said.get("steps", ())),
                 steps=_step_titles(directory, said.get("steps", ())),
+                requires=tuple(said.get("requires", ())),
                 uses=uses,
                 problems=plugin.identity_problems(said) if said else [])
 
@@ -1024,12 +1097,14 @@ def main(argv: list[str] | None = None) -> int:
     # Through the activity, not a plugin name: whichever plugin declares
     # `import_show` serves it, and the window already maps activity -> plugin.
     window.welcome_page.import_requested.connect(
-        lambda: window.open_activity("import_show",
-                                     fallback=window.shows_page.create))
+        lambda: window.open_activity("import_show"))
     add_preferences(app, window, themes, chosen.id)
     add_workflow_editor(window, lambda: window.current_show)
     add_about(window)
     load_plugins(window, show, extra=options["plugin_dirs"])
+    # Now the plugins are in: the welcome screen offers importing a feed only
+    # if something can actually do it.
+    window.welcome_page.offer_import(window.plugin_for("import_show") is not None)
     attach_show(window, show)
     # After the plugins, so the workflow knows which steps anything can serve.
     open_the_show(window, show)

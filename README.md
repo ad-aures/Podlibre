@@ -46,6 +46,8 @@ plugin spends is itemised.
 Podlibre is under active development, and this is the first milestone: the foundation every
 later one plugs into. What works right now:
 
+- **Make a podcast end to end**, without a hosting account: create a show, describe it, add an
+  episode, import a recording from your disk, and write a folder holding the audio and the feed
 - **Import a show you already publish**, from its RSS feed — the show, its episodes, their
   metadata and their audio, chosen episode by episode
 - **Keep shows as folders** you can move, copy and back up, each with its own database file
@@ -68,11 +70,11 @@ And what it does **not** do yet, stated plainly rather than implied:
 
 | | Arrives in |
 |---|---|
-| Audio editing, filters, mixdown | Milestones 2 and 4 |
+| Audio editing: cutting, music, mixing several takes | Milestones 2 and 4 |
 | Transcription and diarisation | Milestone 3 |
 | Language models, local or remote | Milestone 3 onward |
 | Chapter editing | Milestone 5 |
-| Publishing to a host | Milestone 6 |
+| Publishing to a host — Castopod, Funkwhale, Faircamp | Milestone 6 |
 
 Each of those is already a step the workflow knows about, which reads *needs a plugin* until one
 provides it — so the shape of the whole thing is visible before all of it is built.
