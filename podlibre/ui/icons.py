@@ -25,6 +25,7 @@ import os
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (QColor, QFont, QFontDatabase, QIcon, QPainter, QPen,
                            QPixmap)
+from PySide6.QtSvg import QSvgRenderer
 
 from .. import paths
 
@@ -266,6 +267,33 @@ def icon(name: str, colour: str, size: int = SIZE, ratio: float = 2.0) -> QIcon:
         if drawn is not None:
             return drawn
     return QIcon(_pixmap(name, colour, size, ratio))
+
+
+def logo(height: int, ratio: float = 1.0) -> QPixmap:
+    """Podlibre's logo, drawn from the vector at *height* logical pixels.
+
+    A height rather than a size: the logo is a tall squid, so the width is
+    whatever its own proportions make it. Rendered rather than scaled from a
+    raster, for the same reason the window icon is an SVG -- a mark resampled
+    from one bitmap is mud at every size but the one it was made at.
+
+    Comes back null when the file is missing, which is what a build that forgot
+    to bundle it looks like. The callers put nothing there rather than drawing
+    a broken image.
+    """
+    renderer = QSvgRenderer(paths.LOGO)
+    if not renderer.isValid():
+        return QPixmap()
+    size = renderer.defaultSize()
+    width = round(height * size.width() / size.height())
+    pixmap = QPixmap(int(width * ratio), int(height * ratio))
+    pixmap.setDevicePixelRatio(ratio)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    renderer.render(painter, QRectF(0, 0, width, height))
+    painter.end()
+    return pixmap
 
 
 def apply(button, name: str, colour: str, text: str = "") -> None:

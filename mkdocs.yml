@@ -20,6 +20,11 @@ edit_uri: _edit/milestone-1/docs/
 theme:
   name: material
   language: en
+  # Copies of the files at the root of the repository: mkdocs serves what is
+  # under `docs/`, and `tests/test_docs.py` fails if either copy drifts from
+  # the original. The square mark is the one that works at a tab's size.
+  logo: assets/podlibre.svg
+  favicon: assets/podlibre.svg
   features:
     - navigation.sections
     - navigation.top

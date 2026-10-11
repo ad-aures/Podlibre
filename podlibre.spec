@@ -76,8 +76,9 @@ hiddenimports = [
 datas = []
 datas += present('plugins')      # the plugins themselves, read as files
 datas += present('locales')      # six catalogues, read as .po at startup
-datas += present('themes')       # thirteen colours each, read at startup
+datas += present('themes')       # fourteen colours each, read at startup
 datas += present('podlibre.svg')  # the window and taskbar icon, drawn at any size
+datas += present('squid.svg')    # the logo, drawn by the welcome and About screens
 
 a = Analysis(
     # `launcher.py`, not `podlibre/__main__.py`: PyInstaller runs its entry

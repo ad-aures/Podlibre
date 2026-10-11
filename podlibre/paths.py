@@ -24,3 +24,7 @@ FONTS = os.path.join(ROOT, "fonts")
 #: desktop asks for. `tools/make-icons.py` turns the same file into the .ico and
 #: .icns that Windows and macOS want embedded in the executable.
 ICON = os.path.join(ROOT, "podlibre.svg")
+
+#: The logo: the whole squid, rather than the square mark cropped out of it for
+#: the icon. Tall, so it is given a height and takes whatever width it needs.
+LOGO = os.path.join(ROOT, "squid.svg")

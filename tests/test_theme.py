@@ -146,3 +146,36 @@ class TestTheCheckBoxFollowsTheTheme(unittest.TestCase):
         for token in ("accent", "accent_text", "line", "surface", "text",
                       "text_faint"):
             self.assertIn(token, TOKENS, token)
+
+
+class TestTheLogo(unittest.TestCase):
+    """Drawn from the vector at whatever size it is wanted, like the icon."""
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_it_is_drawn_at_the_height_it_is_asked_for(self):
+        from podlibre.ui import icons
+
+        pixmap = icons.logo(120)
+        self.assertEqual(pixmap.height(), 120)
+        self.assertLess(pixmap.width(), pixmap.height(),
+                        "the logo is taller than it is wide")
+
+    def test_a_bigger_one_is_rendered_rather_than_scaled(self):
+        """A mark resampled from one raster is mud at every other size."""
+        from podlibre.ui import icons
+
+        self.assertEqual(icons.logo(240).height(), 240)
+
+    def test_a_build_that_forgot_to_bundle_it_draws_nothing(self):
+        """Rather than a broken-image box on the welcome page."""
+        from unittest import mock
+
+        from podlibre import paths
+        from podlibre.ui import icons
+
+        with mock.patch.object(paths, "LOGO", "/nowhere/squid.svg"):
+            self.assertTrue(icons.logo(120).isNull())

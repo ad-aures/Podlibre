@@ -1,4 +1,4 @@
-# Podlibre
+# ![podlibre](squid.svg) Podlibre
 
 > The all-in-one, open-source, privacy-first desktop app made for podcasters — by podcasters.
 
@@ -17,7 +17,7 @@ Development is funded by the [NLnet Foundation](https://nlnet.nl/project/Podlibr
 > **This branch is a rewrite.** The architecture is settled and documented; the code is being
 > written against it. The previous implementation lives on `benjamin-milestone-1`.
 
-## What makes it different
+## ✨ What makes it different
 
 **The plugin API is the application.** Importing a feed, reducing noise, transcribing, writing
 show notes, publishing to a host — each is a plugin using the same public API anyone else can
@@ -41,7 +41,7 @@ show notes, proposes chapters and answers questions. [Ollama](https://ollama.com
 machine is the recommended path; external providers are supported on your own key, and what each
 plugin spends is itemised.
 
-## What you can do with it today
+## ✅ What you can do with it today
 
 Podlibre is under active development, and this is the first milestone: the foundation every
 later one plugs into. What works right now:
@@ -77,7 +77,7 @@ And what it does **not** do yet, stated plainly rather than implied:
 Each of those is already a step the workflow knows about, which reads *needs a plugin* until one
 provides it — so the shape of the whole thing is visible before all of it is built.
 
-## Documentation
+## 📚 Documentation
 
 The whole of it is published at **[docs.podlibre.org](https://docs.podlibre.org/)**. What is
 planned, milestone by milestone, is on the
@@ -96,7 +96,7 @@ anything you want to work on can be claimed there.
 | [Hook reference](docs/plugins/hooks.md) | Every hook and every event, with its meaning |
 | [Milestone 1](docs/project/milestone-1.md) | What this version delivers, and what it does not |
 
-## Writing a plugin
+## 🧩 Writing a plugin
 
 Every feature is a plugin, including the ones Podlibre ships. The architecture is
 [pluggy](https://pluggy.readthedocs.io/) — the library pytest and tox are built on — so there is no
@@ -146,7 +146,7 @@ recently serves it.
 Underneath this are five pluggy hooks, and a plugin that wants them raw can implement them and
 inherit nothing. The base class is a convenience, not a second architecture.
 
-## Running from source
+## ⚙️ Running from source
 
 Podlibre needs Python 3.14 or newer. Its dependencies are listed, with the reason for each,
 in `requirements.txt`: Qt for the window, pluggy for the plugin system, an HTTP client for the
@@ -166,7 +166,7 @@ python -m podlibre
 Run the tests with `python -m unittest discover -s tests`. They need no display and no
 network, and take a few seconds.
 
-## Building a binary
+## 📦 Building a binary
 
 One file, no installer, no Python needed on the machine that runs it. On macOS it is
 `dist/Podlibre.app` instead, the form Finder, the Dock and Gatekeeper expect.
@@ -201,7 +201,7 @@ by convention — the same name as the Wayland `app_id` the window reports, whic
 window carry the right icon. Once released neither must change, because systems key a user's
 permissions and settings to them.
 
-## Contributing
+## 🤝 Contributing
 
 The project is for podcasters, and it is meant to be contributed to by them. If you can read
 Python and have ever edited an episode, you are the audience. Start with
@@ -215,17 +215,17 @@ There is more than one way in:
 
 | | |
 |---|---|
-| **Podcasters** | Say what your workflow actually needs, and tell us where this gets in the way |
-| **Developers** | Write a plugin, improve the core, fix a bug |
-| **Designers** | The interface is meant to be calm and plain; help it get there |
-| **Translators** | Three languages are written and three are waiting |
-| **Accessibility** | Everything is reachable from the keyboard by design — tell us where it is not |
-| **Writers** | The documentation is a deliverable, not an afterthought |
+| 🎙️ **Podcasters** | Say what your workflow actually needs, and tell us where this gets in the way |
+| 💻 **Developers** | Write a plugin, improve the core, fix a bug |
+| 🎨 **Designers** | The interface is meant to be calm and plain; help it get there |
+| 🌍 **Translators** | Six languages are written — read one over, or add a seventh |
+| ♿ **Accessibility** | Everything is reachable from the keyboard by design — tell us where it is not |
+| ✍️ **Writers** | The documentation is a deliverable, not an afterthought |
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the house rules, how to run the tests, and where things
 live. Issues and discussion are on [Codeberg](https://codeberg.org/adaures/Podlibre/issues).
 
-## Who pays for this
+## 💜 Who pays for this
 
 - [**NLnet Foundation**](https://nlnet.nl/project/Podlibre/) — funding the work across six
   milestones, through the NGI Zero programme
@@ -239,7 +239,7 @@ analytics, hosting or distribution: there is no private API for the plugins we s
 You can support it by writing a plugin, reporting what breaks, improving the documentation,
 translating it, or simply telling other podcasters it exists.
 
-## Licence
+## ⚖️ Licence
 
 **GPLv3.** See [LICENSE](LICENSE) for the full text.
 

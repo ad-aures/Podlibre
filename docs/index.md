@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/squid.svg" alt="" width="110">
+</p>
+
 # Podlibre
 
 An open-source desktop app for making podcasts, built so that every part of it is a plugin.

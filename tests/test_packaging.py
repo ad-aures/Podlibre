@@ -121,6 +121,44 @@ class TestTheIcons(unittest.TestCase):
         _x, _y, width, height = (float(n) for n in box.group(1).split())
         self.assertAlmostEqual(width, height, places=3)
 
+    def test_the_containers_were_built_from_the_vector_as_it_is_now(self):
+        """A logo is edited and the .ico and .icns keep the old drawing.
+
+        Nothing else would notice: both are binary, both still parse, and the
+        wrong icon only shows up on a machine nobody is testing on. This
+        renders the vector again and compares it with what the container
+        holds, pixel for pixel rather than byte for byte, so a different PNG
+        encoder is not mistaken for a stale icon.
+        """
+        import importlib.util
+        import struct
+
+        from PySide6.QtGui import QImage
+        from PySide6.QtWidgets import QApplication
+
+        QApplication.instance() or QApplication([])
+        where = os.path.join(ROOT, "tools", "make-icons.py")
+        spec = importlib.util.spec_from_file_location("make_icons", where)
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+
+        with open(os.path.join(ROOT, "podlibre.icns"), "rb") as handle:
+            raw = handle.read()
+        stored = {}
+        at = 8
+        while at < len(raw):
+            kind, length = struct.unpack(">4sI", raw[at:at + 8])
+            stored[kind] = raw[at + 8:at + length]
+            at += length
+
+        for kind, size in tool.ICNS_CHUNKS[:3]:
+            drawn = QImage.fromData(tool.render([size])[size], "PNG")
+            held = QImage.fromData(stored[kind], "PNG")
+            self.assertEqual(
+                held, drawn,
+                f"the {size}px icon does not match podlibre.svg -- run "
+                f"tools/make-icons.py")
+
     def test_the_ico_is_a_well_formed_container(self):
         import struct
 
@@ -168,6 +206,12 @@ class TestTheIcons(unittest.TestCase):
             text = handle.read()
         self.assertIn("'win32': 'podlibre.ico'", text)
         self.assertIn("'darwin': 'podlibre.icns'", text)
+
+    def test_the_logo_is_bundled_so_the_about_window_can_draw_it(self):
+        """The welcome page and the About window render it at run time, so a
+        build without it shows an empty space where the logo should be."""
+        with open(os.path.join(ROOT, "podlibre.spec"), encoding="utf-8") as handle:
+            self.assertIn("present('squid.svg')", handle.read())
 
     def test_the_vector_is_bundled_so_the_window_has_an_icon(self):
         with open(SPEC, encoding="utf-8") as handle:
