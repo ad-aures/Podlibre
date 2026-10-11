@@ -287,6 +287,17 @@ def add_workflow_editor(window: MainWindow, open_show) -> None:
         lambda key: fill() if key == "workflow_editor" else None)
 
 
+def add_about(window: MainWindow) -> None:
+    """What the About command opens. It reached nothing at all before."""
+    from .ui.screens import AboutWindow
+    from . import __version__
+
+    def show_it() -> None:
+        AboutWindow(__version__, window).exec()
+
+    window.about_requested.connect(show_it)
+
+
 def add_preferences(app, window: MainWindow, themes: dict, theme_id: str) -> None:
     """The Preferences screen, and what choosing something does."""
     from .ui.screens import PreferencesScreen
@@ -1017,6 +1028,7 @@ def main(argv: list[str] | None = None) -> int:
                                      fallback=window.shows_page.create))
     add_preferences(app, window, themes, chosen.id)
     add_workflow_editor(window, lambda: window.current_show)
+    add_about(window)
     load_plugins(window, show, extra=options["plugin_dirs"])
     attach_show(window, show)
     # After the plugins, so the workflow knows which steps anything can serve.

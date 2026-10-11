@@ -12,6 +12,15 @@ msgstr ""
 msgid "app.name"
 msgstr "Podlibre"
 
+msgid "about.version"
+msgstr "Version {version}"
+
+msgid "about.blurb"
+msgstr "The all-in-one, open-source, privacy-first desktop app made for podcasters — by podcasters."
+
+msgid "about.credits"
+msgstr "Free software under the GPLv3. Funded by the NLnet Foundation and Ad Aures."
+
 msgid "nav.shows"
 msgstr "Shows"
 

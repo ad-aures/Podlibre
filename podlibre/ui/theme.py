@@ -256,13 +256,6 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
 
 /* --- content --- */
 #ScreenTitle {{ font-size: 17pt; font-weight: bold; }}
-#WelcomeMark {{
-    font-size: 34pt;
-    color: {c['accent']};
-    background: {c['accent_soft']};
-    border: 1px solid {c['line']};
-    border-radius: 26px;
-}}
 #WelcomeHint {{ color: {c['text_faint']}; font-size: 9pt; }}
 #ScreenSubtitle {{ color: {c['text_dim']}; }}
 

@@ -12,6 +12,15 @@ msgstr ""
 msgid "app.name"
 msgstr "Podlibre"
 
+msgid "about.version"
+msgstr "Version {version}"
+
+msgid "about.blurb"
+msgstr "L'application de bureau tout-en-un, libre et respectueuse de la vie privée, faite pour les podcasteurs — par des podcasteurs."
+
+msgid "about.credits"
+msgstr "Logiciel libre sous licence GPLv3. Financé par la Fondation NLnet et Ad Aures."
+
 msgid "nav.shows"
 msgstr "Émissions"
 

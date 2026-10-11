@@ -637,9 +637,11 @@ class WelcomeScreen(QWidget):
         middle.setContentsMargins(0, 0, 0, 0)
         middle.setSpacing(0)
 
-        mark = _label("◉", "WelcomeMark")
+        # The logo, where a placeholder glyph stood in for it. A status page
+        # is the one screen with room for the mark at the size it was drawn.
+        mark = QLabel()
         mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        mark.setFixedSize(96, 96)
+        mark.setPixmap(icons.logo(120, self.devicePixelRatioF()))
         middle.addWidget(mark, alignment=Qt.AlignmentFlag.AlignHCenter)
         middle.addSpacing(18)
 
@@ -672,6 +674,76 @@ class WelcomeScreen(QWidget):
 
         outer.addWidget(column, alignment=Qt.AlignmentFlag.AlignHCenter)
         outer.addStretch(2)
+
+
+class AboutWindow(QDialog):
+    """Who made this, under what licence, and paid for by whom.
+
+    The `app.about` command existed and reached nothing: a menu entry that
+    does nothing is worse than no entry. For a GPLv3 project funded by a
+    public grant this is also the screen that says so, which is part of what
+    the funding asks for.
+    """
+
+    #: Where to read more. Not translated, because a URL is not a sentence.
+    DOCUMENTATION = "https://docs.podlibre.org/"
+    SOURCE = "https://codeberg.org/adaures/Podlibre"
+
+    def __init__(self, version: str, parent=None):
+        super().__init__(parent)
+        self.setObjectName("AboutWindow")
+        self.setWindowTitle(t("menu.about"))
+        self.setModal(True)
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(32, 28, 32, 24)
+        outer.setSpacing(0)
+
+        # A column of a known width, for the same reason the welcome page has
+        # one: a word-wrapped QLabel cannot work out how tall it is until
+        # something tells it how wide it is, and until then it claims one line
+        # and draws over whatever is beneath it.
+        body = QWidget()
+        body.setFixedWidth(340)
+        column = QVBoxLayout(body)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+
+        mark = QLabel()
+        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        mark.setPixmap(icons.logo(132, self.devicePixelRatioF()))
+        column.addWidget(mark, alignment=Qt.AlignmentFlag.AlignHCenter)
+        column.addSpacing(16)
+
+        for said, style, gap in (
+                (t("app.name"), "ScreenTitle", 2),
+                (t("about.version", version=version), "ScreenSubtitle", 12),
+                (t("about.blurb"), "ScreenSubtitle", 10),
+                (t("about.credits"), "ScreenSubtitle", 14)):
+            label = _label(said, style, wrap=True)
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            column.addWidget(label)
+            column.addSpacing(gap)
+
+        # Coloured here rather than in the stylesheet: Qt draws a link in its
+        # own blue whatever `#ScreenSubtitle` says, and that blue is close to
+        # unreadable on the dark theme's background.
+        accent = theme_in_force()["accent"]
+        links = QLabel(
+            f'<a href="{self.DOCUMENTATION}" style="color: {accent};'
+            f' text-decoration: none">docs.podlibre.org</a><br>'
+            f'<a href="{self.SOURCE}" style="color: {accent};'
+            f' text-decoration: none">codeberg.org/adaures/Podlibre</a>')
+        links.setObjectName("ScreenSubtitle")
+        links.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        links.setWordWrap(True)
+        # Opened in the user's own browser rather than in a widget: Podlibre
+        # has no business being a web browser, and QtWebEngine is excluded
+        # from the build on purpose.
+        links.setOpenExternalLinks(True)
+        column.addWidget(links)
+
+        outer.addWidget(body, alignment=Qt.AlignmentFlag.AlignHCenter)
 
 
 class WorkflowEditor(QWidget):

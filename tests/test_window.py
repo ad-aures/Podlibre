@@ -2257,6 +2257,62 @@ class TestTheBreadcrumb(WindowTestCase):
         self.assertNotIn("Pilot", labels)
 
 
+class TestTheAboutWindow(WindowTestCase):
+    """`app.about` was a command with nothing behind it.
+
+    It is also where a GPLv3 project funded by a public grant says so, which
+    is part of what the funding asks for.
+    """
+
+    def about(self):
+        from podlibre import __version__
+        from podlibre.ui.screens import AboutWindow
+
+        page = AboutWindow(__version__)
+        self.addCleanup(page.deleteLater)
+        return page
+
+    def said(self, page) -> str:
+        return " ".join(label.text() for label in page.findChildren(QLabel))
+
+    def test_the_command_opens_it(self):
+        """It reached nothing at all: the signal had no listener."""
+        window = self.window()
+        podlibre.__main__.add_about(window)
+        opened = []
+        with mock.patch("podlibre.ui.screens.AboutWindow.exec",
+                        lambda self: opened.append(self)):
+            window.about_requested.emit()
+        self.assertEqual(len(opened), 1)
+        self.assertIn("Podlibre", self.said(opened[0]))
+
+    def test_it_wears_the_logo(self):
+        marks = [label for label in self.about().findChildren(QLabel)
+                 if not label.pixmap().isNull()]
+        self.assertEqual(len(marks), 1, "the logo is not on the About window")
+        pixmap = marks[0].pixmap()
+        self.assertGreater(pixmap.height(), pixmap.width(),
+                           "the logo is taller than it is wide")
+
+    def test_it_says_which_version_this_is(self):
+        from podlibre import __version__
+
+        self.assertIn(__version__, self.said(self.about()))
+
+    def test_it_says_the_licence_and_who_paid_for_it(self):
+        said = self.said(self.about())
+        self.assertIn("GPLv3", said)
+        self.assertIn("NLnet", said)
+
+    def test_its_links_go_somewhere_real(self):
+        from podlibre.ui.screens import AboutWindow
+
+        said = self.said(self.about())
+        for address in (AboutWindow.DOCUMENTATION, AboutWindow.SOURCE):
+            self.assertTrue(address.startswith("https://"), address)
+            self.assertIn(address, said)
+
+
 class TestAPluginsPage(WindowTestCase):
     """A plugin may say where to read more about it."""
 
