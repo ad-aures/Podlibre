@@ -22,7 +22,7 @@ There is no manifest. Everything you contribute, you declare in code.
 ## The whole of a plugin
 
 ```python
-from podlibre.plugin import Plugin, Step, Field
+from podlibre.plugin import Plugin, Step, Field, Flow
 
 
 class TranscribePlugin(Plugin):
@@ -112,6 +112,29 @@ Field("mood",
 without ever having heard of your plugin. You may not redefine a field another layer already
 owns — use your own key.
 
+### `workflows`
+
+A list of `Flow`, for when you serve several steps and know the order they go in. Podlibre is
+organised around the workflow, so this is how a plugin says how its steps fit into the work
+rather than leaving the user to assemble them.
+
+```python
+Flow("simple", "Simple",          # your id, and the name shown in the editor
+     scope="episode",             # "application" | "show" | "episode"
+     steps=["import_audio",       # ids in the order they should be done —
+            "transcribe",         # yours and Podlibre's alike
+            "metadata",
+            "publish_host"])
+```
+
+It is **offered, not imposed**: it joins the shipped workflows and the user's own in the workflow
+editor, and the user chooses. Its id is prefixed with your folder name, so offering a `simple`
+cannot collide with a shipped workflow or with somebody else's.
+
+Name any step id, whether or not anything serves it yet. One nothing serves is still drawn,
+reading *needs a plugin* — a workflow is a map of the work, and hiding the parts the user cannot
+do yet is what stops it being one.
+
 ### `uses`
 
 What your plugin does, from a fixed vocabulary: `network`, `files`, `audio`, `models`,
@@ -194,7 +217,7 @@ second architecture. The events are `current_info`, `episode_closed`, `show_chan
 
 ## Underneath: the hooks
 
-The base class is a convenience, not a second architecture. It implements four
+The base class is a convenience, not a second architecture. It implements five
 [pluggy](https://pluggy.readthedocs.io/) hooks from the attributes above, and a plugin that wants
 them raw can implement them itself with `@hookimpl` from `podlibre.loader` and inherit nothing:
 
@@ -202,6 +225,7 @@ them raw can implement them itself with `@hookimpl` from `podlibre.loader` and i
 |---|---|
 | `podlibre_activities()` | a list of `workflow.Activity` — what `steps` becomes |
 | `podlibre_fields()` | a list of `fields.FieldDef` — what `fields` becomes |
+| `podlibre_workflows()` | a list of `workflow.Workflow` — what `workflows` becomes |
 | `podlibre_uses()` | a list of words — what `uses` becomes |
 | `on_event(event_name, event_data)` | the data, so the next plugin sees your change |
 
@@ -230,4 +254,10 @@ it fails quietly. It is listed on the **Plugins** screen with the file and the r
 
 Each plugin has a switch on that screen. Switching one off unregisters it and takes its page
 away at once; its steps go back to reading *needs a plugin*. The choice is remembered in
-`plugins.json` beside your library.
+`settings.json` beside your library, alongside anything the plugin itself keeps.
+
+If two plugins declare the same step — which is supported, and is how one replaces another —
+**the one switched on most recently serves it**, and that choice is remembered too, so it is
+still yours after a restart. Both keep their pages, and each of their cards names the plugin
+currently serving the step. See
+[the workflow engine](../architecture/workflow.md#when-two-plugins-serve-one-step).

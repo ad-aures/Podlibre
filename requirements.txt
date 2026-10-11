@@ -8,8 +8,8 @@
 #   pip install -r requirements.txt
 #
 # The list is short on purpose. The model, the workflow engine, translation
-# (gettext), the show file (sqlite3) and manifest parsing (tomllib) are all
-# standard library, and every one of them is tested without anything installed.
+# (gettext), the show file (sqlite3) and the themes (tomllib) are all standard
+# library, and every one of them is tested without anything installed.
 #
 # This file is also every plugin's dependency list. A plugin runs on Podlibre's
 # own interpreter, so it may import anything named here -- and nothing else. It
@@ -33,11 +33,13 @@ PySide6>=6.6
 # Pure Python and MIT, so it adds nothing to a build and constrains no licence.
 pluggy>=1.5
 
-# --- the network capability -------------------------------------------------
-# Plugins never make their own requests: the capability gate does it for them,
-# and this is what the gate uses. Real podcast feeds redirect, time out, lie
-# about their encoding and occasionally serve gzip nobody asked for, which is
-# more than urllib should be asked to survive.
+# --- the network ------------------------------------------------------------
+# What a plugin that fetches things uses. Real podcast feeds redirect, time out,
+# lie about their encoding and occasionally serve gzip nobody asked for, which
+# is more than urllib should be asked to survive.
+#
+# Imported by the plugins that need it, not by the shell: a plugin switched off
+# costs nothing, and a launch with every network plugin off imports none of it.
 requests>=2.31
 
 # --- audio ------------------------------------------------------------------

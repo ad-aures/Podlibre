@@ -1,5 +1,10 @@
 # Language models
 
+!!! note "This is the design, not what runs today"
+    There is no model in this version: no `self.model`, no capability request, no cost
+    accounting. Every step of the workflow works without one, which is what lets this wait —
+    see the [roadmap](../project/roadmap.md) for what is funded and when.
+
 Podlibre completes every step of the workflow without a model. Where one is available it writes
 show notes, proposes chapters, drafts posts for social networks, and answers questions in the
 command palette.

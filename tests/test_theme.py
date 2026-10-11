@@ -1,4 +1,4 @@
-"""Tests for :mod:`podlibre.ui.theme` — thirteen colours into a stylesheet.
+"""Tests for :mod:`podlibre.ui.theme` — fourteen colours into a stylesheet.
 
 Importing this module pulls in no Qt: a theme is a file and a string, and both
 are checked without a display.
@@ -58,7 +58,7 @@ class TestWritingOne(unittest.TestCase):
             handle.write(text)
         return path
 
-    def test_thirteen_colours_is_a_theme(self):
+    def test_fourteen_colours_is_a_theme(self):
         theme = T.load(self.write("mine.toml", MINIMAL))
         self.assertEqual(theme.id, "mine")
         self.assertEqual(theme.name, "Test")

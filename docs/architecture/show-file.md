@@ -35,7 +35,7 @@ never leaves half a change behind.
 | `dictionary_rule` | The user's own corrections, applied to a transcript without a model. |
 | `bookmark` | Somewhere to come back to: an episode, or a moment inside one. |
 | `field_def`, `field_value` | Everything else — see below. |
-| `workflow_state` | Which workflow this show uses. |
+| `workflow_state` | Which workflow this show uses, and any the user has made. |
 | `mark` | Steps the user ticked off by hand, for work that leaves no other trace. |
 | `schema_version` | One integer, and the migrations that read it. |
 

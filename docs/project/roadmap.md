@@ -43,6 +43,11 @@ Making a recording sound like a broadcast, each step a plugin of its own.
 | Loudness normalisation | Brings loudness to the broadcast standards | |
 | Documentation | | |
 
+Where this stands: the four filters are written and tested against the EBU's own conformance
+signals — see [Audio](../architecture/audio.md) — and ship as one plugin. Nothing imports audio
+into an episode yet, so in practice the four steps read *waiting for `audio_file`*. The processing
+is done; the step before it is not.
+
 ## Milestone 3 — Transcription Plugins
 
 Transcription that runs on your own machine, and an editor worth using on what it produces.
@@ -68,6 +73,11 @@ Transcription that runs on your own machine, and an editor worth using on what i
 | Chapter editing | Chapters, for navigating an episode | |
 | Metadata editing | ID3 tags, RSS data and Podcasting 2.0 tags in one place | |
 | Documentation | | |
+
+Where this stands: metadata editing arrived with Milestone 1, because it cost almost nothing once
+the field model existed — the forms are generated from the field catalogue, so every shipped field
+and every field a plugin invents is editable without an interface being written for it. See
+[editing metadata](../ux/screens.md#editing-metadata). Chapter editing is the part still to come.
 
 ## Milestone 6 — Export Plugins
 

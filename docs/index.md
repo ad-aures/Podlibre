@@ -10,6 +10,8 @@ disagree, the documentation is the bug report.
 - **[What it looks like](ux/screens.md)** — the screens, and the thinking behind each one
 - **[Architecture](architecture/overview.md)** — how it fits together, and what that costs
 - **[Writing a plugin](plugins/writing-a-plugin.md)** — from nothing to something that works
+- **[What a plugin can do](plugins/what-a-plugin-can-do.md)** — and what it cannot, with worked
+  examples
 
 ## The short version
 

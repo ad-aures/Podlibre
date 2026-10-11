@@ -58,21 +58,68 @@ because it has no idea what a process is.
 
 ## Workflows
 
-A **workflow** is an ordered list of activity ids with a name. Podlibre ships four: `full` and
-`quick` for an episode, plus one for a show and one for the application.
+A **workflow** is an ordered list of activity ids with a name. There are three sources, offered to
+the user in this order:
+
+| Source | Where it lives |
+|---|---|
+| Shipped | `full` and `quick` for an episode, plus one for a show and one for the application |
+| Offered by a plugin | declared through `podlibre_workflows`; arrives with the plugin and leaves with it |
+| The show's own | saved in the show file when the user edits one |
+
+The shipped ones stay first because the first in the list is what a show with no choice recorded
+falls back to — so what a plugin offers cannot become anybody's default by arriving.
 
 Workflows belong to the show, not to the application. A show chooses which it uses, and may hold
 workflows of its own; both live in `workflow_state` in the show file, so copying the folder to
 another machine takes the way of working with it. Editing one is adding and removing steps — and
 since a plugin appears as the steps it declares, that is the same thing as adding and removing
 plugins. A shipped workflow is never overwritten: saving under its id makes a copy of your own that
-takes precedence, so the originals are always there to go back to.
+takes precedence, so the originals are always there to go back to. Neither a shipped workflow nor
+one a plugin offers is the user's to delete; saving makes a copy of their own either way.
+
+A workflow keeps an id nothing defines any more rather than dropping it, so uninstalling a plugin
+and putting it back brings its step back where it was. A show using a workflow that has gone —
+because the plugin offering it was switched off — falls back to a shipped one rather than being
+left with no way of working, and gets it back when the plugin returns.
 
 ## Plugins contribute
 
 A plugin declares activities through a hook. An activity whose id matches one Podlibre ships
 *replaces* it, which is how a third party takes over a step — serving `transcribe` with a
 different engine, say — rather than adding a competing entry beside it.
+
+A plugin may also offer a whole **workflow**, which is what a plugin covering a way of working
+end to end needs: without it, a plugin could serve every step of a sequence and still leave the
+user to assemble the sequence and guess the order. It is offered, never imposed — it joins the
+list and the user chooses. Its id is prefixed with the plugin's own, so two plugins may each offer
+a `simple`.
+
+### When two plugins serve one step
+
+Podlibre is organised around the workflow, so a step has to be swappable between plugins that do
+the same job: installing a second transcription plugin must not break the first, and choosing
+between them must not mean uninstalling one.
+
+Who serves a contested step is decided **once**, by the registry, and read back from the activity
+it chose — so the page a step opens and the state the step is drawn in cannot disagree. They were
+once worked out separately, over two different orderings, and with two plugins installed they
+named different plugins: the step opened one plugin's page while the workflow believed the other
+served it, decided that one was not installed, and drew *needs a plugin* over a working page.
+
+The rule is **the plugin switched on most recently serves the step**, and the choice is recorded
+in the settings file, keyed by step. It has to be recorded: plugins load in discovery order, which
+is alphabetical, so a rule that lived only in that order handed the step back to whichever plugin
+sorted last at every launch. Switching a plugin off does not forget that it was chosen — switching
+off is how you try the other one, switching back on is how you say you meant it. A plugin that was
+never switched on takes nothing away from one that was, so installing something cannot silently
+change what serves your workflow; the Plugins screen names the plugin currently serving the step,
+on every card that offers it.
+
+Which plugin serves a step is kept in the settings rather than in the show file, where the
+workflow itself lives: which steps a podcast has and in what order is how *that podcast* is made
+and travels with it, while which plugin serves a step is a fact about this machine — a show copied
+elsewhere may not have that plugin at all.
 
 ## Commands and the palette
 

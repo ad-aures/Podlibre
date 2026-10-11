@@ -26,7 +26,7 @@ There is no manifest. Everything a plugin contributes, it declares in code.
 ## The whole of a plugin
 
 ```python
-from podlibre.plugin import Plugin, Step, Field
+from podlibre.plugin import Plugin, Step, Field, Flow
 
 
 class MoodPlugin(Plugin):
@@ -38,6 +38,7 @@ class MoodPlugin(Plugin):
                    requires=["transcript"], produces=["mood"],
                    automatic=False)]
     fields = [Field("mood", on="episode", type="text", shared=True)]
+    workflows = []                            # Flow(...), if your steps go in an order
 
     def build(self):
         return my_widget                      # or nothing at all
@@ -50,6 +51,14 @@ class MoodPlugin(Plugin):
                 ...
                 w.step(i + 1)
 ```
+
+A step id matching one Podlibre ships **replaces** that step: that is how a plugin takes over
+transcription with another engine. Two plugins may declare the same step, and the one switched on
+most recently serves it, so installing a second does not break the first.
+
+`workflows` is for a plugin whose steps only make sense in an order:
+`Flow("simple", "Simple", steps=["import_audio", "tag_mood", "metadata"])`. It joins the shipped
+workflows and the user's own in the workflow editor, and the user chooses — offered, not imposed.
 
 ## The three rules that remove the decisions
 
@@ -89,7 +98,7 @@ Override these, not event names: `episode_opened(episode_id, values)`, `episode_
 Through the window you were given:
 
 ```python
-show = self.window.current_show          # None when none is open: check it
+show = self.show                         # None when none is open: check it
 show.episodes()
 show.field(F.EPISODE, episode_id, "my_note")
 show.set_field(F.EPISODE, episode_id, "my_note", value)

@@ -49,16 +49,20 @@ later one plugs into. What works right now:
 - **Import a show you already publish**, from its RSS feed — the show, its episodes, their
   metadata and their audio, chosen episode by episode
 - **Keep shows as folders** you can move, copy and back up, each with its own database file
-- **Work through the editing workflow** — seventeen activities in five phases, each one knowing
+- **Work through the editing workflow** — seventeen activities in seven phases, each one knowing
   whether it is done by asking the data rather than by a flag that can lie
+- **Edit a show's and an episode's metadata** — every field in the model, including ones a plugin
+  invented, in a form generated from the catalogue rather than written out by hand
+- **Choose how a podcast is made** — pick a workflow, reorder it, add and remove steps; it is
+  stored in the show, so it travels with it
 - **Reach anything from the keyboard** through the command palette: every action, every episode
   by title, each showing its own shortcut
 - **Bookmark a place to come back to**, an episode or a moment inside one, stored in the show so
   it travels with it
 - **Write a plugin** against the same public API the shipped ones use, from a template with tests
-- **Read it in your language** — English, French and German are written; Dutch, Italian and
-  Spanish are stubbed and awaiting translators
-- **Switch between a light and a dark theme**, each one thirteen colours in a file
+- **Read it in your language** — English, French, German, Dutch, Italian and Spanish, all six
+  written
+- **Switch between a light and a dark theme**, each one fourteen colours in a file
 
 And what it does **not** do yet, stated plainly rather than implied:
 
@@ -67,7 +71,7 @@ And what it does **not** do yet, stated plainly rather than implied:
 | Audio editing, filters, mixdown | Milestones 2 and 4 |
 | Transcription and diarisation | Milestone 3 |
 | Language models, local or remote | Milestone 3 onward |
-| Chapter and metadata editors | Milestone 5 |
+| Chapter editing | Milestone 5 |
 | Publishing to a host | Milestone 6 |
 
 Each of those is already a step the workflow knows about, which reads *needs a plugin* until one
@@ -86,7 +90,9 @@ anything you want to work on can be claimed there.
 | [Architecture](docs/architecture/overview.md) | How it fits together, and what that costs |
 | [The show file](docs/architecture/show-file.md) | One folder, one database, an extensible model |
 | [The data model](docs/architecture/data-model.md) | How one file holds every DTD's fields, plus a plugin's own |
+| [The workflow engine](docs/architecture/workflow.md) | Activities, states, workflows, and who serves a step |
 | [Writing a plugin](docs/plugins/writing-a-plugin.md) | From nothing to a working plugin |
+| [What a plugin can do](docs/plugins/what-a-plugin-can-do.md) | And what it cannot, with worked examples |
 | [Hook reference](docs/plugins/hooks.md) | Every hook and every event, with its meaning |
 | [Milestone 1](docs/project/milestone-1.md) | What this version delivers, and what it does not |
 
@@ -104,41 +110,49 @@ and the house rules and can write the plugin with you.
 A plugin is a folder whose name is its id, and a class whose name ends with `Plugin`:
 
 ```python
-from podlibre.loader import hookimpl
+from podlibre.plugin import Plugin, Step, Field
 
 
-class MoodPlugin:
-    name = "Mood"
+class MoodPlugin(Plugin):
+    """How an episode feels, for listeners browsing a back catalogue."""
 
-    def __init__(self, main_window):
-        self.window = main_window
+    name   = "Mood"
+    uses   = ["models"]
+    steps  = [Step("tag_mood", phase="enrich", requires=["transcript"])]
+    fields = [Field("mood", on="episode", type="choice",
+                    choices=("calm", "tense"), shared=True)]
 
-    @hookimpl
-    def podlibre_activities(self):
-        """A step in the workflow. Matching an id Podlibre ships replaces it."""
-        return [W.Activity("tag_mood", W.SCOPE_EPISODE, "enrich",
-                           provides=("mood",), title="Tag the mood")]
+    def build(self):
+        return my_widget                       # or nothing at all
 
-    @hookimpl
-    def podlibre_fields(self):
-        """Metadata of your own, beside the iTunes and Podcasting 2.0 fields."""
-        return [F.FieldDef(key="mood", target=F.EPISODE, type="text",
-                           owner="mood", shared=True)]
+    def run(self, step):
+        """Always called on a worker thread, so it may take as long as it takes."""
+        with self.working(self.t("tagging"), total=1) as w:
+            self.show.set_field(F.EPISODE, self.episode_id, "mood", mood)
+            w.step(1)
 
-    @hookimpl
-    def on_event(self, event_name, event_data):
-        """Every plugin hears every event. Ignore what you do not know."""
-        if event_name == "current_info":
-            self.episode_id = event_data["id"]
-        return event_data
+    def episode_opened(self, episode_id, values):
+        """Named methods, not event strings. Override the ones you care about."""
 ```
 
-No manifest, no build step. Expose a `page` and Podlibre mounts it as a screen of its own.
+No manifest, no build step. Return a widget from `build()` and Podlibre mounts it as a page of its
+own, reachable from your step and from the command palette — and a plugin with no page at all is a
+complete plugin: opening its step runs it.
+
+A step id matching one Podlibre ships **replaces** that step, which is how a plugin takes over
+transcription with its own engine. Two plugins may serve one step, and the one switched on most
+recently serves it.
+
+Underneath this are five pluggy hooks, and a plugin that wants them raw can implement them and
+inherit nothing. The base class is a convenience, not a second architecture.
 
 ## Running from source
 
-Podlibre needs Python 3.14 or newer. Two dependencies: Qt for the window, and an HTTP
-client for the plugins that fetch things. Everything else is the standard library.
+Podlibre needs Python 3.14 or newer. Its dependencies are listed, with the reason for each,
+in `requirements.txt`: Qt for the window, pluggy for the plugin system, an HTTP client for the
+plugins that fetch things, and the audio and transcription libraries the audio work needs.
+Everything else — the model, the workflow engine, translation, the show file — is the standard
+library, and every one of those is tested with nothing installed.
 
 ```shell
 git clone https://codeberg.org/adaures/Podlibre.git
@@ -181,10 +195,11 @@ env/bin/python tools/make-icons.py
 
 ### Application identifier
 
-Podlibre's identifier is `org.podlibre.podlibre`, from podlibre.org. The macOS bundle uses
-it, and any platform that asks for one should use the same: a Linux desktop file or Flatpak
-ID, a Windows application ID. Once released it must not change, because systems key a
-user's permissions and settings to it.
+Podlibre's identifier is `org.podlibre.podlibre`, from podlibre.org, and the macOS bundle uses
+it. The Linux desktop entry is `org.podlibre.Podlibre.desktop`, spelled the way a desktop file is
+by convention — the same name as the Wayland `app_id` the window reports, which is what makes the
+window carry the right icon. Once released neither must change, because systems key a user's
+permissions and settings to them.
 
 ## Contributing
 

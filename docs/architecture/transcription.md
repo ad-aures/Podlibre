@@ -1,7 +1,11 @@
 # Transcription
 
-Built in, on the user's own machine, with no third-party service. Four stages, each replaceable
-by a plugin that declares the same activity.
+!!! note "Milestone 3 — this is the design, not what runs today"
+    Nothing on this page is implemented. `transcribe` and `correct_transcript` read *needs a
+    plugin* in this version, which is the truth rather than a stub that appears to work.
+
+On the user's own machine, with no third-party service. Four stages, each replaceable by a plugin
+that declares the same activity.
 
 ## 1. Decode and detect speech
 

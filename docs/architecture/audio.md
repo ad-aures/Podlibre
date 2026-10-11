@@ -87,15 +87,20 @@ loudness-maximising and adds makeup gain: putting it after a measured gain overs
 it on true peak, which is what the −1 dBFS ceiling is for — a file peaking at exactly 0 comes out
 of an MP3 encoder clipped.
 
-## What it leaves behind
+## What it declares, and what it writes
 
 | Field | |
 |---|---|
-| `audio_file` | where the episode's audio is |
-| `loudness_lufs` | what it measured, after the last step that changed it |
+| `audio_file` | where the episode's audio is. **Declared, not written** — it is what these steps require, and something that imports audio is what sets it |
+| `loudness_lufs` | what the meter read, written after the last step that changed it |
 
 Both are shared, so an exporter can check an episode is at the level a host wants without knowing
 this plugin exists. See [the data model](data-model.md).
+
+Which means the four steps read *waiting for `audio_file`* in this version: nothing ships that
+imports audio into an episode yet — `import_audio` has no provider — so there is nothing for them
+to work on. The plumbing, the meter and the filters are finished and tested against signals whose
+answer is known; what is missing is the step before them.
 
 ## Testing it
 

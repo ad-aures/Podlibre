@@ -28,6 +28,11 @@ field_value   what it holds here    (key, target, target_id) -> value
 There is no table of iTunes fields and no table of Podcasting 2.0 fields. There
 is one table, and `owner` says where each definition came from.
 
+One consequence is worth stating early, because it is the payoff: the metadata
+forms are **generated from these definitions**. A field a plugin declares is
+editable the moment it is declared, in a group under that plugin's name, with no
+interface written for it — see [editing metadata](../ux/screens.md#editing-metadata).
+
 ## The three layers
 
 | Layer | `owner` | Count | Added when |
@@ -98,7 +103,7 @@ it, episode 1 and the show would collide, since the show is always id 1.
 
 | Column | Meaning |
 |---|---|
-| `key` | the name used in code and in a manifest. Half the primary key. |
+| `key` | the name used in code. Half the primary key. |
 | `target` | `show` or `episode`. The other half. |
 | `type` | one of the twelve below. |
 | `choices` | a JSON array, for `type = 'choice'`. |
@@ -148,9 +153,10 @@ A plugin may not redefine a field that another layer already owns. Declaring
 `title` on `episode` is refused at load time rather than silently replacing the
 iTunes definition. A plugin that wants its own meaning uses its own key.
 
-This is checked when the plugin's fields are registered, and a manifest naming a
-field in `requires` or `produces` that nothing defines is refused when the
-manifest is read — before the plugin ever runs.
+This is checked when the plugin's fields are registered, which is the moment
+its `podlibre_fields` hook is called. A step naming a field in `requires` that
+nothing defines is not an error: that step is simply *not ready*, which is the
+truth, and the workflow says which field is missing.
 
 ## The other tables
 

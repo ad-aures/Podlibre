@@ -13,8 +13,9 @@ stoppable task.
    hyphens.
 2. Rename `template_plugin.py` and the class inside it. The only rule is that
    the class name ends with `Plugin`; that is how Podlibre finds it.
-3. Rewrite what the class declares — `steps`, `fields`, `uses` — and the two
-   methods that matter: `build()` for your page, `run()` for your work.
+3. Rewrite what the class declares — `steps`, `fields`, `uses`, and
+   `workflows` if your steps go in an order — and the two methods that matter:
+   `build()` for your page, `run()` for your work.
 4. Put your strings in `locales/en.po`.
 
 Then load it:

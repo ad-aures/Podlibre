@@ -66,7 +66,8 @@ nav:
       - Transcription: architecture/transcription.md
   - Writing plugins:
       - Writing a plugin: plugins/writing-a-plugin.md
-      - Hook reference: plugins/hooks.md
+      - What a plugin can do: plugins/what-a-plugin-can-do.md
+      - Plugin reference: plugins/hooks.md
   - Project:
       - Roadmap: project/roadmap.md
       - Milestone 1: project/milestone-1.md

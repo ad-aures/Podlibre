@@ -11,7 +11,7 @@ One process, drawn by Qt, with plugins inside it and anything slow on a thread o
 │         ┌─────────────────┴─────────────────┐                │
 │         │  pluggy  —  the plugin manager    │                │
 │         │  hooks: on_event · activities ·   │                │
-│         │         fields                    │                │
+│         │         fields · workflows · uses │                │
 │         └─────────────────┬─────────────────┘                │
 │                           │                                  │
 │  plugins: RSS import · transcription · audio · publishing    │
@@ -36,9 +36,20 @@ class whose name ends in `Plugin` is instantiated with the main window and regis
 convention is the whole registration mechanism: there is no manifest to keep in sync with the
 code.
 
+Most plugins inherit `podlibre.plugin.Plugin`, which implements the hooks from attributes the
+author declares — `steps`, `fields`, `workflows`, `uses` — and hands them a page, a thread, a
+task with a Stop button, their own translations and their own settings. It is a convenience rather
+than a second architecture: a plugin that wants the hooks raw implements them and inherits
+nothing.
+
 Plugins do not import one another. They hear each other through a single event hook, so one can be
 added, removed or replaced without any other knowing it exists. What a plugin contributes to the
-workflow and to the data model it declares through two more hooks.
+workflow and to the data model it declares through four more hooks, each typed.
+
+Every plugin has a switch. Switching one off unregisters it there and then: it stops hearing
+events, its page goes, and its steps read *needs a plugin* again. Two plugins may serve the same
+step — that is how one replaces another — and the one switched on most recently serves it. See
+[the workflow engine](workflow.md#when-two-plugins-serve-one-step).
 
 See [writing a plugin](../plugins/writing-a-plugin.md) and [the hooks](../plugins/hooks.md).
 
@@ -49,12 +60,14 @@ See [writing a plugin](../plugins/writing-a-plugin.md) and [the hooks](../plugin
 | Shell | Window, sidebar, header bar, navigation |
 | Workflow view | Draws activities and their states; opens steps |
 | Workflow editor | Which workflow a show uses, and what is in it |
+| Metadata forms | Generated from the field catalogue, so a plugin's field is editable with no interface written for it |
 | Command registry | Every action by id; the palette and the menu are views of it |
 | Plugin manager | Discovery, registration and hook dispatch — pluggy |
 | Event bus | One named event reaching every plugin |
 | Task registry | Starts, reports, cancels; the Tasks screen is its mirror |
 | Show store | The show file: episodes, fields, workflows |
 | Workflow engine | Activities, workflows, states; pure logic, no Qt |
+| Settings | What the user chose, kept between runs: which plugins are on, which serves a contested step, and a section per plugin |
 
 ## Why it stays responsive
 

@@ -13,9 +13,14 @@ and read [Writing a plugin](docs/plugins/writing-a-plugin.md). It should take an
 afternoon. If it takes longer, that is a bug in our architecture and we want to
 hear about it — open an issue saying where you got stuck.
 
-You do not need to learn Qt. Plugins describe their screens and Podlibre builds
-them, which is deliberate: it is what keeps a plugin from being able to freeze
-the window, and it means the toolkit is not a barrier to entry.
+You will write a little Qt: a plugin builds its own page with PySide6 and
+returns it from `build()`. Not much — reuse Podlibre's own objectNames and it
+looks native under every theme — and a plugin with no page at all is a complete
+plugin, which is what an uploader or a converter wants to be.
+
+Because a plugin shares this process, anything slow goes in `run()`, which
+Podlibre always calls on a worker thread. That is the one rule to read twice:
+you never write threading code, and you cannot freeze the window by accident.
 
 ## Running it
 
@@ -30,8 +35,14 @@ pip install -r requirements.txt
 python -m podlibre
 ```
 
-Two dependencies: Qt for the window and an HTTP client for the plugins that
-fetch things. Everything else is the standard library.
+`requirements.txt` says what each dependency is for: Qt for the window, pluggy
+for the plugin system, an HTTP client for the plugins that fetch things, and the
+audio and transcription libraries. Everything else — the model, the workflow
+engine, translation, the show file — is the standard library, and every one of
+those is tested with nothing installed.
+
+That file is also every plugin's dependency list: a plugin may import what is in
+it and nothing else.
 
 ## The tests
 
@@ -39,9 +50,9 @@ fetch things. Everything else is the standard library.
 python -m unittest discover -s tests -v
 ```
 
-They take about two seconds and need no display, because most of Podlibre has no
-toolkit in it: the model, the workflow engine, the capability gate and the plugin
-host all run headless. The handful that do need Qt run offscreen.
+They take a few seconds and need no display, because most of Podlibre has no
+toolkit in it: the model, the workflow engine, the task registry and the plugin
+loader all run headless. The ones that do need Qt run offscreen.
 
 **Changes to behaviour come with tests.** A bug fix comes with a test that fails
 before the fix. A test that passes whatever the implementation does is worse than
@@ -53,10 +64,11 @@ Podlibre ships in English, French, German, Dutch, Italian and Spanish. The
 catalogues are plain gettext in `locales/`, so the usual tools work, and Podlibre
 reads `.po` directly — there is no compilation step.
 
-Dutch, Italian and Spanish are present with every string and no translations yet.
-Filling one in is a genuinely useful first contribution and needs no Python at
-all. An untranslated string falls back to English rather than showing a key, so
-a half-finished language is still shippable.
+All six are written. Reviewing one is a genuinely useful first contribution and
+needs no Python at all — the newest strings were written by the people building
+the features, not by native speakers of all six. A missing string falls back to
+English rather than showing a key, so a half-finished language is still
+shippable.
 
 A plugin carries its own catalogue and is translated independently of Podlibre.
 
@@ -98,7 +110,7 @@ us something before.
 
 | | |
 |---|---|
-| `podlibre/` | The model, the engines, the supervisor. No Qt outside `podlibre/ui/`. |
+| `podlibre/` | The model, the engines, the plugin loader. No Qt outside `podlibre/ui/`. |
 | `podlibre/ui/` | The window. Draws and reads; never runs a plugin. |
 | `plugins/` | The plugins Podlibre ships, written against the public API. |
 | `plugin-template/` | What a plugin author starts from. |

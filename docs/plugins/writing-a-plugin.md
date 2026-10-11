@@ -48,17 +48,28 @@ There is no build step.
 ## 2. Say who you are
 
 ```python
-from podlibre.plugin import Plugin, Step, Field
+from podlibre.plugin import Plugin, Step, Field, Flow
 
 
 class MoodPlugin(Plugin):
     """How an episode feels, for listeners browsing a back catalogue."""
 
-    name = "Mood"
+    name       = "Mood"                        # what Podlibre calls you
+    identifier = "org.example.mood"            # reverse-DNS, and yours alone
+    author     = "Your name"
+    version    = "1.0.0"                       # major.minor.patch
+    date       = "2026-10-11"                  # when this version was made
+    homepage   = "https://example.org/mood"    # optional
 ```
 
 That is the whole of the ceremony. You inherit from `Plugin`, and everything below is either a
 class attribute you declare or a method you override.
+
+`identifier` is the name that cannot collide: your folder name is only how Podlibre imports you,
+and two people may both reasonably call a folder `mood`. A plugin missing any of these still
+loads — somebody halfway through writing one should not be stopped by a missing date — and the
+Plugins screen lists what is missing, on the card where a user decides whether to trust you. Your
+plugin runs with their permissions, so who wrote it is the most useful thing on that card.
 
 ## 3. Add a step to the workflow
 
@@ -82,6 +93,28 @@ Say what you need, and Podlibre can tell the user why your step is not ready yet
 ```
 
 You never write who provides the step. Podlibre fills that in from your folder name.
+
+### Offering a whole workflow
+
+If your steps only make sense in an order, say so rather than leaving the user to assemble them:
+
+```python
+    workflows = [Flow("simple", "Simple",
+                      steps=["import_audio", "tag_mood", "metadata"])]
+```
+
+It joins the shipped workflows and the user's own in the workflow editor, and the user chooses:
+**offered, never imposed**. Name any step id, yours or Podlibre's; one that nothing serves yet is
+still drawn, reading *needs a plugin*. Your id is prefixed with your folder name, so offering a
+`simple` cannot collide with anybody else's.
+
+### When somebody else serves your step
+
+Two plugins declaring one step is supported — it is how one replaces another. **The one switched
+on most recently serves it**, and the choice is remembered between runs. Both plugins stay
+installed, both keep their pages, and the Plugins screen names the one currently serving the step
+on both cards. Say in your description which step you take over, so somebody reading the list can
+work out why their editor looks different.
 
 ## 4. Add a field
 
@@ -133,6 +166,20 @@ loop that never reads it is a task the user cannot interrupt.
 
 Do not touch a widget from `run()`. Use `self.say(...)` for a line in the status bar, which is
 safe from either thread.
+
+### Your own settings
+
+`self.settings` is your own corner of Podlibre's settings file, keyed by your folder name, so no
+other plugin can read or overwrite it by accident:
+
+```python
+    model = self.settings.get("model", "small")
+    self.settings.set("model", "medium")
+```
+
+For what the user chose — a model, a server, a format — and it survives a restart. **Not for
+secrets**: it is a readable file in the user's state directory, and an API key belongs in their
+environment.
 
 ## 7. Listen
 
