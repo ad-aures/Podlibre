@@ -148,6 +148,173 @@ class TestTheCheckBoxFollowsTheTheme(unittest.TestCase):
             self.assertIn(token, TOKENS, token)
 
 
+class TestTheIcons(unittest.TestCase):
+    """Every name anything asks for has to come out as a drawing."""
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_every_step_podlibre_ships_can_draw_its_own_icon(self):
+        """The workflow rows draw them now. A step naming an icon nothing
+        knows about used to be invisible: nothing drew any of them, and
+        eleven of the fourteen names raised when asked."""
+        from podlibre import workflow as W
+        from podlibre.ui import icons
+
+        for activity in W.BUILTIN_ACTIVITIES:
+            self.assertTrue(activity.icon, activity.id)
+            drawn = icons.pixmap(activity.icon, "#000000")
+            self.assertFalse(drawn.isNull(), activity.icon)
+
+    def test_the_bundled_font_answers_for_them_with_no_desktop_theme(self):
+        """Which is what Windows and macOS have: no Adwaita to ask. The font
+        ships with Podlibre, so the steps are drawn there too."""
+        from PySide6.QtGui import QIcon
+        from unittest import mock
+
+        from podlibre import workflow as W
+        from podlibre.ui import icons
+
+        with mock.patch.object(QIcon, "fromTheme", return_value=QIcon()):
+            for activity in W.BUILTIN_ACTIVITIES:
+                self.assertFalse(
+                    icons.pixmap(activity.icon, "#000000").isNull(),
+                    activity.icon)
+
+    def test_a_name_nothing_can_draw_is_an_error_not_an_empty_space(self):
+        from podlibre.ui import icons
+
+        with self.assertRaises(ValueError):
+            icons.pixmap("teapot", "#000000")
+
+    def test_the_ones_the_header_uses_are_drawn_without_either_source(self):
+        """No icon theme and no font: the painted shapes are what is left,
+        and they are what a bare installation draws."""
+        from PySide6.QtGui import QIcon
+        from unittest import mock
+
+        from podlibre.ui import icons
+
+        with mock.patch.object(QIcon, "fromTheme", return_value=QIcon()), \
+                mock.patch.object(icons, "load_podcast_font",
+                                  return_value=False):
+            for name in ("search", "sidebar", "back", "bookmark", "remove",
+                         "expand", "collapse", "workflow", "assistant",
+                         "edit", "link", "folder"):
+                self.assertFalse(icons.pixmap(name, "#000000").isNull(), name)
+
+
+class TestWhatColourAnIconIsDrawnIn(unittest.TestCase):
+    """One answer for the whole application.
+
+    Every screen used to choose for itself, at the moment it was built -- so
+    every icon went on being drawn in the colour of the theme that was in
+    force when its screen was made.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.themes = T.discover(SHIPPED)
+        T.use(self.themes["light"])
+        self.addCleanup(T.use, self.themes["light"])
+
+    def button(self, variant: str = ""):
+        from PySide6.QtWidgets import QPushButton
+
+        button = QPushButton("Publish")
+        button.setProperty("variant", variant)
+        self.addCleanup(button.deleteLater)
+        return button
+
+    def drawn(self, button):
+        from PySide6.QtCore import QSize
+
+        return button.icon().pixmap(QSize(15, 15)).toImage()
+
+    def test_an_ordinary_button_takes_the_text_colour(self):
+        from podlibre.ui import icons
+
+        self.assertEqual(icons.ink(self.button()),
+                         self.themes["light"].colours["text"])
+
+    def test_a_primary_one_takes_the_colour_of_text_on_the_accent(self):
+        """Its ground is the accent, on which the ordinary ink is close to
+        invisible."""
+        from podlibre.ui import icons
+
+        self.assertEqual(icons.ink(self.button("primary")),
+                         self.themes["light"].colours["accent_text"])
+
+    def test_a_caller_can_name_the_colour_it_wants(self):
+        from podlibre.ui import icons
+
+        self.assertEqual(icons.ink(self.button(), "text_dim"),
+                         self.themes["light"].colours["text_dim"])
+
+    def test_a_disabled_button_is_handed_a_faint_icon_of_its_own(self):
+        """So it greys itself, and in the theme's own faint ink.
+
+        Qt will invent one when the icon offers none -- the normal pixmap
+        washed out -- but an icon built from a single pixmap offers one for
+        every state, so nothing was invented and a switched-off button was
+        drawn at full strength. The pixmap is handed over instead, and the
+        icon is asked here whether it has one.
+        """
+        from PySide6.QtGui import QIcon
+
+        from podlibre.ui import icons
+
+        button = self.button()
+        icons.apply(button, "plus")
+        self.assertTrue(button.icon().availableSizes(QIcon.Mode.Disabled),
+                        "the icon has no pixmap of its own for being off")
+
+    def test_a_theme_change_redraws_them(self):
+        from PySide6.QtWidgets import QWidget
+
+        from podlibre.ui import icons
+
+        holder = QWidget()
+        self.addCleanup(holder.deleteLater)
+        button = self.button()
+        button.setParent(holder)
+        icons.apply(button, "plus")
+        light = self.drawn(button)
+
+        T.use(self.themes["dark"])
+        icons.repaint(holder)
+        self.assertNotEqual(self.drawn(button), light,
+                            "the icon stayed in the old theme's ink")
+
+    def test_and_keeps_the_colour_the_caller_asked_for(self):
+        """A mark drawn in the dim ink stays dim; it is the dim ink that
+        changed."""
+        from podlibre.ui import icons
+
+        button = self.button()
+        icons.apply(button, "plus", "text_dim")
+        T.use(self.themes["dark"])
+        icons.repaint(button)
+        self.assertEqual(button.property("icon_token"), "text_dim")
+
+    def test_a_label_takes_a_pixmap_rather_than_an_icon(self):
+        """A step's mark in the workflow is a label and nothing else."""
+        from PySide6.QtWidgets import QLabel
+
+        from podlibre.ui import icons
+
+        label = QLabel()
+        self.addCleanup(label.deleteLater)
+        icons.apply(label, "wave", "text_dim")
+        self.assertFalse(label.pixmap().isNull())
+
+
 class TestTheLogo(unittest.TestCase):
     """Drawn from the vector at whatever size it is wanted, like the icon."""
 

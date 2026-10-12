@@ -106,7 +106,7 @@ it, episode 1 and the show would collide, since the show is always id 1.
 | `key` | the name used in code. Half the primary key. |
 | `target` | `show` or `episode`. The other half. |
 | `type` | one of the twelve below. |
-| `choices` | a JSON array, for `type = 'choice'`. |
+| `choices` | a JSON array: the permitted values of a `choice`, or the vocabulary a `list` is picked from. |
 | `label_key` | a translation key. `NULL` means use the key itself. |
 | `rss_tag` | where it goes on the way out, if anywhere. |
 | `id3_frame` | likewise, for a tagged audio file. |
@@ -146,6 +146,19 @@ join for every row in a library would be absurd.
 goes to the column instead of to `field_value`. The caller never knows:
 `show.field(F.EPISODE, id, "title")` works regardless, which is the point. A
 field is either stored or rowed, never both, so there is no second copy to drift.
+
+## A vocabulary behind a field
+
+`choices` on a `list` field means "these are the values, pick from them". The
+one that matters is `category` on a show: Apple publishes nineteen categories
+and some hundred subcategories, reads the first three of them, and matches
+nothing spelled any other way. The list ships as data — `fields.APPLE_CATEGORIES`
+— so the metadata form offers it and the feed writer nests a subcategory inside
+its parent, neither of them keeping a list of its own. A category is held as one
+string, `"Arts > Books"`, because a field holds values and not trees.
+
+A value the vocabulary does not contain is kept rather than dropped. A show
+imported from somebody else's feed is not a show to edit quietly.
 
 ## Anti-shadowing
 

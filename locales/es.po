@@ -34,6 +34,9 @@ msgstr "Extensiones"
 msgid "nav.tasks"
 msgstr "Tareas"
 
+msgid "nav.errors"
+msgstr "Errores"
+
 msgid "nav.preferences"
 msgstr "Preferencias"
 
@@ -104,7 +107,7 @@ msgid "tasks.title"
 msgstr "Tareas"
 
 msgid "tasks.subtitle"
-msgstr "Todo lo que tarda se ejecuta en su propio proceso, donde puede seguirlo y detenerlo. La ventana nunca lo espera."
+msgstr "Todo lo que tarda se ejecuta en su propio hilo, donde puede seguirlo y detenerlo. La ventana nunca lo espera."
 
 msgid "tasks.nothing"
 msgstr "No hay nada en marcha."
@@ -123,6 +126,51 @@ msgstr "Detenida"
 
 msgid "tasks.stop"
 msgstr "Detener"
+
+msgid "tasks.percent"
+msgstr "{percent} %"
+
+msgid "tasks.began"
+msgstr "Inicio {when}"
+
+msgid "tasks.elapsed"
+msgstr "{duration} hasta ahora"
+
+msgid "tasks.took"
+msgstr "duró {duration}"
+
+msgid "missing.title"
+msgstr "Antes de publicar"
+
+msgid "missing.explanation"
+msgstr "Un directorio rechaza un feed sin estos campos. Haga clic en uno para ir a rellenarlo: sale de la lista en cuanto tiene algo, y esta ventana se cierra cuando la lista queda vacía."
+
+msgid "missing.blocked"
+msgstr "{count} campo(s) sin los que un feed no se puede publicar siguen vacíos."
+
+msgid "missing.ready"
+msgstr "Todo lo que un feed necesita está rellenado."
+
+msgid "errors.nothing"
+msgstr "No hay nada mal."
+
+msgid "errors.title"
+msgstr "Qué va mal"
+
+msgid "errors.explanation"
+msgstr "Todo lo que estorba, venga de donde venga: los campos sin los que un feed no sale, las extensiones que no se pudieron cargar, el trabajo que falló."
+
+msgid "errors.plugins"
+msgstr "Extensiones que no se pudieron cargar"
+
+msgid "errors.tasks"
+msgstr "Trabajo que falló"
+
+msgid "panel.hide"
+msgstr "Ocultar el panel"
+
+msgid "panel.show"
+msgstr "Mostrar el panel"
 
 msgid "status.nothing"
 msgstr "Nada en marcha"
@@ -183,10 +231,10 @@ msgid "activity.episodes.hint"
 msgstr "Los episodios de este pódcast: abra uno para trabajar en él, o cree otro."
 
 msgid "activity.publish_show.title"
-msgstr "Publicar el pódcast"
+msgstr "Publicar en local"
 
 msgid "activity.publish_show.hint"
-msgstr "Poner todo el pódcast y su feed donde los oyentes puedan alcanzarlos."
+msgstr "Exportar cada episodio como un archivo y escribirlos, junto con el feed, donde los oyentes puedan alcanzarlos."
 
 msgid "activity.show_metadata.title"
 msgstr "Describir el programa"
@@ -223,9 +271,6 @@ msgstr "Capítulos"
 
 msgid "activity.metadata.title"
 msgstr "Metadatos"
-
-msgid "activity.export_local.title"
-msgstr "Exportar localmente"
 
 msgid "activity.publish_host.title"
 msgstr "Publicar en un alojamiento"
@@ -519,6 +564,9 @@ msgstr "“{name}” quitado de la biblioteca. Su carpeta queda intacta."
 msgid "header.back"
 msgstr "Atrás"
 
+msgid "header.history"
+msgstr "Páginas ya visitadas"
+
 msgid "header.bookmark"
 msgstr "Marcar este episodio"
 
@@ -542,6 +590,9 @@ msgstr "Ninguna extensión instalada sabe hacer este paso todavía."
 
 msgid "workflow.waiting_for"
 msgstr "Esperando: {fields}"
+
+msgid "workflow.bar.up"
+msgstr "Subir al pódcast"
 
 msgid "workflow.bar.expand"
 msgstr "Mostrar el flujo de trabajo"
@@ -590,15 +641,6 @@ msgstr "Salir de Podlibre"
 
 msgid "workflow.no_episode"
 msgstr "Abra antes un episodio."
-
-msgid "placeholder.plugins"
-msgstr "Cada función es una extensión, incluidas las que vienen con Podlibre. Esta pantalla, que las lista junto con los permisos que pidieron, todavía no está construida."
-
-msgid "placeholder.tasks"
-msgstr "Todo lo que tarda se ejecuta aquí."
-
-msgid "placeholder.preferences"
-msgstr "Apariencia, idioma y modelos de lenguaje. Todavía no está construido."
 
 msgid "editor.title"
 msgstr "Flujo de trabajo"
@@ -818,6 +860,9 @@ msgstr "Separe varios con comas"
 
 msgid "fields.browse"
 msgstr "Examinar…"
+
+msgid "fields.required"
+msgstr "Obligatorio"
 
 msgid "fields.choose_image"
 msgstr "Elegir una imagen"

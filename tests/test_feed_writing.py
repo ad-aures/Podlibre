@@ -18,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "plugins"))
 
+from podlibre import fields as F                            # noqa: E402
 from local_publish import feed                              # noqa: E402
 
 NS = feed.NAMESPACES
@@ -131,6 +132,20 @@ class TestItReadsBackAsWhatWentIn(unittest.TestCase):
         self.assertEqual([c.get("text") for c in found],
                          ["Technology", "News"])
 
+    def test_a_subcategory_is_nested_the_way_apple_reads_it(self):
+        """The catalogue keeps "Arts > Books" as one value, because a field
+        holds values and not trees. Apple reads a subcategory nowhere but
+        inside its category, so this is where it becomes one."""
+        feed_text = feed.build(
+            [("itunes:category", "list", ["Arts > Books", "Technology"])], [])
+        channel = ElementTree.fromstring(feed_text).find("channel")
+        found = channel.findall("itunes:category", NS)
+        self.assertEqual([c.get("text") for c in found], ["Arts", "Technology"])
+        inside = found[0].findall("itunes:category", NS)
+        self.assertEqual([c.get("text") for c in inside], ["Books"])
+        self.assertEqual(found[1].findall("itunes:category", NS), [],
+                         "a category with no subcategory gains nothing")
+
     def test_booleans_both_ways(self):
         self.assertEqual(self.channel.findtext("itunes:explicit",
                                                namespaces=NS), "no")
@@ -183,8 +198,17 @@ class TestTheAwkwardShapes(unittest.TestCase):
         self.assertNotIn("<enclosure", xml)
 
     def test_a_duration_of_less_than_an_hour_has_no_hours_in_it(self):
-        self.assertEqual(feed.spoken_duration(125), "2:05")
-        self.assertEqual(feed.spoken_duration(3723), "1:02:03")
+        """Spelled by the catalogue, which owns the type -- the feed, the
+        import page and a bookmark's timecode had a copy each."""
+        xml = feed.build([], [{"fields": [("itunes:duration", "duration", 125)]}])
+        self.assertIn("<itunes:duration>2:05</itunes:duration>", xml)
+        self.assertEqual(F.spoken(3723), "1:02:03")
+
+    def test_and_a_duration_that_is_not_a_number_is_left_out(self):
+        self.assertEqual(F.spoken("about an hour"), "")
+        xml = feed.build([], [{"fields": [("itunes:duration", "duration",
+                                           "about an hour")]}])
+        self.assertNotIn("itunes:duration", xml)
 
     def test_a_date_it_cannot_read_is_left_out_rather_than_guessed(self):
         self.assertEqual(feed.rfc_822("sometime last spring"), "")

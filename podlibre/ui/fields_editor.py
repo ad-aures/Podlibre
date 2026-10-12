@@ -20,14 +20,16 @@ from __future__ import annotations
 import os
 
 from PySide6.QtCore import QDate, Qt, Signal
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QComboBox, QDateEdit, QFileDialog, QHBoxLayout,
-                               QLayout, QLineEdit, QPlainTextEdit, QPushButton,
-                               QScrollArea, QSizePolicy, QSpinBox, QVBoxLayout,
-                               QWidget)
+                               QLabel, QLayout, QLineEdit, QPlainTextEdit,
+                               QPushButton, QScrollArea, QSizePolicy, QSpinBox,
+                               QVBoxLayout, QWidget)
 
 from .. import fields as F
 from .. import workflow as W
 from ..i18n import t
+from . import icons
 from .screens import CheckBox, _card_frame, _clear, _label, _screen
 
 #: Which group a field belongs to, in the order the groups are shown. The
@@ -51,21 +53,79 @@ class TextBox(QPlainTextEdit):
 
 
 class FileRow(QWidget):
-    """A path and a Browse button, for a field holding an image."""
+    """A path, a Browse button, and the picture itself when there is one.
+
+    An image field was a line of text, which is the one kind of value you
+    cannot check by reading it: a cover that is the wrong file, or the right
+    file scaled to 300 pixels, looks exactly like the right one written down.
+    So whatever the path points at is drawn under it.
+    """
 
     chosen = Signal(str)
+
+    #: How big the picture is drawn. A cover is square and large -- Apple
+    #: asks for at least 1400 pixels -- so it is scaled to something that
+    #: shows what was chosen without pushing the rest of the form off screen.
+    PREVIEW = 96
 
     def __init__(self, caption: str, parent=None):
         super().__init__(parent)
         self._caption = caption
-        row = QHBoxLayout(self)
+        #: The path the picture on show was loaded from. A path is typed one
+        #: letter at a time, and loading a 3000-pixel JPEG per keystroke is
+        #: work nobody asked for.
+        self._showing = ""
+
+        # A widget holding the row rather than a layout inside a layout: a
+        # bare sub-layout belongs to Python and to Qt both once the form that
+        # holds it is cleared, which is a crash with nothing in the stack.
+        top = QWidget()
+        row = QHBoxLayout(top)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(8)
         self.line = QLineEdit()
         browse = QPushButton(t("fields.browse"))
         browse.clicked.connect(self._ask)
+        icons.apply(browse, "folder")
         row.addWidget(self.line, 1)
         row.addWidget(browse)
+
+        self.artwork = QLabel()
+        self.artwork.setObjectName("Artwork")
+        self.artwork.hide()
+
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(6)
+        column.addWidget(top)
+        column.addWidget(self.artwork, 0, Qt.AlignmentFlag.AlignLeft)
+        # Whatever puts a path in the line -- the form filling itself in, the
+        # file chooser, somebody typing -- goes through here.
+        self.line.textChanged.connect(self.draw_picture)
+
+    def draw_picture(self, path: str) -> None:
+        """Show what *path* points at, or nothing if it is not an image.
+
+        Nothing rather than a broken-image mark: a field that has never been
+        filled in is not an error, and the empty space under it is the
+        picture's place.
+        """
+        path = path.strip()
+        if path == self._showing:
+            return
+        self._showing = path
+        picture = QPixmap(path) if path and os.path.isfile(path) else QPixmap()
+        if picture.isNull():
+            self.artwork.clear()
+            self.artwork.hide()
+            return
+        self.artwork.setPixmap(picture.scaled(
+            self.PREVIEW, self.PREVIEW, Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation))
+        # The size it really is, which is what a directory refusing it will
+        # have looked at. Not translated: two numbers and a sign.
+        self.artwork.setToolTip(f"{picture.width()} × {picture.height()}")
+        self.artwork.show()
 
     def _ask(self) -> None:
         picked, _filter = QFileDialog.getOpenFileName(
@@ -74,6 +134,59 @@ class FileRow(QWidget):
         if picked:
             self.line.setText(picked)
             self.chosen.emit(picked)
+
+
+class ChoicePicker(QWidget):
+    """A few of a fixed vocabulary, picked rather than typed.
+
+    What a category is: Apple publishes the list, reads the first three, and
+    matches nothing that is spelled any other way -- so a line to type into
+    was a line to get wrong. One box per place Apple reads, each holding the
+    whole list, so what is on offer is visible and what is chosen is valid.
+
+    A value already in the show that is not on the list is kept and shown in
+    the box it came from: a show imported from a feed somebody else wrote is
+    not a show to quietly edit.
+    """
+
+    changed = Signal()
+
+    def __init__(self, choices, slots: int = 3, parent=None):
+        super().__init__(parent)
+        self._choices = tuple(choices)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        self.boxes = []
+        for _slot in range(slots):
+            box = QComboBox()
+            box.addItem(t("fields.unset"), "")
+            for choice in self._choices:
+                box.addItem(choice, choice)
+            box.currentIndexChanged.connect(lambda _index: self.changed.emit())
+            row.addWidget(box, 1)
+            self.boxes.append(box)
+
+    def set_values(self, values) -> None:
+        """Fill the boxes from *values*, in order."""
+        chosen = [str(value) for value in values if str(value).strip()]
+        for box, value in zip(self.boxes, chosen + [""] * len(self.boxes)):
+            at = box.findData(value)
+            if at < 0 and value:
+                # Something this build has never heard of. Added rather than
+                # dropped: filling in a form must not delete what is in it.
+                box.addItem(value, value)
+                at = box.count() - 1
+            box.setCurrentIndex(max(0, at))
+
+    def values(self) -> list:
+        """What is chosen, in order, without the empties or the repeats."""
+        picked = []
+        for box in self.boxes:
+            value = box.currentData()
+            if value and value not in picked:
+                picked.append(value)
+        return picked
 
 
 def in_declared_order(definitions):
@@ -89,6 +202,27 @@ def in_declared_order(definitions):
     return sorted(definitions,
                   key=lambda d: (shipped.get((d.target, d.key), len(shipped)),
                                  d.key))
+
+
+def marked(widget: QWidget, required: bool) -> QWidget:
+    """*widget*, with a red asterisk beside it when the field is required.
+
+    Beside the label for most fields and beside the control for a checkbox,
+    which carries its own label -- so the mark is always next to the words
+    naming the field rather than floating over an empty row.
+    """
+    if not required:
+        return widget
+    holder = QWidget()
+    row = QHBoxLayout(holder)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.setSpacing(4)
+    mark = _label("*", "RequiredMark")
+    mark.setToolTip(t("fields.required"))
+    row.addWidget(widget)
+    row.addWidget(mark)
+    row.addStretch(1)
+    return holder
 
 
 def label_for(definition: F.FieldDef) -> str:
@@ -132,16 +266,19 @@ class FieldsEditor(QWidget):
 
         # The form is taller than any window: 20 fields for a show, 21 for an
         # episode, before a plugin adds its own.
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(
+        # Kept, so one row can be scrolled into view: a list of what is
+        # missing points at a field, and a field below the fold is one the
+        # user has to go and find.
+        self._area = QScrollArea()
+        self._area.setWidgetResizable(True)
+        self._area.setFrameShape(QScrollArea.Shape.NoFrame)
+        self._area.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setWidget(page)
+        self._area.setWidget(page)
 
         holder = QVBoxLayout(self)
         holder.setContentsMargins(0, 0, 0, 0)
-        holder.addWidget(scroll)
+        holder.addWidget(self._area)
 
     def show_fields(self, definitions, values: dict) -> None:
         """Draw the form for *definitions*, filled in from *values*."""
@@ -155,7 +292,8 @@ class FieldsEditor(QWidget):
             card = _card_frame(margins=(16, 14, 16, 16), spacing=10)
             column = card.layout()
             for definition in owner:
-                column.addLayout(self._row(definition, values.get(definition.key)))
+                column.addWidget(
+                    self._row(definition, values.get(definition.key)))
             self._groups.addWidget(card)
 
         if not self._definitions:
@@ -206,13 +344,24 @@ class FieldsEditor(QWidget):
             groups.append((mine, owner))
         return groups
 
-    def _row(self, definition: F.FieldDef, value):
-        row = QVBoxLayout()
+    def _row(self, definition: F.FieldDef, value) -> QWidget:
+        """One field: its label above its control.
+
+        A widget rather than a bare layout, because the form is cleared and
+        built again whenever it is opened: a sub-layout added to another
+        layout still belongs to Python, and one the form takes back out and
+        Qt also destroys is freed twice -- a crash in the event loop with
+        nothing in it to say which redraw was to blame.
+        """
+        holder = QWidget()
+        row = QVBoxLayout(holder)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(3)
         # A checkbox carries its own label; a separate one above an empty box
         # reads as a label that lost its field.
         if definition.type != "bool":
-            row.addWidget(_label(label_for(definition), "FieldLabel"))
+            row.addWidget(marked(_label(label_for(definition), "FieldLabel"),
+                                 definition.required))
         control = self._control(definition)
         self._controls[definition.key] = control
         control.blockSignals(True)
@@ -220,8 +369,9 @@ class FieldsEditor(QWidget):
             self._fill(control, definition, value)
         finally:
             control.blockSignals(False)
-        row.addWidget(control)
-        return row
+        row.addWidget(marked(control, definition.required
+                             and definition.type == "bool"))
+        return holder
 
     def _control(self, definition: F.FieldDef) -> QWidget:
         kind = definition.type
@@ -271,6 +421,12 @@ class FieldsEditor(QWidget):
             box.line.editingFinished.connect(
                 lambda d=definition, b=box: self._report(d, b.line.text().strip()))
             return box
+        if kind == "list" and definition.choices:
+            # A list out of a fixed vocabulary is picked, not typed.
+            box = ChoicePicker(definition.choices, F.CATEGORY_LIMIT)
+            box.changed.connect(
+                lambda d=definition, b=box: self._report(d, b.values()))
+            return box
         if kind == "list":
             box = QLineEdit()
             box.setPlaceholderText(t("fields.list_hint"))
@@ -307,10 +463,28 @@ class FieldsEditor(QWidget):
         elif kind == "image":
             control.line.setText("" if value is None else str(value))
         elif kind == "list":
-            control.setText(", ".join(value) if isinstance(value, (list, tuple))
-                            else ("" if value is None else str(value)))
+            values = (value if isinstance(value, (list, tuple))
+                      else ([] if value in (None, "") else [value]))
+            if isinstance(control, ChoicePicker):
+                control.set_values(values)
+            else:
+                control.setText(", ".join(str(one) for one in values))
         else:
             control.setText("" if value is None else str(value))
+
+    def focus_field(self, key: str) -> bool:
+        """Put the cursor in one field, scrolling it into view.
+
+        Says whether it found one. A form is as long as the vocabulary is, so
+        a list of what is missing has to be able to point at a row rather
+        than naming it and leaving the user to scroll.
+        """
+        control = self._controls.get(key)
+        if control is None:
+            return False
+        self._area.ensureWidgetVisible(control)
+        control.setFocus(Qt.FocusReason.OtherFocusReason)
+        return True
 
     def _report(self, definition: F.FieldDef, value) -> None:
         self.edited.emit(definition.key, value)

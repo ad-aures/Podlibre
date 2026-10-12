@@ -211,10 +211,74 @@ class TestFields(ShowTestCase):
         self.assertIsNone(self.show.field(F.EPISODE, self.episode.id, "summary"))
         self.assertNotIn("summary", self.show.all_fields(F.EPISODE, self.episode.id))
 
+    def test_what_a_directory_demands_survives_reopening(self):
+        """It has no column: the rules come from the build that opens the file,
+        so a show made last year is held to this year's."""
+        self.reopen()
+        self.assertTrue(self.show.catalogue.require(F.SHOW, "title").required)
+        self.assertTrue(
+            self.show.catalogue.require(F.SHOW, "category").required)
+        self.assertTrue(
+            self.show.catalogue.require(F.EPISODE, "title").required)
+        self.assertFalse(self.show.catalogue.require(F.SHOW, "link").required)
+        self.assertFalse(
+            self.show.catalogue.require(F.EPISODE, "season").required)
+
     def test_all_fields_skips_the_empty_ones(self):
         self.show.set_field(F.EPISODE, self.episode.id, "season", 2)
         got = self.show.all_fields(F.EPISODE, self.episode.id)
         self.assertEqual(got, {"title": "Le son du silence", "season": 2})
+
+
+class TestWhatAFeedCannotBePublishedWithout(ShowTestCase):
+    """The fields a directory refuses a feed over, asked of the show.
+
+    Read from the data rather than remembered: whether a podcast is ready to
+    publish is a question with an answer, and a flag saying it was ready
+    would go on saying so after the description was deleted.
+    """
+
+    def test_a_new_show_knows_what_it_is_short_of(self):
+        missing = [d.key for d in self.show.missing_required(F.SHOW)]
+        self.assertEqual(set(missing),
+                         {"description", "language", "image", "category"})
+        self.assertNotIn("title", missing, "a show is created with a title")
+
+    def test_filling_one_in_takes_it_off_the_list(self):
+        self.show.set_show_field("language", "fr")
+        self.assertNotIn("language",
+                         [d.key for d in self.show.missing_required(F.SHOW)])
+
+    def test_an_empty_list_of_categories_is_still_missing(self):
+        """A `list` field is empty when it holds no values, not when it is
+        None: picking a category and unpicking it leaves `[]`."""
+        self.show.set_show_field("category", [])
+        self.assertIn("category",
+                      [d.key for d in self.show.missing_required(F.SHOW)])
+
+    def test_an_unticked_box_is_an_answer_and_not_a_gap(self):
+        """`itunes:explicit` is required and is written either way, so asking
+        the user to fill it in would be asking them to agree with it."""
+        self.assertNotIn("explicit",
+                         [d.key for d in self.show.missing_required(F.SHOW)])
+
+    def test_an_episode_is_asked_the_same_question(self):
+        episode = self.show.add_episode("Le son du silence")
+        self.assertEqual(self.show.missing_required(F.EPISODE, episode.id), [])
+        self.show.set_field(F.EPISODE, episode.id, "title", "")
+        self.assertEqual([d.key for d in
+                          self.show.missing_required(F.EPISODE, episode.id)],
+                         ["title"])
+
+    def test_the_categories_are_apples_own(self):
+        """A category spelled anything but Apple's way is a category no
+        directory matches, so the vocabulary travels with the field."""
+        definition = self.show.catalogue.require(F.SHOW, "category")
+        self.assertEqual(definition.choices, F.APPLE_CATEGORIES)
+        self.assertIn("Society & Culture > Documentary", definition.choices)
+        self.assertEqual(
+            len([c for c in F.APPLE_CATEGORIES if F.SUBCATEGORY not in c]), 19,
+            "Apple publishes nineteen top-level categories")
 
 
 class TestPluginFields(ShowTestCase):

@@ -290,6 +290,29 @@ class TestTheWorkItDoes(PluginTestCase):
         self._settle()
         self.assertIn("show_changed", [n for n, _ in self.window.events])
 
+    def test_and_redraws_itself_first_of_all(self):
+        """The bus skips the plugin that wrote, so that one writing inside
+        `show_changed` does not wake itself forever -- which left the one
+        page certain to be out of date after a step, the page of the plugin
+        that ran it, as the one page nobody redrew. Two of the three bundled
+        plugins had the bug and neither author could have known."""
+        plugin = self.load("quiet_plugin", '''
+            from podlibre.plugin import Plugin
+
+            class QuietPlugin(Plugin):
+                name = "Quiet"
+                redrawn = 0
+
+                def run(self, step):
+                    pass
+
+                def show_changed(self):
+                    type(self).redrawn += 1
+        ''')
+        plugin.start("whatever")
+        self._settle()
+        self.assertEqual(plugin.redrawn, 1)
+
 
 class TestAPluginWithNoPage(PluginTestCase):
     """A step, a run, and nothing else -- what an uploader wants to be."""
@@ -413,6 +436,31 @@ class TestSwitchingAPluginOff(PluginTestCase):
         self.assertIn("mood_plugin", self.real.plugins.loaded)
         self.assertIn("mood_plugin", self.real.pages)
         self.assertEqual(self.real.plugin_for("tag_mood"), "mood_plugin")
+
+    def test_the_welcome_screen_follows_the_importer_on_and_off(self):
+        """It offers importing a feed only while something can do it, and
+        that is decided wherever the plugins are applied -- not once at
+        launch, which left the button wrong until the next one."""
+        self.write("feeds_plugin", '''
+            from podlibre.plugin import Plugin, Step
+
+            class FeedsPlugin(Plugin):
+                name = "Feeds"
+                steps = [Step("import_show", scope="application",
+                              phase="start")]
+
+                def run(self, step):
+                    pass
+        ''')
+        self.launcher.load_plugins(self.real, self.show, extra=[self.root],
+                                   state=os.path.join(self.tmp, "s2.json"))
+        welcome = self.real.welcome_page
+        self.assertTrue(welcome._import.isVisibleTo(welcome))
+        self.launcher.switch_plugin(self.real, self.show, "feeds_plugin",
+                                    False)
+        self.assertFalse(welcome._import.isVisibleTo(welcome))
+        self.launcher.switch_plugin(self.real, self.show, "feeds_plugin", True)
+        self.assertTrue(welcome._import.isVisibleTo(welcome))
 
     def test_it_is_still_listed_while_off_so_it_can_come_back(self):
         """A plugin that vanished from the list could never be re-enabled.
@@ -728,7 +776,7 @@ class TestTheScreenKeepsUpWithTheSwitch(PluginTestCase):
         self.real = self.real_window()
         launcher.load_plugins(self.real, self.show, extra=[self.root],
                               state=os.path.join(self.tmp, "settings.json"))
-        self.real.show_page("plugins")
+        self.real.open_panel("plugins")
         self.real.show()
         self.addCleanup(self.real.hide)
         QApplication.processEvents()
@@ -1041,7 +1089,7 @@ class TestTwoPluginsForOneStep(PluginTestCase):
 
     def test_and_the_card_shows_it(self):
         """The row carries the line; this is that the card puts it on screen."""
-        self.real.show_page("plugins")
+        self.real.open_panel("plugins")
         self.real.show()
         self.addCleanup(self.real.hide)
         QApplication.processEvents()
@@ -1132,10 +1180,49 @@ class TestAShowOpenedAfterTheLaunch(PluginTestCase):
 
 
 @unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestAPluginHearsThatAShowIsOpen(PluginTestCase):
+    """A plugin's page is built before any show is attached.
+
+    The publisher said "Open a podcast first" over an open podcast until an
+    episode happened to be opened, because `current_info` was the only event
+    that ever reached it afterwards.
+    """
+
+    SOURCE = '''
+        from PySide6.QtWidgets import QLabel
+
+        from podlibre.plugin import Plugin
+
+
+        class WatchfulPlugin(Plugin):
+            name = "Watchful"
+            told = 0
+
+            def build(self):
+                return QLabel("Watchful")
+
+            def show_changed(self):
+                type(self).told += 1
+    '''
+
+    def test_the_page_is_told_when_one_is_attached(self):
+        import podlibre.__main__ as launcher
+
+        self.write("watchful_plugin", self.SOURCE)
+        window = self.real_window()
+        launcher.load_plugins(window, self.show, extra=[self.root],
+                              state=os.path.join(self.tmp, "settings.json"))
+        plugin, = window.plugins.loaded["watchful_plugin"]
+        self.assertEqual(plugin.told, 0)
+        launcher.attach_show(window, self.show)
+        self.assertEqual(plugin.told, 1)
+
+
 class TestThePodcastsOwnWorkflow(PluginTestCase):
     """A podcast is made as well as an episode is: describe it, work through
-    its episodes, publish it. It had a workflow of two steps that nobody
-    could see, because the page behind the strip was always an episode's."""
+    its episodes, lay them out as files, publish them. It had a workflow of
+    two steps that nobody could see, because the page behind the strip was
+    always an episode's."""
 
     def setUp(self):
         super().setUp()
@@ -1156,7 +1243,7 @@ class TestThePodcastsOwnWorkflow(PluginTestCase):
         for listing in page.findChildren(QListWidget):
             for n in range(listing.count()):
                 widget = listing.itemWidget(listing.item(n))
-                said.append(widget.findChildren(QLabel)[0].text())
+                said.append(widget.findChildren(QLabel, "StepName")[0].text())
         return said
 
     def test_it_is_the_three_things_making_a_podcast_is(self):
@@ -1175,7 +1262,7 @@ class TestThePodcastsOwnWorkflow(PluginTestCase):
         self.assertEqual(self.real.current_page(), "show_details")
 
     def test_the_episodes_step_opens_the_list(self):
-        self.real.show_page("plugins")
+        self.real.open_panel("plugins")
         self.real.open_activity("episodes")
         self.assertEqual(self.real.current_page(), "show")
 
@@ -1193,7 +1280,7 @@ class TestThePodcastsOwnWorkflow(PluginTestCase):
         podcast has a workflow of its own to show."""
         self.real.registry = self.launcher.build_registry(self.real)
         commands = {c.id: c for c in self.real.registry.all()}
-        self.real.show_page("plugins")
+        self.real.open_panel("plugins")
         commands["workflow.open"].run()
         self.assertEqual(self.real.current_page(), "workflow")
 
@@ -1204,10 +1291,10 @@ class TestThePodcastsOwnWorkflow(PluginTestCase):
             page = self.real.workflow_page
             for listing in page.findChildren(QListWidget):
                 for n in range(listing.count()):
-                    labels = listing.itemWidget(
-                        listing.item(n)).findChildren(QLabel)
-                    if labels[0].text() == name:
-                        return labels[-1].text()
+                    row = listing.itemWidget(listing.item(n))
+                    said = row.findChildren(QLabel, "StepName")
+                    if said and said[0].text() == name:
+                        return row.findChildren(QLabel)[-1].text()
             return None
 
         title = i18n.t("activity.show_metadata.title")

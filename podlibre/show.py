@@ -341,6 +341,11 @@ class Show:
               1 if d.shared else 0, d.stored) for d in defs])
 
     def _load_catalogue(self) -> F.Catalogue:
+        # `required` has no column and is taken from the vocabulary this build
+        # ships: what a directory refuses a feed without is a fact about
+        # podcasting rather than about this podcast, so a show made last year
+        # is marked by today's rules rather than by the ones it was made under.
+        demanded = {(d.target, d.key) for d in F.shipped_fields() if d.required}
         catalogue = F.Catalogue()
         for row in self._db.execute("SELECT * FROM field_def"):
             catalogue.add(F.FieldDef(
@@ -348,7 +353,9 @@ class Show:
                 choices=tuple(json.loads(row["choices"])) if row["choices"] else (),
                 label_key=row["label_key"], rss_tag=row["rss_tag"],
                 id3_frame=row["id3_frame"], owner=row["owner"],
-                shared=bool(row["shared"]), stored=row["stored"]))
+                shared=bool(row["shared"]),
+                required=(row["target"], row["key"]) in demanded,
+                stored=row["stored"]))
         return catalogue
 
     def register_fields(self, defs) -> None:
@@ -540,14 +547,25 @@ class Show:
         return dict(zip(("tracks", "clips", "chapters", "segments", "speakers"),
                         tuple(row)))
 
-    def has_export(self, episode_id: int) -> bool:
-        """Whether an exported file sits in the episode's folder."""
+    def export_path(self, episode_id: int) -> str | None:
+        """The exported file in the episode's folder, if there is one.
+
+        Whatever its extension: `export.` names it and the exporter chooses
+        the format, so whoever publishes it is told where it is rather than
+        assuming the bundled exporter's MP3.
+        """
         try:
             folder = os.path.join(self.directory,
                                   self.episode(episode_id).directory)
-            return any(n.startswith("export.") for n in os.listdir(folder))
+            found = sorted(n for n in os.listdir(folder)
+                           if n.startswith("export."))
         except (OSError, ShowError):
-            return False
+            return None
+        return os.path.join(folder, found[0]) if found else None
+
+    def has_export(self, episode_id: int) -> bool:
+        """Whether an exported file sits in the episode's folder."""
+        return self.export_path(episode_id) is not None
 
     # ---- audio -----------------------------------------------------------
     def add_clip(self, episode_id: int, source: str, duration_ms: int,
@@ -700,6 +718,21 @@ class Show:
         rows = [row for row in json.loads(self._state(self.CUSTOM, "[]"))
                 if row["id"] != workflow_id]
         self._set_state(self.CUSTOM, json.dumps(rows, ensure_ascii=False))
+
+    def missing_required(self, target: str, target_id: int = 1) -> list:
+        """The required fields of one thing with nothing in them.
+
+        What a directory refuses a feed over, as definitions rather than
+        keys, so a caller can label them and go to them.
+
+        A `bool` is never missing: an unticked box is an answer, and
+        `itunes:explicit` is written either way, so asking the user to "fill
+        in" one would be asking them to agree with a default.
+        """
+        values = self.all_fields(target, target_id)
+        return [definition for definition in self.catalogue.for_target(target)
+                if definition.required and definition.type != "bool"
+                and values.get(definition.key) in (None, "", [], ())]
 
     # ---- bookmarks -------------------------------------------------------
     # Kept in the show file so they travel when a show is copied: a note saying

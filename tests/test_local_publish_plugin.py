@@ -1,8 +1,8 @@
-"""Exporting an episode and publishing a folder, the way Podlibre does it.
+"""Publishing a podcast to a folder, the way Podlibre does it.
 
 The feed itself is tested in test_feed_writing.py and the arithmetic of the
 mixdown is tested here against known lengths. What this file is for is the
-part that touches Podlibre: that the steps reach the workflow, that the
+part that touches Podlibre: that the step reaches the workflow, that the
 mixdown lands where `has_export` looks for it, and that publishing writes a
 folder somebody could upload as it stands.
 """
@@ -87,25 +87,27 @@ class PublishTestCase(unittest.TestCase):
             "description": "Short waves, long talks.",
             "author": "Benjamin", "language": "fr"})
 
-    def a_clip(self, seconds=2, name="take.wav"):
-        """Real audio on the episode, the way the importer leaves it."""
+    def a_clip(self, seconds=2, name="take.wav", episode=None):
+        """Real audio on an episode, the way the importer leaves it."""
         from pedalboard.io import AudioFile
 
-        relative = os.path.join(self.episode.directory, name)
+        episode = episode or self.episode
+        relative = os.path.join(episode.directory, name)
         path = os.path.join(self.show.directory, relative)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         t = np.arange(int(seconds * RATE)) / RATE
         with AudioFile(path, "w", samplerate=RATE, num_channels=1) as handle:
             handle.write((0.2 * np.sin(2 * np.pi * 220 * t))
                          .astype(np.float32).reshape(1, -1))
-        self.show.add_clip(self.episode.id, relative, seconds * 1000,
-                           start_ms=self.at_the_end())
-        self.show.set_field(F.EPISODE, self.episode.id, "audio_file", relative)
+        self.show.add_clip(episode.id, relative, seconds * 1000,
+                           start_ms=self.at_the_end(episode.id))
+        self.show.set_field(F.EPISODE, episode.id, "audio_file", relative)
         return path
 
-    def at_the_end(self) -> int:
-        return max((c.start_ms + c.duration_ms
-                    for c in self.show.clips(self.episode.id)), default=0)
+    def at_the_end(self, episode_id=None) -> int:
+        return max((c.start_ms + c.duration_ms for c in
+                    self.show.clips(episode_id or self.episode.id)),
+                   default=0)
 
     def run_step(self, step):
         self.plugin.start(step)
@@ -132,23 +134,126 @@ class PublishTestCase(unittest.TestCase):
         return root.find("channel")
 
 
+class TestWatchingItWork(PublishTestCase):
+    """A step that takes half a minute has to say how far along it is.
+
+    Counting episodes meant a podcast with one episode showed 0% for the
+    whole export and then 100%, which is a bar that answers nothing -- so
+    the work is counted in milliseconds of audio, read and written.
+    """
+
+    def progress(self):
+        """Every progress reading the task made, in order."""
+        seen = []
+        tasks = self.shell.tasks
+        tasks.listen(lambda task: seen.append((task.done, task.total)))
+        return seen
+
+    def test_the_percentage_moves_inside_one_episode(self):
+        """Longer than one block of audio, which is what it takes to show
+        the bar moving at all: a block is a few seconds."""
+        self.a_clip(seconds=15)
+        seen = self.progress()
+        self.run_step("publish_show")
+        # The export's own readings: the publishing half that follows counts
+        # files, and two counts in one list is not a percentage.
+        percents = sorted({round(done / total * 100) for done, total in seen
+                           if total and total > 10 and done})
+        self.assertGreater(len(percents), 3,
+                           f"the bar hardly moved: {percents}")
+        self.assertEqual(max(percents), 100, "it never reached the end")
+
+    def test_the_work_is_counted_in_the_audio_there_is(self):
+        """Two episodes, one twice as long: the longer one is worth more of
+        the bar, because it takes longer."""
+        self.a_clip(seconds=1)
+        other = self.show.add_episode("Le bruit du matin")
+        self.a_clip(seconds=3, episode=other, name="matin.wav")
+        seen = self.progress()
+        self.run_step("publish_show")
+        totals = {total for _done, total in seen if total and total > 10}
+        # 1s + 3s of audio, read once and written four times over.
+        self.assertEqual(totals, {4000 * (1 + 4)})
+
+    def test_stop_reaches_the_middle_of_an_encode(self):
+        """Before, Stop was read between episodes, so the one podcast nobody
+        could interrupt was the one with an hour in a single episode."""
+        self.a_clip(seconds=4)
+        tasks = self.shell.tasks
+
+        asked = []
+
+        def stop_once_it_starts(task):
+            # Once: cancelling is itself a change, so a listener that asks
+            # again every time it hears one never stops asking.
+            if task.total and task.total > 1 and task.done and not asked:
+                asked.append(task.id)
+                tasks.cancel(task.id)
+
+        tasks.listen(stop_once_it_starts)
+        self.run_step("publish_show")
+        self.assertFalse(os.path.isfile(self.export_name()),
+                         "a part-encoded MP3 was left behind as an export")
+        self.assertFalse(os.path.isdir(self.out),
+                         "it went on to publish what it had not finished")
+
+
+class TestTheWayToTheFolder(PublishTestCase):
+    """What was published is files, and the thing to do with them is upload
+    them: the page says where they are and opens it."""
+
+    def test_the_button_is_off_until_there_is_a_folder(self):
+        self.assertFalse(self.plugin.reveal.isEnabled())
+
+    def test_and_on_once_something_is_published(self):
+        self.a_clip()
+        self.show.set_show_field("publish_to", self.out)
+        self.run_step("publish_show")
+        self.plugin.show_changed()
+        self.assertTrue(self.plugin.reveal.isEnabled())
+
+    def test_asking_for_a_folder_that_is_not_there_says_so(self):
+        self.plugin.open_the_folder()
+        self.assertEqual(self.shell.said[-1], self.plugin.t("screen.not_yet"))
+
+
+class TestItsButtonsAreMarked(PublishTestCase):
+    """A plugin's page sits among the shell's, whose buttons all carry an
+    icon: three bare words would look like a page from another
+    application."""
+
+    def test_each_one_carries_an_icon(self):
+        for button in (self.plugin.choose, self.plugin.publish,
+                       self.plugin.reveal):
+            self.assertFalse(button.icon().isNull(), button.text())
+
+    def test_the_one_that_publishes_carries_the_step_s_own_mark(self):
+        """The same mark the workflow draws beside Publish: what comes out
+        of the button is a feed."""
+        self.assertEqual(self.plugin.publish.property("icon_name"), "rss")
+
+
 class TestWhatItAddsToTheWorkflow(PublishTestCase):
-    def test_it_serves_the_shipped_export_step(self):
+    def test_it_serves_the_shipped_publish_step(self):
+        """One step, which is what it was: the files exporting wrote were
+        read by nothing but publishing, and publishing refused to run until
+        it had them."""
         declared = {a.id for result in self.manager.hook.podlibre_activities()
                     for a in result if a.provides == ("local_publish",)}
-        self.assertEqual(declared, {"export_local", "publish_show"})
+        self.assertEqual(declared, {"publish_show"})
 
-    def test_publishing_is_a_step_of_the_show_rather_than_an_episode(self):
-        """One feed covers every episode."""
-        declared = [a for result in self.manager.hook.podlibre_activities()
-                    for a in result if a.id == "publish_show"]
-        self.assertEqual(declared[0].scope, W.SCOPE_SHOW)
+    def test_it_is_a_step_of_the_show_rather_than_an_episode(self):
+        """One feed covers every episode, and the folder they go in is a
+        field on the show, so it is not an episode's to do."""
+        declared = {a.id: a for result in
+                    self.manager.hook.podlibre_activities() for a in result}
+        self.assertEqual(declared["publish_show"].scope, W.SCOPE_SHOW)
 
     def test_it_offers_a_workflow_for_an_episode(self):
         offered = {w.id: w for result in self.manager.hook.podlibre_workflows()
                    for w in result}
         self.assertEqual(offered["local_publish.minimal"].activity_ids,
-                         ("import_audio", "metadata", "export_local"))
+                         ("import_audio", "metadata"))
 
     def test_the_podcast_needs_no_workflow_from_a_plugin(self):
         """Describe it, work through its episodes, publish it: that is what
@@ -166,45 +271,72 @@ class TestWhatItAddsToTheWorkflow(PublishTestCase):
             self.assertEqual(definition.target, F.SHOW)
 
 
-class TestExportingAnEpisode(PublishTestCase):
+class TestLayingTheEpisodesOut(PublishTestCase):
+    """The first half of publishing: one file per episode, beside its clips.
+
+    Through the publish step, because that is the only way to ask for it. It
+    was a step of its own and it was the same step -- see
+    `test_it_serves_the_shipped_publish_step`.
+    """
+
     def test_it_writes_one_file_where_podlibre_looks_for_it(self):
         self.a_clip()
-        self.run_step("export_local")
+        self.run_step("publish_show")
         self.assertTrue(os.path.isfile(self.export_name()))
         self.assertTrue(self.show.has_export(self.episode.id))
 
-    def test_the_step_then_reads_as_done(self):
-        known = W.registry([a for result in
-                            self.manager.hook.podlibre_activities()
-                            for a in result])
-        context = W.Context(self.show, self.episode.id)
+    def test_and_then_publishes_what_it_wrote(self):
+        """One click, both halves: exporting and publishing were two rows of
+        the workflow for one action, and the first of them left the user with
+        a folder of audio and a podcast that was still not published."""
         self.a_clip()
-        self.assertFalse(known["export_local"].is_complete(context))
-        self.run_step("export_local")
-        context.invalidate()
-        self.assertTrue(known["export_local"].is_complete(context))
+        self.show.set_show_field("publish_to", self.out)
+        self.run_step("publish_show")
+        self.assertTrue(os.path.isfile(self.export_name()))
+        self.assertEqual(sorted(os.listdir(self.out)),
+                         ["feed.xml", "le-son-du-silence.mp3"])
+
+    def test_every_episode_with_audio_is_laid_out_in_one_go(self):
+        """The reason this is the podcast's step and not an episode's: six
+        episodes recorded is six files wanted, not six pages to visit."""
+        self.a_clip()
+        other = self.show.add_episode("Le bruit du matin")
+        self.a_clip(episode=other, name="matin.wav")
+        self.run_step("publish_show")
+        self.assertTrue(self.show.has_export(self.episode.id))
+        self.assertTrue(self.show.has_export(other.id))
+
+    def test_an_episode_with_nothing_recorded_is_passed_over(self):
+        """It has nothing to lay out; that is not a failure."""
+        self.a_clip()
+        silent = self.show.add_episode("Nothing yet")
+        self.run_step("publish_show")
+        self.assertTrue(self.show.has_export(self.episode.id))
+        self.assertFalse(self.show.has_export(silent.id))
 
     def test_two_clips_come_out_end_to_end(self):
         from pedalboard.io import AudioFile
 
         self.a_clip(seconds=2, name="one.wav")
         self.a_clip(seconds=2, name="two.wav")
-        self.run_step("export_local")
+        self.run_step("publish_show")
         with AudioFile(self.export_name()) as handle:
             seconds = handle.frames / handle.samplerate
         self.assertAlmostEqual(seconds, 4.0, delta=0.2)
 
-    def test_an_episode_with_no_audio_says_so_rather_than_writing_nothing(self):
-        self.run_step("export_local")
+    def test_a_podcast_with_no_audio_at_all_says_so(self):
+        """Once, and about publishing: there is nothing to say about an
+        export that was never a step the user asked for."""
+        self.run_step("publish_show")
         self.assertFalse(os.path.isfile(self.export_name()))
-        self.assertTrue(self.shell.said)
+        self.assertEqual(self.shell.said,
+                         [self.plugin.t("publish.nothing")])
 
 
 class TestPublishingTheFolder(PublishTestCase):
     def setUp(self):
         super().setUp()
         self.a_clip()
-        self.run_step("export_local")
         self.show.set_show_field("publish_to", self.out)
         self.show.set_show_field("base_url", "https://ondes.example/audio/")
 
@@ -234,6 +366,21 @@ class TestPublishingTheFolder(PublishTestCase):
         self.assertEqual(int(enclosure.get("length")),
                          os.path.getsize(os.path.join(
                              self.out, "le-son-du-silence.mp3")))
+
+    def test_it_publishes_whatever_is_there_as_what_it_is(self):
+        """`export.` names the file and not its format, so audio another tool
+        laid out is published as what it is rather than as an MP3 that will
+        not play. An episode with no clips is not laid out again, which is
+        what leaves the file alone."""
+        other = self.show.add_episode("Le bruit du matin")
+        folder = os.path.join(self.show.directory, other.directory)
+        os.makedirs(folder, exist_ok=True)
+        open(os.path.join(folder, "export.wav"), "wb").close()
+        self.run_step("publish_show")
+        self.assertIn("le-bruit-du-matin.wav", self.published())
+        types = {e.get("type") for e in
+                 self.channel().findall("item/enclosure")}
+        self.assertEqual(types, {"audio/mpeg", "audio/x-wav"})
 
     def test_with_no_address_yet_the_names_stand_alone(self):
         """A folder you have not uploaded anywhere still has a working feed

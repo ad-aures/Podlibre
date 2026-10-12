@@ -22,6 +22,8 @@ import datetime
 from email.utils import format_datetime
 from xml.etree import ElementTree
 
+from podlibre import fields as F
+
 ITUNES = "http://www.itunes.com/dtds/podcast-1.0.dtd"
 PODCAST = "https://podcastindex.org/namespace/1.0"
 ATOM = "http://www.w3.org/2005/Atom"
@@ -32,11 +34,14 @@ NAMESPACES = {"itunes": ITUNES, "podcast": PODCAST, "atom": ATOM}
 #: format's own business, which is why it is here and not in the catalogue:
 #: `itunes:image` is an empty element with an `href`, and a field saying so
 #: would be Podlibre's data model describing somebody else's XML.
+#: The one tag that carries another of its own kind inside it.
+CATEGORY = "itunes:category"
+
 IN_ATTRIBUTE = {
     "itunes:image": "href",
     # Not element text, which is the mistake this table exists to prevent:
     # a category written as text is a category every directory ignores.
-    "itunes:category": "text",
+    CATEGORY: "text",
     "podcast:funding": "url",
     "podcast:transcript": "url",
     "podcast:chapters": "url",
@@ -86,18 +91,6 @@ def _child(parent, tag: str):
     return found if found is not None else ElementTree.SubElement(parent, name)
 
 
-def spoken_duration(seconds) -> str:
-    """``3723`` as ``1:02:03``, which is what iTunes expects."""
-    try:
-        seconds = int(seconds)
-    except (TypeError, ValueError):
-        return ""
-    hours, rest = divmod(max(0, seconds), 3600)
-    minutes, seconds = divmod(rest, 60)
-    return (f"{hours}:{minutes:02d}:{seconds:02d}" if hours
-            else f"{minutes}:{seconds:02d}")
-
-
 def rfc_822(value) -> str:
     """A stored date as a feed date. ``2026-10-11`` → ``Sun, 11 Oct 2026 …``.
 
@@ -123,13 +116,26 @@ def _written(value, kind: str):
     if kind == "bool":
         return YES if value else NO
     if kind == "duration":
-        return spoken_duration(value) or None
+        return F.spoken(value) or None
     if kind == "date":
         return rfc_822(value) or None
     if kind == "list":
         values = value if isinstance(value, (list, tuple)) else [value]
         return [str(v) for v in values if str(v).strip()] or None
     return str(value)
+
+
+def _nested(tag: str, value: str):
+    """*value* split into the tag's own value and the one nested inside it.
+
+    Only categories nest, and only one deep -- which is what Apple reads.
+    Anything else is handed back whole, so a funding URL with a chevron in it
+    stays a URL.
+    """
+    if tag != CATEGORY:
+        return value, ""
+    head, _separator, inside = value.partition(F.SUBCATEGORY)
+    return head, inside
 
 
 def _put(parent, tag: str, value) -> None:
@@ -152,8 +158,15 @@ def _put(parent, tag: str, value) -> None:
         # categories, and setting the attribute again on the one already
         # there kept the last and lost the rest. Only the *path* above is
         # shared, which is what puts both owner tags in one owner element.
-        ElementTree.SubElement(element, _qualified(last)).set(
-            IN_ATTRIBUTE[last], value)
+        written = ElementTree.SubElement(element, _qualified(last))
+        head, inside = _nested(last, value)
+        written.set(IN_ATTRIBUTE[last], head)
+        if inside:
+            # Apple nests a subcategory inside its category and reads it
+            # nowhere else, so a flat "Arts > Books" is a category every
+            # directory ignores.
+            ElementTree.SubElement(written, _qualified(last)).set(
+                IN_ATTRIBUTE[last], inside)
         return
     ElementTree.SubElement(element, _qualified(last)).text = value
 

@@ -26,7 +26,8 @@ from .settings import Settings
 from .library import Library
 from .tasks import TaskRegistry
 from .show import Show
-from .ui import theme as theming
+from .ui import icons, theme as theming
+from .ui.fields_editor import in_declared_order, label_for
 from .ui.window import MainWindow
 
 ORGANISATION = "Ad Aures"
@@ -100,11 +101,11 @@ def build_registry(window: MainWindow) -> Registry:
             ("shows.open", "command.shows", "Shows", "",
              lambda: window.show_page("shows")),
             ("plugins.open", "command.plugins", "Plugins", "",
-             lambda: window.show_page("plugins")),
+             lambda: window.open_panel("plugins")),
             ("tasks.open", "command.tasks", "Tasks", "",
-             lambda: window.show_page("tasks")),
+             lambda: window.open_panel("tasks")),
             ("preferences.open", "command.preferences", "Preferences", "Ctrl+,",
-             lambda: window.show_page("preferences")),
+             lambda: window.open_panel("preferences")),
             # A podcast has a workflow as well as an episode, so this needs
             # only a show. It is still guarded: with nothing open at all the
             # page has nothing on it.
@@ -136,11 +137,10 @@ def show_ribbon(window: MainWindow, show):
     are drawn by the same engine from the same kind of rows.
 
     The page as well as the strip, because the page is where a step is read
-    with its state and its reason beside it. Gives back the rows, which is
-    what opening a podcast needs to land on its first step.
+    with its state and its reason beside it.
     """
     if show is None:
-        return []
+        return
     known = W.registry(window.plugin_activities())
     context = W.Context(show, None, running=window.running_plugins)
     rows = W.phase_progress(
@@ -151,13 +151,30 @@ def show_ribbon(window: MainWindow, show):
     steps = [(activity, state) for _phase, _state, entries in rows
              for activity, state in entries]
     done = sum(1 for _activity, state in steps if state == W.STATE_DONE)
-    window.show_the_workflow(
+    # Filled rather than opened: this runs when a show is opened, and
+    # opening a show lands on the work. The page is there for when the strip,
+    # the command or the back button sends somebody to it.
+    window.workflow_page.show_workflow(
         show.title,
         i18n.t("workflow.steps_done", done=done, total=len(steps)), rows,
         missing={activity.id: activity.missing(context)
                  for activity, state in steps
                  if state == W.STATE_NOT_READY})
-    return rows
+
+
+def draw_the_show(window: MainWindow, show) -> None:
+    """The podcast on screen: its strip, its workflow page, its own page.
+
+    What opening a podcast draws, and what coming back up out of an episode
+    goes back to. Where the user then lands is the caller's business: opening
+    a podcast goes on to the work, and coming up from an episode stops here,
+    on the page that lists the episodes.
+    """
+    show_ribbon(window, show)
+    window.show_the_show(
+        show.title, show.directory, show.episodes(),
+        author=show.show_field("author") or "",
+        description=show.show_field("description") or "")
 
 
 def open_the_show(window: MainWindow, show) -> None:
@@ -174,30 +191,44 @@ def open_the_show(window: MainWindow, show) -> None:
     if show is None:
         window.show_page("shows" if window.library.all() else "welcome")
         return
-    rows = show_ribbon(window, show)
-    window.show_the_show(
-        show.title, show.directory, show.episodes(),
-        author=show.show_field("author") or "",
-        description=show.show_field("description") or "")
-    window.open_first_step(rows)
+    draw_the_show(window, show)
+    window.open_first_step()
 
 
 def open_episode(window: MainWindow, show, episode_id: int,
                  announce: bool = True) -> None:
-    """Draw one episode's workflow. How the palette opens an episode.
+    """Draw one episode's workflow and land on the work.
+
+    How the palette, the show's page and a bookmark open an episode.
+    """
+    if draw_the_episode(window, show, episode_id, announce):
+        window.open_first_step()
+
+
+def draw_the_episode(window: MainWindow, show, episode_id: int,
+                     announce: bool = True) -> bool:
+    """One episode's workflow on screen, without moving the page.
+
+    What a redraw after a field was written needs: a step's state is read
+    from the data, so writing one means drawing the workflow again -- and
+    doing that by opening the episode again landed the user on its first
+    step, so editing a field and pressing Tab threw you onto the Import
+    audio page.
 
     *announce* is false when redrawing after a plugin was switched: the open
     episode did not change, so telling every plugin about it again is work
     none of them asked for. The one plugin that does need telling is the one
     that was just switched on, and `switch_plugin` tells it directly.
+
+    Gives back whether there was an episode to draw.
     """
     if show is None:
-        return
+        return False
     try:
         episode = show.episode(episode_id)
     except Exception as exc:                                # noqa: BLE001
         window.set_status(str(exc))
-        return
+        return False
 
     # The plugins' own activities, merged in: without them a plugin can never
     # take over a step, and every shipped step that needs one stays blocked.
@@ -219,7 +250,7 @@ def open_episode(window: MainWindow, show, episode_id: int,
     servable = [state for _activity, state in steps
                 if state != W.STATE_NEEDS_PLUGIN]
     done = sum(1 for state in servable if state == W.STATE_DONE)
-    window.show_episode(
+    window.draw_episode(
         episode.title,
         i18n.t("workflow.steps_done", done=done, total=len(servable)),
         rows, show_name=show.title, episode_id=episode.id,
@@ -232,6 +263,7 @@ def open_episode(window: MainWindow, show, episode_id: int,
                           dict(show.all_fields(F.EPISODE, episode.id),
                                id=episode.id, title=episode.title))
     start_automatic(window, episode.id, steps)
+    return True
 
 
 def start_automatic(window, episode_id, steps) -> None:
@@ -328,12 +360,14 @@ def add_preferences(app, window: MainWindow, themes: dict, theme_id: str) -> Non
 
     screen = PreferencesScreen(themes, i18n.LANGUAGES, theme=theme_id,
                                language="en")
-    window.mount_page("preferences", screen)
+    window.put_in_panel("preferences", i18n.t("nav.preferences"), screen)
 
     def use_theme(key: str) -> None:
         app.setStyleSheet(theming.stylesheet(themes[key]))
         theming.use(themes[key])
-        window.sidebar.use_colour(themes[key].colours["text_faint"])
+        # Every icon on screen is a pixmap painted in the old theme's ink
+        # until it is drawn again.
+        icons.repaint(window)
         window.refresh_sidebar()
         screen.chose(theme=key)
         screen.retranslate()
@@ -361,6 +395,9 @@ def attach_show(window: MainWindow, show) -> None:
     # Which show is open, beside which episode is: anything acting on "this
     # podcast" -- editing its workflow, in the first instance -- needs it.
     window.current_show = show
+    # A list of what is missing belongs to the podcast it was raised for, and
+    # another podcast's empty fields are not this one's business.
+    window.errors_page.set_missing([])
     window.palette.find_episodes = (
         (lambda query: show.find_episodes(query)) if show is not None else None)
     window.find_bookmarks = (
@@ -375,6 +412,7 @@ def attach_show(window: MainWindow, show) -> None:
     window._show_wiring = []
 
     if show is None:
+        window.may_run = None
         for command in ("episode.new", "episode.rename", "episode.delete",
                         "bookmark.add", "show.details", "episode.details"):
             window.registry.remove(command)
@@ -417,7 +455,47 @@ def attach_show(window: MainWindow, show) -> None:
     wire(window.episode_requested, lambda: new_episode(window, show))
     wire(window.episode_opened,
          lambda episode_id: open_episode(window, show, episode_id))
+    # Up out of an episode: the podcast's own workflow has to be read from the
+    # show, which is the one thing the window cannot do for itself.
+    wire(window.up_requested, lambda: draw_the_show(window, show))
     wire(window.folder_requested, lambda: reveal_folder(window, show))
+
+    # What a feed cannot be published without, in the drawer at the foot of
+    # the window, and the way back to publishing once it is all there.
+    errors = window.errors_page
+    refused = {}
+
+    def refuse(step: str) -> bool:
+        """Whether *step* has to wait for the podcast to be filled in."""
+        activity = W.registry(window.plugin_activities()).get(step)
+        if activity is None or activity.phase != PUBLISHING:
+            return False
+        entries = missing_before_publishing(show)
+        if not entries:
+            return False
+        refused["step"] = step
+        window.set_status(i18n.t("missing.blocked", count=len(entries)))
+        errors.set_missing(entries)
+        window.open_panel("errors")
+        return True
+
+    def filled_in() -> None:
+        """Nothing is missing any more: back to what was refused."""
+        # The sentence about what was empty is no longer true, and a status
+        # line left saying it is a line about the past.
+        window.set_status(i18n.t("missing.ready"))
+        step = refused.pop("step", None)
+        if step is None:
+            return
+        # The drawer was opened to say what was missing; nothing is, so it
+        # has done its job and the work gets the room back.
+        if window.panel.current() == "errors":
+            window.close_panel()
+        window.open_activity(step)
+
+    window.may_run = lambda step: not refuse(step)
+    wire(errors.chosen, lambda token: go_to_field(window, show, token))
+    wire(errors.satisfied, filled_in)
 
     for command in ("episode.new", "episode.rename", "episode.delete",
                     "bookmark.add", "show.details", "episode.details"):
@@ -447,6 +525,11 @@ def attach_show(window: MainWindow, show) -> None:
         window.bookmark_requested.emit, shortcut="Ctrl+D",
         where="Podlibre", keywords=("bookmark", "mark", "remember"))
     window.refresh_sidebar()
+    # A show arriving is the show changing, as far as a plugin is concerned:
+    # its page was built before any show was open and says so until it is
+    # told otherwise. The publisher said "Open a podcast first" over an open
+    # podcast, and only an episode being opened ever put it right.
+    window.emit_event("show_changed", {"source": None})
 
 
 def reveal_folder(window: MainWindow, show) -> None:
@@ -559,6 +642,19 @@ def open_bookmark(window: MainWindow, show, bookmark_id: int) -> None:
                                  episode=bookmark.episode_title))
 
 
+def episode_number(show, episode_id: int) -> str:
+    """What to call an episode by number: "Episode 3".
+
+    The number the podcaster declared, falling back to where the episode
+    comes in the show. The declared one is what the feed says and what the
+    listener hears, so an episode numbered 12 in a folder holding three is
+    Episode 12.
+    """
+    declared = show.field(F.EPISODE, episode_id, "episode_number")
+    return i18n.t("episode.numbered",
+                  number=declared or show.episode(episode_id).position)
+
+
 def add_bookmark(window: MainWindow, show) -> None:
     """Bookmark the episode on screen, from the palette or Ctrl+D."""
     episode_id = window.current_episode
@@ -567,10 +663,9 @@ def add_bookmark(window: MainWindow, show) -> None:
         return
     from PySide6.QtWidgets import QInputDialog
 
-    episode = show.episode(episode_id)
     label, said_yes = QInputDialog.getText(
         window, i18n.t("bookmark.title"), i18n.t("bookmark.prompt"),
-        text=episode.title)
+        text=window.where_you_are(episode_number(show, episode_id)))
     if not said_yes or not label.strip():
         return
     show.add_bookmark(episode_id, label)
@@ -589,6 +684,60 @@ def forget_show(window: MainWindow, path: str) -> None:
     window.refresh_sidebar()
     window.set_status(i18n.t("shows.forgotten",
                              name=entry.name if entry else os.path.basename(path)))
+
+
+#: The phase a step is in when it puts the podcast in front of listeners.
+#: Steps in it are the ones a half-filled podcast is refused for; every other
+#: step is work on the way there, and a workflow that would not let you edit
+#: audio until the feed was valid would have the dependency backwards.
+PUBLISHING = "publish"
+
+
+def missing_before_publishing(show) -> list:
+    """Every required field with nothing in it, as ``[(token, label), …]``.
+
+    The podcast's own fields first, then those of each episode that has
+    something recorded: a directory refuses a feed over either, and an
+    episode with no audio is not in the feed to be refused for.
+
+    A token is ``(target, id, key)`` -- what :func:`go_to_field` needs to
+    put the cursor in it.
+    """
+    if show is None:
+        return []
+    entries = [((F.SHOW, 1, definition.key),
+                f"{show.title}  ·  {label_for(definition)}")
+               for definition in in_declared_order(
+                   show.missing_required(F.SHOW))]
+    for episode in show.episodes():
+        if not show.clips(episode.id):
+            continue
+        entries += [((F.EPISODE, episode.id, definition.key),
+                     f"{episode.title}  ·  {label_for(definition)}")
+                    for definition in in_declared_order(
+                        show.missing_required(F.EPISODE, episode.id))]
+    return entries
+
+
+def go_to_field(window: MainWindow, show, token) -> None:
+    """Go to the field a token names, and put the cursor in it."""
+    target, target_id, key = token
+    if target == F.EPISODE and window.current_episode != target_id:
+        # The episode form shows whichever episode is open, so one has to be
+        # opened before its field can be pointed at.
+        draw_the_episode(window, show, target_id)
+    window.focus_field(target, key)
+
+
+def tell_what_is_missing(window: MainWindow, show) -> None:
+    """Bring the list of what is missing up to date, if there is one.
+
+    Called after every field written, which is what takes a row off the list
+    the moment it is filled in, and ends it when the last one goes.
+    """
+    errors = getattr(window, "errors_page", None)
+    if errors is not None and errors.waiting():
+        errors.set_missing(missing_before_publishing(show))
 
 
 def save_detail(window: MainWindow, show, target: str, target_id, key, value) -> None:
@@ -610,9 +759,11 @@ def save_detail(window: MainWindow, show, target: str, target_id, key, value) ->
         window.set_status(f"{key}: {exc}")
         return
     if target == F.EPISODE and window.current_episode is not None:
-        open_episode(window, show, window.current_episode, announce=False)
+        draw_the_episode(window, show, window.current_episode, announce=False)
     else:
         show_ribbon(window, show)
+    # What was missing may not be any more, and the list of it is on screen.
+    tell_what_is_missing(window, show)
 
 
 def open_show(window: MainWindow, path: str) -> None:
@@ -702,9 +853,16 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
                                for w in (declared or [])])
     if window.tasks_page is not None:
         window.tasks_page.owner_names = names
+    # Here rather than once at startup: switching the importer on or off is
+    # exactly the moment the welcome screen's answer changes, and this is the
+    # one path both launching and switching go through.
+    window.welcome_page.offer_import(
+        window.plugin_for("import_show") is not None)
     if window.plugins_page is not None:
         window.plugins_page.set_failures(window.plugins.failures)
         window.plugins_page.catch_up()
+    # And in the drawer's Errors tab, where everything that is wrong is.
+    window.errors_page.set_failures(window.plugins.failures)
 
     if redraw and show is not None:
         # The workflow is drawn from what can serve it, so it has to be redrawn:
@@ -1046,12 +1204,11 @@ def main(argv: list[str] | None = None) -> int:
     # The desktop's own icons where it has them, so a button looks like every
     # other application's. Falls back to the shapes drawn in `ui/icons.py`,
     # which is what Windows and macOS get.
-    from .ui import icons as _icons
     # Only the desktop's theme has to be named before the first icon is asked
     # for. PodcastFont registers itself the first time a podcasting icon is
     # wanted -- 4.6 ms of font and glyph-map parsing that a launch drawing none
     # of them should not pay.
-    _icons.use_desktop()
+    icons.use_desktop()
     # The window, the taskbar and the switcher. An SVG so it is drawn at
     # whatever size the desktop asks for rather than scaled from one bitmap.
     if os.path.exists(paths.ICON):
@@ -1078,7 +1235,6 @@ def main(argv: list[str] | None = None) -> int:
     tasks = TaskRegistry()
     window = MainWindow(library=library, tasks=tasks)
     # The sidebar's remove cross is painted, so its colour comes as a value.
-    window.sidebar.use_colour(chosen.colours["text_faint"])
     build_registry(window)
     # So the palette follows the language, which it never did: its entries were
     # built once, with their titles written in English.
@@ -1102,9 +1258,6 @@ def main(argv: list[str] | None = None) -> int:
     add_workflow_editor(window, lambda: window.current_show)
     add_about(window)
     load_plugins(window, show, extra=options["plugin_dirs"])
-    # Now the plugins are in: the welcome screen offers importing a feed only
-    # if something can actually do it.
-    window.welcome_page.offer_import(window.plugin_for("import_show") is not None)
     attach_show(window, show)
     # After the plugins, so the workflow knows which steps anything can serve.
     open_the_show(window, show)

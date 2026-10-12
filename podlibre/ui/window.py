@@ -11,25 +11,24 @@ holds places rather than actions, boxed lists, and one accent used sparingly.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import (QEasingCurve, QPropertyAnimation, QSettings,
-                           QSize, Qt, Signal)
+from PySide6.QtCore import (QEasingCurve, QPoint, QPropertyAnimation,
+                           QSettings, QSize, Qt, Signal)
 from PySide6.QtGui import QColor, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit,
                               QListWidget, QListWidgetItem, QMainWindow,
-                              QMenu, QPushButton, QScrollArea, QSizePolicy,
-                              QStackedWidget, QToolButton, QVBoxLayout,
-                               QWidget)
+                              QMenu, QProgressBar, QPushButton, QScrollArea,
+                              QSizePolicy, QStackedWidget, QToolButton,
+                              QVBoxLayout, QWidget)
 
 from .. import workflow as W
 from ..i18n import t
 from . import icons
-from .theme import in_force as theme_in_force
 from ..commands import ANYWHERE, Registry
 from ..tasks import RUNNING
 from .. import fields as F
 from .fields_editor import FieldsEditor
-from .screens import (PluginsScreen, PreferencesScreen, ShowScreen,
-                      ShowsScreen,
+from .screens import (ErrorsPanel, PluginsScreen, PreferencesScreen,
+                      ShowScreen, ShowsScreen,
                       TasksScreen, WelcomeScreen, _clear, _label)
 
 #: One row of the workflow. Fixed, because a list of steps that jitters as its
@@ -89,6 +88,9 @@ class HeaderBar(QWidget):
     assistant_requested = Signal()
     sidebar_toggled = Signal()
     back_requested = Signal()
+    #: The button beside Back: "show me the pages I have been on." The window
+    #: holds the history, so it is the one that makes the menu.
+    history_requested = Signal()
     bookmark_requested = Signal()
     about_requested = Signal()
     #: Carries the page key, so a screen can fill itself when it is reached
@@ -119,6 +121,17 @@ class HeaderBar(QWidget):
         # Disabled rather than hidden: a button that comes and goes moves the
         # ones beside it, and the title with them.
         self.back_button.setEnabled(False)
+
+        # Beside the back button, which goes one page: the rest of where you
+        # have been is a list, and a list is what a menu is for. It used to be
+        # kept in the breadcrumb, which made the trail a record of the walk
+        # rather than of the place.
+        self.history_button = QPushButton()
+        self.history_button.setProperty("variant", "flat")
+        self.history_button.setFixedWidth(32)
+        self.history_button.setToolTip(t("header.history"))
+        self.history_button.clicked.connect(self.history_requested)
+        self.history_button.setEnabled(False)
 
         self.bookmark_button = QPushButton()
         self.bookmark_button.setProperty("variant", "flat")
@@ -168,30 +181,47 @@ class HeaderBar(QWidget):
         layout.setSpacing(6)
         layout.addWidget(self.sidebar_button)
         layout.addWidget(self.back_button)
+        layout.addWidget(self.history_button)
         layout.addWidget(self.bookmark_button)
         layout.addWidget(titles, 1)
         layout.addWidget(search)
         layout.addWidget(assistant)
         self._buttons = ((self.sidebar_button, "sidebar"),
                          (self.back_button, "back"),
+                         (self.history_button, "history"),
                          (self.bookmark_button, "bookmark"),
                          (search, "search"), (assistant, "assistant"))
         self.repaint_icons()
 
     def repaint_icons(self) -> None:
-        """Redraw the icons in the current text colour, after a theme change.
+        """Redraw the icons, after a theme change or an enabling.
 
-        A button that is off is drawn in the faint ink rather than the text
-        one. Qt greys a disabled icon itself only when the icon offers no
-        pixmap for that state, and these are built from a single pixmap -- so
-        the assistant, which is off until a plugin can answer it, was drawn at
-        full strength and looked merely unresponsive rather than unavailable.
+        Which ink is `icons.ink`'s business: a button that is off is drawn in
+        the faint one, and Qt greys a disabled icon itself only when the icon
+        offers a pixmap for that state -- these are built from a single one,
+        so the assistant, off until a plugin can answer it, was drawn at full
+        strength and looked merely unresponsive rather than unavailable.
         """
-        colours = theme_in_force().colours
-        ink = self.palette().color(self.foregroundRole()).name()
-        faint = colours["text_faint"]
         for button, name in self._buttons:
-            icons.apply(button, name, ink if button.isEnabled() else faint)
+            icons.apply(button, name)
+
+    def _switch(self, yes: bool, *buttons: QPushButton) -> None:
+        """Switch buttons on or off.
+
+        The ink follows by itself: every icon carries a faint pixmap for the
+        disabled state, so a button that goes off is drawn as unavailable
+        rather than merely unresponsive.
+        """
+        for button in buttons:
+            button.setEnabled(yes)
+
+    def allow_back(self, yes: bool) -> None:
+        """Both ways back at once: one page, or the list of them."""
+        self._switch(yes, self.back_button, self.history_button)
+
+    def allow_bookmark(self, yes: bool) -> None:
+        """There is something to bookmark, or there is not."""
+        self._switch(yes, self.bookmark_button)
 
     def set_titles(self, title: str, subtitle: str = "") -> None:
         """One crumb and a line under it, for a page that is not inside a show."""
@@ -204,16 +234,26 @@ class HeaderBar(QWidget):
 
 
 class _SidebarButton(QPushButton):
-    """A sidebar entry whose label shortens with an ellipsis when it must.
+    """A sidebar entry: an icon, then a label that shortens when it must.
 
     QPushButton clips: a show called "Ondes Courtes" in a squeezed sidebar
     reads "Ondes Co", which looks like a bug rather than a shortening. The
     elision is painted, so text() still returns the whole name -- the tooltip,
     the tests and anything else asking still get what the show is called.
+
+    The icon is painted here too, from the name in the `mark` property, rather
+    than set with `setIcon`: the style draws an icon where it likes once the
+    text is taken away from it, and an icon painted at the moment the row is
+    drawn is in the row's own ink -- the accent's text colour on the row you
+    are on, faint on a show whose folder has gone, and the right one again
+    after a theme change, with nobody having to ask for a repaint.
     """
 
     #: Matches `padding: 7px 10px` on #Sidebar QPushButton in the stylesheet.
     PAD = 10
+
+    #: Between the icon and the word.
+    GAP = 8
 
     def paintEvent(self, event):
         from PySide6.QtWidgets import QStyle, QStyleOptionButton, QStylePainter
@@ -239,6 +279,14 @@ class _SidebarButton(QPushButton):
             colour = colours["accent_text"]
         else:
             colour = colours["text"]
+        mark = self.property("mark")
+        if mark:
+            drawn = icons.pixmap(mark, colour,
+                                 ratio=self.devicePixelRatioF() or 2.0)
+            painter.drawPixmap(
+                room.left(),
+                room.top() + (room.height() - icons.SIZE) // 2, drawn)
+            room.setLeft(room.left() + icons.SIZE + self.GAP)
         painter.setPen(QColor(colour))
         painter.drawText(
             room,
@@ -287,10 +335,13 @@ class _SidebarRow(QWidget):
 
 
 class Sidebar(QWidget):
-    """Shows at the top, bookmarks under them, Podlibre's own pages at the foot.
+    """Shows at the top, bookmarks under them, and nothing else.
 
     Episodes are deliberately absent: a show can have hundreds, and the command
-    palette finds one faster than a tree ever will.
+    palette finds one faster than a tree ever will. So are Plugins, Tasks and
+    Preferences: they are tabs on the drawer along the foot of the window, and
+    a sidebar entry for a drawer that is already on screen is the same button
+    twice.
     """
 
     #: The sidebar is this wide, always. It is declared rather than derived so
@@ -315,9 +366,6 @@ class Sidebar(QWidget):
         self._layout.setContentsMargins(8, 8, 8, 8)
         self._layout.setSpacing(2)
         self._buttons: list[QPushButton] = []
-        #: The remove cross is painted, so it needs a colour rather than a
-        #: stylesheet rule. Set from the theme by whoever applies one.
-        self._remove_colour = "#8a8a8a"
 
     def sizeHint(self) -> QSize:
         """The width it declares, not the width its contents would like.
@@ -330,9 +378,15 @@ class Sidebar(QWidget):
     def _heading(self, text: str, into) -> None:
         into.addWidget(_label(text.upper(), "SidebarHeading"))
 
+    #: What each kind of entry is marked with. The library is a list, a show
+    #: is a podcast, a bookmark is a bookmark: three marks for three kinds of
+    #: row, so a sidebar of names is readable at a glance rather than read.
+    MARKS = {"shows": "listing", "show": "microphone", "bookmark": "bookmark"}
+
     def _entry(self, text: str, kind: str, payload, into,
                removable: bool = False) -> QPushButton:
         button = _SidebarButton(text)
+        button.setProperty("mark", self.MARKS.get(kind, ""))
         button.setCheckable(True)
         # Which page this entry stands for, so the highlight can be put back
         # after a rebuild and set when the page is reached some other way.
@@ -353,22 +407,13 @@ class Sidebar(QWidget):
         remove.setObjectName("SidebarRemove")
         remove.setFlat(True)
         remove.setFixedWidth(_SidebarRow.SLOT)
-        icons.apply(remove, "remove", self._remove_colour)
+        icons.apply(remove, "remove", "text_faint")
         remove.setToolTip(t("sidebar.remove_hint"))
         remove.setCursor(Qt.CursorShape.PointingHandCursor)
         remove.clicked.connect(
             lambda: self.remove_requested.emit(kind, payload))
         into.addWidget(_SidebarRow(button, remove))
         return button
-
-    def use_colour(self, colour: str) -> None:
-        """The painted cross follows the theme, which a stylesheet cannot do.
-
-        Icons here are drawn rather than typed, so their colour arrives as a
-        value instead of a CSS rule; the rows are redrawn so existing ones pick
-        it up.
-        """
-        self._remove_colour = colour
 
     def _offer_removal(self, button: QPushButton, kind: str, payload) -> None:
         """The same thing as the hover button, reachable from the keyboard.
@@ -443,21 +488,40 @@ class Sidebar(QWidget):
                     self._offer_removal(w, "bookmark", b))
             # The episode it points into, and the moment if it has one: a list
             # of labels alone stops meaning anything after a dozen of them.
+            # The label above it because a bookmark is named after the place
+            # it was made -- "Ondes Courtes / Episode 3 / Import audio" -- and
+            # a name that long is shortened to fit the sidebar.
             where = bookmark.episode_title
             if bookmark.at_ms is not None:
                 where = f"{where} · {_timecode(bookmark.at_ms)}"
-            entry.setToolTip(where)
+            entry.setToolTip(f"{bookmark.label}\n{where}")
 
-        # Podlibre's own pages sit at the foot, pinned there by the stretch.
-        # No heading over them: the window's header already says Podlibre, and
-        # the same word twice on one screen reads as a mistake. What these three
-        # are is plain from their names.
+        # Plugins, Tasks and Preferences used to be pinned at the foot. They
+        # are tabs on the drawer along the bottom of the window, whose handle
+        # is on screen at all times -- so the entries here were a second
+        # button for the same thing, two corners apart. The stretch stays:
+        # without it the shows and bookmarks spread down the whole height.
         self._layout.addStretch(1)
-        for text, kind in ((t("nav.plugins"), "plugins"), (t("nav.tasks"), "tasks"),
-                           (t("nav.preferences"), "preferences")):
-            self._entry(text, kind, None, self._layout)
         # Rebuilding wipes the highlight, so put it back where it was.
         self.mark_current(getattr(self, "_current", ""))
+
+
+def _step_mark(name: str | None) -> QLabel:
+    """A step's own glyph, for the row that offers it.
+
+    Every activity names one and nothing drew them, so the workflow -- the
+    screen Podlibre is built around -- was a wall of words. Quiet rather than
+    black: the step's name and its state are what the row is saying, and the
+    glyph is there to be recognised rather than read.
+
+    A step with no icon still gets the label, at the same width, so the names
+    in a column stay in a column.
+    """
+    mark = _label("", "StepIcon")
+    mark.setFixedWidth(icons.SIZE)
+    if name:
+        icons.apply(mark, name, "text_dim")
+    return mark
 
 
 class WorkflowPage(QWidget):
@@ -509,6 +573,7 @@ class WorkflowPage(QWidget):
         button.setSizePolicy(QSizePolicy.Policy.Maximum,
                              QSizePolicy.Policy.Fixed)
         button.clicked.connect(self.episode_requested.emit)
+        icons.apply(button, "plus")
         self._phases.addWidget(button)
         self._phases.addStretch(1)
 
@@ -544,9 +609,12 @@ class WorkflowPage(QWidget):
                     item.setToolTip(t("workflow.waiting_for",
                                       fields=", ".join(missing[activity.id])))
                 listing.addItem(item)
-                name = _label(activity.display_title(t))
+                # Named, because the row now leads with the step's glyph and
+                # "the first label in it" stopped being the step's name.
+                name = _label(activity.display_title(t), "StepName")
                 pill = _label(text, pill_style)
-                widget = _row(name, None, pill, margins=(12, 0, 10, 0))
+                widget = _row(_step_mark(activity.icon), name, None, pill,
+                              margins=(12, 0, 10, 0))
                 widget.setObjectName("RowLast" if n == last else "Row")
                 widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
                 widget.setFixedHeight(ROW_HEIGHT)
@@ -585,6 +653,9 @@ class Breadcrumb(QWidget):
     A centred title could say only the last of those, so the window said
     "Import audio" with no way to tell which episode of which podcast it
     belonged to. Each crumb before the last is a way back to that level.
+
+    One crumb per level, and nothing else. It is not a history: see
+    :meth:`MainWindow._draw_trail`.
     """
 
     def __init__(self, parent=None):
@@ -622,10 +693,6 @@ class Breadcrumb(QWidget):
     def trail(self) -> list:
         """What it is showing, by label. For tests and for the title bar."""
         return [label for label, _go in self._parts]
-
-    def parts(self) -> list:
-        """What it is showing, with each crumb's way back. For adding to it."""
-        return list(self._parts)
 
 
 class WorkflowTab(QToolButton):
@@ -672,10 +739,9 @@ class WorkflowTab(QToolButton):
         reach the palette -- so asking the widget gave the default dark ink and
         drew a mark nobody could see on the dark theme.
         """
-        colour = theme_in_force()["text_dim"]
         # The word as well as the sign: a bare mark at the top right of the
         # window says nothing about what it will fold away.
-        icons.apply(self, "collapse" if showing else "expand", colour,
+        icons.apply(self, "collapse" if showing else "expand", "text_dim",
                     text=t("workflow.bar.label"))
         # The sign and the word are what it is as wide as, and both just
         # changed. Its position is put back by the next `place_under`.
@@ -707,6 +773,8 @@ class WorkflowBar(QWidget):
     edit_requested = Signal()
     #: A phase was clicked. Carries the phase id.
     phase_chosen = Signal(str)
+    #: The arrow: leave this workflow for the one it belongs to.
+    up_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -715,6 +783,22 @@ class WorkflowBar(QWidget):
         self._rows = []
         #: The phase the page on screen belongs to, emphasised on the strip.
         self._current = None
+        #: The chip drawn for each phase, so the mark can move without the
+        #: row being built again.
+        self._chips: dict = {}
+
+        # The way out of an episode and into the podcast it belongs to. The
+        # strip is the workflow of one thing, and an episode's is the only one
+        # with a workflow above it -- so this is hidden rather than disabled
+        # at the podcast's own level. It comes and goes with the rest of the
+        # strip, which is redrawn whenever the level changes, so it is never
+        # a control that moves under the pointer.
+        self._up = QToolButton()
+        self._up.setObjectName("BarToggle")
+        self._up.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._up.setFixedHeight(22)
+        self._up.setVisible(False)
+        self._up.clicked.connect(self.up_requested.emit)
 
         # Named, so the strip reads as the workflow rather than as a row of
         # pills somebody left above the page.
@@ -754,6 +838,7 @@ class WorkflowBar(QWidget):
         outer = QHBoxLayout(self)
         outer.setContentsMargins(12, 6, 12, 6)
         outer.setSpacing(8)
+        outer.addWidget(self._up)
         outer.addWidget(self._label)
         outer.addWidget(self._edit)
         outer.addWidget(self._scroll, 1)
@@ -762,29 +847,36 @@ class WorkflowBar(QWidget):
     def retranslate(self) -> None:
         self._label.setText(t("workflow.bar.label").upper())
         said = t("menu.edit_workflow")
-        icons.apply(self._edit, "edit",
-                    theme_in_force().colours.get("text_dim", "#777"))
+        icons.apply(self._edit, "edit", "text_dim")
         self._edit.setToolTip(said)
         self._edit.setAccessibleName(said)
+        up = t("workflow.bar.up")
+        icons.apply(self._up, "up", "text_dim")
+        self._up.setToolTip(up)
+        self._up.setAccessibleName(up)
+
+    def offer_up(self, yes: bool) -> None:
+        """Whether this workflow has one above it to go up to."""
+        self._up.setVisible(yes)
+
+    def steps(self) -> list:
+        """``[(phase, activity), …]``: everything the strip stands for.
+
+        The one way of walking it. The nested shape `phase_progress` returns
+        was taken apart by five loops in two classes, four of them with the
+        same two lines of preamble.
+        """
+        return [(phase, activity)
+                for phase, _state, entries in self._rows
+                for activity, _entry_state in entries]
 
     def steps_in(self, phase: str) -> list:
         """The ids of the steps in one phase, in the order it shows them."""
-        for name, _state, entries in self._rows:
-            if name == phase:
-                return [activity.id for activity, _state in entries]
-        return []
-
-    def rows(self) -> list:
-        """The phase rows it is drawn from. For asking which phase a step is in."""
-        return list(self._rows)
+        return [a.id for p, a in self.steps() if p == phase]
 
     def phase_of(self, activity_id: str) -> str | None:
         """Which phase holds that step, or nothing if the strip has not got it."""
-        for phase, _state, entries in self._rows:
-            for activity, _entry_state in entries:
-                if activity.id == activity_id:
-                    return phase
-        return None
+        return next((p for p, a in self.steps() if a.id == activity_id), None)
 
     def show_phases(self, rows) -> None:
         """Take the same rows the page below is drawn from."""
@@ -802,14 +894,24 @@ class WorkflowBar(QWidget):
         if phase == self._current:
             return
         self._current = phase
-        self._draw()
+        # The two chips that changed, rather than all of them: the mark moves
+        # on every page change, and rebuilding the row to move it destroys and
+        # rebuilds every chip -- ten times the work of repolishing two.
+        for name, chip in self._chips.items():
+            wanted = name == phase
+            if chip.property("current") != wanted:
+                chip.setProperty("current", wanted)
+                chip.style().unpolish(chip)
+                chip.style().polish(chip)
 
     def _draw(self) -> None:
         _clear(self._strip)
+        self._chips = {}
 
         for phase, phase_state, _entries in self._rows:
-            self._strip.addWidget(
-                self._chip(t(W.phase_title_key(phase)), phase_state, phase))
+            chip = self._chip(t(W.phase_title_key(phase)), phase_state, phase)
+            self._chips[phase] = chip
+            self._strip.addWidget(chip)
         self._strip.addStretch(1)
         # A resizable scroll area sizes its widget to the viewport, which would
         # squeeze thirteen chips past their own minimum until they overlapped.
@@ -836,6 +938,202 @@ class WorkflowBar(QWidget):
         return chip
 
 
+class BottomPanel(QWidget):
+    """The drawer along the foot of the window.
+
+    Tasks, plugins, preferences and whatever is wrong are not places you go,
+    they are things you glance at while you are somewhere else -- and as
+    full screens they took the work away to show you a list. They live down
+    here instead, under the work, opened and closed without leaving it.
+
+    Its handle is the status line: the words along the bottom, the progress
+    of whatever is running, and a button per tab. That is why the progress
+    of a task has one home and not three -- the strip under a plugin's page
+    and the bar at the foot of the window were the same number drawn twice,
+    and the one on the Tasks list is the one with a Stop button beside it.
+    """
+
+    #: A tab was opened, or the drawer was closed. Carries the tab's key, or
+    #: the empty string.
+    opened = Signal(str)
+
+    #: How tall the drawer is when it is open. A third of the window: enough
+    #: for a list of tasks or the preferences, not so much that the work
+    #: disappears behind it.
+    HEIGHT = 300
+
+    #: The mark on each tab. A tab is a word in a row of words along the foot
+    #: of the window, and four words in the same type are found by reading;
+    #: the mark is what is recognised. A tab this does not know about -- one
+    #: put there from outside, as Preferences is -- gets the plain one.
+    MARKS = {"tasks": "running", "plugins": "plugin", "errors": "warning",
+             "preferences": "settings"}
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("BottomPanel")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._tabs: dict[str, QPushButton] = {}
+        self._open = ""
+        #: The tab it was last open on, so the sign puts it back there.
+        self._last = ""
+
+        self.stack = QStackedWidget()
+        self.stack.setFixedHeight(self.HEIGHT)
+        self.stack.hide()
+
+        self.status = _label(t("status.nothing"), "StatusBar")
+        self.bar = QProgressBar()
+        self.bar.setTextVisible(False)
+        self.bar.setFixedWidth(120)
+        self.percent = _label("", "StatusBar")
+        self.bar.hide()
+        self.percent.hide()
+
+        # The sign the drawer is pulled open and shut by, in the same shape
+        # as the workflow strip's: a mark that says what the next click does.
+        self._toggle = QToolButton()
+        self._toggle.setObjectName("PanelTab")
+        self._toggle.setAutoRaise(True)
+        self._toggle.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._toggle.clicked.connect(self._pull)
+
+        self.handle = QWidget()
+        self.handle.setObjectName("StatusStrip")
+        self.handle.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._along = QHBoxLayout(self.handle)
+        self._along.setContentsMargins(12, 5, 12, 5)
+        self._along.setSpacing(8)
+        self._along.addWidget(self.status, 1)
+        self._along.addWidget(self.bar)
+        self._along.addWidget(self.percent)
+        self._sign()
+
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(self.stack)
+        column.addWidget(self.handle)
+
+    def _pull(self) -> None:
+        """Open the drawer where it was last, or shut it."""
+        if self._open:
+            self.close_panel()
+        elif self._tabs:
+            self.open_tab(self._last or next(iter(self._tabs)))
+
+    def _sign(self) -> None:
+        """Draw the sign for what the next pull does, and put it last."""
+        icons.apply(self._toggle, "collapse" if self._open else "expand",
+                    "text_dim")
+        self._toggle.setToolTip(t("panel.hide" if self._open
+                                  else "panel.show"))
+        self._along.removeWidget(self._toggle)
+        self._along.addWidget(self._toggle)
+
+    def add_tab(self, key: str, title: str, widget: QWidget) -> None:
+        """Put *widget* in the drawer, with a button on the handle."""
+        if key in self._tabs:
+            self.stack.removeWidget(self.stack.widget(
+                self.stack.indexOf(self._page(key))))
+        button = QPushButton(title)
+        button.setObjectName("PanelTab")
+        button.setProperty("variant", "flat")
+        button.setCheckable(True)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        icons.apply(button, self.MARKS.get(key, "file"), "text_dim")
+        # Clicking the tab you are on closes the drawer: the same button
+        # going both ways, like every other drawer handle.
+        button.clicked.connect(
+            lambda _checked=False, name=key:
+                self.close_panel() if self._open == name else self.open_tab(name))
+        self._along.addWidget(button)
+        self._tabs[key] = button
+        # The sign stays at the end of the row however many tabs arrive.
+        self._sign()
+        self.stack.addWidget(widget)
+        widget.setProperty("panel_tab", key)
+
+    def _page(self, key: str) -> QWidget | None:
+        for at in range(self.stack.count()):
+            if self.stack.widget(at).property("panel_tab") == key:
+                return self.stack.widget(at)
+        return None
+
+    def open_tab(self, key: str) -> None:
+        """Open the drawer on one tab."""
+        page = self._page(key)
+        if page is None:
+            return
+        self._open = self._last = key
+        self.stack.setCurrentWidget(page)
+        self.stack.show()
+        for name, button in self._tabs.items():
+            button.setChecked(name == key)
+        self._sign()
+        self.show_progress(self._running)
+        self.opened.emit(key)
+
+    def close_panel(self) -> None:
+        """Shut the drawer, leaving the handle and its line."""
+        self._open = ""
+        self.stack.hide()
+        for button in self._tabs.values():
+            button.setChecked(False)
+        self._sign()
+        self.show_progress(self._running)
+        self.opened.emit("")
+
+    def current(self) -> str:
+        """Which tab is open, or the empty string."""
+        return self._open
+
+    def tabs(self) -> tuple:
+        """Every tab's key, in the order they were added."""
+        return tuple(self._tabs)
+
+    def set_title(self, key: str, title: str) -> None:
+        """What one tab says. Not only the language: the Errors tab counts."""
+        if key in self._tabs:
+            self._tabs[key].setText(title)
+
+    def retranslate(self, titles: dict) -> None:
+        for key, title in titles.items():
+            self.set_title(key, title)
+        self._sign()
+
+    #: What was running when the progress was last drawn. Kept so that
+    #: opening and closing the drawer can redraw it without being told again.
+    _running: list = []
+
+    def show_progress(self, running) -> None:
+        """How far the work has got: a bar and a number on the handle.
+
+        Not while the tasks themselves are on show -- each of them carries
+        its own bar there, and the same number twice on one screen is the
+        thing this panel exists to stop.
+        """
+        self._running = list(running or [])
+        percents = [task.percent for task in self._running]
+        # Every one of them measured, or none of the numbers mean anything:
+        # the mean of the two that can be counted is not how far three tasks
+        # have got.
+        sure = bool(percents) and all(p is not None for p in percents)
+        percent = round(sum(percents) / len(percents)) if sure else 0
+        here = bool(self._running) and self._open != "tasks"
+        self.bar.setVisible(here)
+        self.percent.setVisible(here and sure)
+        self.percent.setText(t("tasks.percent", percent=percent) if sure else "")
+        if not here:
+            return
+        if sure:
+            self.bar.setRange(0, 100)
+            self.bar.setValue(percent)
+        else:
+            # Sweeping, which is what Qt draws for a range of nought to nought.
+            self.bar.setRange(0, 0)
+
+
 class PlaceholderPage(QWidget):
     """A screen that exists in the shell but whose plugin has not arrived.
 
@@ -855,12 +1153,8 @@ class PlaceholderPage(QWidget):
 
 
 def _timecode(at_ms: int) -> str:
-    """``92000`` as ``1:32``. Hours only when there are any."""
-    hours, rest = divmod(max(at_ms, 0) // 1000, 3600)
-    minutes, seconds = divmod(rest, 60)
-    if hours:
-        return f"{hours}:{minutes:02d}:{seconds:02d}"
-    return f"{minutes}:{seconds:02d}"
+    """``92000`` as ``1:32``: a bookmark's moment, in milliseconds."""
+    return F.spoken(max(at_ms, 0) // 1000)
 
 
 def _section_font(base: QFont) -> QFont:
@@ -1080,6 +1374,10 @@ class MainWindow(QMainWindow):
     show_requested = Signal(str)
     #: An episode was chosen on the show's screen. Carries its id.
     episode_opened = Signal(int)
+    #: "Leave the episode for the podcast it belongs to." The window can go to
+    #: the podcast's page by itself; working out the podcast's own workflow is
+    #: read from the show, so whoever opened the show draws the strip again.
+    up_requested = Signal()
     #: "Open this show's folder in the file manager."
     folder_requested = Signal()
     #: A show was removed from the sidebar. Carries its path. It leaves the
@@ -1087,6 +1385,21 @@ class MainWindow(QMainWindow):
     show_forgotten = Signal(str)
     #: A bookmark's own menu. Carries its id.
     bookmark_removed = Signal(int)
+    #: A task started, reported progress or finished. Emitted rather than
+    #: called, because the task registry tells its listeners on whichever
+    #: thread moved the task: the queue behind a signal is what gets the
+    #: redraw back onto the thread that draws.
+    task_moved = Signal()
+    #: Work handed over from another thread, to run on this one. Carries the
+    #: callable. A signal rather than a call because that is what crosses a
+    #: thread in Qt: emitted from a worker it is queued, emitted from here it
+    #: runs at once.
+    _hand_over = Signal(object)
+    #: A line for the status bar. A plugin says things from the thread its
+    #: work runs on, so the words travel by signal rather than by writing the
+    #: label where they are said: the writing happens on the thread that
+    #: draws, and in the order the work said them.
+    status_said = Signal(str)
 
     def __init__(self, registry: Registry | None = None, *, library=None,
                  tasks=None, parent=None):
@@ -1113,13 +1426,29 @@ class MainWindow(QMainWindow):
         #: What the header says for each page. Filled for the shell's own
         #: pages at the end of __init__, and by mount_plugin_screen for others.
         self._page_titles: dict[str, str] = {}
+        #: Set by whoever opens a show: given a step's id, says whether it
+        #: may run now, and tells the user why not when it may not. Left
+        #: unset, every step may run.
+        self.may_run = None
         #: Set by whoever opens a show; returns its bookmarks. Left unset when
         #: no show is open, which is why the sidebar can draw before one is.
         self.find_bookmarks = None
         #: The episode on screen, or ``None``. Set by :meth:`show_episode`.
         self._current_episode: int | None = None
+        #: The open podcast's name, and the open episode's: the first two
+        #: crumbs of every trail inside a podcast. Written by
+        #: :meth:`name_the_show` and :meth:`set_open_episode`.
+        self._show_name = ""
+        self._episode_title = ""
+        #: How the episode is getting on, under the trail. The page itself
+        #: says what the episode is, so this says something else.
+        self._episode_note = ""
         #: Page keys, oldest first. What the back button walks.
-        self._history: list[str] = []
+        #: Where you have been: ``(page key, what the trail said)``. The
+        #: words are kept rather than worked out again, because the trail of
+        #: a page depends on which episode was open at the time and that is
+        #: not recoverable afterwards.
+        self._history: list[tuple[str, str]] = []
         self.library = library
         self.tasks = tasks
 
@@ -1147,11 +1476,20 @@ class MainWindow(QMainWindow):
         self.shows_page = ShowsScreen(library) if library is not None else None
         if self.shows_page is not None:
             self._add_page("shows", self.shows_page)
+        self.panel = BottomPanel()
         self.tasks_page = TasksScreen(tasks) if tasks is not None else None
         if self.tasks_page is not None:
-            self._add_page("tasks", self.tasks_page)
+            self.panel.add_tab("tasks", t("nav.tasks"), self.tasks_page)
         self.plugins_page = PluginsScreen()
-        self._add_page("plugins", self.plugins_page)
+        self.panel.add_tab("plugins", t("nav.plugins"), self.plugins_page)
+        # What is wrong right now, in one place: the fields a feed cannot be
+        # published without, the plugins that would not load, the work that
+        # failed. It was a window of its own, which the file chooser for the
+        # artwork hid behind the main window and left the user looking at a
+        # list that had gone.
+        self.errors_page = ErrorsPanel(tasks)
+        self.panel.add_tab("errors", t("nav.errors"), self.errors_page)
+        self.errors_page.changed.connect(self._count_trouble)
         # The metadata editors. Podlibre serves `show_metadata` and `metadata`
         # itself -- both are marked `shell=True` -- and before these existed it
         # served neither, so a step the workflow promised could never be done.
@@ -1162,13 +1500,9 @@ class MainWindow(QMainWindow):
             "episode_details.title", "episode_details.subtitle")
         self._add_page("episode_details", self.episode_details_page)
 
-        for key, title, explanation in (
-                ("shows", "Shows", "Your podcasts live here."),
-                ("plugins", "nav.plugins", "placeholder.plugins"),
-                ("tasks", "nav.tasks", "placeholder.tasks"),
-                ("preferences", "nav.preferences", "placeholder.preferences")):
-            if key not in self.pages:
-                self.mount_page(key, PlaceholderPage(t(title), t(explanation)))
+        if "shows" not in self.pages:
+            self.mount_page("shows", PlaceholderPage(
+                t("nav.shows"), t("shows.subtitle")))
 
         body = QWidget()
         row = QHBoxLayout(body)
@@ -1177,8 +1511,11 @@ class MainWindow(QMainWindow):
         row.addWidget(self.sidebar)
         row.addWidget(self.stack, 1)
 
-        self.status = _label(t("status.nothing"), "StatusBar")
-        self.status.setContentsMargins(12, 5, 12, 5)
+        # The drawer's handle is the status line: the words along the
+        # bottom, and the progress of whatever is running at the end of them.
+        self.status = self.panel.status
+        self.status_bar = self.panel.bar
+        self.status_percent = self.panel.percent
 
         centre = QWidget()
         column = QVBoxLayout(centre)
@@ -1190,7 +1527,7 @@ class MainWindow(QMainWindow):
         # floats over what is under it and costs no height of its own.
         self.workflow_tab = WorkflowTab(centre)
         column.addWidget(body, 1)
-        column.addWidget(self.status)
+        column.addWidget(self.panel)
         self.setCentralWidget(centre)
 
         self.header.sidebar_toggled.connect(self.toggle_sidebar)
@@ -1198,6 +1535,8 @@ class MainWindow(QMainWindow):
         self.workflow_tab.clicked.connect(self.toggle_workflow_bar)
         self.top_bar.edit_requested.connect(self.open_workflow_editor)
         self.top_bar.phase_chosen.connect(self.open_phase)
+        self.top_bar.up_requested.connect(self.go_up)
+        self.header.history_requested.connect(self.open_history)
         self.workflow_tab.show_as(True)
         self.workflow_tab.place_under(self.header)
         self.sidebar.chosen.connect(self._sidebar_chosen)
@@ -1221,15 +1560,21 @@ class MainWindow(QMainWindow):
 
         if self.tasks_page is not None:
             self.tasks_page.stop_requested.connect(self._stop_task)
+        self.status_said.connect(self.status.setText)
+        self._hand_over.connect(lambda job: job())
+        if self.tasks is not None:
+            # Nothing watched the registry, so the status bar went on saying
+            # "Nothing running" through a step that took half a minute, and
+            # the Tasks screen only caught up when it was opened again. Both
+            # already knew how to redraw; neither was ever told.
+            self.task_moved.connect(self._task_moved)
+            self.tasks.listen(lambda _task: self.task_moved.emit())
         # What the header says on each page. The welcome page gets nothing:
         # it carries its own heading, and the window's title bar is right above.
         self._page_titles.update({
             "welcome": "",
             "show": "",            # set to the show's own name when one opens
             "shows": t("nav.shows"),
-            "tasks": t("nav.tasks"),
-            "plugins": t("nav.plugins"),
-            "preferences": t("nav.preferences"),
         })
 
         self._restore_sidebar()
@@ -1258,13 +1603,21 @@ class MainWindow(QMainWindow):
         # Plugins keep their own catalogues, so they are told rather than
         # asked: Podlibre does not publish which language it is in.
         self.emit_event("language_changed", {"language": self.language})
-        # Everything in the stack, rather than a list written here: the list
-        # was missing Preferences and every plugin screen, and a page added
-        # later would have been missed too, silently and only in translation.
-        for index in range(self.stack.count()):
-            retranslate = getattr(self.stack.widget(index), "retranslate", None)
-            if callable(retranslate):
-                retranslate()
+        # Everything in the stack and everything in the drawer, rather than a
+        # list written here: the list was missing Preferences and every plugin
+        # screen, and a page added later would have been missed too, silently
+        # and only in translation.
+        for stack in (self.stack, self.panel.stack):
+            for index in range(stack.count()):
+                retranslate = getattr(stack.widget(index), "retranslate", None)
+                if callable(retranslate):
+                    retranslate()
+        self.panel.retranslate({"tasks": t("nav.tasks"),
+                                "plugins": t("nav.plugins"),
+                                "errors": t("nav.errors"),
+                                "preferences": t("nav.preferences")})
+        # The language just took the count off the Errors tab.
+        self._count_trouble(self.errors_page.trouble())
 
     # -- the library -------------------------------------------------------
     def refresh_sidebar(self) -> None:
@@ -1372,10 +1725,15 @@ class MainWindow(QMainWindow):
         # the phase is on the strip precisely because it is part of the work,
         # and silence is what made these look broken in the first place. The
         # chip stays marked -- it is still where the user asked to be.
-        if self.current_episode is not None:
-            self.show_page("workflow")
-            self.top_bar.mark_current(phase)
-            self.workflow_page.show_phase(phase)
+        #
+        # Unconditionally: it asked for an open episode, so the Publish chip
+        # of a podcast with no publisher installed moved nothing and marked
+        # nothing, though the podcast's workflow was on the page behind it.
+        # There is no way to click a chip that is not there, which is what
+        # the guard was really asking about.
+        self.show_page("workflow")
+        self.top_bar.mark_current(phase)
+        self.workflow_page.show_phase(phase)
         self.set_status(t("workflow.needs_plugin"))
 
     def open_workflow_editor(self) -> None:
@@ -1398,51 +1756,35 @@ class MainWindow(QMainWindow):
         """Go to whichever plugin serves *activity_id*, or do *fallback*."""
         plugin = self.page_for(activity_id)
         if plugin and plugin in self.pages:
-            # Read before navigating: `show_page` sets the trail to the page it
-            # is going to, so asking afterwards gives the page, not the way in.
-            was = self.header.crumbs.parts()
-            self.show_page(plugin)
-            # The step opened rather than the page it opened: one plugin's
-            # page serves steps in several phases -- the filters are in
-            # Prepare and in Edit -- and the page alone cannot say which of
-            # them you went to, so the mark stayed on the first.
-            phase = self.top_bar.phase_of(activity_id)
-            if phase is not None:
-                self.top_bar.mark_current(phase)
-            self._add_crumb(was, self._activity_title(activity_id))
+            # The step opened rather than the page it opened: the page can be
+            # several steps, and the strip and the trail both need to know
+            # which of them the user went to.
+            self.show_page(plugin, step=activity_id)
         elif fallback is not None:
             fallback()
         else:
             self.set_status(t("workflow.needs_plugin"))
 
-    def _activity_title(self, activity_id: str) -> str:
+    def _activity(self, activity_id: str | None):
+        """What is known about a step: what a plugin declared, what Podlibre
+        ships, or nothing at all."""
+        if activity_id is None:
+            return None
         for activity in self._activities:
             if activity.id == activity_id:
-                return activity.display_title(t)
+                return activity
         # `_activities` holds what the plugins declared, so a step Podlibre
-        # serves itself was not in it and fell through to the id with its
-        # underscores taken out: the trail read "Show metadata" for the step
-        # the page beside it calls "Describe the show".
-        shipped = W.builtin_registry().get(activity_id)
-        if shipped is not None:
-            return shipped.display_title(t)
-        return W.readable(activity_id)
+        # serves itself is not in it -- and a caller reading only that fell
+        # through to the id with its underscores taken out: the trail read
+        # "Show metadata" for the step the page beside it calls "Describe the
+        # show".
+        return W.builtin_registry().get(activity_id)
 
-    def _add_crumb(self, was, label: str) -> None:
-        """Put the step on the end of the trail it was opened from.
-
-        Any trail will do, as long as there is one: a step opened on top of a
-        podcast hangs off the podcast's crumb, the way one opened on top of an
-        episode hangs off the episode's. What it must not do is stand alone --
-        a lone crumb reading "Import audio" is what the centred title already
-        did badly, with no way to tell which episode of which podcast it meant.
-        """
-        if not was or was[-1][0] == label:
-            return
-        # Added to rather than rebuilt: the crumbs already carry where each one
-        # goes back to, and writing those targets again here was a second copy
-        # of the navigation that the first page key change would have broken.
-        self.header.crumbs.set_trail(list(was) + [(label, None)])
+    def _activity_title(self, activity_id: str) -> str:
+        """What a step is called on screen."""
+        activity = self._activity(activity_id)
+        return (activity.display_title(t) if activity is not None
+                else W.readable(activity_id))
 
     def _open_activity(self, activity_id: str) -> None:
         """Go to whichever plugin serves this step, if one does.
@@ -1484,6 +1826,43 @@ class MainWindow(QMainWindow):
     def plugin_for(self, activity_id: str) -> str | None:
         """Which plugin serves a step, if any is installed."""
         return self._serving.get(activity_id)
+
+    def _count_trouble(self, count: int) -> None:
+        """Put the number of things wrong on the drawer's Errors tab.
+
+        A refused publish opens that tab and says why in the status line. A
+        plugin that would not load and a task that failed say nothing and
+        open nothing: they sat in a tab nobody had a reason to look in. The
+        handle is on screen whatever you are doing, so a number on it is the
+        whole of the telling.
+        """
+        title = t("nav.errors")
+        self.panel.set_title("errors",
+                             f"{title} ({count})" if count else title)
+
+    def _task_moved(self) -> None:
+        """Work moved: say so where it shows.
+
+        Reached through `task_moved`, so this runs on the thread that draws
+        however far away the work is.
+
+        Only while something is running: the last word about work that has
+        finished belongs to whoever did it -- "Published 3 episodes to ..."
+        or the error it raised, both said just before the task is marked
+        finished -- and "Nothing running" over the top of that is a bar that
+        tells you nothing about the only thing you were watching.
+        """
+        if self.tasks.running():
+            self.refresh_status()
+        else:
+            # The words stay, the bar goes: a bar left at 100% beside a
+            # sentence about work that finished a minute ago reads as work
+            # still going on.
+            self.panel.show_progress(None)
+        if self.tasks_page is not None:
+            self.tasks_page.something_changed()
+        # Work that failed is one of the things the Errors tab is for.
+        self.errors_page.refresh()
 
     def _stop_task(self, task_id: int) -> None:
         if self.tasks is not None:
@@ -1560,7 +1939,7 @@ class MainWindow(QMainWindow):
         showing = self.current_page() == key
         self._take_page(key)
         self._page_titles.pop(key, None)
-        self._history = [name for name in self._history if name != key]
+        self._history = [been for been in self._history if been[0] != key]
         if showing:
             self.show_page("shows" if "shows" in self.pages else "welcome")
 
@@ -1571,42 +1950,208 @@ class MainWindow(QMainWindow):
             self.stack.removeWidget(going)
             going.deleteLater()
 
-    def show_page(self, key: str, remember: bool = True) -> None:
+    def show_page(self, key: str, remember: bool = True,
+                  step: str | None = None) -> None:
         """Go to a page. *remember* is false when going back, so back is not
-        itself a step to go back from."""
+        itself a step to go back from.
+
+        *step* is passed by whoever opened a step: one plugin page serves
+        several steps -- the filters are in Prepare and in Edit -- and the
+        page alone cannot say which of them you went to, so the mark on the
+        strip stayed on the first and the trail named the wrong step. Left
+        out, it is worked out from the page, which is right for every page
+        serving one step.
+        """
         current = self.current_page()
         if remember and current is not None and current != key:
-            self._history.append(current)
+            # Named now, while the trail above still describes it.
+            self._history.append((current, self._where_said()))
             # A session's worth of navigation, not a lifetime's. The limit is
             # about not holding keys for pages that no longer exist.
             del self._history[:-30]
         self.stack.setCurrentWidget(self.pages[key])
-        self.header.back_button.setEnabled(bool(self._history))
-        # The window's own title bar already says Podlibre. Repeating it in the
-        # header, directly underneath, reads as a mistake -- so the header says
-        # which page you are on instead. The workflow page sets its own, to the
-        # show and episode, and is left alone here.
-        if key != "workflow":
-            self.header.set_titles(self._page_titles.get(key, ""), "")
+        self.header.allow_back(bool(self._history))
+        step = step or self._step_on(key)
+        self._draw_trail(key, step)
         # The sidebar should say where you are however you got there -- through
         # it, through the palette, through a step in the workflow, or back.
         # Highlighting only on a click meant it was usually wrong.
         self.sidebar.mark_current(key)
-        self.top_bar.mark_current(self._phase_of(key))
+        self.top_bar.mark_current(self.top_bar.phase_of(step))
         self.page_opened.emit(key)
 
-    def _phase_of(self, page_key: str) -> str | None:
-        """Which phase on the strip holds the step *page_key* is the page for.
+    #: Pages that are a level of the podcast rather than a step inside one:
+    #: the podcast's own page, and the map of whichever workflow is open.
+    #: They end a trail rather than being added to one.
+    LEVEL_PAGES = ("show", "workflow")
 
-        Read from the page rather than from the click, so the strip is right
-        however the page was reached: a chip, the workflow page, the palette,
-        the sidebar or the back button.
+    def _step_on(self, page_key: str) -> str | None:
+        """Which step opens *page_key*, if any does.
+
+        Asked of what serves what rather than of the strip, so the answer
+        does not change with the workflow on screen: the history lists pages
+        from both levels of a podcast, and a page named from the strip was
+        "Describe the show" at the podcast's level and "Show details" -- the
+        page key made readable -- from inside an episode.
+
+        Read from the page rather than from the click, so the strip and the
+        trail are right however the page was reached: a chip, the workflow
+        page, the palette, the sidebar or the back button. A page serving two
+        steps answers with the first of them, which is why `show_page` takes
+        the step from whoever knows which was opened.
         """
-        for phase, _state, entries in self.top_bar.rows():
-            for activity, _entry_state in entries:
-                if self.page_for(activity.id) == page_key:
-                    return phase
-        return None
+        return next((step for step in (*self._serving, *self.SHELL_PAGES)
+                     if self.page_for(step) == page_key), None)
+
+    #: The step of the podcast's own workflow that an episode is reached
+    #: through. Its page is the podcast's own page, which is why that crumb
+    #: and the podcast's name lead to the same place.
+    THE_EPISODES = "episodes"
+
+    def _crumbs(self, page_key: str, step: str | None) -> list:
+        """The trail, as ``[(label, go_there_or_None), …]``.
+
+        The whole path down to the page, which is the podcast, the step of
+        the podcast's workflow you are in, the episode when that step is its
+        episodes, and the step inside the episode:
+
+            Ondes Courtes › Episodes › Episode 3 › Import audio
+
+        A step of the podcast's own ends the trail where it sits, because it
+        is not inside an episode:
+
+            Ondes Courtes › Describe the show
+
+        What it is **not** is the walk: it used to be added to on every step
+        opened, so after a morning's work it read "Ondes › Episode 3 › Import
+        audio › Chapters › Metadata" -- five crumbs in a hierarchy two deep.
+        Where you have been is the history button's, next door.
+        """
+        activity = self._activity(step)
+        parts = [(self._show_name, self.go_up)]
+        if activity is not None and activity.scope == W.SCOPE_SHOW:
+            parts.append((self._activity_title(step), None))
+            return parts
+
+        if self._episode_title:
+            # The way into an episode is the podcast's `episodes` step, and
+            # its page is the podcast's own: both crumbs go the same way,
+            # which is what going up out of an episode means.
+            parts.append((self._activity_title(self.THE_EPISODES), self.go_up))
+            parts.append((self._episode_title,
+                          lambda: self.show_page("workflow")))
+        if step is not None:
+            parts.append((self._activity_title(step), None))
+        return parts
+
+    def _draw_trail(self, page_key: str, step: str | None) -> None:
+        """Draw the breadcrumb for a page, and the line under it.
+
+        The window's own title bar already says Podlibre, so a page that is
+        not inside a podcast -- the library, the plugins, the preferences --
+        is named by itself and nothing else; repeating "Podlibre" directly
+        underneath reads as a mistake.
+        """
+        if not ((step is not None or page_key in self.LEVEL_PAGES)
+                and self._show_name):
+            self.header.set_titles(self._page_titles.get(page_key, ""), "")
+            return
+        parts = self._crumbs(page_key, step)
+        # The progress line belongs to the episode, so it travels with the
+        # episode's crumb: under a step of the podcast's own it would be
+        # reporting an episode's work beneath the podcast's.
+        note = self._episode_note if any(
+            label == self._episode_title for label, _go in parts) else ""
+        self.header.set_trail(parts, note)
+
+    def where_you_are(self, episode: str = "") -> str:
+        """Where the window is, as one line. What a bookmark is called.
+
+        The trail, with " / " between the crumbs instead of chevrons: a
+        bookmark is read in a list of bookmarks, where the episode's title on
+        its own said neither which podcast it belonged to nor what you were
+        doing when you marked it.
+
+        *episode* is what to call the episode, for a caller that numbers them
+        rather than naming them: the window knows the title, and only the show
+        knows the numbering.
+
+        A bookmark made on a step of the podcast's own is still a bookmark on
+        the open episode -- that is all a bookmark can point at -- so the
+        episode is named even where the trail above has no room for it.
+        """
+        page = self.current_page()
+        parts = [episode if label and label == self._episode_title and episode
+                 else label
+                 for label, _go in self._crumbs(page, self._step_on(page)
+                                                if page else None)]
+        named = episode or self._episode_title
+        if named and named not in parts:
+            parts = [self._show_name,
+                     self._activity_title(self.THE_EPISODES), named]
+        return " / ".join(part for part in parts if part)
+
+    def focus_field(self, target: str, key: str) -> bool:
+        """Open the form *target* is edited in and put the cursor in *key*.
+
+        How a list of what is missing is clicked through: saying "the
+        category is empty" and leaving the user to find the category is half
+        an answer. The episode a field belongs to is the caller's business --
+        this goes to whichever one is open.
+        """
+        page, form = (("show_details", self.show_details_page)
+                      if target == F.SHOW
+                      else ("episode_details", self.episode_details_page))
+        self.show_page(page)
+        # Filled here rather than waiting to be shown: a form fills itself on
+        # its `showEvent`, and the row the cursor is going into has to exist
+        # by the time this returns.
+        form.refresh()
+        # Brought to the front first: the list of what is missing is a window
+        # of its own, so clicking a row leaves the keyboard with the list.
+        # Focusing a field the keystrokes do not reach is worse than not
+        # moving at all -- the user types and nothing happens.
+        self.raise_()
+        self.activateWindow()
+        return form.focus_field(key)
+
+    def when_drawing(self, job) -> None:
+        """Run *job* on the thread that draws, wherever it is handed in from.
+
+        A plugin's work runs on a worker thread and finishes by putting its
+        page right, which means touching widgets. Qt's rule is that only the
+        thread that made a widget may touch it, and breaking it does not
+        raise: it corrupts the heap and crashes somewhere else entirely.
+        """
+        self._hand_over.emit(job)
+
+    def open_panel(self, key: str) -> None:
+        """Open the drawer at the foot of the window on one of its tabs.
+
+        The sidebar's highlight is left where it is: the drawer is not
+        somewhere you go, and taking the highlight off the page you are still
+        looking at said you had left it.
+        """
+        self.panel.open_tab(key)
+
+    def close_panel(self) -> None:
+        """Shut it, leaving the status line."""
+        self.panel.close_panel()
+
+    def put_in_panel(self, key: str, title: str, widget: QWidget) -> None:
+        """Give the drawer another tab. How Preferences gets in."""
+        self.panel.add_tab(key, title, widget)
+
+    def may_start(self, step: str) -> bool:
+        """Whether *step* may run now.
+
+        Always, unless somebody has set :attr:`may_run` -- which is whoever
+        opened the show, because the answer is read from the show: a podcast
+        missing the fields a directory demands is a podcast that cannot be
+        published, and finding that out from a feed somebody else rejected is
+        finding out too late. Saying why is the checker's job.
+        """
+        return True if self.may_run is None else bool(self.may_run(step))
 
     def current_page(self) -> str | None:
         """Which page is on show, by key."""
@@ -1624,11 +2169,100 @@ class MainWindow(QMainWindow):
         back.
         """
         while self._history:
-            key = self._history.pop()
+            key, _said = self._history.pop()
             if key in self.pages:
                 self.show_page(key, remember=False)
                 return
-        self.header.back_button.setEnabled(False)
+        self.header.allow_back(False)
+
+    def go_back_to(self, index: int) -> None:
+        """Return to the page at *index* in the history, dropping what came
+        after it.
+
+        Going back three pages leaves a history of the pages before those
+        three, which is what the back button then walks. Keeping the rest
+        would make the list a record of everywhere you had been rather than
+        the way back.
+        """
+        key, _said = self._history[index]
+        del self._history[index:]
+        self.show_page(key, remember=False)
+
+    def history_menu(self) -> QMenu:
+        """The pages you have been on, most recent first.
+
+        The trail says where you are and the back button goes one page; this
+        is the rest of it. The breadcrumb used to do this job by being added
+        to on every step opened, and a breadcrumb that is also a history is
+        neither.
+
+        One row per place, the most recent of each. Working on an episode
+        means going between its steps and its form a dozen times, which filled
+        this list with the same two lines over and over; the older of two
+        identical rows goes nowhere the newer one does not. The list itself is
+        left whole, because the back button walks the way you actually came.
+        """
+        menu = QMenu(self)
+        shown = set()
+        for index in reversed(range(len(self._history))):
+            said = self._history[index][1]
+            if said in shown:
+                continue
+            shown.add(said)
+            action = menu.addAction(said)
+            action.triggered.connect(
+                lambda _checked=False, n=index: self.go_back_to(n))
+        return menu
+
+    def open_history(self) -> None:
+        """Drop the list of pages under the button that asked for it."""
+        button = self.header.history_button
+        menu = self.history_menu()
+        menu.exec(button.mapToGlobal(QPoint(0, button.height())))
+        # Built fresh each time, so it is not left parented to the window for
+        # the rest of the session.
+        menu.deleteLater()
+
+    def _where_said(self) -> str:
+        """What the trail says now, as one line.
+
+        The history lists where you have been, and "Metadata" six times over
+        is a list of six identical rows: which podcast, which episode and
+        which step is what tells them apart.
+        """
+        said = self.header.crumbs.trail()
+        if said:
+            return " › ".join(said)
+        page = self.current_page()
+        return self._page_name(page) if page else ""
+
+    def _page_name(self, page_key: str) -> str:
+        """What to call a page in a list of them.
+
+        The shell's pages carry their own name. A plugin's page has none, and
+        is named by the step it serves -- which is the name the user clicked
+        to get there.
+        """
+        named = self._page_titles.get(page_key)
+        if named:
+            return named
+        step = self._step_on(page_key)
+        return self._activity_title(step) if step else W.readable(page_key)
+
+    def go_up(self) -> None:
+        """Leave the episode for the podcast it belongs to.
+
+        The arrow on the strip, and every podcast crumb in the trail. The
+        window can close the episode and go to the podcast's page by itself;
+        what it cannot do is work out the podcast's own workflow, which is
+        read from the show. So it says so first -- whoever opened the show
+        draws the strip and the page again -- and then does the half that
+        needs nothing, which is also what makes it work with no show
+        attached at all.
+        """
+        self.up_requested.emit()
+        self.set_open_episode(None)
+        self.show_page("show")
 
     def _sidebar_remove(self, kind: str, payload) -> None:
         if kind == "bookmark":
@@ -1667,7 +2301,7 @@ class MainWindow(QMainWindow):
         self.workflow_tab.place_under(self.header)
 
     def set_status(self, text: str) -> None:
-        self.status.setText(text)
+        self.status_said.emit(text)
 
     def refresh_status(self) -> None:
         """Say what is running, because a bar claiming otherwise is a lie.
@@ -1683,22 +2317,28 @@ class MainWindow(QMainWindow):
             self.status.setText(running[0].note or running[0].title)
         else:
             self.status.setText(t("status.running", count=len(running)))
+        self.panel.show_progress(running)
 
     @property
     def current_episode(self) -> int | None:
         """Which episode is open. Read-only -- see :meth:`set_open_episode`."""
         return self._current_episode
 
-    def set_open_episode(self, episode_id: int | None) -> None:
+    def set_open_episode(self, episode_id: int | None,
+                         title: str = "") -> None:
         """Say which episode is open, and everything that follows from it.
 
         The one writer, so that everything derived from "which episode is
         open" is here rather than repeated beside each caller: the plugins are
-        told when one is left, and the bookmark button follows. Both used to be
+        told when one is left, the bookmark button follows, the trail names it
+        and the strip offers the way up out of it. The first two used to be
         the caller's job, and `episode_closed` was declared, routed by the base
         class, documented and listened for while being sent by nobody -- so a
         plugin kept showing the episode it was last told about, and could start
         work against an id the user had already left.
+
+        *title* comes with the id because they are one fact. Kept apart, the
+        trail could go on naming an episode the user had left.
 
         `current_episode` is read-only for the same reason: assigning it
         directly would skip all of this, and now cannot.
@@ -1708,40 +2348,39 @@ class MainWindow(QMainWindow):
         """
         was = self._current_episode
         self._current_episode = episode_id
-        self.header.bookmark_button.setEnabled(episode_id is not None)
+        self._episode_title = title
+        self.header.allow_bookmark(episode_id is not None)
+        # An episode's workflow is the only one with a workflow above it, so
+        # it is the only one the strip offers a way up out of.
+        self.top_bar.offer_up(bool(title))
         if was is not None and was != episode_id:
             # No payload: the contract is `episode_closed()` with no arguments,
             # so anything put here would be unreachable from a plugin.
             self.emit_event("episode_closed")
 
+    def name_the_show(self, name: str) -> None:
+        """Which podcast is open, by name.
+
+        The first crumb of every trail inside it, and what the podcast's own
+        page is called. One writer, because they are one fact.
+        """
+        self._show_name = name
+        self._page_titles["show"] = name
+
     def show_the_show(self, name: str, where: str, episodes: list,
                       author: str = "", description: str = "") -> None:
         """Draw the podcast's own page: what it holds, and the way in.
 
-        Opening a podcast goes on from here to the first step of its
-        workflow, so the trail is set afterwards -- `show_page` would have
-        overwritten it -- and the podcast's crumb carries the way back to
-        this page, which is what the step is then opened on top of.
+        The trail and the strip follow from the page, so there is nothing to
+        set here beyond saying which podcast this is.
         """
+        self.name_the_show(name)
         self.set_open_episode(None)
-        self._page_titles["show"] = name
         self.show_page_view.show_this(name, where, episodes, author, description)
         self.show_page("show")
-        self.header.set_trail([(name, lambda: self.show_page("show"))])
 
-    def show_the_workflow(self, show_name: str, subtitle: str, rows,
-                          missing=None) -> None:
-        """Draw the podcast's own workflow, without going to it.
-
-        Filled rather than opened because this runs when a show is opened,
-        and opening a show lands on the show -- what it holds and the way
-        into each episode. The page is there for when the strip, the
-        command or the back button sends somebody to it.
-        """
-        self.workflow_page.show_workflow(show_name, subtitle, rows, missing)
-
-    def open_first_step(self, rows) -> None:
-        """Open the first step of *rows* that has a page, from phase rows.
+    def open_first_step(self) -> None:
+        """Open the first step on the strip that has a page.
 
         What opening a podcast or an episode does. Both used to land on the
         workflow page -- every step of the workflow with its state beside it
@@ -1749,36 +2388,50 @@ class MainWindow(QMainWindow):
         The list is a map; the user wanted the work. The map is still one
         click away, on the strip's tab and on the breadcrumb.
 
-        The page is the fallback for a workflow nothing can serve yet, where
-        it is the only thing there is to show.
+        The strip holds the rows already, so they are not passed in: they
+        were travelling out of the launcher and back for an object that had
+        them. The page is the fallback for a workflow nothing can serve yet,
+        where it is the only thing there is to show.
         """
-        for _phase, _state, entries in rows:
-            for activity, _entry_state in entries:
-                if self.page_for(activity.id) in self.pages:
-                    self.open_activity(activity.id)
-                    return
+        for _phase, activity in self.top_bar.steps():
+            if self.page_for(activity.id) in self.pages:
+                self.open_activity(activity.id)
+                return
         self.show_page("workflow")
 
     def show_no_episodes(self, show_name: str) -> None:
         """A show is open and has nothing in it yet."""
+        self.name_the_show(show_name)
         self.set_open_episode(None)
-        self.header.set_trail([(show_name, None)], t("workflow.no_episodes"))
         self.workflow_page.show_nothing_yet(show_name)
         self.show_page("workflow")
 
     def show_episode(self, title: str, subtitle: str, rows,
                      show_name: str = "", episode_id: int | None = None,
                      missing=None) -> None:
-        self.set_open_episode(episode_id)
-        # Podcast › episode, and the step on top of that when one is open.
-        # The page itself says what the episode is, so the subtitle carries the
-        # progress rather than repeating the name underneath itself.
-        # The episode carries its own way back even though it is the last
-        # crumb and drawn as plain text: a step opened from here is added after
-        # it, and then it is the way back to the workflow.
-        self.header.set_trail(
-            [(show_name or t("app.name"), lambda: self.show_page("show")),
-             (title, lambda: self.show_page("workflow"))], subtitle)
+        """An episode's workflow, landed on the work. What opening one does."""
+        self.draw_episode(title, subtitle, rows, show_name, episode_id,
+                          missing)
+        self.open_first_step()
+
+    def draw_episode(self, title: str, subtitle: str, rows,
+                     show_name: str = "", episode_id: int | None = None,
+                     missing=None) -> None:
+        """The same, without moving the page. What a redraw needs.
+
+        A step's state is read from the data, so writing a field means
+        drawing the workflow again -- and drawing it by opening the episode
+        again landed the user on its first step: editing a field in the
+        metadata form and pressing Tab threw you onto the Import audio page.
+        """
+        self.name_the_show(show_name or t("app.name"))
+        # The page itself says what the episode is, so the line under the
+        # trail carries the progress rather than repeating the name
+        # underneath itself.
+        self._episode_note = subtitle
+        self.set_open_episode(episode_id, title)
         self.workflow_page.show_workflow(title, subtitle, rows, missing)
+        # The strip keeps its own mark across a rebuild -- it remembers the
+        # phase and sets it on each chip it makes -- so a redraw needs nothing
+        # put back.
         self.top_bar.show_phases(rows)
-        self.open_first_step(rows)

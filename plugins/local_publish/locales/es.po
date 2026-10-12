@@ -6,29 +6,29 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
-msgid "activity.export_local.title"
-msgstr "Exportar"
-
-msgid "activity.export_local.hint"
-msgstr "Poner el audio del episodio uno tras otro en un solo archivo."
-
 msgid "activity.publish_show.title"
-msgstr "Publicar en una carpeta"
+msgstr "Publicar en local"
 
 msgid "activity.publish_show.hint"
-msgstr "Escribir en una sola carpeta cada episodio exportado y el feed que los señala, lista para subir."
+msgstr "Exportar cada episodio como un archivo y escribirlos, con el feed, en una carpeta lista para subir."
 
 msgid "screen.title"
 msgstr "Publicar en una carpeta"
 
 msgid "screen.explanation"
-msgstr "Una carpeta con cada episodio exportado y el feed que los señala. Súbala a donde quiera y es un pódcast. Dónde va, y la dirección que tendrán los archivos una vez en línea, son campos del programa — edítelos junto al resto de los datos."
+msgstr "Un clic pone cada episodio como un archivo y los escribe, junto con el feed que los señala, en una sola carpeta. Súbala a donde quiera y es un pódcast. Dónde va, y la dirección que tendrán los archivos una vez en línea, son campos del programa — edítelos junto al resto de los datos."
 
 msgid "screen.choose"
 msgstr "Elegir la carpeta…"
 
 msgid "screen.publish"
-msgstr "Publicar"
+msgstr "Publicar en local"
+
+msgid "screen.reveal"
+msgstr "Abrir la carpeta"
+
+msgid "screen.not_yet"
+msgstr "Aún no se ha publicado nada, así que no hay carpeta que abrir."
 
 msgid "screen.where"
 msgstr "Publicando en {folder}"
@@ -40,20 +40,11 @@ msgstr "{count} episodio(s) exportado(s) y listo(s)."
 msgid "screen.no_show"
 msgstr "Abra primero un pódcast."
 
-msgid "screen.no_episode"
-msgstr "Abra primero un episodio."
-
 msgid "dialog.title"
 msgstr "Elegir dónde publicar"
 
 msgid "export.working"
-msgstr "Exportando el episodio"
-
-msgid "export.done"
-msgstr "{name} escrito"
-
-msgid "export.nothing"
-msgstr "Este episodio no tiene audio que exportar."
+msgstr "Exportando los episodios"
 
 msgid "publish.working"
 msgstr "Publicando"
@@ -62,5 +53,5 @@ msgid "publish.done"
 msgstr "{count} episodio(s) publicado(s) en {folder}"
 
 msgid "publish.nothing"
-msgstr "Nada que publicar todavía: exporte primero un episodio."
+msgstr "Nada que publicar todavía: importe primero audio en un episodio."
 

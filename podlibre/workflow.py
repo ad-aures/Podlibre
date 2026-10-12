@@ -387,9 +387,13 @@ BUILTIN_ACTIVITIES: tuple[Activity, ...] = (
     Activity("show_metadata", SCOPE_SHOW, "show",
              shell=True, complete=lambda c: bool(c.show_field("description")), icon="tag"),
     # Publishing the podcast, as against one episode of it: one feed covers
-    # every episode, so this is work on the show. Named here with nobody to
-    # serve it, like every other step a plugin provides -- the bundled
-    # folder publisher replaces it, and so could a plugin for a host.
+    # every episode, so this is work on the show. Laying the episodes out as
+    # files is part of it rather than a step before it -- the files are what
+    # the feed points at, nothing else reads them, and a step that wrote them
+    # and stopped left the user looking at a folder of audio and a podcast
+    # that was still not published. Named here with nobody to serve it, like
+    # every other step a plugin provides -- the bundled folder publisher
+    # replaces it, and so could a plugin for a host.
     Activity("publish_show", SCOPE_SHOW, "publish", icon="rss"),
     # To a host rather than to a folder, and so the podcast's work too: a host
     # is handed the whole feed. Shipped but outside the default workflow, like
@@ -412,17 +416,13 @@ BUILTIN_ACTIVITIES: tuple[Activity, ...] = (
     Activity("normalise_loudness", SCOPE_EPISODE, "edit", icon="meter"),
 
     Activity("chapters", SCOPE_EPISODE, "enrich",
-             complete=lambda c: c.has_chapters, icon="list"),
+             complete=lambda c: c.has_chapters, icon="chapters"),
     Activity("metadata", SCOPE_EPISODE, "enrich", shell=True,
              complete=lambda c: bool(c.episode_field("description")), icon="tag"),
 
-    # The end of one episode's work is a file, and `export`, not `publish`, is
-    # what that is. Publishing is the podcast's: one feed covers every episode,
-    # so there is nothing an episode on its own can publish -- it sat in the
-    # publish phase, which gave every episode a Publish chip whose only
-    # possible outcome was a file on this machine.
-    Activity("export_local", SCOPE_EPISODE, "export",
-             complete=lambda c: c.has_export, icon="save"),
+    # An episode's own work ends here, with its metadata. Neither exporting
+    # nor publishing is an episode's: both are the podcast's, and both are
+    # above.
 )
 
 
@@ -436,9 +436,17 @@ def registry(declared: Iterable[Activity] = ()) -> dict[str, Activity]:
     Starts from the built-ins and lets plugins contribute. An activity whose id
     matches a built-in replaces it — the documented way for a third party to
     serve a step with its own implementation.
+
+    A replacement that names no icon keeps the one the shipped step has: what
+    a step looks like in the workflow is Podlibre's business rather than the
+    plugin's, and a plugin serving `transcribe` should not have to know the
+    name of a glyph to be drawn like everything around it.
     """
     known = builtin_registry()
     for activity in declared:
+        shipped = known.get(activity.id)
+        if activity.icon is None and shipped is not None:
+            activity = replace(activity, icon=shipped.icon)
         known[activity.id] = activity
     return known
 
@@ -476,13 +484,12 @@ FULL_EPISODE = Workflow(
     activity_ids=("import_audio", "reduce_noise", "compress_audio",
                   "normalise_audio", "transcribe", "correct_transcript",
                   "edit_audio", "insert_music", "normalise_loudness",
-                  "chapters", "metadata", "export_local"))
+                  "chapters", "metadata"))
 
 #: For a podcaster who records clean and publishes fast.
 QUICK_EPISODE = Workflow(
     "quick", "Quick", SCOPE_EPISODE, builtin=True,
-    activity_ids=("import_audio", "transcribe", "edit_audio", "metadata",
-                  "export_local"))
+    activity_ids=("import_audio", "transcribe", "edit_audio", "metadata"))
 
 START = Workflow("start", "Start", SCOPE_APP, builtin=True,
                  activity_ids=("create_show", "import_show"))

@@ -35,7 +35,15 @@ class Task:
     note: str = ""
     state: str = RUNNING
     error: str | None = None
+    #: When it started, on the clock that cannot go backwards: how long it
+    #: has been going must not jump when the system clock is set.
     started_at: float = field(default_factory=time.monotonic)
+    #: And on the wall clock, which is the only one of the two that can be
+    #: written down as a time of day. A monotonic reading is seconds since
+    #: nothing in particular, so the two are not interchangeable.
+    began: float = field(default_factory=time.time)
+    #: When it stopped running, monotonic again. Nothing while it runs.
+    ended_at: float | None = None
     #: Set when the user asks it to stop. The worker doing the task is expected
     #: to notice; one that does not is killed instead.
     cancelled: bool = False
@@ -47,8 +55,25 @@ class Task:
         return max(0.0, min(1.0, self.done / self.total))
 
     @property
+    def percent(self) -> int | None:
+        """How far along, as a whole number, or nothing when it cannot be told.
+
+        Nothing rather than nought: a task whose total nobody knows is not a
+        task that has made no progress, and a bar reading "0%" through work
+        that is halfway done is the kind of lie this was written to stop.
+        """
+        fraction = self.fraction
+        return None if fraction is None else round(fraction * 100)
+
+    @property
     def elapsed(self) -> float:
-        return time.monotonic() - self.started_at
+        """How long it has been going, or how long it took once it is over.
+
+        A number that goes on growing after the work has finished is not a
+        duration, and the card showing it is a card about nothing.
+        """
+        return (time.monotonic() if self.ended_at is None
+                else self.ended_at) - self.started_at
 
 
 class TaskRegistry:
@@ -126,11 +151,18 @@ class TaskRegistry:
 
     def rename(self, task_id: int, title: str,
                total: int | None = None) -> None:
-        """Say what a running task is, now that the work knows."""
+        """Say what a running task is, now that the work knows.
+
+        A new total starts the counting again: the two halves of publishing
+        are one task counted two ways -- milliseconds of audio, then files --
+        and the second of them inherited the first's finished count, so the
+        bar sat at 100% through the whole of it.
+        """
         task = self.get(task_id)
         task.title = title
         if total is not None:
             task.total = total
+            task.done = 0
         self._changed(task)
 
     def get(self, task_id: int) -> Task:
@@ -149,6 +181,9 @@ class TaskRegistry:
         if task.state == RUNNING:
             task.state = (CANCELLED if task.cancelled else
                           FAILED if error else DONE)
+            # Inside the guard: finishing a finished task must not stretch
+            # how long it took.
+            task.ended_at = time.monotonic()
         task.error = error
         self._changed(task)
         self._forget_old()

@@ -77,6 +77,8 @@ datas = []
 datas += present('plugins')      # the plugins themselves, read as files
 datas += present('locales')      # six catalogues, read as .po at startup
 datas += present('themes')       # fourteen colours each, read at startup
+datas += present('fonts')        # PodcastFont: every workflow step's glyph,
+                                 # and the licence that must travel with it
 datas += present('podlibre.svg')  # the window and taskbar icon, drawn at any size
 datas += present('squid.svg')    # the logo, drawn by the welcome and About screens
 

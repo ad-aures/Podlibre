@@ -142,6 +142,11 @@ palette. Reuse Podlibre's objectNames — `EditorPage`, `ScreenTitle`, `ScreenSu
 and the `variant` property on buttons, and you look native under every theme including ones
 written after your plugin.
 
+Mark your buttons: `self.mark(button, "upload")`. Every button the shell draws carries an icon,
+so a row of bare words reads as a page from somewhere else. The names are the ones the steps use
+— `wave`, `upload`, `rss`, `folder`, `file`, `play`, `stop`, `plus` — and the colour follows the
+theme, which can change while your page is on screen.
+
 **Returning nothing is a complete plugin.** A plugin with no page runs its step when the step is
 opened, which is what an uploader or a converter wants to be.
 
@@ -160,7 +165,7 @@ opened, which is what an uploader or a converter wants to be.
 `run()` is **always called on a worker thread**, so it may take as long as it takes and you write
 no threading code at all. `build()` is the only method on the thread that draws.
 
-`working()` registers a task: it appears on the Tasks screen with a Stop button, it is finished
+`working()` registers a task: it appears in the Tasks tab with a Stop button, it is finished
 even if the body raises, and `w.stopped` is the only way that button reaches your loop. A long
 loop that never reads it is a task the user cannot interrupt.
 

@@ -104,7 +104,7 @@ key belongs in their environment, not there.
   the event bus, which is what lets any of them be removed.
 - No scheduler, and no way to be woken up when Podlibre is not running.
 - Nothing stops you starting your own thread, but work started outside `run()`
-  is work the Tasks screen cannot show and the user cannot stop. Use
+  is work the Tasks tab cannot show and the user cannot stop. Use
   `self.start(step)` and it is a task by construction.
 
 ---
@@ -120,6 +120,7 @@ On `self`, from the base class:
 | `self.settings` | your own settings (`get(key, default)`, `set(key, value)`), or `None` |
 | `self.t(key, **kw)` | your own strings |
 | `self.say(message)` | the status line; safe from a worker thread |
+| `self.mark(button, name)` | one of Podlibre's icons on a button of yours |
 | `self.working(title, total)` | a task with progress and a Stop button |
 | `self.start(step)` | run one of your steps yourself, on a thread |
 | `self.id` | your folder name |
@@ -129,6 +130,14 @@ On `self`, from the base class:
 `self.window` is how the base class does its work, and it is a real
 `MainWindow`. Nothing stops you using it, and nothing promises it will look the
 same next version. Everything on the table above is the supported way.
+
+`mark()` is worth using on every button you draw. Every button the shell draws
+carries an icon, so a page of bare words looks like a page from another
+application. The names are the ones a step names its icon with — `wave`,
+`upload`, `rss`, `folder`, `play`, `stop`, `plus` — and they are drawn from the
+desktop's theme, from the bundled PodcastFont, or painted, whichever that
+machine has. The colour is not yours to choose: it follows the theme, and the
+theme can change while your page is on screen.
 
 ### `working()` — the one to read twice
 
@@ -148,6 +157,29 @@ task the user cannot interrupt.
 Podlibre starts a task for every `run()` whether or not you open a block, so
 your work is always visible and always stoppable; `working()` names it and
 gives it progress.
+
+**Give it a `total`, and choose the unit carefully.** The percentage on the
+status bar and under your page is `done / total`; without a `total` the bar
+sweeps and says no number, which is the truth for work nobody has measured
+but not much use to whoever is waiting. Count something that advances
+smoothly: the folder publisher counts milliseconds of audio rather than
+episodes, because counting episodes meant a podcast with one episode sat at
+0% for half a minute and then jumped to 100%. If your `run()` does two
+different kinds of work, open a block for each — a second `working()` names
+the task again and starts the count from nought.
+
+Podlibre draws the tasks you started in the Tasks tab, in the drawer at the
+foot of the window, with their progress and their Stop. You do not have to
+draw any of that, and you should not draw it again on your own page: the
+same work in two places is two numbers to keep in step.
+
+### Podlibre may refuse a step
+
+`self.start(step)` can come back having done nothing: a step may be refused
+while the podcast is not ready for it — a publishing step is, while a field
+a directory demands is empty — and whoever refused tells the user why and
+what to fill in. Do not work around it by calling `run()` yourself; a step
+that publishes a feed no directory will accept has not helped anybody.
 
 ---
 
@@ -384,7 +416,7 @@ class CastopodPlugin(Plugin):
                     files={"audio_file": (os.path.basename(audio), handle)},
                     timeout=600)
             # Not swallowed: the task is marked failed, the reason reaches the
-            # status line, and it is on the Tasks screen afterwards.
+            # status line, and it is in the Tasks tab afterwards.
             made.raise_for_status()
             created = made.json()
             work.step(1, created["slug"])

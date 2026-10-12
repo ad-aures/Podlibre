@@ -34,6 +34,9 @@ msgstr "Extensions"
 msgid "nav.tasks"
 msgstr "Tâches"
 
+msgid "nav.errors"
+msgstr "Erreurs"
+
 msgid "nav.preferences"
 msgstr "Préférences"
 
@@ -104,7 +107,7 @@ msgid "tasks.title"
 msgstr "Tâches"
 
 msgid "tasks.subtitle"
-msgstr "Tout ce qui est long tourne dans son propre processus, où vous pouvez le suivre et l'arrêter. La fenêtre ne l'attend jamais."
+msgstr "Tout ce qui est long tourne dans son propre fil d'exécution, où vous pouvez le suivre et l'arrêter. La fenêtre ne l'attend jamais."
 
 msgid "tasks.nothing"
 msgstr "Rien en cours."
@@ -123,6 +126,51 @@ msgstr "Arrêté"
 
 msgid "tasks.stop"
 msgstr "Arrêter"
+
+msgid "tasks.percent"
+msgstr "{percent} %"
+
+msgid "tasks.began"
+msgstr "Début {when}"
+
+msgid "tasks.elapsed"
+msgstr "{duration} jusqu'ici"
+
+msgid "tasks.took"
+msgstr "a duré {duration}"
+
+msgid "missing.title"
+msgstr "Avant de publier"
+
+msgid "missing.explanation"
+msgstr "Un annuaire refuse un flux sans ces champs. Cliquez sur l'un d'eux pour aller le remplir : il quitte la liste dès qu'il contient quelque chose, et cette fenêtre se ferme quand la liste est vide."
+
+msgid "missing.blocked"
+msgstr "{count} champ(s) sans lesquels un flux ne peut pas être publié sont encore vides."
+
+msgid "missing.ready"
+msgstr "Tout ce qu'un flux exige est rempli."
+
+msgid "errors.nothing"
+msgstr "Rien ne cloche."
+
+msgid "errors.title"
+msgstr "Ce qui ne va pas"
+
+msgid "errors.explanation"
+msgstr "Tout ce qui bloque, d'où que cela vienne : les champs sans lesquels un flux ne part pas, les extensions qui n'ont pas pu être chargées, les tâches en échec."
+
+msgid "errors.plugins"
+msgstr "Extensions qui n'ont pas pu être chargées"
+
+msgid "errors.tasks"
+msgstr "Tâches en échec"
+
+msgid "panel.hide"
+msgstr "Masquer le panneau"
+
+msgid "panel.show"
+msgstr "Afficher le panneau"
 
 msgid "status.nothing"
 msgstr "Rien en cours"
@@ -183,10 +231,10 @@ msgid "activity.episodes.hint"
 msgstr "Les épisodes de ce podcast : ouvrez-en un pour y travailler, ou créez-en un autre."
 
 msgid "activity.publish_show.title"
-msgstr "Publier le podcast"
+msgstr "Publier en local"
 
 msgid "activity.publish_show.hint"
-msgstr "Mettre tout le podcast et son flux là où les auditeurs peuvent y accéder."
+msgstr "Exporter chaque épisode en un fichier et les écrire, avec le flux, là où les auditeurs peuvent y accéder."
 
 msgid "activity.show_metadata.title"
 msgstr "Décrire l'émission"
@@ -223,9 +271,6 @@ msgstr "Chapitres"
 
 msgid "activity.metadata.title"
 msgstr "Métadonnées"
-
-msgid "activity.export_local.title"
-msgstr "Exporter localement"
 
 msgid "activity.publish_host.title"
 msgstr "Publier chez un hébergeur"
@@ -519,6 +564,9 @@ msgstr "« {name} » retiré de la bibliothèque. Son dossier est intact."
 msgid "header.back"
 msgstr "Retour"
 
+msgid "header.history"
+msgstr "Pages déjà visitées"
+
 msgid "header.bookmark"
 msgstr "Ajouter un signet"
 
@@ -542,6 +590,9 @@ msgstr "Aucun plugin installé ne sait faire cette étape."
 
 msgid "workflow.waiting_for"
 msgstr "En attente de : {fields}"
+
+msgid "workflow.bar.up"
+msgstr "Remonter au podcast"
 
 msgid "workflow.bar.expand"
 msgstr "Afficher le flux de travail"
@@ -590,15 +641,6 @@ msgstr "Quitter Podlibre"
 
 msgid "workflow.no_episode"
 msgstr "Ouvrez d'abord un épisode."
-
-msgid "placeholder.plugins"
-msgstr "Chaque fonctionnalité est un plugin, y compris celles livrées avec Podlibre. Cet écran, qui les liste avec les permissions demandées, n'est pas encore construit."
-
-msgid "placeholder.tasks"
-msgstr "Tout ce qui est long se passe ici."
-
-msgid "placeholder.preferences"
-msgstr "Apparence, langue et modèles de langage. Pas encore construit."
 
 msgid "editor.title"
 msgstr "Workflow"
@@ -818,6 +860,9 @@ msgstr "Séparez-en plusieurs par des virgules"
 
 msgid "fields.browse"
 msgstr "Parcourir…"
+
+msgid "fields.required"
+msgstr "Obligatoire"
 
 msgid "fields.choose_image"
 msgstr "Choisir une image"

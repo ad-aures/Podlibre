@@ -53,6 +53,13 @@ class FieldDef:
     :param id3_frame: the ID3 frame to write into an exported MP3, if any.
     :param owner: :data:`OWNER_ITUNES`, :data:`OWNER_PODCAST2`, or a plugin id.
     :param shared: whether other plugins may read it. Shipped fields always are.
+    :param required: whether a feed is invalid without it. Marked in the form,
+        and not enforced: a half-filled show is a normal state to be in while
+        the work is going on, and a form that refuses to be left is worse than
+        a feed one directory complains about. Not stored in the show file --
+        :meth:`podlibre.show.Show._load_catalogue` reads it from the shipped
+        vocabulary, so the rules a show is held to are the ones this build
+        knows, and a plugin's own field is marked while it is loaded.
     :param stored: set when the value really lives in a column, as
         ``"episode.title"``. The catalogue stays complete; only this layer knows.
     """
@@ -66,6 +73,7 @@ class FieldDef:
     id3_frame: str | None = None
     owner: str = OWNER_ITUNES
     shared: bool = True
+    required: bool = False
     stored: str | None = None
 
     def __post_init__(self):
@@ -121,6 +129,28 @@ class FieldDef:
         return self.coerce(text)
 
 
+def spoken(seconds) -> str:
+    """``3723`` as ``1:02:03``. Hours only when there are any.
+
+    Here because this module owns the ``duration`` type. One spelling of the
+    convention: the length of a clip on the import page, the length in the
+    feed and a bookmark's timecode in the window were three copies of these
+    five lines, and a fix to any of them reached one caller.
+
+    Anything that is not a number comes back empty rather than raising: a
+    feed is written from whatever the catalogue holds, and a field a user
+    typed into is not guaranteed to hold an integer.
+    """
+    try:
+        seconds = int(seconds)
+    except (TypeError, ValueError):
+        return ""
+    hours, rest = divmod(max(0, seconds), 3600)
+    minutes, seconds = divmod(rest, 60)
+    return (f"{hours}:{minutes:02d}:{seconds:02d}" if hours
+            else f"{minutes}:{seconds:02d}")
+
+
 def _f(key, target, **kw) -> FieldDef:
     """A base-layer definition; its label key is derived from its own key."""
     return FieldDef(key=key, target=target, label_key=f"field.{key}", **kw)
@@ -131,28 +161,99 @@ def _p(key, target, **kw) -> FieldDef:
     return _f(key, target, owner=OWNER_PODCAST2, **kw)
 
 
+#: How a category and the one inside it are joined in a single value, as
+#: "Arts > Books". One string per category, because a field holds values and
+#: not trees -- the feed writer is what turns it back into Apple's nesting.
+SUBCATEGORY = " > "
+
+#: Apple Podcasts' categories, which are the ones every directory reads: a
+#: podcast with a category Apple does not list is a podcast listed under
+#: nothing. Nineteen of them, with the subcategories Apple publishes beside
+#: them, flattened with :data:`SUBCATEGORY` and kept in Apple's own order.
+#:
+#: Data rather than a form: the metadata editor offers these and the feed
+#: writer nests them, and neither has a list of its own.
+APPLE_CATEGORIES: tuple[str, ...] = tuple(
+    parent if child is None else f"{parent}{SUBCATEGORY}{child}"
+    for parent, children in (
+        ("Arts", ("Books", "Design", "Fashion & Beauty", "Food",
+                  "Performing Arts", "Visual Arts")),
+        ("Business", ("Careers", "Entrepreneurship", "Investing",
+                      "Management", "Marketing", "Non-Profit")),
+        ("Comedy", ("Comedy Interviews", "Improv", "Stand-Up")),
+        ("Education", ("Courses", "How To", "Language Learning",
+                       "Self-Improvement")),
+        ("Fiction", ("Comedy Fiction", "Drama", "Science Fiction")),
+        ("Government", ()),
+        ("Health & Fitness", ("Alternative Health", "Fitness", "Medicine",
+                              "Mental Health", "Nutrition", "Sexuality")),
+        ("History", ()),
+        ("Kids & Family", ("Education for Kids", "Parenting",
+                           "Pets & Animals", "Stories for Kids")),
+        ("Leisure", ("Animation & Manga", "Automotive", "Aviation", "Crafts",
+                     "Games", "Hobbies", "Home & Garden", "Video Games")),
+        ("Music", ("Music Commentary", "Music History", "Music Interviews")),
+        ("News", ("Business News", "Daily News", "Entertainment News",
+                  "News Commentary", "Politics", "Sports News", "Tech News")),
+        ("Religion & Spirituality",
+         ("Buddhism", "Christianity", "Hinduism", "Islam", "Judaism",
+          "Religion", "Spirituality")),
+        ("Science", ("Astronomy", "Chemistry", "Earth Sciences",
+                     "Life Sciences", "Mathematics", "Natural Sciences",
+                     "Nature", "Physics", "Social Sciences")),
+        ("Society & Culture", ("Documentary", "Personal Journals",
+                               "Philosophy", "Places & Travel",
+                               "Relationships")),
+        ("Sports", ("Baseball", "Basketball", "Boxing", "Cricket",
+                    "Fantasy Sports", "Football", "Golf", "Hockey", "Rugby",
+                    "Running", "Soccer", "Swimming", "Tennis", "Volleyball",
+                    "Wilderness", "Wrestling")),
+        ("Technology", ()),
+        ("TV & Film", ("After Shows", "Film History", "Film Interviews",
+                       "Film Reviews", "TV Reviews")),
+        ("True Crime", ()),
+    )
+    for child in (None, *children))
+
+#: What Apple reads: the first three categories of a feed, and no more.
+CATEGORY_LIMIT = 3
+
 #: The iTunes podcast vocabulary. The base layer: always present, never off.
 #: Shown first in the metadata editor because it is what every directory reads.
+#:
+#: The ones marked ``required`` are the ones Apple's directory refuses a feed
+#: without -- a channel title, description, language, image, category and
+#: explicit mark, and a title per episode. An episode's guid is required too
+#: and is not marked, because the publisher writes one when it is empty rather
+#: than asking the user for it.
 ITUNES_FIELDS: tuple[FieldDef, ...] = (
     # --- the show ---------------------------------------------------------
-    _f("title", SHOW, rss_tag="title", stored="show.title"),
-    _f("description", SHOW, type="longtext", rss_tag="description"),
+    _f("title", SHOW, rss_tag="title", stored="show.title", required=True),
+    _f("description", SHOW, type="longtext", rss_tag="description",
+       required=True),
     _f("link", SHOW, type="url", rss_tag="link"),
-    _f("language", SHOW, rss_tag="language"),
+    _f("language", SHOW, rss_tag="language", required=True),
     _f("copyright", SHOW, rss_tag="copyright"),
     _f("author", SHOW, rss_tag="itunes:author", id3_frame="TPE1"),
     _f("owner_name", SHOW, rss_tag="itunes:owner/itunes:name"),
     _f("owner_email", SHOW, type="email", rss_tag="itunes:owner/itunes:email"),
-    _f("image", SHOW, type="image", rss_tag="itunes:image", id3_frame="APIC"),
-    _f("category", SHOW, type="list", rss_tag="itunes:category"),
-    _f("explicit", SHOW, type="bool", rss_tag="itunes:explicit"),
+    _f("image", SHOW, type="image", rss_tag="itunes:image", id3_frame="APIC",
+       required=True),
+    # A list with choices: a podcaster picks from Apple's own categories
+    # rather than typing one, because a category spelled anything but
+    # Apple's way is a category no directory matches.
+    _f("category", SHOW, type="list", rss_tag="itunes:category",
+       choices=APPLE_CATEGORIES, required=True),
+    _f("explicit", SHOW, type="bool", rss_tag="itunes:explicit",
+       required=True),
     _f("show_type", SHOW, type="choice", choices=("episodic", "serial"),
        rss_tag="itunes:type"),
     _f("complete", SHOW, type="bool", rss_tag="itunes:complete"),
     _f("new_feed_url", SHOW, type="url", rss_tag="itunes:new-feed-url"),
 
     # --- an episode -------------------------------------------------------
-    _f("title", EPISODE, rss_tag="title", stored="episode.title"),
+    _f("title", EPISODE, rss_tag="title", stored="episode.title",
+       required=True),
     _f("description", EPISODE, type="html", rss_tag="description"),
     _f("subtitle", EPISODE, rss_tag="itunes:subtitle"),
     _f("summary", EPISODE, type="longtext", rss_tag="itunes:summary"),

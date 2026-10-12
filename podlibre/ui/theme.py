@@ -305,7 +305,11 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
    its id, which is what a bug report needs and a reader does not. */
 #CardTitle {{ font-weight: bold; }}
 #CardSubtitle {{ color: {c['text_faint']}; font-size: 9pt; }}
-#PhaseHeading {{
+/* A quiet heading over a group of rows: the workflow's phases, and the kinds
+   of trouble in the Errors tab. The same shape because they do the same job --
+   naming what the rows under them are -- and a second size of small bold grey
+   heading would be a difference that means nothing. */
+#PhaseHeading, #TroubleHeading {{
     color: {c['text_faint']};
     font-size: 8pt;
     font-weight: bold;
@@ -375,6 +379,10 @@ QSpinBox:focus, QDateEdit:focus {{ border-color: {c['accent']}; }}
    theme is a white panel with grey-on-white text in it. */
 QPlainTextEdit {{ color: {c['text']}; }}
 #PaletteInput {{ font-size: 13pt; border: none; background: transparent; }}
+/* The mark on a field a feed is not valid without. Red from the palette
+   rather than a literal, so a theme chooses its own red -- and bold, because
+   an asterisk at label size is three pixels of colour otherwise. */
+#RequiredMark {{ color: {c['crit']}; font-weight: bold; }}
 
 /* --- state pills ---
    Shape as well as colour: a reader scanning a column of steps should see
@@ -417,12 +425,61 @@ QPlainTextEdit {{ color: {c['text']}; }}
     font-weight: bold;
 }}
 
-/* --- status bar --- */
-#StatusBar {{
-    background: {c['header']};
+/* --- the drawer at the foot of the window --- */
+#BottomPanel {{
+    background: {c['window']};
     border-top: 1px solid {c['line']};
+}}
+/* A tab reads as a tab when the one you are on is lit; the rest are quiet
+   enough not to compete with the work above them. */
+#PanelTab {{
     color: {c['text_dim']};
     font-size: 9pt;
+    padding: 2px 10px;
+    border-radius: 5px;
+}}
+#PanelTab:hover {{ color: {c['text']}; }}
+#PanelTab:checked {{
+    background: {c['sunk']};
+    color: {c['accent']};
+    font-weight: bold;
+}}
+
+/* --- status bar --- */
+/* The strip carries the background and the line above it; the labels inside
+   it carry the words. One widget cannot do both now that the progress bar
+   sits in there: the label's own top border would draw a second line across
+   the middle of the strip. */
+#StatusStrip {{
+    background: {c['header']};
+    border-top: 1px solid {c['line']};
+}}
+#StatusBar {{
+    color: {c['text_dim']};
+    font-size: 9pt;
+}}
+#TaskPercent {{
+    color: {c['text_dim']};
+    font-size: 9pt;
+}}
+
+/* --- what a feed is missing, as a list to click through --- */
+/* Left, not centred: it is a row in a list, and a row of centred labels of
+   different lengths has no edge for the eye to follow. Accent-coloured
+   because each one goes somewhere. */
+#MissingField {{
+    text-align: left;
+    color: {c['accent']};
+    padding: 4px 6px;
+}}
+
+/* --- an image field's own picture --- */
+/* A thin frame, because a cover with a pale edge on a pale background has no
+   edge at all, and the point of showing it is to see what was chosen. */
+#Artwork {{
+    border: 1px solid {c['line']};
+    border-radius: 4px;
+    padding: 2px;
 }}
 
 /* --- the command palette --- */

@@ -371,6 +371,23 @@ class Plugin:
                                         self._language)
         return self._catalogue.get(key, **kw)
 
+    @staticmethod
+    def mark(button, name: str) -> None:
+        """Put one of Podlibre's icons on a button of your own.
+
+        Every button the shell draws carries one, so a plugin's page of bare
+        words looks like a page from another application. The names are the
+        ones a step names its icon with -- "wave", "upload", "rss", "folder",
+        "play" -- and they are drawn from the desktop's theme, from the
+        bundled PodcastFont or painted, whichever that machine has.
+
+        The colour is not yours to choose: it follows the theme, and the
+        theme can change while your page is on screen.
+        """
+        from .ui import icons
+
+        icons.apply(button, name)
+
     def say(self, message: str) -> None:
         """Put a line in the status bar. Safe from a worker thread."""
         if hasattr(self.window, "set_status"):
@@ -408,13 +425,46 @@ class Plugin:
             if mine and tasks is not None and task is not None:
                 tasks.finish(task.id)
 
+    def drawing(self, job) -> None:
+        """Run *job* on the thread that draws, as soon as that thread is free.
+
+        How work on a worker thread gets back to the widgets. Without a
+        window that knows how -- a plugin driven by hand, or by a test --
+        there is only one thread and it is this one.
+        """
+        hop = getattr(self.window, "when_drawing", None)
+        if hop is None:
+            job()
+        else:
+            hop(job)
+
+    def tell_everyone(self) -> None:
+        """Say that the show has changed: yourself first, then the others.
+
+        The bus does not tell the plugin that wrote -- otherwise a plugin
+        writing inside `show_changed` would wake itself forever -- and the
+        result was that the one page certain to be out of date after a step,
+        the page of the plugin that ran it, was the one page nobody redrew.
+        """
+        self.show_changed()
+        if hasattr(self.window, "emit_event"):
+            self.window.emit_event("show_changed", {"source": self.id})
+
     def start(self, step: str) -> None:
         """Run *step* on a worker thread. Podlibre calls this; you need not.
 
         The task registry owns the thread, so the work is on the Tasks screen
         with a Stop button whether or not `run()` opens a `working()` block. A
         step that forgot to was work the user could not see or stop.
+
+        Podlibre may refuse: a step with something still to be filled in
+        first does not run, and whoever refused says so. Asked here rather
+        than left to each plugin, so a rule about the podcast holds for every
+        plugin that publishes it, including the ones nobody has written yet.
         """
+        if not getattr(self.window, "may_start", lambda _step: True)(step):
+            return
+
         def work():
             try:
                 self.run(step)
@@ -423,8 +473,13 @@ class Plugin:
                 # a user finds out now, the task is where they look afterwards.
                 self.say(f"{type(exc).__name__}: {exc}")
                 raise
-            if hasattr(self.window, "emit_event"):
-                self.window.emit_event("show_changed", {"source": self.id})
+            # On the thread that draws, because this wakes every plugin's
+            # page and a page is widgets: `show_changed` is where a plugin
+            # puts its screen right, and one that did so from here was
+            # writing to widgets from a worker thread. That is Qt's one hard
+            # rule, and breaking it does not raise -- it corrupts the heap
+            # and crashes somewhere else, minutes later.
+            self.drawing(self.tell_everyone)
 
         tasks = self.tasks
         if tasks is None:

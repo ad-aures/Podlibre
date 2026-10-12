@@ -6,29 +6,29 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
-msgid "activity.export_local.title"
-msgstr "Exporteren"
-
-msgid "activity.export_local.hint"
-msgstr "De audio van de aflevering achter elkaar in één bestand zetten."
-
 msgid "activity.publish_show.title"
-msgstr "Naar een map publiceren"
+msgstr "Lokaal publiceren"
 
 msgid "activity.publish_show.hint"
-msgstr "Elke geëxporteerde aflevering en de feed in één map schrijven, klaar om te uploaden."
+msgstr "Elke aflevering als één bestand wegschrijven, samen met de feed, in één map klaar om te uploaden."
 
 msgid "screen.title"
 msgstr "Naar een map publiceren"
 
 msgid "screen.explanation"
-msgstr "Eén map met elke geëxporteerde aflevering en de feed die ernaar verwijst. Upload hem waarheen u wilt en het is een podcast. Waar hij heen gaat, en het adres dat de bestanden online krijgen, zijn velden van de show — bewerk ze bij de rest van de gegevens."
+msgstr "Eén klik zet elke aflevering in één bestand en schrijft ze, samen met de feed die ernaar verwijst, in één map. Upload hem waarheen u wilt en het is een podcast. Waar hij heen gaat, en het adres dat de bestanden online krijgen, zijn velden van de show — bewerk ze bij de rest van de gegevens."
 
 msgid "screen.choose"
 msgstr "Map kiezen…"
 
 msgid "screen.publish"
-msgstr "Publiceren"
+msgstr "Lokaal publiceren"
+
+msgid "screen.reveal"
+msgstr "Map openen"
+
+msgid "screen.not_yet"
+msgstr "Er is nog niets gepubliceerd, dus er is geen map om te openen."
 
 msgid "screen.where"
 msgstr "Publiceren naar {folder}"
@@ -40,20 +40,11 @@ msgstr "{count} aflevering(en) geëxporteerd en klaar."
 msgid "screen.no_show"
 msgstr "Open eerst een podcast."
 
-msgid "screen.no_episode"
-msgstr "Open eerst een aflevering."
-
 msgid "dialog.title"
 msgstr "Kiezen waarheen gepubliceerd wordt"
 
 msgid "export.working"
-msgstr "Aflevering exporteren"
-
-msgid "export.done"
-msgstr "{name} geschreven"
-
-msgid "export.nothing"
-msgstr "Deze aflevering heeft geen audio om te exporteren."
+msgstr "Afleveringen exporteren"
 
 msgid "publish.working"
 msgstr "Publiceren"
@@ -62,5 +53,5 @@ msgid "publish.done"
 msgstr "{count} aflevering(en) gepubliceerd naar {folder}"
 
 msgid "publish.nothing"
-msgstr "Nog niets te publiceren: exporteer eerst een aflevering."
+msgstr "Nog niets te publiceren: importeer eerst audio in een aflevering."
 

@@ -124,8 +124,7 @@ Flow("simple", "Simple",          # your id, and the name shown in the editor
      scope="episode",             # "application" | "show" | "episode"
      steps=["import_audio",       # ids in the order they should be done —
             "transcribe",         # yours and Podlibre's alike
-            "metadata",
-            "export_local"])
+            "metadata"])
 ```
 
 It is **offered, not imposed**: it joins the shipped workflows and the user's own in the workflow
@@ -175,7 +174,8 @@ decides whether to trust you.
 | `self.episode_id` | the open episode, kept current for you |
 | `self.t(key, **kw)` | your own strings, from your `locales/` |
 | `self.say(message)` | the status line; safe from a worker thread |
-| `self.working(title, total)` | a task on the Tasks screen, with Stop |
+| `self.mark(button, name)` | one of Podlibre's icons on a button of yours |
+| `self.working(title, total)` | a task in the Tasks tab, with progress and Stop |
 | `self.start(step)` | run a step yourself, on a thread |
 | `self.settings` | your own settings, kept between runs — or `None` |
 | `self.id`, `self.directory` | your folder name, and where your files are |
@@ -208,7 +208,7 @@ Override the ones you care about. You never match on an event name.
 |---|---|
 | `episode_opened(episode_id, values)` | an episode was opened; `self.episode_id` is already set |
 | `episode_closed()` | it was closed |
-| `show_changed()` | another plugin wrote something worth redrawing |
+| `show_changed()` | something worth redrawing was written — by another plugin, or by your own step finishing |
 | `retranslate()` | the language changed; `self.t` already answers in the new one |
 
 Underneath, this is one hook — `on_event(event_name, event_data)` — that every plugin receives.

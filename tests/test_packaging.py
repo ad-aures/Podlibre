@@ -213,6 +213,16 @@ class TestTheIcons(unittest.TestCase):
         with open(os.path.join(ROOT, "podlibre.spec"), encoding="utf-8") as handle:
             self.assertIn("present('squid.svg')", handle.read())
 
+    def test_the_font_is_bundled_so_the_workflow_has_its_icons(self):
+        """Every step draws its glyph from PodcastFont, and the desktop has
+        no icon for a transcript or a chapter list to fall back to. The
+        licence has to travel with it, which is why the whole folder goes."""
+        with open(SPEC, encoding="utf-8") as handle:
+            self.assertIn("present('fonts')", handle.read())
+        for name in ("PodcastFont.ttf", "PodcastFont.json", "OFL.txt"):
+            self.assertTrue(
+                os.path.isfile(os.path.join(ROOT, "fonts", name)), name)
+
     def test_the_vector_is_bundled_so_the_window_has_an_icon(self):
         with open(SPEC, encoding="utf-8") as handle:
             self.assertIn("present('podlibre.svg')", handle.read())

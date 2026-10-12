@@ -93,6 +93,10 @@ class AudioFiltersPlugin(Plugin):
             button = QPushButton(self.t(f"activity.{step}.title"))
             button.clicked.connect(lambda _checked=False, which=step:
                                    self.start(which))
+            # The mark the workflow draws beside the step, so the button and
+            # the row that led to it are the same thing.
+            self.mark(button, "meter" if step == "normalise_loudness"
+                      else "wave")
             row = QHBoxLayout()
             row.addWidget(button)
             row.addStretch(1)

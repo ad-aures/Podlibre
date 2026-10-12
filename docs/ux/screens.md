@@ -9,13 +9,39 @@ below are the result.
 
 ## The header bar
 
-Left to right: the sidebar toggle, back, bookmark, then where you are, then the two ways of
-asking — the command palette and the assistant.
+Left to right: the sidebar toggle, back, the history, bookmark, then where you are, then the two
+ways of asking — the command palette and the assistant.
 
-Where you are is a **trail**, beside the back button rather than centred: *Ondes Courtes ›
-Episode 4 › Transcribe*, each part clickable, with the subtitle under it. A trail says where you
-are *and* what you are inside, and the back button is the other half of that question; centred
-text could only ever say the last part.
+Where you are is a **trail**, beside the back button rather than centred, each part clickable,
+with the subtitle under it. A trail says where you are *and* what you are inside, and the back
+button is the other half of that question; centred text could only ever say the last part.
+
+**The trail is the whole path down to the page**: the podcast, the step of the podcast's
+workflow you are in, the episode when that step is its episodes, and the step inside the
+episode —
+
+> Ondes Courtes › Episodes › Episode 4 › Transcribe
+
+A step of the podcast's own ends the trail where it sits, because it is not inside an episode:
+*Ondes Courtes › Describe the show*, even with an episode open.
+
+What it is **not** is the walk. It used to be added to on every step opened, so a morning's work
+read *Ondes › Episode 4 › Import audio › Chapters › Metadata*: five crumbs in a hierarchy two
+deep, wider than the bar, and saying nothing about where the page sat.
+
+The walk is the **history**, under the button beside Back, and each row there is the whole trail
+as it read at the time — *Ondes Courtes › Episodes › Episode 4 › Import audio*, not *Import
+audio*. One row per place, the most recent of each: working on an episode means going between
+its steps and its form a dozen times, and the older of two identical rows goes nowhere the newer
+one does not. The list itself is kept whole underneath, because the back button walks the way
+you actually came.
+
+Where you have been is the **history**, in a menu under the button beside Back, most recent
+first. Each entry is the trail as it read at the time — *Ondes Courtes › Episodes › Episode 4 ›
+Import audio* — because "Metadata" six times over is a list of six identical rows, and which
+podcast and which episode is what tells them apart. Choosing one goes there and drops what came
+after it, so the back button keeps walking backwards rather than into a list of places already
+left.
 
 The assistant sits beside the palette, because both are ways of asking rather than places to go.
 It is **off until something can answer**, and says why — *"Enable an LLM plugin to use the
@@ -27,12 +53,22 @@ ones beside it, and the title with them.
 
 ## The sidebar
 
-Shows at the top, bookmarks under them, and Podlibre's own pages — Plugins, Tasks, Preferences —
-pinned at the bottom. Episodes are **not** in the sidebar: a show can have hundreds, and the
-command palette finds one faster than a tree ever will.
+Shows at the top, bookmarks under them, and nothing else. Episodes are **not** in the sidebar: a
+show can have hundreds, and the command palette finds one faster than a tree ever will. Neither
+are Plugins, Tasks and Preferences: they were pinned at the foot until they became tabs on the
+drawer along the bottom of the window, whose handle is on screen whatever you are doing — an
+entry here was the same button twice, two corners apart.
+
+Each row carries a mark: a list for the library, a microphone for a podcast, a ribbon for a
+bookmark. It is painted in the row's own ink rather than set as an icon, so the row you are on
+draws it in the colour of its highlight and a show whose folder has gone draws it faint.
 
 A bookmark can be an episode or a moment inside one. *"Pickup to re-record"* points at a position
-in the audio, not merely at a file.
+in the audio, not merely at a file. It is named by hand, and what the dialog offers to start with
+is where you were: *"Ondes Courtes / Episode 3 / Import audio"* — the podcast, the episode by its
+number, and the step. An episode's title on its own said neither which podcast the bookmark
+belonged to nor what you were doing when you made it, which is what a list of a dozen of them
+needs to say.
 
 ## First run
 
@@ -71,10 +107,13 @@ data says so plainly.
 
 ## The workflow is the episode's home
 
-An episode's work is grouped into phases — Prepare, Transcribe, Edit, Enrich and Export — with
-each step's state beside it. There is no Publish among them: one feed covers every episode, so
-publishing is the podcast's own phase, and what an episode ends with is a file. Finished steps stay visible. Steps that no installed
-plugin provides stay visible too, greyed, saying *Needs a plugin*.
+An episode's work is grouped into phases — Prepare, Transcribe, Edit and Enrich — with each
+step's state beside it. Publishing is not among them: one feed covers every episode and the
+folder the files go in is a field on the show, so it belongs to the podcast — and laying the
+episodes out as files is part of publishing rather than a step before it, so one click does
+both. What an episode's own work ends with is its metadata. A podcaster with six episodes
+recorded wants six files, not six visits to six pages. Finished steps stay visible. Steps that no installed plugin
+provides stay visible too, greyed, saying *Needs a plugin*.
 
 Above the page, a **strip** shows the phases and their state, so you can tell where you are
 without leaving what you are doing. The phase you are in is ringed in the accent colour and its
@@ -86,7 +125,13 @@ quiet. A **tab** hangs from the bottom edge of the header bar, labelled *Workflo
 with a `−` when the strip is showing and a `+` when it is not; it is drawn in the strip's own
 shape, and rolled up it is the only thing left of the strip, which is what says where the strip
 went. A **pencil** on the strip opens the workflow editor — it edits the workflow, so it belongs
-to the workflow rather than to the title bar, where it would have nothing to act on.
+to the workflow rather than to the title bar, where it would have nothing to act on. An **arrow**
+at the other end leaves the episode for the podcast it belongs to: the workflow is two levels
+deep and there was no way back up the second of them, and leaving an episode by the trail landed
+on the podcast's page with the episode's phases still on the strip above it. It is shown only
+inside an episode, because the podcast is the top of the workflow — hidden rather than disabled,
+unlike the header's buttons, since it comes and goes with the rest of the strip and so never
+moves under the pointer.
 
 That last choice is deliberate and costs something: a user sees things they cannot do. The reason
 is that a workflow which hides what you cannot do is no longer a map of the work, and the map is
@@ -124,6 +169,20 @@ name, without writing any interface at all.
 Fields are grouped — the standard (iTunes) fields first because they are what every directory
 reads, then Podcasting 2.0, then each plugin's own. Each type gets the control that suits it: a
 line, a paragraph, a number, a date, a list, a choice, a switch, a file to browse for.
+
+An **image field draws the image**, under the path and the Browse button, with its real size in
+the tooltip. A path is the one kind of value you cannot check by reading it: the wrong file, or
+the right one scaled to 300 pixels, looks exactly like the right one written down — and the
+size is what a directory refusing the cover will have looked at.
+
+A field no podcast directory will accept a feed without — the show's title,
+description, language, artwork, categories and explicit mark, and an episode's
+title — is marked with a **red asterisk**, labelled *Required* for anyone who
+does not see the colour. It is a mark, not a gate: a half-filled show is a
+normal state to be in while the work is going on, and a form that refuses to be
+left is worse than a feed one directory complains about. Which fields they are
+is read from the vocabulary this build ships rather than from the show file, so
+a podcast made last year is held to this year's rules.
 
 There is **no Save button**. A value is saved as you leave the field, because the workflow's
 completion is derived from the values: a step ticks itself the moment its field has something in
@@ -197,12 +256,69 @@ the palette for the things they do constantly.
 
 `Ctrl+P` is deliberately not the palette: it stays Print, which is what it is everywhere else.
 
-## Tasks
+## The drawer, and what is in it
 
-Everything slow is listed, with progress and a Stop button, and a line along the bottom of the
-window shows what is running without interrupting anything. A failed task says what failed and
-what it means — *"The server answered 404. The episode imported without its audio."* — not an
-error code.
+Tasks, plugins, preferences and whatever is wrong are not places you go: they are things you
+glance at while you are somewhere else. They live in a **collapsible panel along the foot of the
+window**, opened and closed without leaving the work and without counting as somewhere you have
+been — the back button does not walk through it. As full screens they took the work off the
+screen to show you a list, and coming back was a navigation step.
+
+Its handle is the status line: the words along the bottom, the progress of whatever is running,
+and a button per tab. Clicking a tab opens the drawer on it; clicking it again shuts it.
+
+**Tasks.** Everything slow is listed, with its progress and a Stop button. Each card says when
+the work started and how long it has been going — *Started 14:32:05 · 1:32 so far*, and *took
+1:32* once it is over, because a number that goes on growing after the work has finished is not
+a duration. The list redraws itself once a second while anything is running: work that reports
+no progress reports nothing at all, and a clock that only moves when it does is a stopped clock.
+The handle carries a bar and a percentage for whatever is running — *unless the Tasks tab is the one open*, because
+each task carries its own bar there and the same number twice on one screen is what this panel
+exists to stop. When nothing is left running the line keeps the work's own last word — *"3
+episodes published to /home/you/podcast"* — rather than going back to saying nothing, and the
+bar goes, because there is nothing left to be a fraction of.
+
+A percentage is only shown when the work is measured. A task that has not said what it is
+counting gets a bar that sweeps and no number: nothing rather than nought, because a bar reading
+0% through work that is half done is the lie this is here to replace. Where the number comes
+from is the work's own business, and it is worth choosing well — the folder publisher counts
+milliseconds of audio rather than episodes, because counting episodes left a podcast with one
+episode at 0% for half a minute and then 100%, and it weighs encoding four times as heavily as
+reading, which is what they actually cost.
+
+**Errors** is everything wrong at once, because it is one question — *why can I not get on?* —
+and the answer used to be in three places: the fields a feed cannot be published without, the
+plugins that would not load, and the work that failed. A failed task says what failed and what
+it means — *"The server answered 404. The episode imported without its audio."* — not an error
+code.
+
+Each kind sits under its own heading, and the panel is headed *What is wrong* rather than
+*Before you publish*: only the fields have anything to do with publishing, and a heading about
+publishing over a plugin that would not load is a lie. The tab says **how many** — *Errors (2)*
+— because a refused publish is the only thing that opens this tab by itself, so a failed task
+and a plugin that would not load sat in it unseen. The handle is on screen whatever you are
+doing, which makes a number on it the whole of the telling.
+
+## Before you publish
+
+A directory refuses a feed that has no description, no language, no artwork or no category, and
+the podcaster finds out days later from the submission rather than from Podlibre. So the
+publishing step is refused while any of those is empty, and the drawer opens on **Errors** with
+a list of what is missing under *Before you publish*: one row per field, named by what it
+belongs to — *"Ondes Courtes · Categories"*.
+
+It is a panel rather than a window, because the point of it is to go and fill the fields in: a
+window of its own went behind the main one the moment the file chooser for the artwork opened,
+and the user came back from picking a cover to a list that had gone. Clicking a row opens the
+form the field lives in, scrolls to it and puts the cursor in it. A row leaves the list the
+moment its field has something in it, and when the last one goes the drawer shuts itself and
+Podlibre goes back to the step it refused. An unticked checkbox is never on the list —
+*explicit* is written either way, so asking somebody to fill it in would be asking them to agree
+with it.
+
+Categories are picked from Apple's own list rather than typed, in three boxes because that is
+how many Apple reads. A category spelled any other way matches nothing, and a subcategory is
+written into the feed nested inside its parent, which is the only shape a directory reads.
 
 ## Themes and language
 
@@ -215,3 +331,23 @@ things only podcasting has — the Podcasting 2.0 tags, a chapter, a transcript;
 **painted by Podlibre** for anything the first two do not have, which is the path Windows and
 macOS take, since neither ships an icon theme. Symbolic icons are tinted to the current text
 colour, because a theme that changes the background does not recolour them by itself.
+
+Every workflow step carries its own glyph on its row, drawn quietly beside its name. They come
+from PodcastFont rather than from the desktop even where the desktop has something close: a
+column of steps drawn half in Adwaita and half in PodcastFont is a column in two different
+hands, and these are podcasting's own concepts anyway. The font therefore ships with Podlibre
+rather than being a nicety — a build without it is a workflow with no icons on it at all.
+
+**Every button carries one too**, in the shell and on a plugin's page alike — a button that is
+only a word has to be read, where one with a mark beside it is recognised. Two kinds are
+deliberately left as words: the crumbs in the trail, which are a path of names and whose last
+part is not a button at all, and the option pills in Preferences, where the same mark six times
+over would say nothing about which language is which.
+
+What colour an icon is drawn in is decided in one place rather than by each screen, which is
+what made them stay in the old theme's ink after it changed. An icon takes the text colour,
+the accent's own text colour on a primary button — whose ground is the accent, on which the
+ordinary ink is close to invisible — or whatever colour the caller names for a mark that is
+there to be recognised rather than read. Every icon is handed a faint version of itself for
+being switched off, so a button that goes dead greys itself without whoever switched it off
+having to know; and a theme change walks the window and draws the lot again.

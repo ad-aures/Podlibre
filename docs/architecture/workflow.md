@@ -93,10 +93,24 @@ its episodes step is done when it has episodes, and it is published when the
 feed is where it says it will be.
 
 Publishing is a step of the podcast rather than of an episode because one feed
-covers every episode. Podlibre ships the step and serves none of it: the
-bundled folder publisher provides it, and a plugin for a host would provide
-the same step. An episode's own last phase is **export** — laying its audio
-out as one file — because there is nothing one episode on its own can publish.
+covers every episode, and where the files go is a field on the show. **Laying
+the episodes out as files is part of publishing rather than a step before it.**
+It was a step of its own, and it was the same step: the files it wrote were
+read by nothing but publishing, publishing refused to run until it had them,
+and a user who had done only the first had a folder of audio and a podcast that
+was still not published. Podlibre ships the step and serves it with nothing:
+the bundled folder publisher provides it, and a plugin for a host would provide
+the same one. An episode's own work therefore ends with its metadata.
+
+**A step may be refused.** `Plugin.start` asks the window before it runs
+anything, and the window asks whoever opened the show. The one rule today is
+about publishing: a podcast missing a field a directory demands — a
+description, a language, artwork, a category — does not publish, and the user
+gets the list of what is empty instead, with each row a way to the field. It
+lives there rather than in the folder publisher so that every plugin that
+publishes is held to it, including the ones nobody has written yet, and so
+that no step on the way to publishing is blocked by it: a workflow that would
+not let you edit audio until the feed was valid has the dependency backwards.
 
 Its three steps are three phases, and that is deliberate rather than an
 accident of grouping: the strip above the page draws one chip per phase, so

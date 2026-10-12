@@ -21,7 +21,7 @@ One process, drawn by Qt, with plugins inside it and anything slow on a thread o
                             │ a thread per slow job, each a task
                    ┌────────▼────────┐
                    │  decode · fetch │  watched and stoppable
-                   │  transcribe     │  from the Tasks screen
+                   │  transcribe     │  from the Tasks tab
                    └─────────────────┘
 ```
 
@@ -64,7 +64,7 @@ See [writing a plugin](../plugins/writing-a-plugin.md) and [the hooks](../plugin
 | Command registry | Every action by id; the palette and the menu are views of it |
 | Plugin manager | Discovery, registration and hook dispatch — pluggy |
 | Event bus | One named event reaching every plugin |
-| Task registry | Starts, reports, cancels; the Tasks screen is its mirror |
+| Task registry | Starts, reports, cancels, and times; the Tasks tab is its mirror |
 | Show store | The show file: episodes, fields, workflows |
 | Workflow engine | Activities, workflows, states; pure logic, no Qt |
 | Settings | What the user chose, kept between runs: which plugins are on, which serves a contested step, and a section per plugin |
@@ -74,7 +74,8 @@ See [writing a plugin](../plugins/writing-a-plugin.md) and [the hooks](../plugin
 Three rules, and the third is the one that needs discipline:
 
 1. Anything that might take longer than a frame is a **task**: it has an id, reports progress and
-   can be cancelled. The Tasks screen is the task registry drawn.
+   can be cancelled. The Tasks tab, in the drawer at the foot of the window,
+   is the task registry drawn.
 2. A task runs on a thread, and its results come back to the thread that draws through a Qt
    signal. Nothing touches a widget from a thread.
 3. **A plugin that blocks blocks the window.** Plugins share this process, so this is a property

@@ -9,6 +9,7 @@ something changed.
 from __future__ import annotations
 
 import os
+import time
 
 from PySide6.QtCore import (QPointF, QRectF, QSize, Qt, QTimer, QUrl,
                             Signal)
@@ -21,6 +22,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox,
                                QSizePolicy,
                                QScrollArea, QVBoxLayout, QWidget)
 
+from .. import fields as F
 from ..i18n import t
 from . import icons
 from .theme import TOKENS as _THEME_TOKENS
@@ -149,6 +151,11 @@ def _clear(layout) -> None:
     of the event loop: until then the widget is still a child, still has its old
     geometry, and still paints there. A redraw would briefly show the old rows
     underneath the new ones.
+
+    It empties *widgets*. A bare sub-layout put into a layout that is cleared
+    is owned by Python and by Qt both, and freed twice -- so a row that needs
+    a layout of its own is built as a widget with that layout inside it. See
+    `task_card`.
     """
     while layout.count():
         item = layout.takeAt(0)
@@ -206,14 +213,20 @@ class ShowsScreen(QWidget):
         self.open_button = QPushButton(t("shows.open"))
         self.open_button.setProperty("variant", "primary")
         self.open_button.clicked.connect(self._open_selected)
+        # A microphone for a podcast, a folder for one already on disk: what
+        # the button does to a show, rather than the same mark on all four.
+        icons.apply(self.open_button, "microphone")
 
         new = QPushButton(t("shows.new"))
         new.clicked.connect(self.create)
+        icons.apply(new, "plus")
         add = QPushButton(t("shows.add"))
         add.clicked.connect(self.add_existing)
+        icons.apply(add, "folder")
         self.forget_button = QPushButton(t("shows.remove"))
         self.forget_button.clicked.connect(self._forget_selected)
         self.forget_button.setToolTip(t("shows.remove_hint"))
+        icons.apply(self.forget_button, "remove")
 
         self._named_buttons = ((new, "shows.new"), (add, "shows.add"))
         for widget in (self.open_button, new, add):
@@ -371,10 +384,13 @@ class ShowScreen(QWidget):
         self._open = QPushButton(t("show.open_episode"))
         self._open.setProperty("variant", "primary")
         self._open.clicked.connect(self._chose)
+        icons.apply(self._open, "episode")
         self._new = QPushButton(t("show.new_episode"))
         self._new.clicked.connect(self.episode_wanted.emit)
+        icons.apply(self._new, "plus")
         self._folder = QPushButton(t("show.folder"))
         self._folder.clicked.connect(self.folder_wanted.emit)
+        icons.apply(self._folder, "folder")
         for button in (self._open, self._new, self._folder):
             buttons.addWidget(button)
         buttons.addStretch(1)
@@ -424,6 +440,103 @@ class ShowScreen(QWidget):
             self.episode_chosen.emit(item.data(Qt.ItemDataRole.UserRole))
 
 
+def progress_row(task) -> QWidget:
+    """A task's progress: the bar, and the percentage in words beside it.
+
+    The number as well as the bar because a bar answers "roughly" and the
+    question during a long export is "is this going to be another minute":
+    the slim bar the theme draws has no room for text inside it, so the
+    percentage sits next to it rather than on it.
+
+    A task whose total nobody knows gets the bar sweeping and no number,
+    which is the truth: `Task.percent` is nothing rather than nought.
+    """
+    row = QWidget()
+    line = QHBoxLayout(row)
+    line.setContentsMargins(0, 0, 0, 0)
+    line.setSpacing(8)
+    bar = QProgressBar()
+    bar.setTextVisible(False)
+    percent = task.percent
+    if task.total:
+        bar.setRange(0, task.total)
+        bar.setValue(task.done)
+    else:
+        bar.setRange(0, 0)
+    line.addWidget(bar, 1)
+    if percent is not None:
+        line.addWidget(_label(t("tasks.percent", percent=percent),
+                              "TaskPercent"))
+    return row
+
+
+def _said_when(began: float) -> str:
+    """A task's start as a time of day, with the date when it was not today.
+
+    The date of something that started four minutes ago is noise, and a
+    session left open overnight makes a bare "08:12" the wrong kind of
+    ambiguous.
+    """
+    started, today = time.localtime(began), time.localtime()
+    clock = time.strftime("%H:%M:%S", started)
+    if started[:3] == today[:3]:
+        return clock
+    return f"{time.strftime('%Y-%m-%d', started)} {clock}"
+
+
+def task_card(task, owner_names=None, on_stop=None) -> QWidget:
+    """One task, as a card: what it is, when it started, how far along, and a
+    way to stop it.
+
+    When it started and how long it has taken, because "running" with no
+    numbers beside it is the same card whether the work began four seconds
+    or four minutes ago -- and the question a slow export raises is exactly
+    how slow it is being.
+    """
+    card = _card_frame(margins=(14, 10, 12, 10), spacing=12, across=True)
+    layout = card.layout()
+
+    # A widget holding the three lines, rather than a layout inside a layout:
+    # a bare sub-layout belongs to Python until something takes it over, and
+    # a card rebuilt several times a second -- which is what a task reporting
+    # progress does -- is a layout freed by Python and by Qt both. The crash
+    # lands in the event loop, long after the redraw that caused it.
+    lines = QWidget()
+    column = QVBoxLayout(lines)
+    column.setContentsMargins(0, 0, 0, 0)
+    column.setSpacing(3)
+    column.addWidget(_label(task.title))
+    detail = task.note or task.error or ""
+    owner = (owner_names or {}).get(task.owner, task.owner)
+    if owner:
+        detail = f"{owner}  ·  {detail}" if detail else owner
+    column.addWidget(_label(detail, "ScreenSubtitle", wrap=True))
+    # "so far" while it runs, "took" once it is over: the same number means
+    # two different things, and a duration is read as the second one.
+    column.addWidget(_label(
+        t("tasks.began", when=_said_when(task.began)) + "  ·  "
+        + t("tasks.elapsed" if task.state == RUNNING else "tasks.took",
+            duration=F.spoken(task.elapsed)), "CardSubtitle"))
+    if task.state == RUNNING:
+        column.addWidget(progress_row(task))
+    layout.addWidget(lines, 1)
+
+    key, style = {
+        RUNNING: ("tasks.running", "PillCurrent"),
+        DONE: ("tasks.finished", "PillDone"),
+        FAILED: ("tasks.failed", "PillFailed"),
+        CANCELLED: ("tasks.stopped", "PillReady"),
+    }[task.state]
+    layout.addWidget(_label(t(key), style))
+
+    if task.state == RUNNING and on_stop is not None:
+        stop = QPushButton(t("tasks.stop"))
+        stop.clicked.connect(lambda _=False, i=task.id: on_stop(i))
+        icons.apply(stop, "stop")
+        layout.addWidget(stop)
+    return card
+
+
 class TasksScreen(QWidget):
     """Everything slow, with a Stop button on each.
 
@@ -463,6 +576,12 @@ class TasksScreen(QWidget):
         self._pending.setSingleShot(True)
         self._pending.setInterval(120)
         self._pending.timeout.connect(self.refresh)
+        # And a redraw a second while something is running, for the elapsed
+        # time: work that reports no progress reports nothing at all, and a
+        # clock that only moves when it does is a stopped clock.
+        self._clock = QTimer(self)
+        self._clock.setInterval(1000)
+        self._clock.timeout.connect(self._tick)
         self.refresh()
 
     def something_changed(self) -> None:
@@ -470,10 +589,21 @@ class TasksScreen(QWidget):
         if self.isVisible() and not self._pending.isActive():
             self._pending.start()
 
+    def _tick(self) -> None:
+        """Move the elapsed times on. Nothing running, nothing to move."""
+        if self.tasks.running():
+            self.refresh()
+
     def showEvent(self, event):
         """Catch up on whatever happened while this screen was not on show."""
         super().showEvent(event)
+        self._clock.start()
         self.refresh()
+
+    def hideEvent(self, event):
+        """A clock nobody is looking at is a redraw a second for nothing."""
+        super().hideEvent(event)
+        self._clock.stop()
 
     def retranslate(self) -> None:
         self._headings[0].setText(t("tasks.title"))
@@ -492,43 +622,7 @@ class TasksScreen(QWidget):
         self._rows.addStretch(1)
 
     def _row(self, task) -> QWidget:
-        card = _card_frame(margins=(14, 10, 12, 10), spacing=12, across=True)
-        layout = card.layout()
-
-        lines = QVBoxLayout()
-        lines.setSpacing(3)
-        lines.addWidget(_label(task.title))
-        detail = task.note or task.error or ""
-        owner = self.owner_names.get(task.owner, task.owner)
-        if owner:
-            detail = f"{owner}  ·  {detail}" if detail else owner
-        lines.addWidget(_label(detail, "ScreenSubtitle", wrap=True))
-        if task.state == RUNNING:
-            bar = QProgressBar()
-            bar.setTextVisible(False)
-            if task.total:
-                bar.setRange(0, task.total)
-                bar.setValue(task.done)
-            else:
-                bar.setRange(0, 0)
-            lines.addWidget(bar)
-        layout.addLayout(lines, 1)
-
-        key, style = {
-            RUNNING: ("tasks.running", "PillCurrent"),
-            DONE: ("tasks.finished", "PillDone"),
-            FAILED: ("tasks.failed", "PillFailed"),
-            CANCELLED: ("tasks.stopped", "PillReady"),
-        }[task.state]
-        state = _label(t(key), style)
-        layout.addWidget(state)
-
-        if task.state == RUNNING:
-            stop = QPushButton(t("tasks.stop"))
-            stop.clicked.connect(lambda _=False, i=task.id:
-                                 self.stop_requested.emit(i))
-            layout.addWidget(stop)
-        return card
+        return task_card(task, self.owner_names, self.stop_requested.emit)
 
 
 class PreferencesScreen(QWidget):
@@ -554,11 +648,23 @@ class PreferencesScreen(QWidget):
         self._groups.setSpacing(14)
         outer.addLayout(self._groups)
         outer.addStretch(1)
+        # The cards are as tall as they are: without this the layout squeezes
+        # them into whatever room there is, and in the drawer at the foot of
+        # the window that clipped the theme and language buttons to a band of
+        # pixels with their words cut in half.
+        outer.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         self._draw()
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(page)
 
         holder = QVBoxLayout(self)
         holder.setContentsMargins(0, 0, 0, 0)
-        holder.addWidget(page)
+        holder.addWidget(scroll)
 
     def retranslate(self) -> None:
         """Re-read the strings, including this screen's own.
@@ -675,8 +781,10 @@ class WelcomeScreen(QWidget):
         self._import = QPushButton(t("welcome.import"))
         self._import.setProperty("variant", "primary")
         self._import.clicked.connect(self.import_requested)
+        icons.apply(self._import, "download")
         self._create = QPushButton(t("welcome.create"))
         self._create.clicked.connect(self.create_requested)
+        icons.apply(self._create, "plus")
         buttons.addWidget(self._import)
         buttons.addWidget(self._create)
         middle.addLayout(buttons)
@@ -690,7 +798,7 @@ class WelcomeScreen(QWidget):
         outer.addStretch(2)
 
     def offer_import(self, available: bool) -> None:
-        """Whether a plugin can import a feed. Called once, after loading.
+        """Whether a plugin can import a feed, now.
 
         The accent moves to whichever button is the thing to do, which means
         restyling after the stylesheet has been applied -- Qt matches a
@@ -698,11 +806,155 @@ class WelcomeScreen(QWidget):
         is not noticed until it polishes again.
         """
         self._import.setVisible(available)
-        for button, variant in ((self._import, "primary"),
-                                (self._create, "" if available else "primary")):
-            button.setProperty("variant", variant)
-            button.style().unpolish(button)
-            button.style().polish(button)
+        self._create.setProperty("variant", "" if available else "primary")
+        self._create.style().unpolish(self._create)
+        self._create.style().polish(self._create)
+        # Its ground just changed colour, and the icon is painted rather than
+        # styled: the dim ink is near invisible on the accent.
+        icons.apply(self._create, "plus")
+
+
+class ErrorsPanel(QWidget):
+    """What is wrong right now, in the drawer at the foot of the window.
+
+    Three kinds of thing, because they are one question -- *why can I not
+    get on?* -- and the answer used to be in three places: the fields a feed
+    cannot be published without, the plugins that would not load, and the
+    work that failed.
+
+    The missing fields were a window of their own, which is a window the
+    file chooser for the artwork hides behind the main one: the user came
+    back from picking a cover to a list that had gone. A panel cannot be
+    lost behind anything.
+
+    Each missing field is a row that goes to it, and a row leaves the list
+    the moment its field has something in it. When the last one goes, there
+    is nothing left to say and it says so.
+
+    Each kind under its own heading, and none of them under a heading about
+    publishing: this panel was headed *"Before you publish"*, which is a lie
+    over a plugin that would not load. Only the fields are about publishing,
+    so only the fields are under that heading.
+    """
+
+    #: A missing field was clicked. Carries whatever token the caller gave
+    #: with it, because going to a field may mean opening an episode first --
+    #: which is the caller's business and not a panel's.
+    chosen = Signal(object)
+    #: Nothing is missing any more.
+    satisfied = Signal()
+    #: How many things are wrong. The drawer's tab says so, because nothing
+    #: but a refused publish ever opens this tab: a plugin that would not
+    #: load and a task that failed sat in here unseen.
+    changed = Signal(int)
+
+    def __init__(self, tasks=None, parent=None):
+        super().__init__(parent)
+        self.tasks = tasks
+        self._missing: list = []
+        self._failures: list = []
+
+        page, outer, self._headings = _screen(t("errors.title"),
+                                              t("errors.explanation"))
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._body = QWidget()
+        self._rows = QVBoxLayout(self._body)
+        self._rows.setContentsMargins(0, 0, 0, 0)
+        self._rows.setSpacing(6)
+        scroll.setWidget(self._body)
+        outer.addWidget(scroll, 1)
+
+        holder = QVBoxLayout(self)
+        holder.setContentsMargins(0, 0, 0, 0)
+        holder.addWidget(page)
+        self.refresh()
+
+    def set_missing(self, entries) -> None:
+        """The fields a feed cannot be published without, as
+        ``[(token, label), …]``.
+
+        Going from something to nothing is the moment the user has finished
+        filling them in, and it is said once.
+        """
+        had = bool(self._missing)
+        self._missing = list(entries)
+        self.refresh()
+        if had and not self._missing:
+            self.satisfied.emit()
+
+    def waiting(self) -> bool:
+        """Whether it is holding a list of fields somebody has to fill in."""
+        return bool(self._missing)
+
+    def set_failures(self, failures) -> None:
+        """The plugins that would not load, as ``[(where, why), …]``."""
+        self._failures = list(failures)
+        self.refresh()
+
+    def failed_tasks(self) -> list:
+        """The work that failed, asked of the registry afresh.
+
+        A task can fail at any moment and nothing hands this panel the news,
+        so the list is read rather than kept.
+        """
+        return [task for task in (self.tasks.all() if self.tasks is not None
+                                  else [])
+                if task.state == FAILED]
+
+    def trouble(self) -> int:
+        """How many things are wrong, all three kinds counted."""
+        return (len(self._missing) + len(self._failures)
+                + len(self.failed_tasks()))
+
+    def heading(self, key: str) -> None:
+        """A heading over a group, with air above it unless it is the first.
+
+        Three kinds of trouble in one column read as one list without it.
+        """
+        if self._rows.count():
+            self._rows.addSpacing(10)
+        self._rows.addWidget(_label(t(key), "TroubleHeading"))
+
+    def refresh(self) -> None:
+        _clear(self._rows)
+        if self._missing:
+            self.heading("missing.title")
+            self._rows.addWidget(_label(t("missing.explanation"),
+                                        "ScreenSubtitle", wrap=True))
+        for token, label in self._missing:
+            row = QPushButton(label)
+            row.setProperty("variant", "flat")
+            row.setObjectName("MissingField")
+            row.setCursor(Qt.CursorShape.PointingHandCursor)
+            # A pencil: the row does not merely say what is empty, it takes
+            # you to the field to fill it in.
+            icons.apply(row, "pencil")
+            row.clicked.connect(
+                lambda _checked=False, one=token: self.chosen.emit(one))
+            self._rows.addWidget(row)
+        if self._failures:
+            self.heading("errors.plugins")
+        for where, why in self._failures:
+            self._rows.addWidget(_label(f"{where}: {why}", "ScreenSubtitle",
+                                        wrap=True))
+        failed = self.failed_tasks()
+        if failed:
+            self.heading("errors.tasks")
+        for task in failed:
+            self._rows.addWidget(
+                _label(f"{task.title}  ·  {task.error}", "ScreenSubtitle",
+                       wrap=True))
+        if not self._rows.count():
+            self._rows.addWidget(_label(t("errors.nothing"), "ScreenSubtitle"))
+        self._rows.addStretch(1)
+        self.changed.emit(self.trouble())
+
+    def retranslate(self) -> None:
+        self._headings[0].setText(t("errors.title"))
+        self._headings[1].setText(t("errors.explanation"))
+        self.refresh()
 
 
 class AboutWindow(QDialog):
@@ -835,8 +1087,10 @@ class WorkflowEditor(QWidget):
         buttons.setSpacing(8)
         self._add = QPushButton(t("editor.add"))
         self._add.clicked.connect(self._add_chosen)
+        icons.apply(self._add, "plus")
         self._remove = QPushButton(t("editor.remove"))
         self._remove.clicked.connect(self._remove_chosen)
+        icons.apply(self._remove, "remove")
         # Each one moves whatever is selected in its own list, so with
         # nothing selected there is nothing to move: enabled, they were two
         # buttons that did nothing and said nothing about why.
@@ -844,11 +1098,16 @@ class WorkflowEditor(QWidget):
         self._out.itemSelectionChanged.connect(self._only_what_can_move)
         self._duplicate = QPushButton(t("editor.duplicate"))
         self._duplicate.clicked.connect(self._duplicate_current)
+        icons.apply(self._duplicate, "duplicate")
         self._delete = QPushButton(t("editor.delete"))
         self._delete.clicked.connect(self._delete_current)
+        # A bin rather than the cross Remove carries: one takes a step out of
+        # a workflow, the other destroys the workflow itself.
+        icons.apply(self._delete, "delete")
         self._save = QPushButton(t("editor.save"))
         self._save.setProperty("variant", "primary")
         self._save.clicked.connect(self._save_current)
+        icons.apply(self._save, "save")
         for button in (self._add, self._remove, self._duplicate, self._delete):
             buttons.addWidget(button)
         buttons.addStretch(1)
@@ -1104,7 +1363,7 @@ class PluginsScreen(QWidget):
     def _failure(self, where: str, why: str):
         card = _card_frame()
         column = card.layout()
-        column.addLayout(self._title_row(
+        column.addWidget(self._title_row(
             where, _label(t("plugins.state.failed"), "PillBlocked")))
         column.addWidget(_label(t("plugins.did_not_load"), "CardSubtitle",
                                 wrap=True))
@@ -1121,7 +1380,7 @@ class PluginsScreen(QWidget):
         switch.setChecked(on)
         switch.toggled.connect(
             lambda checked, which=plugin_id: self.switched.emit(which, checked))
-        column.addLayout(self._title_row(row["name"], switch))
+        column.addWidget(self._title_row(row["name"], switch))
 
         # Who wrote it and which version, which is what somebody deciding
         # whether to keep it switched on actually needs. The identifier is the
@@ -1198,9 +1457,7 @@ class PluginsScreen(QWidget):
         link.setObjectName("Crumb")
         link.setCursor(Qt.CursorShape.PointingHandCursor)
         link.setToolTip(address)
-        icons.apply(link, "link",
-                    link.palette().color(link.foregroundRole()).name(),
-                    text=t("plugins.homepage"))
+        icons.apply(link, "link", text=t("plugins.homepage"))
         link.clicked.connect(
             lambda: QDesktopServices.openUrl(QUrl(address)))
         row = QWidget()
@@ -1211,14 +1468,21 @@ class PluginsScreen(QWidget):
         return row
 
     @staticmethod
-    def _title_row(title: str, right):
-        """A card's name, and the one widget that goes opposite it."""
-        row = QHBoxLayout()
+    def _title_row(title: str, right) -> QWidget:
+        """A card's name, and the one widget that goes opposite it.
+
+        A widget rather than a bare layout, for the reason `task_card` is:
+        this screen is cleared and built again, and a sub-layout taken back
+        out of a cleared layout is owned by Python and by Qt both.
+        """
+        holder = QWidget()
+        row = QHBoxLayout(holder)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(8)
         row.addWidget(_label(title, "CardTitle"))
         row.addStretch(1)
         row.addWidget(right)
-        return row
+        return holder
 
     def retranslate(self) -> None:
         self._headings[0].setText(t("plugins.title"))

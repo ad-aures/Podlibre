@@ -28,6 +28,7 @@ from PySide6.QtGui import (QColor, QFont, QFontDatabase, QIcon, QPainter, QPen,
 from PySide6.QtSvg import QSvgRenderer
 
 from .. import paths
+from .theme import in_force as theme_in_force
 
 #: Where the bundled font and its glyph map live. From `paths`, like every
 #: other bundled directory, so a frozen build finds it in the extraction
@@ -39,11 +40,15 @@ FONTS = paths.FONTS
 #:
 #: `assistant` is deliberately absent: the desktop's nearest icon is a star,
 #: which already means "favourite" everywhere else, so the spark drawn below is
-#: used instead.
+#: used instead. So is `up`: Adwaita draws `go-up-symbolic` as a bare chevron,
+#: which is the mark the workflow strip's own tab already uses for folding
+#: itself away, and two controls on the same strip drawn alike mean one of
+#: them will be clicked by mistake.
 DESKTOP_NAMES = {
     "search": "edit-find-symbolic",
     "sidebar": "sidebar-show-symbolic",
     "back": "go-previous-symbolic",
+    "history": "document-open-recent-symbolic",
     "bookmark": "user-bookmarks-symbolic",
     "remove": "edit-delete-symbolic",
     "expand": "list-add-symbolic",
@@ -51,9 +56,15 @@ DESKTOP_NAMES = {
     "workflow": "view-list-symbolic",
     "link": "adw-external-link-symbolic",
     "edit": "document-edit-symbolic",
+    "folder": "folder-symbolic",
 }
 
 #: What only PodcastFont has: the vocabulary of podcasting itself.
+#:
+#: The second group is what the workflow's steps ask for. They come from the
+#: font rather than from the desktop on purpose: a column of steps drawn half
+#: in Adwaita and half in PodcastFont is a column in two different hands, and
+#: these are podcasting's own concepts anyway.
 PODCAST_NAMES = {
     "transcript": "tag-transcript",
     "chapters": "tag-chapters",
@@ -70,6 +81,35 @@ PODCAST_NAMES = {
     "season": "tag-season",
     "location": "tag-location",
     "podlibre": "podlibre",
+
+    "plus": "add",
+    "upload": "upload",
+    "download": "download",
+    "save": "disc",
+    "tag": "podcastdata",
+    "text": "tag-transcript",
+    "pencil": "edit",
+    "scissors": "cut",
+    "music": "musicnote",
+    "meter": "chart",
+
+    # The third group is what the buttons ask for. Every button in Podlibre
+    # carries an icon, and most of what they do -- stop, play, duplicate,
+    # delete -- the desktop also has a name for; these come from the font
+    # anyway, so that a row of buttons is drawn in one hand rather than half
+    # in Adwaita and half here.
+    "stop": "stop",
+    "play": "play",
+    "file": "file",
+    "settings": "settings",
+    "language": "language",
+    "warning": "warning",
+    "plugin": "code",
+    "running": "refresh",
+    "duplicate": "tag-images",
+    "delete": "delete",
+    "filter": "filter",
+    "listing": "playlist",
 }
 
 _podcast_family: str | None = None
@@ -119,7 +159,7 @@ def load_podcast_font() -> bool:
 
 
 def podcast_icon(name: str, colour: str, size: int = 16,
-                 ratio: float = 2.0) -> QIcon | None:
+                 ratio: float = 2.0) -> QPixmap | None:
     """One of podcasting's own symbols, or None if the font is not there."""
     if not load_podcast_font():
         return None
@@ -139,7 +179,7 @@ def podcast_icon(name: str, colour: str, size: int = 16,
     painter.drawText(QRectF(0, 0, size, size),
                      int(Qt.AlignmentFlag.AlignCenter), chr(point))
     painter.end()
-    return QIcon(pixmap)
+    return pixmap
 
 #: The shapes below are drawn in a box this many units across; asking for any
 #: other size scales them. Kept separate from the default so that drawing one
@@ -181,6 +221,19 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
     elif name == "back":
         painter.drawLine(11, 4, 6, 9)
         painter.drawLine(6, 9, 11, 14)
+    elif name == "up":
+        # An arrow with a stem rather than a bare chevron: a chevron is what
+        # the strip's tab folds itself away with and what the back button is
+        # drawn as, and this means neither of those -- back is where you came
+        # from, up is what this belongs to.
+        painter.drawLine(9, 15, 9, 4)
+        painter.drawPolyline([QPointF(4.5, 8.5), QPointF(9, 4),
+                              QPointF(13.5, 8.5)])
+    elif name == "history":
+        # A clock, which is what every desktop draws for "recently".
+        painter.drawEllipse(QRectF(3.0, 3.0, 12.0, 12.0))
+        painter.drawPolyline([QPointF(9, 5.5), QPointF(9, 9.5),
+                              QPointF(12.5, 11)])
     elif name == "bookmark":
         # A ribbon: a tab with a notch cut out of the bottom. Outlined rather
         # than filled, because at fifteen pixels a filled one is a blob.
@@ -199,6 +252,15 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
         painter.drawLine(4, 9, 14, 9)
         if name == "expand":
             painter.drawLine(9, 4, 9, 14)
+    elif name == "folder":
+        # A folder: the tab, then the body. Painted as well as taken from the
+        # desktop because PodcastFont has no folder -- it is a vocabulary of
+        # podcasting, and a folder is a computer's idea -- and Windows and
+        # macOS ship no icon theme to ask.
+        painter.drawPolyline([QPointF(2.5, 14.5), QPointF(2.5, 4.5),
+                              QPointF(7, 4.5), QPointF(8.5, 6.5),
+                              QPointF(15.5, 6.5), QPointF(15.5, 14.5),
+                              QPointF(2.5, 14.5)])
     elif name == "workflow":
         # A list: what the full workflow page is.
         for y in (5, 9, 13):
@@ -229,7 +291,7 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
     return pixmap
 
 
-def _tinted(source: QIcon, colour: str, size: int, ratio: float) -> QIcon:
+def _tinted(source: QIcon, colour: str, size: int, ratio: float) -> QPixmap:
     """A desktop icon repainted in *colour*.
 
     A symbolic icon arrives in the colour its own theme chose -- near-black for
@@ -240,33 +302,46 @@ def _tinted(source: QIcon, colour: str, size: int, ratio: float) -> QIcon:
     """
     pixmap = source.pixmap(int(size * ratio), int(size * ratio))
     if pixmap.isNull():
-        return source
+        return pixmap
     pixmap.setDevicePixelRatio(ratio)
     painter = QPainter(pixmap)
     painter.setCompositionMode(
         QPainter.CompositionMode.CompositionMode_SourceIn)
     painter.fillRect(pixmap.rect(), QColor(colour))
     painter.end()
-    return QIcon(pixmap)
+    return pixmap
 
 
-def icon(name: str, colour: str, size: int = SIZE, ratio: float = 2.0) -> QIcon:
+def pixmap(name: str, colour: str, size: int = SIZE,
+           ratio: float = 2.0) -> QPixmap:
     """An icon, from the desktop if it has one and from here if it does not.
 
     *colour* applies only to the ones painted here; a desktop symbolic icon
     takes its colour from the palette, which is what makes it match everything
     else on screen.
+
+    A pixmap rather than a QIcon, because a label is drawn with one and
+    because a QIcon asked for a pixmap afterwards hands back one at the size
+    asked for and forgets the device pixel ratio -- which is a blurred icon on
+    every screen that has one.
     """
     wanted = DESKTOP_NAMES.get(name)
     if wanted:
         from_desktop = QIcon.fromTheme(wanted)
         if not from_desktop.isNull():
-            return _tinted(from_desktop, colour, size, ratio)
+            tinted = _tinted(from_desktop, colour, size, ratio)
+            if not tinted.isNull():
+                return tinted
     if name in PODCAST_NAMES:
         drawn = podcast_icon(name, colour, size, ratio)
         if drawn is not None:
             return drawn
-    return QIcon(_pixmap(name, colour, size, ratio))
+    return _pixmap(name, colour, size, ratio)
+
+
+def icon(name: str, colour: str, size: int = SIZE, ratio: float = 2.0) -> QIcon:
+    """The same, for a button."""
+    return QIcon(pixmap(name, colour, size, ratio))
 
 
 def logo(height: int, ratio: float = 1.0) -> QPixmap:
@@ -296,12 +371,73 @@ def logo(height: int, ratio: float = 1.0) -> QPixmap:
     return pixmap
 
 
-def apply(button, name: str, colour: str, text: str = "") -> None:
-    """Put an icon on a button, with *text* beside it or in place of it.
+def ink(widget, token: str = "") -> str:
+    """What colour a widget's icon is drawn in, from the theme in force.
 
-    The text is set here because setting the icon clears it: a caller that
-    wanted both had to write the label, lose it, and write it again.
+    One answer for the whole application, because the alternative is every
+    screen choosing its own -- and the screens that chose a colour once, at
+    the moment they were built, went on drawing in it after the theme
+    changed.
+
+    *token* names a colour when the caller wants a particular one: "text_dim"
+    for a mark that is there to be recognised rather than read. Left out, the
+    colour follows the widget: a primary button's ground is the accent
+    colour, on which the ordinary ink is close to invisible.
+
+    Being switched off is not handled here -- `apply` hands the icon a faint
+    pixmap for that state, so a button greys itself without anybody asking.
     """
-    button.setIcon(icon(name, colour))
-    button.setIconSize(QSize(SIZE, SIZE))
-    button.setText(text)
+    colours = theme_in_force().colours
+    if token:
+        return colours[token]
+    if widget.property("variant") == "primary":
+        return colours["accent_text"]
+    return colours["text"]
+
+
+def apply(widget, name: str, token: str = "", text: str | None = None) -> None:
+    """Put an icon on a widget, and remember enough to draw it again.
+
+    A button takes an icon; a label that is nothing but an icon -- a step's
+    mark in the workflow -- takes a pixmap. The name is kept on the widget so
+    that :func:`repaint` can redraw the lot when the theme changes.
+
+    *text* is set here when it is given, because a caller that puts an icon on
+    a button usually knows what the button says; left out, the label is left
+    alone.
+    """
+    widget.setProperty("icon_name", name)
+    widget.setProperty("icon_token", token)
+    colour = ink(widget, token)
+    if hasattr(widget, "setIcon"):
+        drawn = icon(name, colour)
+        # Qt greys a disabled icon itself only when the icon offers no pixmap
+        # for that state -- and one built from a single pixmap offers one for
+        # every state. So the faint version is handed over here, and a button
+        # switched off is drawn as unavailable rather than merely
+        # unresponsive, without whoever switched it off having to know.
+        drawn.addPixmap(pixmap(name, theme_in_force().colours["text_faint"]),
+                        QIcon.Mode.Disabled)
+        widget.setIcon(drawn)
+        widget.setIconSize(QSize(SIZE, SIZE))
+        if text is not None:
+            widget.setText(text)
+    else:
+        widget.setPixmap(pixmap(name, colour,
+                                ratio=widget.devicePixelRatioF() or 2.0))
+
+
+def repaint(root) -> None:
+    """Redraw every icon under *root* in the colours now in force.
+
+    An icon is a pixmap painted in one colour, so a theme change leaves every
+    one of them in the old theme's ink: dark marks on the dark theme, which
+    are there, correct and invisible. Walking the widgets costs a few hundred
+    property reads, once, when somebody clicks Dark.
+    """
+    from PySide6.QtWidgets import QWidget
+
+    for widget in [root, *root.findChildren(QWidget)]:
+        name = widget.property("icon_name")
+        if name:
+            apply(widget, name, widget.property("icon_token") or "")

@@ -14,13 +14,46 @@ from __future__ import annotations
 import numpy as np
 
 
-def _read(path: str, rate: int):
-    """One clip's samples at *rate*, as ``(channels, frames)``."""
+#: How much audio is read or written between two reports, in frames: about
+#: four seconds at 48 kHz. Small enough that a percentage moves while a long
+#: episode is encoded and that Stop is answered within a few hundred
+#: milliseconds, large enough that the reporting costs nothing measurable.
+BLOCK = 1 << 18
+
+
+def _read(path: str, rate: int, progress=None, already: int = 0):
+    """One clip's samples at *rate*, as ``(channels, frames)``.
+
+    Read a block at a time when somebody is watching, into an array of the
+    final size: an hour of stereo is 1.2 GB, so collecting blocks and joining
+    them at the end would hold two copies of it to report a percentage.
+
+    *already* is how many frames earlier clips reported, because *progress*
+    is told the whole mix's count rather than this clip's. Nothing when
+    *progress* says to stop.
+    """
     from pedalboard.io import AudioFile
 
     with AudioFile(path) as handle:
         with handle.resampled_to(rate) as resampled:
-            return resampled.read(resampled.frames)
+            if progress is None:
+                return resampled.read(resampled.frames)
+            samples = np.zeros((resampled.num_channels, resampled.frames),
+                               dtype=np.float32)
+            at = 0
+            while at < samples.shape[1]:
+                block = resampled.read(min(BLOCK, samples.shape[1] - at))
+                frames = block.shape[1]
+                if not frames:
+                    # Fewer frames than the header promised. What arrived is
+                    # the clip; a tail of silence is not.
+                    samples = samples[:, :at]
+                    break
+                samples[:, at:at + frames] = block
+                at += frames
+                if not progress(already + at):
+                    return None
+            return samples
 
 
 def rate_of(path: str) -> int:
@@ -35,20 +68,29 @@ def rate_of(path: str) -> int:
         return int(handle.samplerate)
 
 
-def mix(pieces, *, rate: int, channels: int = 2):
+def mix(pieces, *, rate: int, channels: int = 2, progress=None):
     """``[(path, start_ms), …]`` as one array of samples.
 
     Clips are summed rather than laid over one another, so an overlap behaves
     the way an editor expects. The result is limited to the range a sample can
     hold: a sum of two loud clips clips the file otherwise, and a wrapped
     sample is the loudest noise a listener will hear all year.
+
+    *progress* is called with the number of frames read so far and says
+    whether to carry on, so a caller can draw a percentage and answer Stop
+    in the middle of an hour of audio. It gives back nothing when told to
+    stop: half a mix is not a mix.
     """
     if not pieces:
         return np.zeros((channels, 0), dtype=np.float32)
 
     read = []
+    frames_read = 0
     for path, start_ms in pieces:
-        samples = _read(path, rate)
+        samples = _read(path, rate, progress, frames_read)
+        if samples is None:
+            return None
+        frames_read += samples.shape[1]
         if samples.shape[0] == 1 and channels > 1:
             samples = np.repeat(samples, channels, axis=0)
         elif samples.shape[0] > channels:
@@ -59,13 +101,36 @@ def mix(pieces, *, rate: int, channels: int = 2):
     out = np.zeros((channels, length), dtype=np.float32)
     for samples, start in read:
         out[:samples.shape[0], start:start + samples.shape[1]] += samples
-    return np.clip(out, -1.0, 1.0)
+    # In place: an hour of stereo is 1.2 GB, and `np.clip` allocates a second
+    # one while every decoded clip is still in `read`.
+    np.clip(out, -1.0, 1.0, out=out)
+    return out
 
 
-def write(path: str, samples, rate: int) -> None:
-    """Write the mix. The extension decides the format; we ask for MP3."""
+def write(path: str, samples, rate: int, progress=None) -> bool:
+    """Write the mix. The extension decides the format; we ask for MP3.
+
+    *progress* is called with the number of frames written so far and says
+    whether to carry on; it is told often enough to draw a percentage, since
+    encoding is the long half of laying an episode out -- 22 seconds against
+    6 for reading, on a 56-minute MP3.
+
+    Gives back whether it wrote the whole mix. The file a stopped write
+    leaves behind is a partial one, and the caller is expected to take it
+    away: a short MP3 that looks like an export is worse than no export.
+    """
     from pedalboard.io import AudioFile
 
     with AudioFile(path, "w", samplerate=rate,
                    num_channels=samples.shape[0]) as handle:
-        handle.write(samples)
+        if progress is None:
+            handle.write(samples)
+            return True
+        at = 0
+        while at < samples.shape[1]:
+            block = samples[:, at:at + BLOCK]
+            handle.write(block)
+            at += block.shape[1]
+            if not progress(at):
+                return False
+    return True

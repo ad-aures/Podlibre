@@ -34,6 +34,9 @@ msgstr "Extensies"
 msgid "nav.tasks"
 msgstr "Taken"
 
+msgid "nav.errors"
+msgstr "Fouten"
+
 msgid "nav.preferences"
 msgstr "Voorkeuren"
 
@@ -104,7 +107,7 @@ msgid "tasks.title"
 msgstr "Taken"
 
 msgid "tasks.subtitle"
-msgstr "Alles wat traag is draait in een eigen proces, waar u het kunt volgen en stoppen. Het venster wacht er nooit op."
+msgstr "Alles wat traag is draait in een eigen thread, waar u het kunt volgen en stoppen. Het venster wacht er nooit op."
 
 msgid "tasks.nothing"
 msgstr "Er draait niets."
@@ -123,6 +126,51 @@ msgstr "Gestopt"
 
 msgid "tasks.stop"
 msgstr "Stoppen"
+
+msgid "tasks.percent"
+msgstr "{percent}%"
+
+msgid "tasks.began"
+msgstr "Start {when}"
+
+msgid "tasks.elapsed"
+msgstr "{duration} tot nu toe"
+
+msgid "tasks.took"
+msgstr "duurde {duration}"
+
+msgid "missing.title"
+msgstr "Voordat u publiceert"
+
+msgid "missing.explanation"
+msgstr "Een directory weigert een feed zonder deze velden. Klik op een veld om het in te vullen: het verdwijnt uit de lijst zodra er iets in staat, en dit venster sluit wanneer de lijst leeg is."
+
+msgid "missing.blocked"
+msgstr "{count} veld(en) waarzonder een feed niet gepubliceerd kan worden zijn nog leeg."
+
+msgid "missing.ready"
+msgstr "Alles wat een feed nodig heeft, is ingevuld."
+
+msgid "errors.nothing"
+msgstr "Er is niets mis."
+
+msgid "errors.title"
+msgstr "Wat er mis is"
+
+msgid "errors.explanation"
+msgstr "Alles wat in de weg staat, waar het ook vandaan komt: velden zonder welke een feed niet weggaat, extensies die niet geladen konden worden, werk dat mislukte."
+
+msgid "errors.plugins"
+msgstr "Extensies die niet geladen konden worden"
+
+msgid "errors.tasks"
+msgstr "Mislukt werk"
+
+msgid "panel.hide"
+msgstr "Paneel verbergen"
+
+msgid "panel.show"
+msgstr "Paneel tonen"
 
 msgid "status.nothing"
 msgstr "Niets actief"
@@ -183,10 +231,10 @@ msgid "activity.episodes.hint"
 msgstr "De afleveringen van deze podcast: open er een om eraan te werken, of maak er nog een."
 
 msgid "activity.publish_show.title"
-msgstr "De podcast publiceren"
+msgstr "Lokaal publiceren"
 
 msgid "activity.publish_show.hint"
-msgstr "De hele podcast en de feed neerzetten waar luisteraars erbij kunnen."
+msgstr "Elke aflevering als één bestand wegschrijven, samen met de feed, waar luisteraars erbij kunnen."
 
 msgid "activity.show_metadata.title"
 msgstr "Het programma beschrijven"
@@ -223,9 +271,6 @@ msgstr "Hoofdstukken"
 
 msgid "activity.metadata.title"
 msgstr "Metadata"
-
-msgid "activity.export_local.title"
-msgstr "Lokaal exporteren"
 
 msgid "activity.publish_host.title"
 msgstr "Publiceren bij een host"
@@ -519,6 +564,9 @@ msgstr "“{name}” uit de bibliotheek gehaald. De map is onaangeroerd."
 msgid "header.back"
 msgstr "Terug"
 
+msgid "header.history"
+msgstr "Eerder bezochte pagina's"
+
 msgid "header.bookmark"
 msgstr "Bladwijzer bij deze aflevering"
 
@@ -542,6 +590,9 @@ msgstr "Geen geïnstalleerde extensie kan deze stap al uitvoeren."
 
 msgid "workflow.waiting_for"
 msgstr "Wacht op: {fields}"
+
+msgid "workflow.bar.up"
+msgstr "Omhoog naar de podcast"
 
 msgid "workflow.bar.expand"
 msgstr "Werkstroom tonen"
@@ -590,15 +641,6 @@ msgstr "Podlibre afsluiten"
 
 msgid "workflow.no_episode"
 msgstr "Open eerst een aflevering."
-
-msgid "placeholder.plugins"
-msgstr "Elke functie is een extensie, ook die bij Podlibre zelf zitten. Dit scherm, dat ze opsomt met de toestemming die elk vroeg, is nog niet gebouwd."
-
-msgid "placeholder.tasks"
-msgstr "Alles wat traag is draait hier."
-
-msgid "placeholder.preferences"
-msgstr "Uiterlijk, taal en taalmodellen. Nog niet gebouwd."
 
 msgid "editor.title"
 msgstr "Werkwijze"
@@ -818,6 +860,9 @@ msgstr "Scheid er meerdere met komma's"
 
 msgid "fields.browse"
 msgstr "Bladeren…"
+
+msgid "fields.required"
+msgstr "Verplicht"
 
 msgid "fields.choose_image"
 msgstr "Kies een afbeelding"

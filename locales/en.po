@@ -34,6 +34,9 @@ msgstr "Plugins"
 msgid "nav.tasks"
 msgstr "Tasks"
 
+msgid "nav.errors"
+msgstr "Errors"
+
 msgid "nav.preferences"
 msgstr "Preferences"
 
@@ -104,7 +107,7 @@ msgid "tasks.title"
 msgstr "Tasks"
 
 msgid "tasks.subtitle"
-msgstr "Everything slow runs in a process of its own, where you can watch it and stop it. The window never waits for any of it."
+msgstr "Everything slow runs on a thread of its own, where you can watch it and stop it. The window never waits for any of it."
 
 msgid "tasks.nothing"
 msgstr "Nothing is running."
@@ -123,6 +126,51 @@ msgstr "Stopped"
 
 msgid "tasks.stop"
 msgstr "Stop"
+
+msgid "tasks.percent"
+msgstr "{percent}%"
+
+msgid "tasks.began"
+msgstr "Started {when}"
+
+msgid "tasks.elapsed"
+msgstr "{duration} so far"
+
+msgid "tasks.took"
+msgstr "took {duration}"
+
+msgid "missing.title"
+msgstr "Before you publish"
+
+msgid "missing.explanation"
+msgstr "A directory refuses a feed without these. Click one to go and fill it in; it leaves the list once it has something in it, and this closes when the list is empty."
+
+msgid "missing.blocked"
+msgstr "{count} field(s) a feed cannot be published without are still empty."
+
+msgid "missing.ready"
+msgstr "Everything a feed needs is filled in."
+
+msgid "errors.nothing"
+msgstr "Nothing is wrong."
+
+msgid "errors.title"
+msgstr "What is wrong"
+
+msgid "errors.explanation"
+msgstr "Everything in the way, wherever it came from: fields a feed cannot go out without, plugins that would not load, work that failed."
+
+msgid "errors.plugins"
+msgstr "Plugins that would not load"
+
+msgid "errors.tasks"
+msgstr "Work that failed"
+
+msgid "panel.hide"
+msgstr "Hide the panel"
+
+msgid "panel.show"
+msgstr "Show the panel"
 
 msgid "status.nothing"
 msgstr "Nothing running"
@@ -183,10 +231,10 @@ msgid "activity.episodes.hint"
 msgstr "The episodes of this podcast: open one to work on it, or make another."
 
 msgid "activity.publish_show.title"
-msgstr "Publish the podcast"
+msgstr "Publish locally"
 
 msgid "activity.publish_show.hint"
-msgstr "Put the whole podcast and its feed where listeners can reach them."
+msgstr "Lay every episode out as a file and write them, with the feed, where listeners can reach them."
 
 msgid "activity.show_metadata.title"
 msgstr "Describe the show"
@@ -223,9 +271,6 @@ msgstr "Chapters"
 
 msgid "activity.metadata.title"
 msgstr "Metadata"
-
-msgid "activity.export_local.title"
-msgstr "Export locally"
 
 msgid "activity.publish_host.title"
 msgstr "Publish to a host"
@@ -519,6 +564,9 @@ msgstr "“{name}” removed from the library. Its folder is untouched."
 msgid "header.back"
 msgstr "Back"
 
+msgid "header.history"
+msgstr "Pages you have been on"
+
 msgid "header.bookmark"
 msgstr "Bookmark this episode"
 
@@ -542,6 +590,9 @@ msgstr "No plugin installed can do this step yet."
 
 msgid "workflow.waiting_for"
 msgstr "Waiting for: {fields}"
+
+msgid "workflow.bar.up"
+msgstr "Up to the podcast"
 
 msgid "workflow.bar.expand"
 msgstr "Show the workflow"
@@ -590,15 +641,6 @@ msgstr "Quit Podlibre"
 
 msgid "workflow.no_episode"
 msgstr "Open an episode first."
-
-msgid "placeholder.plugins"
-msgstr "Every feature is a plugin, including the ones Podlibre ships. This screen, which lists them and what each asked permission for, is not built yet."
-
-msgid "placeholder.tasks"
-msgstr "Everything slow runs here."
-
-msgid "placeholder.preferences"
-msgstr "Appearance, language, and language models. Not built yet."
 
 msgid "editor.title"
 msgstr "Workflow"
@@ -818,6 +860,9 @@ msgstr "Separate several with commas"
 
 msgid "fields.browse"
 msgstr "Browse…"
+
+msgid "fields.required"
+msgstr "Required"
 
 msgid "fields.choose_image"
 msgstr "Choose an image"

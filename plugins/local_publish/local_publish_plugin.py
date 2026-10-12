@@ -1,10 +1,19 @@
 """
 Publish to a local folder.
 
-The last two steps of the smallest workflow that is actually a podcast: mix an
-episode down to one file, then write a folder holding every episode and the
-feed that points at them. Upload that folder anywhere -- a bucket, a web host,
-a machine in the corner -- and it is a podcast.
+The last step of the smallest workflow that is actually a podcast: mix every
+episode down to one file, then write a folder holding those files and the feed
+that points at them. Upload that folder anywhere -- a bucket, a web host, a
+machine in the corner -- and it is a podcast.
+
+One step, not two. Exporting the episodes used to be a step of its own, and it
+was the same step: it wrote files that nothing but publishing reads, publishing
+refused to run until it had, and a user who had done only the first had a
+folder of audio and a podcast that was still not published.
+
+It is the podcast's step rather than an episode's. One feed covers every
+episode, and where the files go is a field on the show, so an episode on its
+own has nothing to publish and nowhere to export to.
 
 Two things about it are worth knowing before reading the code.
 
@@ -16,10 +25,12 @@ invented reaches listeners' apps without this plugin having heard of it.
 machine or of this plugin: it is a field on the show, so it is edited in the
 show's own metadata form and travels with the folder when it is copied.
 """
+import mimetypes
 import os
 import shutil
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QPushButton,
                                QVBoxLayout, QWidget)
 
@@ -35,7 +46,15 @@ EXPORT = "export.mp3"
 #: The feed, in the folder you publish.
 FEED = "feed.xml"
 
+#: What an enclosure is called when nothing better can be worked out from the
+#: file's name. The bundled exporter writes MP3; another may not.
 MIME = "audio/mpeg"
+
+#: What encoding a millisecond of audio costs against reading one, measured
+#: at 22.6 seconds against 5.8 on a 56-minute MP3. The two phases are counted
+#: in the same task, so without a weight the bar would stand still through
+#: four fifths of the work and then race.
+ENCODING_SHARE = 4
 
 #: Where the files go when the podcast names no folder: `publish`, inside the
 #: podcast's own folder. So a podcast can be published the moment an episode
@@ -94,16 +113,11 @@ class LocalPublishPlugin(Plugin):
     homepage = "https://codeberg.org/adaures/Podlibre"
     uses = ["files", "audio"]
 
-    steps = [
-        Step("export_local", scope="episode", phase="export",
-             requires=["audio_file"], icon="save",
-             complete=lambda context: context.has_export),
-        # The shipped show-scope step, served. One feed covers every
-        # episode, so publishing is work on the podcast rather than on one
-        # of them -- and a plugin for a host serves the same step.
-        Step("publish_show", scope="show", phase="publish", icon="rss",
-             complete=published),
-    ]
+    #: The shipped show-scope step, served. One feed covers every episode, so
+    #: publishing is work on the podcast rather than on one of them -- and a
+    #: plugin for a host serves the same step.
+    steps = [Step("publish_show", scope="show", phase="publish", icon="rss",
+                  complete=published)]
 
     #: Both belong to the podcast rather than to this installation, so they
     #: are show fields: edited in the show's own form with everything else,
@@ -112,7 +126,7 @@ class LocalPublishPlugin(Plugin):
               Field("base_url", on="show", type="url")]
 
     workflows = [Flow("minimal", "Minimal", scope="episode",
-                      steps=["import_audio", "metadata", "export_local"])]
+                      steps=["import_audio", "metadata"])]
 
     def build(self):
         page = QWidget()
@@ -136,12 +150,23 @@ class LocalPublishPlugin(Plugin):
 
         self.choose = QPushButton(self.t("screen.choose"))
         self.choose.clicked.connect(self.ask_for_a_folder)
+        self.mark(self.choose, "folder")
         self.publish = QPushButton(self.t("screen.publish"))
         self.publish.setProperty("variant", "primary")
         self.publish.clicked.connect(lambda: self.start("publish_show"))
+        # The same mark the step carries in the workflow: what comes out of
+        # this button is a feed.
+        self.mark(self.publish, "rss")
+        # What was published is files, and the thing to do with them is
+        # upload them: this is the way to the folder they are in, beside the
+        # button that wrote it, rather than a path to copy out of a sentence.
+        self.reveal = QPushButton(self.t("screen.reveal"))
+        self.reveal.clicked.connect(self.open_the_folder)
+        self.mark(self.reveal, "folder")
         row = QHBoxLayout()
         row.addWidget(self.choose)
         row.addWidget(self.publish)
+        row.addWidget(self.reveal)
         row.addStretch(1)
         column.addLayout(row)
         column.addStretch(1)
@@ -167,10 +192,23 @@ class LocalPublishPlugin(Plugin):
         self._describe()
         self.window.emit_event("show_changed", {"source": self.id})
 
-    def show_changed(self):
-        self._describe()
+    def open_the_folder(self) -> None:
+        """Show the published folder in the desktop's file manager."""
+        folder = folder_for(self.show)
+        if not folder or not os.path.isdir(folder):
+            # It is made by publishing, so until then there is nothing to
+            # open. Said rather than done, because opening the parent instead
+            # looks like the application went to the wrong place.
+            self.say(self.t("screen.not_yet"))
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
+        self.say(folder)
 
-    def episode_opened(self, episode_id, values):
+    def show_changed(self):
+        # Not `episode_opened` as well: this page says where the podcast
+        # publishes and how many episodes are ready, neither of which turns
+        # on which episode is open -- and working it out means asking the
+        # folder of every episode in the show.
         self._describe()
 
     def retranslate(self):
@@ -178,6 +216,7 @@ class LocalPublishPlugin(Plugin):
         self.explanation.setText(self.t("screen.explanation"))
         self.choose.setText(self.t("screen.choose"))
         self.publish.setText(self.t("screen.publish"))
+        self.reveal.setText(self.t("screen.reveal"))
         self._describe()
 
     def _describe(self) -> None:
@@ -186,56 +225,116 @@ class LocalPublishPlugin(Plugin):
             return
         # There is always a folder now -- the podcast's own when it names no
         # other -- so the page says where rather than "nowhere chosen yet".
+        folder = folder_for(self.show)
+        # Off until there is a folder to open: the default one does not exist
+        # until the first publish writes it.
+        self.reveal.setEnabled(os.path.isdir(folder))
         self.state.setText(
-            self.t("screen.where", folder=folder_for(self.show)) + "\n"
+            self.t("screen.where", folder=folder) + "\n"
             + self.t("screen.ready", count=len(self._exported())))
 
     def _exported(self) -> list:
-        """The episodes with a mixdown waiting to be published."""
+        """The episodes with a mixdown waiting to be published, and where it is.
+
+        Asked of the show rather than worked out here, so what is published is
+        the same file the rest of Podlibre counts as the episode's export --
+        whatever extension the exporter that wrote it chose.
+        """
         if self.show is None:
             return []
-        out = []
-        for episode in self.show.episodes():
-            where = os.path.join(self.show.directory, episode.directory, EXPORT)
-            if os.path.isfile(where):
-                out.append((episode, where))
-        return out
+        found = [(episode, self.show.export_path(episode.id))
+                 for episode in self.show.episodes()]
+        return [(episode, where) for episode, where in found
+                if where is not None]
 
     # ---- the work ---------------------------------------------------------
     def run(self, step):
         """**On a worker thread**: encoding and copying are both slow."""
         if self.show is None:
             return
-        if step == "export_local":
-            self.export_episode()
-        elif step == "publish_show":
-            self.publish_show()
+        if self.export_episodes():
+            self.write_the_folder()
 
-    def export_episode(self) -> None:
-        """Lay the episode's clips end to end and write one MP3 beside them."""
-        if self.episode_id is None:
-            self.say(self.t("screen.no_episode"))
-            return
-        clips = self.show.clips(self.episode_id)
-        if not clips:
-            self.say(self.t("export.nothing"))
-            return
+    def export_episodes(self) -> bool:
+        """Lay each episode's clips end to end and write one MP3 beside them.
 
-        episode = self.show.episode(self.episode_id)
-        folder = os.path.join(self.show.directory, episode.directory)
-        with self.working(self.t("export.working"), total=2) as work:
-            rate = mixdown.rate_of(clips[0].path)
-            samples = mixdown.mix([(clip.path, clip.start_ms) for clip in clips],
-                                  rate=rate)
-            work.step(1)
-            if work.stopped:
-                return
-            mixdown.write(os.path.join(folder, EXPORT), samples, rate)
-            work.step(2)
-        self.say(self.t("export.done", name=EXPORT))
+        Says whether to go on and publish. Stopping here stops that too: what
+        it would copy is what this was making.
 
-    def publish_show(self) -> None:
-        """Write the folder: one audio file per episode, and the feed."""
+        An episode with nothing recorded is simply not exported, and a podcast
+        where none of them has anything is left to the publishing to refuse --
+        that is where a message about an empty podcast belongs, and saying it
+        twice for one click would be saying it twice.
+
+        Every episode with audio, including the ones already exported: a clip
+        added or trimmed since the last export leaves no trace that could tell
+        the two apart, and a stale file is worse than a minute of encoding.
+        """
+        recorded = [(episode, self.show.clips(episode.id))
+                    for episode in self.show.episodes()]
+        recorded = [(episode, clips) for episode, clips in recorded if clips]
+        if not recorded:
+            return True
+
+        # Counted in milliseconds of audio rather than in episodes: with one
+        # episode, counting episodes meant a bar that read 0% for half a
+        # minute and then 100%, which is a bar that says nothing.
+        laying = [(episode, clips,
+                   sum(clip.duration_ms for clip in clips),
+                   max(clip.start_ms + clip.duration_ms for clip in clips))
+                  for episode, clips in recorded]
+        total = sum(read + write * ENCODING_SHARE
+                    for _episode, _clips, read, write in laying)
+        with self.working(self.t("export.working"), total=total) as work:
+            done = 0
+            for episode, clips, read_ms, write_ms in laying:
+                if work.stopped:
+                    return False
+                target = os.path.join(self.show.directory, episode.directory,
+                                      EXPORT)
+                rate = mixdown.rate_of(clips[0].path)
+                samples = mixdown.mix(
+                    [(clip.path, clip.start_ms) for clip in clips], rate=rate,
+                    progress=self._counting(work, done, 1, rate, episode))
+                if samples is None:
+                    return False
+                done += read_ms
+                if not mixdown.write(
+                        target, samples, rate,
+                        progress=self._counting(work, done, ENCODING_SHARE,
+                                                rate, episode)):
+                    # A part-encoded MP3 is not an export, and one left
+                    # behind is a file the next publish would copy as if it
+                    # were the episode.
+                    os.remove(target)
+                    return False
+                done += write_ms * ENCODING_SHARE
+                work.step(done, episode.title)
+        return True
+
+    def _counting(self, work, base: int, weight: int, rate: int, episode):
+        """A `progress` callback for `mixdown`, counted for the task.
+
+        Frames become milliseconds of audio, weighted by what the phase
+        costs; *base* is the work finished before this phase began.
+
+        It also carries Stop into the middle of an encode. Before, the only
+        place Stop was read was between episodes, so a podcast with one
+        episode could not be stopped at all -- and the one with an hour in it
+        is exactly the one somebody wants to stop.
+        """
+        def report(frames: int) -> bool:
+            work.step(base + round(frames * 1000 / rate) * weight,
+                      episode.title)
+            return not work.stopped
+        return report
+
+    def write_the_folder(self) -> None:
+        """Write the folder: one audio file per episode, and the feed.
+
+        A second task rather than a second half of the first, because each is
+        long enough to be worth stopping on its own.
+        """
         folder = folder_for(self.show)
         episodes = self._exported()
         if not episodes:
@@ -244,17 +343,22 @@ class LocalPublishPlugin(Plugin):
 
         os.makedirs(folder, exist_ok=True)
         base = field_of(self.show, "base_url").strip().rstrip("/")
-        items = []
+        # Asked once rather than per episode: it sorts the whole catalogue,
+        # and the answer is the same for every item in the feed.
+        written = self.show.catalogue.exportable(F.EPISODE)
+        items, guids = [], {}
         with self.working(self.t("publish.working"),
                           total=len(episodes) + 1) as work:
             for number, (episode, source) in enumerate(episodes, 1):
                 if work.stopped:
                     return
-                name = f"{episode.slug}.mp3"
+                name = episode.slug + os.path.splitext(source)[1]
                 shutil.copyfile(source, os.path.join(folder, name))
-                items.append(self._item(episode, name,
-                                        os.path.getsize(source), base))
+                items.append(self._item(episode, name, os.path.getsize(source),
+                                        base, written, guids))
                 work.step(number, name)
+            for episode_id, guid in guids.items():
+                self.show.set_fields(F.EPISODE, episode_id, {"guid": guid})
 
             with open(os.path.join(folder, FEED), "w", encoding="utf-8") as out:
                 out.write(feed.build(self._channel(), items))
@@ -268,16 +372,24 @@ class LocalPublishPlugin(Plugin):
         return [(d.rss_tag, d.type, values.get(d.key))
                 for d in self.show.catalogue.exportable(F.SHOW)]
 
-    def _item(self, episode, name: str, size: int, base: str) -> dict:
+    def _item(self, episode, name: str, size: int, base: str,
+              written, guids: dict) -> dict:
+        """One item of the feed. Any guid it invents is left in *guids*."""
         values = self.show.all_fields(F.EPISODE, episode.id)
         if not values.get("guid"):
             # A feed without a guid per item is one every app re-downloads
-            # whole each time the file name changes. Written once, kept.
+            # whole each time the file name changes. Written once, kept --
+            # and handed back to be written with the others, because a commit
+            # per episode is a commit per episode.
             values["guid"] = f"{self.show.slug}-{episode.slug}"
-            self.show.set_field(F.EPISODE, episode.id, "guid", values["guid"])
+            guids[episode.id] = values["guid"]
         return {
             "fields": [(d.rss_tag, d.type, values.get(d.key))
-                       for d in self.show.catalogue.exportable(F.EPISODE)],
+                       for d in written],
+            # From the file's own name: another exporter may have written
+            # something that is not an MP3, and an enclosure that lies about
+            # its type is one some apps refuse to play.
             "enclosure": {"url": f"{base}/{name}" if base else name,
-                          "length": size, "type": MIME},
+                          "length": size,
+                          "type": mimetypes.guess_type(name)[0] or MIME},
         }

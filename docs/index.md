@@ -28,7 +28,8 @@ there is no framework of our own to learn: a plugin is a folder of Python with a
 what it contributes it declares in code rather than in a manifest kept in sync by hand.
 
 Plugins share Podlibre's process, which is why anything slow is a **task** — it runs on a thread,
-reports progress, and the user can stop it from the Tasks screen.
+reports progress, and the user can stop it from the Tasks tab in the drawer at the foot of the
+window, where it also says when it started and how long it has taken.
 
 A show is a folder — audio files beside a single database. Copy the folder and the show arrives
 whole, including fields invented by plugins that the receiving machine may not even have.

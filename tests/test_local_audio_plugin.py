@@ -380,6 +380,15 @@ class TestPlayingItBack(ImportTestCase):
         self.press_play()
         self.assertEqual(self.plugin.play.text(), "Play")
 
+    def test_and_is_marked_with_whichever_it_says(self):
+        """One button saying two things. The mark went on saying Play while
+        the word said Stop."""
+        self.import_it(self.a_recording())
+        self.device.stop_after_a_block = lambda: self.assertEqual(
+            self.plugin.play.property("icon_name"), "stop")
+        self.press_play()
+        self.assertEqual(self.plugin.play.property("icon_name"), "play")
+
 
 class TestItStaysCheapToDescribe(ImportTestCase):
     def test_reading_the_plugin_does_not_import_pedalboard(self):

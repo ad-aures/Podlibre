@@ -18,7 +18,6 @@ whether the right file arrived, and every step after this one is about audio
 nobody has listened to.
 """
 import os
-import shutil
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QPushButton,
@@ -52,16 +51,6 @@ def duration_ms(path: str) -> int:
         if not handle.samplerate:
             return 0
         return round(handle.frames * 1000 / handle.samplerate)
-
-
-def spoken(milliseconds: int) -> str:
-    """``3 723 000`` as ``1:02:03``."""
-    seconds = round(milliseconds / 1000)
-    hours, rest = divmod(seconds, 3600)
-    minutes, seconds = divmod(rest, 60)
-    if hours:
-        return f"{hours}:{minutes:02d}:{seconds:02d}"
-    return f"{minutes}:{seconds:02d}"
 
 
 class LocalAudioPlugin(Plugin):
@@ -114,6 +103,7 @@ class LocalAudioPlugin(Plugin):
         self.choose = QPushButton(self.t("screen.choose"))
         self.choose.setProperty("variant", "primary")
         self.choose.clicked.connect(self.ask_for_a_file)
+        self.mark(self.choose, "file")
         self.play = QPushButton(self.t("screen.play"))
         self.play.clicked.connect(self.play_or_stop)
         row = QHBoxLayout()
@@ -169,6 +159,7 @@ class LocalAudioPlugin(Plugin):
             self.say(self.t("screen.nothing"))
             return
         self.play.setText(self.t("screen.stop"))
+        self.mark(self.play, "stop")
         self.start("play")
 
     def _describe(self) -> None:
@@ -178,12 +169,15 @@ class LocalAudioPlugin(Plugin):
         self.play.setEnabled(bool(clips))
         self.play.setText(self.t("screen.stop") if self._playing is not None
                           else self.t("screen.play"))
+        # One button saying two things, so it is marked with the one it says.
+        self.mark(self.play, "stop" if self._playing is not None else "play")
         if not clips:
             self.state.setText(self.t("screen.nothing"))
             return
         self.state.setText("\n".join(
             self.t("screen.clip", name=os.path.basename(clip.source),
-                   length=spoken(clip.duration_ms)) for clip in clips))
+                   length=F.spoken(round(clip.duration_ms / 1000)))
+            for clip in clips))
 
     def _clips(self) -> list:
         if self.show is None or self.episode_id is None:
@@ -244,11 +238,6 @@ class LocalAudioPlugin(Plugin):
                 "audio_file": relative,
                 "duration": round(length / 1000)})
         self.say(self.t("import.done", name=name))
-        # Its own page, after its own work. The bus tells every plugin but
-        # the one that wrote -- `start` names itself as the source -- so the
-        # list of what the episode holds was a recording out of date the
-        # moment it arrived, with Play still greyed out beside it.
-        self._describe()
 
     def play_the_audio(self) -> None:
         """Play the episode's clips, in the order the page lists them.
@@ -291,8 +280,10 @@ class LocalAudioPlugin(Plugin):
         """One clip, a block at a time. Gives back the milliseconds so far."""
         from pedalboard.io import AudioFile
 
-        path = os.path.join(self.show.directory, clip.source)
-        with AudioFile(path) as handle:
+        # `clip.path` rather than the show folder joined to `clip.source`:
+        # where a clip really is, is the model's answer to give.
+        name = os.path.basename(clip.source)
+        with AudioFile(clip.path) as handle:
             with sounddevice.OutputStream(samplerate=handle.samplerate,
                                           channels=handle.num_channels,
                                           dtype="float32") as stream:
@@ -306,7 +297,7 @@ class LocalAudioPlugin(Plugin):
                     # a copy of a fifth of a second is nothing.
                     stream.write(block.T.copy())
                     played += round(frames * 1000 / handle.samplerate)
-                    work.step(played, os.path.basename(clip.source))
+                    work.step(played, name)
         return played
 
     def _measure(self, path: str, name: str) -> int:

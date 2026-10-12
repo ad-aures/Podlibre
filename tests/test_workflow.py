@@ -60,20 +60,21 @@ class WorkflowTestCase(unittest.TestCase):
 class TestActivities(unittest.TestCase):
     def test_the_shipped_set_matches_the_project_description(self):
         """The diagram on page 7 draws fifteen activities as an episode's
-        work. Twelve of them are: publishing turns out to belong to the
-        podcast, because one feed covers every episode of it. The rest is
-        what Podlibre puts around them -- making and importing a show,
-        describing it, listing its episodes."""
+        work. Eleven of them are: exporting and publishing both turn out to
+        belong to the podcast -- and to be the same step, since one feed
+        covers every episode and the files it points at are what exporting
+        writes. The rest is what Podlibre puts around them -- making and
+        importing a show, describing it, listing its episodes."""
         episode_steps = [a for a in W.BUILTIN_ACTIVITIES
                          if a.scope == W.SCOPE_EPISODE]
-        self.assertEqual(len(episode_steps), 12)
-        self.assertEqual(len(W.BUILTIN_ACTIVITIES), 19)
+        self.assertEqual(len(episode_steps), 11)
+        self.assertEqual(len(W.BUILTIN_ACTIVITIES), 18)
         added = {a.id for a in W.BUILTIN_ACTIVITIES
                  if a.scope != W.SCOPE_EPISODE}
         self.assertEqual(added, {"create_show", "import_show",
                                  "create_episode", "episodes",
-                                 "show_metadata", "publish_show",
-                                 "publish_host"})
+                                 "show_metadata",
+                                 "publish_show", "publish_host"})
 
     def test_publishing_is_the_podcasts_work_and_nothing_elses(self):
         """One feed covers every episode, so there is nothing an episode on
@@ -85,10 +86,46 @@ class TestActivities(unittest.TestCase):
         for activity in publishing:
             self.assertEqual(activity.scope, W.SCOPE_SHOW, activity.id)
 
-    def test_what_an_episode_ends_with_is_an_export(self):
-        """A file, which is what `export` means and `publish` does not."""
+    def test_exporting_is_part_of_publishing_rather_than_a_step_of_its_own(self):
+        """Laying the episodes out wrote files that nothing but publishing
+        reads, and publishing refused to run until it had them: one action
+        drawn as two rows, where doing only the first left a folder of audio
+        and a podcast that was still not published. `export` stays in the
+        vocabulary of phases for a plugin that means something else by it."""
         self.assertEqual([a.id for a in W.BUILTIN_ACTIVITIES
-                          if a.phase == "export"], ["export_local"])
+                          if a.phase == "export"], [])
+        self.assertIn("export", W.PHASES)
+
+    def test_an_episodes_own_work_ends_with_its_metadata(self):
+        episode_steps = [a.id for a in W.BUILTIN_ACTIVITIES
+                         if a.scope == W.SCOPE_EPISODE]
+        self.assertNotIn("export_local", episode_steps)
+        self.assertEqual(W.FULL_EPISODE.activity_ids[-1], "metadata")
+        self.assertEqual(W.QUICK_EPISODE.activity_ids[-1], "metadata")
+
+    def test_a_plugin_serving_a_shipped_step_is_drawn_like_it(self):
+        """The glyph belongs to the step rather than to whoever serves it.
+        The four bundled filters named none and were drawn with a blank where
+        every step around them had its icon."""
+        known = W.registry(
+            [W.Activity("reduce_noise", W.SCOPE_EPISODE, "prepare",
+                        provides=("filters",))])
+        self.assertEqual(known["reduce_noise"].icon,
+                         W.builtin_registry()["reduce_noise"].icon)
+        # Everything else about it is still the plugin's.
+        self.assertEqual(known["reduce_noise"].provides, ("filters",))
+
+    def test_but_a_plugin_may_name_its_own(self):
+        known = W.registry(
+            [W.Activity("reduce_noise", W.SCOPE_EPISODE, "prepare",
+                        provides=("filters",), icon="wave")])
+        self.assertEqual(known["reduce_noise"].icon, "wave")
+
+    def test_a_step_a_plugin_invented_keeps_having_no_icon(self):
+        """Nothing shipped to borrow one from, and a wrong glyph is worse
+        than none."""
+        known = W.registry([W.Activity("tag_mood", W.SCOPE_EPISODE)])
+        self.assertIsNone(known["tag_mood"].icon)
 
     def test_ids_are_unique(self):
         ids = [a.id for a in W.BUILTIN_ACTIVITIES]
@@ -149,11 +186,14 @@ class TestDerivedCompletion(WorkflowTestCase):
                        "VALUES (?, 0, 'Générique')", (self.episode.id,))
         self.assertEqual(self.states()["chapters"], W.STATE_DONE)
 
-    def test_exporting_is_seen_on_disk(self):
+    def test_an_export_is_seen_on_disk(self):
+        """What a plugin exporting one episode at a time would read. No
+        shipped step asks any more -- exporting is the podcast's work -- but
+        the question is still the folder's to answer rather than a flag's."""
         folder = os.path.join(self.show.directory, self.episode.directory)
-        self.assertEqual(self.states()["export_local"], W.STATE_READY)
+        self.assertFalse(self.ctx.has_export)
         open(os.path.join(folder, "export.mp3"), "wb").close()
-        self.assertEqual(self.states()["export_local"], W.STATE_DONE)
+        self.assertTrue(self.ctx.has_export)
 
     def test_undoing_the_work_undoes_the_tick(self):
         """The reason completion is derived rather than stored."""
@@ -220,11 +260,11 @@ class TestProgress(WorkflowTestCase):
     def test_a_step_with_no_plugin_is_shown_not_hidden(self):
         """Hiding what you cannot do stops the workflow being a map."""
         known = dict(self.known)
-        known["export_local"] = W.Activity("export_local",
-                                           provides=("not_installed",))
+        known["chapters"] = W.Activity("chapters",
+                                       provides=("not_installed",))
         rows = dict((a.id, s) for a, s in
                     W.progress(W.FULL_EPISODE, known, self.ctx, self.installed))
-        self.assertEqual(rows["export_local"], W.STATE_NEEDS_PLUGIN)
+        self.assertEqual(rows["chapters"], W.STATE_NEEDS_PLUGIN)
 
     def test_a_shipped_step_nothing_provides_says_so(self):
         """The state that could never happen before.
@@ -273,8 +313,8 @@ class TestProgress(WorkflowTestCase):
     def test_completion_ignores_what_cannot_be_served(self):
         """Counting a step nobody can do against you is discouraging and wrong."""
         known = dict(self.known)
-        known["export_local"] = W.Activity("export_local",
-                                           provides=("not_installed",))
+        known["chapters"] = W.Activity("chapters",
+                                       provides=("not_installed",))
         done, total = W.completion(W.FULL_EPISODE, known, self.ctx,
                                    self.installed)
         self.assertEqual(done, 0)
@@ -293,12 +333,12 @@ class TestPhases(WorkflowTestCase):
         phases = [p for p, _, _ in
                   W.phase_progress(W.FULL_EPISODE, self.known, self.ctx,
                                    self.installed)]
-        # Not `publish`: an episode is exported, and it is the podcast that
-        # is published.
-        self.assertEqual(phases, ["prepare", "transcribe", "edit", "enrich",
-                                  "export"])
+        # Neither `export` nor `publish`: an episode's own work ends with its
+        # metadata, and laying the files out and pointing a feed at them are
+        # both the podcast's.
+        self.assertEqual(phases, ["prepare", "transcribe", "edit", "enrich"])
 
-    def test_the_podcasts_steps_are_three_phases_not_two(self):
+    def test_the_podcasts_steps_are_a_phase_each(self):
         """The strip draws one chip per phase. With `episodes` sharing the
         `show` phase, three steps drew two chips and the episode list was
         not reachable from the strip at all."""
@@ -340,7 +380,7 @@ class TestPhases(WorkflowTestCase):
 class TestWorkflows(unittest.TestCase):
     def test_the_full_workflow_follows_the_project_description(self):
         self.assertEqual(W.FULL_EPISODE.activity_ids[0], "import_audio")
-        self.assertEqual(W.FULL_EPISODE.activity_ids[-1], "export_local")
+        self.assertEqual(W.FULL_EPISODE.activity_ids[-1], "metadata")
 
     def test_every_shipped_id_resolves(self):
         known = W.builtin_registry()
@@ -353,8 +393,8 @@ class TestWorkflows(unittest.TestCase):
             self.assertTrue(W.builtin_workflows(scope), scope)
 
     def test_a_workflow_is_data_and_can_be_rewritten(self):
-        mine = W.QUICK_EPISODE.with_activities(("transcribe", "export_local"))
-        self.assertEqual(mine.activity_ids, ("transcribe", "export_local"))
+        mine = W.QUICK_EPISODE.with_activities(("transcribe", "metadata"))
+        self.assertEqual(mine.activity_ids, ("transcribe", "metadata"))
         self.assertEqual(W.QUICK_EPISODE.activity_ids[0], "import_audio",
                          "the shipped workflow must not have been mutated")
 
