@@ -184,6 +184,86 @@ class TestImportingOne(ImportTestCase):
         self.assertEqual(self.inside(), ["take-2.wav", "take.wav"])
 
 
+class TestTakingTheAudioBackOff(ImportTestCase):
+    """Importing was a one-way door.
+
+    A second recording joins the first rather than replacing it, so the wrong
+    file could be added to and never taken away -- and every audio step after
+    this one works on whatever is there.
+    """
+
+    def forget(self, answer=None):
+        from PySide6.QtWidgets import QMessageBox
+
+        said = (QMessageBox.StandardButton.Yes if answer is None else answer)
+        with mock.patch("local_audio.local_audio_plugin.QMessageBox.question",
+                        return_value=said):
+            self.plugin.forget_the_audio()
+        self.app.processEvents()
+
+    def test_the_clip_goes(self):
+        self.import_it(self.a_recording())
+        self.forget()
+        self.assertEqual(self.show.clips(self.episode.id), [])
+
+    def test_and_the_copy_it_made_is_deleted(self):
+        self.import_it(self.a_recording())
+        self.forget()
+        self.assertEqual(self.inside(), [])
+
+    def test_but_the_recording_it_came_from_is_left_alone(self):
+        source = self.a_recording()
+        self.import_it(source)
+        self.forget()
+        self.assertTrue(os.path.isfile(source))
+
+    def test_the_fields_it_filled_in_are_emptied(self):
+        self.import_it(self.a_recording(seconds=3))
+        self.forget()
+        self.assertEqual(self.show.field(F.EPISODE, self.episode.id,
+                                         "audio_file"), "")
+        self.assertIsNone(self.show.field(F.EPISODE, self.episode.id,
+                                          "duration"))
+
+    def test_the_step_is_waiting_to_be_done_again(self):
+        self.import_it(self.a_recording())
+        self.forget()
+        context = W.Context(self.show, self.episode.id)
+        self.assertFalse(
+            W.builtin_registry()["import_audio"].is_complete(context))
+
+    def test_the_other_plugins_are_told(self):
+        """The filters wait on `audio_file`; the workflow reads the clips."""
+        self.import_it(self.a_recording())
+        self.shell.events.clear()
+        self.forget()
+        self.assertIn("show_changed",
+                      [name for name, _data in self.shell.events])
+
+    def test_saying_no_changes_nothing(self):
+        from PySide6.QtWidgets import QMessageBox
+
+        self.import_it(self.a_recording())
+        self.forget(answer=QMessageBox.StandardButton.No)
+        self.assertEqual(len(self.show.clips(self.episode.id)), 1)
+        self.assertEqual(self.inside(), ["interview.wav"])
+
+    def test_it_is_off_until_there_is_something_to_remove(self):
+        self.plugin.show_changed()
+        self.assertFalse(self.plugin.forget.isEnabled())
+        self.import_it(self.a_recording())
+        self.assertTrue(self.plugin.forget.isEnabled())
+
+    def test_a_file_that_cannot_be_deleted_is_said_rather_than_hidden(self):
+        self.import_it(self.a_recording())
+        with mock.patch("os.remove", side_effect=OSError(13, "Permission denied")):
+            self.forget()
+        self.assertTrue(any("interview.wav" in said for said in self.shell.said),
+                        self.shell.said)
+        # The episode still stops claiming audio it no longer plays.
+        self.assertEqual(self.show.clips(self.episode.id), [])
+
+
 class TestWhenItCannot(ImportTestCase):
     def test_a_file_that_is_not_audio_leaves_nothing_behind(self):
         path = os.path.join(self.tmp, "notes.wav")

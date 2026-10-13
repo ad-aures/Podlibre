@@ -855,6 +855,9 @@ msgstr "Mehrere durch Kommas trennen"
 msgid "fields.browse"
 msgstr "Durchsuchen…"
 
+msgid "fields.forget"
+msgstr "Dieses Feld leeren"
+
 msgid "fields.required"
 msgstr "Erforderlich"
 

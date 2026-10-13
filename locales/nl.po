@@ -855,6 +855,9 @@ msgstr "Scheid er meerdere met komma's"
 msgid "fields.browse"
 msgstr "Bladeren…"
 
+msgid "fields.forget"
+msgstr "Dit veld leegmaken"
+
 msgid "fields.required"
 msgstr "Verplicht"
 

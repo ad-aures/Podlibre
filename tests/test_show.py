@@ -157,6 +157,27 @@ class TestPuttingAudioOnAnEpisode(ShowTestCase):
         context.invalidate()
         self.assertTrue(step.is_complete(context))
 
+    def test_a_clip_can_be_taken_off_again(self):
+        """`add_clip` was the only way audio became part of an episode, and
+        it had no way back: a recording imported by mistake could be added to
+        and never taken away."""
+        clip_id = self.show.add_clip(self.episode.id, "take.wav", 1000)
+        self.show.remove_clip(clip_id)
+        self.assertEqual(self.show.clips(self.episode.id), [])
+        self.assertFalse(
+            W.builtin_registry()["import_audio"].is_complete(
+                W.Context(self.show, self.episode.id)))
+
+    def test_the_track_stays_for_the_next_one(self):
+        clip_id = self.show.add_clip(self.episode.id, "take.wav", 1000)
+        self.show.remove_clip(clip_id)
+        self.show.add_clip(self.episode.id, "another.wav", 1000)
+        self.assertEqual(self.show.counts(self.episode.id)["tracks"], 1)
+
+    def test_taking_off_one_that_is_not_there_is_an_error(self):
+        with self.assertRaises(ShowError):
+            self.show.remove_clip(9999)
+
     def test_an_episode_that_is_not_there_is_an_error(self):
         with self.assertRaises(ShowError):
             self.show.add_clip(9999, "take.wav", 1000)

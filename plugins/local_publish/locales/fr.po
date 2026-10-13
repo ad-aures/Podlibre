@@ -55,3 +55,8 @@ msgstr "{count} épisode(s) publié(s) vers {folder}"
 msgid "publish.nothing"
 msgstr "Rien à publier pour l'instant : importez d'abord de l'audio dans un épisode."
 
+msgid "screen.forget"
+msgstr "Oublier le dossier"
+
+msgid "screen.forget_hint"
+msgstr "Publier à nouveau dans le dossier du podcast lui-même. Rien de ce qui est déjà publié n'est touché."

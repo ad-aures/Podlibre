@@ -855,6 +855,9 @@ msgstr "Separate several with commas"
 msgid "fields.browse"
 msgstr "Browse…"
 
+msgid "fields.forget"
+msgstr "Empty this field"
+
 msgid "fields.required"
 msgstr "Required"
 

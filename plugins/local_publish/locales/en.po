@@ -55,3 +55,8 @@ msgstr "Published {count} episode(s) to {folder}"
 msgid "publish.nothing"
 msgstr "Nothing to publish yet: import some audio into an episode first."
 
+msgid "screen.forget"
+msgstr "Forget the folder"
+
+msgid "screen.forget_hint"
+msgstr "Publish inside the podcast's own folder again. Nothing already published is touched."

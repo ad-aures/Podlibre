@@ -56,3 +56,15 @@ msgstr "Detener"
 
 msgid "play.unavailable"
 msgstr "Esta máquina no tiene una salida de audio que Podlibre pueda usar: falta PortAudio."
+
+msgid "screen.forget"
+msgstr "Quitar el audio"
+
+msgid "forget.sure"
+msgstr "¿Quitar el audio de este episodio? Se eliminarán {count} archivo(s) de la carpeta del episodio. La grabación desde la que importaste no se toca."
+
+msgid "forget.done"
+msgstr "{count} grabación(es) quitada(s) de este episodio."
+
+msgid "forget.kept"
+msgstr "No se pudo eliminar {name}: {why}"

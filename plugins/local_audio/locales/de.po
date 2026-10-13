@@ -56,3 +56,15 @@ msgstr "Anhalten"
 
 msgid "play.unavailable"
 msgstr "Dieser Rechner hat keine von Podlibre nutzbare Audioausgabe: PortAudio fehlt."
+
+msgid "screen.forget"
+msgstr "Audio entfernen"
+
+msgid "forget.sure"
+msgstr "Audio aus dieser Episode entfernen? {count} Datei(en) im Ordner der Episode werden gelöscht. Die Aufnahme, aus der importiert wurde, bleibt unberührt."
+
+msgid "forget.done"
+msgstr "{count} Aufnahme(n) aus dieser Episode entfernt."
+
+msgid "forget.kept"
+msgstr "{name} konnte nicht gelöscht werden: {why}"

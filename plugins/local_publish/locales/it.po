@@ -55,3 +55,8 @@ msgstr "{count} episodio/i pubblicato/i in {folder}"
 msgid "publish.nothing"
 msgstr "Niente da pubblicare per ora: importa prima dell'audio in un episodio."
 
+msgid "screen.forget"
+msgstr "Dimentica la cartella"
+
+msgid "screen.forget_hint"
+msgstr "Pubblicare di nuovo nella cartella del podcast stesso. Nulla di già pubblicato viene toccato."

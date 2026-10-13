@@ -187,6 +187,72 @@ class TestAnImageFieldShowsThePicture(EditorTestCase):
         self.assertIn("64", row.artwork.toolTip())
 
 
+class TestTakingAFileBackOut(EditorTestCase):
+    """Browse can only ever put a path in.
+
+    Taking one out meant selecting the line and deleting it by hand, which
+    works and which nothing on screen says -- so a cover picked by mistake
+    looked permanent.
+    """
+
+    def a_picture(self, name: str = "cover.png") -> str:
+        from PySide6.QtGui import QImage, QColor
+
+        picture = QImage(40, 40, QImage.Format.Format_RGB32)
+        picture.fill(QColor("tomato"))
+        where = os.path.join(self.tmp, name)
+        self.assertTrue(picture.save(where))
+        return where
+
+    def form(self, value=None):
+        page = self.editor()
+        page.show_fields([F.FieldDef(key="image", target=F.SHOW,
+                                     type="image")],
+                         {} if value is None else {"image": value})
+        return page, page._controls["image"]
+
+    def test_it_empties_the_field(self):
+        page, row = self.form(self.a_picture())
+        row.forget.click()
+        self.assertEqual(row.line.text(), "")
+
+    def test_and_the_emptiness_is_saved(self):
+        """Not merely cleared on screen: the show has to hear about it, or
+        the old path comes back the next time the form is opened."""
+        page, row = self.form(self.a_picture())
+        said = []
+        page.edited.connect(lambda key, value: said.append((key, value)))
+        row.forget.click()
+        self.assertEqual(said, [("image", "")])
+
+    def test_the_picture_goes_with_it(self):
+        page, row = self.form(self.a_picture())
+        self.assertFalse(row.artwork.isHidden())
+        row.forget.click()
+        self.assertTrue(row.artwork.isHidden())
+
+    def test_the_file_itself_is_left_alone(self):
+        """A form that deleted somebody's artwork would be a form nobody
+        dared use."""
+        where = self.a_picture()
+        page, row = self.form(where)
+        row.forget.click()
+        self.assertTrue(os.path.isfile(where))
+
+    def test_it_is_off_while_there_is_nothing_to_take_out(self):
+        page, row = self.form()
+        self.assertFalse(row.forget.isEnabled())
+        row.line.setText(self.a_picture())
+        self.assertTrue(row.forget.isEnabled())
+        row.forget.click()
+        self.assertFalse(row.forget.isEnabled())
+
+    def test_it_carries_a_mark_and_says_what_it_does(self):
+        page, row = self.form()
+        self.assertEqual(row.forget.property("icon_name"), "remove")
+        self.assertEqual(row.forget.toolTip(), i18n.t("fields.forget"))
+
+
 class TestReadingAndWriting(EditorTestCase):
     def test_values_are_shown(self):
         page = self.editor()

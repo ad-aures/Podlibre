@@ -55,3 +55,8 @@ msgstr "{count} aflevering(en) gepubliceerd naar {folder}"
 msgid "publish.nothing"
 msgstr "Nog niets te publiceren: importeer eerst audio in een aflevering."
 
+msgid "screen.forget"
+msgstr "Map vergeten"
+
+msgid "screen.forget_hint"
+msgstr "Weer publiceren in de eigen map van de podcast. Wat al gepubliceerd is, blijft ongemoeid."

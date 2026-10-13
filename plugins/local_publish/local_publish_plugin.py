@@ -163,10 +163,18 @@ class LocalPublishPlugin(Plugin):
         self.reveal = QPushButton(self.t("screen.reveal"))
         self.reveal.clicked.connect(self.open_the_folder)
         self.mark(self.reveal, "folder")
+        # Choosing could only ever name another folder. Going back to the
+        # podcast's own meant knowing that an empty field means the default
+        # and emptying it in the show's form.
+        self.forget = QPushButton(self.t("screen.forget"))
+        self.forget.setToolTip(self.t("screen.forget_hint"))
+        self.forget.clicked.connect(self.forget_the_folder)
+        self.mark(self.forget, "remove")
         row = QHBoxLayout()
         row.addWidget(self.choose)
         row.addWidget(self.publish)
         row.addWidget(self.reveal)
+        row.addWidget(self.forget)
         row.addStretch(1)
         column.addLayout(row)
         column.addStretch(1)
@@ -189,6 +197,18 @@ class LocalPublishPlugin(Plugin):
         if not chosen:
             return
         self.show.set_show_field("publish_to", chosen)
+        self._describe()
+        self.window.emit_event("show_changed", {"source": self.id})
+
+    def forget_the_folder(self) -> None:
+        """Publish inside the podcast's own folder again.
+
+        Nothing on disk is touched: this is where the next publish writes,
+        and what was published already stays where it was put.
+        """
+        if self.show is None or not field_of(self.show, "publish_to"):
+            return
+        self.show.set_show_field("publish_to", "")
         self._describe()
         self.window.emit_event("show_changed", {"source": self.id})
 
@@ -217,12 +237,18 @@ class LocalPublishPlugin(Plugin):
         self.choose.setText(self.t("screen.choose"))
         self.publish.setText(self.t("screen.publish"))
         self.reveal.setText(self.t("screen.reveal"))
+        self.forget.setText(self.t("screen.forget"))
+        self.forget.setToolTip(self.t("screen.forget_hint"))
         self._describe()
 
     def _describe(self) -> None:
         if self.show is None:
             self.state.setText(self.t("screen.no_show"))
+            self.forget.setEnabled(False)
             return
+        # Off while the podcast publishes into its own folder: there is no
+        # choice to take back.
+        self.forget.setEnabled(bool(field_of(self.show, "publish_to").strip()))
         # There is always a folder now -- the podcast's own when it names no
         # other -- so the page says where rather than "nowhere chosen yet".
         folder = folder_for(self.show)

@@ -175,6 +175,15 @@ the tooltip. A path is the one kind of value you cannot check by reading it: the
 the right one scaled to 300 pixels, looks exactly like the right one written down — and the
 size is what a directory refusing the cover will have looked at.
 
+**Every file picker has a way back out.** Browse can only ever put a path in, so beside it is a
+button that takes one out again, off until there is something to take. It empties the field and
+nothing else: the file stays where it is, because a form that deleted somebody's artwork because
+they picked the wrong one is a form nobody would dare use. The same holds on the plugins' pages
+that choose files rather than fill in a field — *Import audio* will take the recording off the
+episode again (and delete the copy it made in the episode's folder, after asking, leaving the
+recording it was copied from alone), and *Publish to a folder* will forget the folder you chose
+and go back to publishing inside the podcast's own.
+
 A field no podcast directory will accept a feed without — the show's title,
 description, language, artwork, categories and explicit mark, and an episode's
 title — is marked with a **red asterisk**, labelled *Required* for anyone who

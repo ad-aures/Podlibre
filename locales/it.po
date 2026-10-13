@@ -855,6 +855,9 @@ msgstr "Separane più d'uno con virgole"
 msgid "fields.browse"
 msgstr "Sfoglia…"
 
+msgid "fields.forget"
+msgstr "Svuota questo campo"
+
 msgid "fields.required"
 msgstr "Obbligatorio"
 

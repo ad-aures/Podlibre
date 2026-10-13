@@ -20,8 +20,8 @@ nobody has listened to.
 import os
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QPushButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QMessageBox,
+                               QPushButton, QVBoxLayout, QWidget)
 
 from podlibre import fields as F
 from podlibre.plugin import Field, Plugin, Step
@@ -106,9 +106,15 @@ class LocalAudioPlugin(Plugin):
         self.mark(self.choose, "file")
         self.play = QPushButton(self.t("screen.play"))
         self.play.clicked.connect(self.play_or_stop)
+        # Importing was a one-way door: a second recording joins the first,
+        # so the wrong file could be added to and never taken away.
+        self.forget = QPushButton(self.t("screen.forget"))
+        self.forget.clicked.connect(self.forget_the_audio)
+        self.mark(self.forget, "remove")
         row = QHBoxLayout()
         row.addWidget(self.choose)
         row.addWidget(self.play)
+        row.addWidget(self.forget)
         row.addStretch(1)
         column.addLayout(row)
         column.addStretch(1)
@@ -143,6 +149,7 @@ class LocalAudioPlugin(Plugin):
         self.heading.setText(self.t("screen.title"))
         self.explanation.setText(self.t("screen.explanation"))
         self.choose.setText(self.t("screen.choose"))
+        self.forget.setText(self.t("screen.forget"))
         self._describe()
 
     def play_or_stop(self) -> None:
@@ -162,11 +169,45 @@ class LocalAudioPlugin(Plugin):
         self.mark(self.play, "stop")
         self.start("play")
 
+    def forget_the_audio(self) -> None:
+        """Take the recording off the episode, and delete the copy it made.
+
+        On the thread that draws: it asks first, and what it does afterwards
+        is remove a handful of rows and delete one file per clip.
+
+        The copy, not the original. The import copies into the episode's
+        folder, so the file this deletes is the episode's own and the
+        recording it was made from is where the user left it.
+        """
+        clips = self._clips()
+        if not clips:
+            return
+        asked = QMessageBox.question(self.page, self.t("screen.forget"),
+                                     self.t("forget.sure", count=len(clips)))
+        if asked != QMessageBox.StandardButton.Yes:
+            return
+        for clip in clips:
+            try:
+                if os.path.isfile(clip.path):
+                    os.remove(clip.path)
+            except OSError as exc:
+                # The episode still stops claiming it -- what it is made of
+                # is this plugin's to say -- but a file left behind is a file
+                # the user has to go and find, so it is said out loud.
+                self.say(self.t("forget.kept", name=os.path.basename(clip.source),
+                                why=exc.strerror or str(exc)))
+            self.show.remove_clip(clip.id)
+        self.show.set_fields(F.EPISODE, self.episode_id,
+                             {"audio_file": "", "duration": None})
+        self.say(self.t("forget.done", count=len(clips)))
+        self.tell_everyone()
+
     def _describe(self) -> None:
         """Say what the open episode already has, which is the one thing a
         user opening this step wants to know."""
         clips = self._clips()
         self.play.setEnabled(bool(clips))
+        self.forget.setEnabled(bool(clips))
         self.play.setText(self.t("screen.stop") if self._playing is not None
                           else self.t("screen.play"))
         # One button saying two things, so it is marked with the one it says.

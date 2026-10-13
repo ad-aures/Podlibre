@@ -220,6 +220,8 @@ from podlibre import fields as F
 | | |
 |---|---|
 | `clips(episode_id)` | → the episode's clips |
+| `add_clip(episode_id, source, duration_ms, …)` | → the clip's id. The only way audio becomes part of an episode |
+| `remove_clip(clip_id)` | take one off again. The file is yours to delete or keep |
 | `set_clip_source(clip_id, source)` | point a clip at a new file |
 | `counts(episode_id)` | what the episode holds |
 | `has_export(episode_id)` | |

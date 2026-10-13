@@ -53,7 +53,7 @@ class TextBox(QPlainTextEdit):
 
 
 class FileRow(QWidget):
-    """A path, a Browse button, and the picture itself when there is one.
+    """A path, a Browse button, a Remove button, and the picture itself.
 
     An image field was a line of text, which is the one kind of value you
     cannot check by reading it: a cover that is the wrong file, or the right
@@ -67,6 +67,9 @@ class FileRow(QWidget):
     #: asks for at least 1400 pixels -- so it is scaled to something that
     #: shows what was chosen without pushing the rest of the form off screen.
     PREVIEW = 96
+
+    #: As wide as the header's own icon-only buttons.
+    BUTTON = 32
 
     def __init__(self, caption: str, parent=None):
         super().__init__(parent)
@@ -87,8 +90,17 @@ class FileRow(QWidget):
         browse = QPushButton(t("fields.browse"))
         browse.clicked.connect(self._ask)
         icons.apply(browse, "folder")
+        # Browse can only ever put a path in. Taking one out meant selecting
+        # the line and deleting it by hand -- which works, and which nothing
+        # on screen says, so a cover picked by mistake looked permanent.
+        self.forget = QPushButton()
+        self.forget.setFixedWidth(self.BUTTON)
+        self.forget.setToolTip(t("fields.forget"))
+        self.forget.clicked.connect(self.forget_it)
+        icons.apply(self.forget, "remove")
         row.addWidget(self.line, 1)
         row.addWidget(browse)
+        row.addWidget(self.forget)
 
         self.artwork = QLabel()
         self.artwork.setObjectName("Artwork")
@@ -102,6 +114,10 @@ class FileRow(QWidget):
         # Whatever puts a path in the line -- the form filling itself in, the
         # file chooser, somebody typing -- goes through here.
         self.line.textChanged.connect(self.draw_picture)
+        # Off while there is nothing to take away, rather than gone: a button
+        # that comes and goes moves everything beside it.
+        self.line.textChanged.connect(self._only_when_there_is_one)
+        self._only_when_there_is_one("")
 
     def draw_picture(self, path: str) -> None:
         """Show what *path* points at, or nothing if it is not an image.
@@ -126,6 +142,23 @@ class FileRow(QWidget):
         # have looked at. Not translated: two numbers and a sign.
         self.artwork.setToolTip(f"{picture.width()} × {picture.height()}")
         self.artwork.show()
+
+    def _only_when_there_is_one(self, path: str) -> None:
+        self.forget.setEnabled(bool(path.strip()))
+
+    def forget_it(self) -> None:
+        """Take the file out of the field.
+
+        The file itself is left where it is: this field is a path, and a form
+        that deleted somebody's artwork because they picked the wrong one
+        would be a form nobody dared use.
+        """
+        if not self.line.text().strip():
+            return
+        self.line.clear()
+        # The same signal the chooser sends, so the empty value is saved the
+        # same way a chosen one is.
+        self.chosen.emit("")
 
     def _ask(self) -> None:
         picked, _filter = QFileDialog.getOpenFileName(

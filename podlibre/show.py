@@ -658,6 +658,25 @@ class Show:
                      duration_ms=row[3], track_id=row[4],
                      path=os.path.join(self.directory, row[1])) for row in rows]
 
+    def remove_clip(self, clip_id: int) -> None:
+        """Take a piece of audio off an episode.
+
+        The counterpart of :meth:`add_clip`, which was the only way audio
+        became part of an episode and had no way back: a recording imported
+        by mistake could be added to and never taken away.
+
+        The file is not touched. Whoever put the audio there owns it -- the
+        importer copies a file in and is the one that knows whether the copy
+        is its to delete -- and what this knows is what the episode is made
+        of. The track is left too: an empty one costs nothing, says nothing,
+        and is what the next clip is added to.
+        """
+        with self._write() as db:
+            if not db.execute("SELECT 1 FROM clip WHERE id = ?",
+                              (clip_id,)).fetchone():
+                raise ShowError(f"no clip {clip_id}")
+            db.execute("DELETE FROM clip WHERE id = ?", (clip_id,))
+
     def set_clip_source(self, clip_id: int, source: str) -> None:
         """Point a clip at another file, relative to the show's folder.
 

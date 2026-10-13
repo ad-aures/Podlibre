@@ -56,3 +56,15 @@ msgstr "Fermare"
 
 msgid "play.unavailable"
 msgstr "Questa macchina non ha un'uscita audio utilizzabile da Podlibre: PortAudio non c'è."
+
+msgid "screen.forget"
+msgstr "Rimuovi l'audio"
+
+msgid "forget.sure"
+msgstr "Rimuovere l'audio da questo episodio? {count} file nella cartella dell'episodio verranno eliminati. La registrazione da cui hai importato non viene toccata."
+
+msgid "forget.done"
+msgstr "{count} registrazione/i rimossa/e da questo episodio."
+
+msgid "forget.kept"
+msgstr "Impossibile eliminare {name}: {why}"

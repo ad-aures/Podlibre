@@ -56,3 +56,15 @@ msgstr "Stoppen"
 
 msgid "play.unavailable"
 msgstr "Deze machine heeft geen audio-uitvoer die Podlibre kan gebruiken: PortAudio ontbreekt."
+
+msgid "screen.forget"
+msgstr "Audio verwijderen"
+
+msgid "forget.sure"
+msgstr "Audio uit deze aflevering verwijderen? {count} bestand(en) in de map van de aflevering worden verwijderd. De opname waaruit je hebt geïmporteerd blijft ongemoeid."
+
+msgid "forget.done"
+msgstr "{count} opname(n) uit deze aflevering verwijderd."
+
+msgid "forget.kept"
+msgstr "{name} kon niet worden verwijderd: {why}"

@@ -217,6 +217,43 @@ class TestTheWayToTheFolder(PublishTestCase):
         self.assertEqual(self.shell.said[-1], self.plugin.t("screen.not_yet"))
 
 
+class TestTakingTheFolderBack(PublishTestCase):
+    """Choosing could only ever name another folder.
+
+    Going back to the podcast's own meant knowing that an empty field means
+    the default, and emptying it in the show's form.
+    """
+
+    def test_it_publishes_inside_the_podcast_again(self):
+        self.show.set_show_field("publish_to", self.out)
+        self.plugin.show_changed()
+        self.plugin.forget_the_folder()
+        self.assertEqual(self.show.show_field("publish_to"), "")
+        self.assertTrue(
+            self.plugin.t("screen.where", folder=os.path.join(
+                self.show.directory, "publish")) in self.plugin.state.text())
+
+    def test_nothing_already_published_is_touched(self):
+        self.a_clip()
+        self.show.set_show_field("publish_to", self.out)
+        self.run_step("publish_show")
+        self.plugin.forget_the_folder()
+        self.assertTrue(os.path.isfile(os.path.join(self.out, "feed.xml")))
+
+    def test_the_others_are_told_where_it_publishes_now(self):
+        self.show.set_show_field("publish_to", self.out)
+        self.plugin.forget_the_folder()
+        self.assertIn("show_changed",
+                      [name for name, _data in self.shell.events])
+
+    def test_it_is_off_while_the_podcast_publishes_into_itself(self):
+        self.plugin.show_changed()
+        self.assertFalse(self.plugin.forget.isEnabled())
+        self.show.set_show_field("publish_to", self.out)
+        self.plugin.show_changed()
+        self.assertTrue(self.plugin.forget.isEnabled())
+
+
 class TestItsButtonsAreMarked(PublishTestCase):
     """A plugin's page sits among the shell's, whose buttons all carry an
     icon: three bare words would look like a page from another
@@ -224,7 +261,7 @@ class TestItsButtonsAreMarked(PublishTestCase):
 
     def test_each_one_carries_an_icon(self):
         for button in (self.plugin.choose, self.plugin.publish,
-                       self.plugin.reveal):
+                       self.plugin.reveal, self.plugin.forget):
             self.assertFalse(button.icon().isNull(), button.text())
 
     def test_the_one_that_publishes_carries_the_step_s_own_mark(self):

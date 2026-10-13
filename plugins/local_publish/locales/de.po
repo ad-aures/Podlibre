@@ -55,3 +55,8 @@ msgstr "{count} Folge(n) nach {folder} veröffentlicht"
 msgid "publish.nothing"
 msgstr "Noch nichts zu veröffentlichen: importieren Sie zuerst Audio in eine Folge."
 
+msgid "screen.forget"
+msgstr "Ordner vergessen"
+
+msgid "screen.forget_hint"
+msgstr "Wieder in den eigenen Ordner des Podcasts veröffentlichen. Bereits Veröffentlichtes bleibt unberührt."

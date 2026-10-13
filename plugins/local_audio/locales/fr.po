@@ -56,3 +56,15 @@ msgstr "Arrêter"
 
 msgid "play.unavailable"
 msgstr "Cette machine n'a pas de sortie audio utilisable par Podlibre : PortAudio est absent."
+
+msgid "screen.forget"
+msgstr "Retirer l'audio"
+
+msgid "forget.sure"
+msgstr "Retirer l'audio de cet épisode ? {count} fichier(s) du dossier de l'épisode seront supprimés. L'enregistrement d'origine n'est pas touché."
+
+msgid "forget.done"
+msgstr "{count} enregistrement(s) retiré(s) de cet épisode."
+
+msgid "forget.kept"
+msgstr "{name} n'a pas pu être supprimé : {why}"
