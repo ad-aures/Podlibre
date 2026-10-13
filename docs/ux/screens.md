@@ -338,6 +338,11 @@ column of steps drawn half in Adwaita and half in PodcastFont is a column in two
 hands, and these are podcasting's own concepts anyway. The font therefore ships with Podlibre
 rather than being a nicety — a build without it is a workflow with no icons on it at all.
 
+A step that names no glyph of its own — a plugin's, since every step Podlibre ships names one —
+is drawn with a generic mark rather than a blank, which in a column of marks reads as a step
+with something wrong with it. The same marks are carried by the two columns of the workflow
+editor, so that moving a step between them is recognisably the same step.
+
 The same holds for the three marks down the sidebar, and for the same reason it holds a size as
 well as a hand. A desktop symbolic icon is drawn to fill its box top to bottom, so the desktop's
 bookmark stood half as tall again as the capitals in the name beside it, in a column whose other

@@ -376,7 +376,7 @@ def logo(height: int, ratio: float = 1.0) -> QPixmap:
     return pixmap
 
 
-def ink(widget, token: str = "") -> str:
+def ink(widget=None, token: str = "") -> str:
     """What colour a widget's icon is drawn in, from the theme in force.
 
     One answer for the whole application, because the alternative is every
@@ -387,7 +387,9 @@ def ink(widget, token: str = "") -> str:
     *token* names a colour when the caller wants a particular one: "text_dim"
     for a mark that is there to be recognised rather than read. Left out, the
     colour follows the widget: a primary button's ground is the accent
-    colour, on which the ordinary ink is close to invisible.
+    colour, on which the ordinary ink is close to invisible. There may be no
+    widget at all -- a row of a list is not one -- and then the token, or the
+    ordinary text colour, is the whole answer.
 
     Being switched off is not handled here -- `apply` hands the icon a faint
     pixmap for that state, so a button greys itself without anybody asking.
@@ -395,7 +397,7 @@ def ink(widget, token: str = "") -> str:
     colours = theme_in_force().colours
     if token:
         return colours[token]
-    if widget.property("variant") == "primary":
+    if widget is not None and widget.property("variant") == "primary":
         return colours["accent_text"]
     return colours["text"]
 
@@ -432,6 +434,18 @@ def apply(widget, name: str, token: str = "", text: str | None = None) -> None:
                                 ratio=widget.devicePixelRatioF() or 2.0))
 
 
+#: Where a list row keeps the name of its mark. A row is not a widget: it has
+#: no properties to keep one on, and `repaint` cannot reach it by walking
+#: children, so it goes in a data role of the list's own.
+ITEM_MARK = int(Qt.ItemDataRole.UserRole) + 1
+
+
+def mark_item(item, name: str, token: str = "") -> None:
+    """Put an icon on a row of a list, and remember enough to draw it again."""
+    item.setData(ITEM_MARK, (name, token))
+    item.setIcon(icon(name, ink(token=token)))
+
+
 def repaint(root) -> None:
     """Redraw every icon under *root* in the colours now in force.
 
@@ -439,10 +453,19 @@ def repaint(root) -> None:
     one of them in the old theme's ink: dark marks on the dark theme, which
     are there, correct and invisible. Walking the widgets costs a few hundred
     property reads, once, when somebody clicks Dark.
+
+    The rows of a list are walked too, because they are not widgets and the
+    first loop cannot see them.
     """
-    from PySide6.QtWidgets import QWidget
+    from PySide6.QtWidgets import QListWidget, QWidget
 
     for widget in [root, *root.findChildren(QWidget)]:
         name = widget.property("icon_name")
         if name:
             apply(widget, name, widget.property("icon_token") or "")
+    for listing in root.findChildren(QListWidget):
+        for row in range(listing.count()):
+            item = listing.item(row)
+            said = item.data(ITEM_MARK)
+            if said:
+                mark_item(item, *said)

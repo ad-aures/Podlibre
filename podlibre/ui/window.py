@@ -506,7 +506,7 @@ class Sidebar(QWidget):
         self.mark_current(getattr(self, "_current", ""))
 
 
-def _step_mark(name: str | None) -> QLabel:
+def _step_mark(name: str) -> QLabel:
     """A step's own glyph, for the row that offers it.
 
     Every activity names one and nothing drew them, so the workflow -- the
@@ -514,13 +514,14 @@ def _step_mark(name: str | None) -> QLabel:
     black: the step's name and its state are what the row is saying, and the
     glyph is there to be recognised rather than read.
 
-    A step with no icon still gets the label, at the same width, so the names
-    in a column stay in a column.
+    Always a mark: a step that names no glyph of its own is drawn with the
+    generic one, because a single blank in a column of marks reads as a step
+    with something wrong with it. :attr:`podlibre.workflow.Activity.display_icon`
+    is where that choice is made.
     """
     mark = _label("", "StepIcon")
     mark.setFixedWidth(icons.SIZE)
-    if name:
-        icons.apply(mark, name, "text_dim")
+    icons.apply(mark, name, "text_dim")
     return mark
 
 
@@ -613,8 +614,8 @@ class WorkflowPage(QWidget):
                 # "the first label in it" stopped being the step's name.
                 name = _label(activity.display_title(t), "StepName")
                 pill = _label(text, pill_style)
-                widget = _row(_step_mark(activity.icon), name, None, pill,
-                              margins=(12, 0, 10, 0))
+                widget = _row(_step_mark(activity.display_icon), name, None,
+                              pill, margins=(12, 0, 10, 0))
                 widget.setObjectName("RowLast" if n == last else "Row")
                 widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
                 widget.setFixedHeight(ROW_HEIGHT)

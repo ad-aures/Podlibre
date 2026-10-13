@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox,
                                QScrollArea, QVBoxLayout, QWidget)
 
 from .. import fields as F
+from .. import workflow as W
 from ..i18n import t
 from . import icons
 from .theme import TOKENS as _THEME_TOKENS
@@ -1180,6 +1181,11 @@ class WorkflowEditor(QWidget):
         label = activity.display_title(t) if activity else activity_id
         item = QListWidgetItem(label)
         item.setData(Qt.ItemDataRole.UserRole, activity_id)
+        # The same mark the step carries on the workflow page, so that moving
+        # one between these two columns is recognisably the same step. Quiet,
+        # for the same reason it is quiet there: the name is what is read.
+        icons.mark_item(item, activity.display_icon if activity
+                        else W.DEFAULT_ICON, "text_dim")
         return item
 
     # -- editing ------------------------------------------------------------

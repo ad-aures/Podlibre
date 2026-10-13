@@ -2415,6 +2415,41 @@ class TestTheWorkflowEditor(WindowTestCase):
         self.fill()
         self.assertNotIn("create_episode", self.offered())
 
+    def test_every_step_in_either_column_carries_its_mark(self):
+        """The same mark it has on the workflow page, so that moving one
+        between the columns is recognisably the same step."""
+        self.fill(in_use="quick")
+        for listing in (self.editor._in, self.editor._out):
+            for n in range(listing.count()):
+                item = listing.item(n)
+                self.assertFalse(item.icon().isNull(),
+                                 item.data(Qt.ItemDataRole.UserRole))
+
+    def test_a_step_with_no_icon_of_its_own_carries_the_generic_one(self):
+        mine = W.Activity("tag_mood", W.SCOPE_EPISODE, "enrich",
+                          provides=("tagger",))
+        self.fill(known=W.registry([mine]))
+        row, = [self.editor._out.item(n)
+                for n in range(self.editor._out.count())
+                if self.editor._out.item(n).data(
+                    Qt.ItemDataRole.UserRole) == "tag_mood"]
+        self.assertEqual(row.data(icons.ITEM_MARK), (W.DEFAULT_ICON, "text_dim"))
+
+    def test_a_theme_change_redraws_them(self):
+        """A row is not a widget, so walking the children does not reach it --
+        and a mark left in the old theme's ink is invisible in the new one."""
+        self.fill()
+        row = self.editor._in.item(0)
+        was = row.icon().pixmap(icons.SIZE, icons.SIZE).toImage()
+        from podlibre import paths as _paths
+        from podlibre.ui import theme as theming
+        themes = theming.discover(_paths.THEMES)
+        theming.use(themes["dark"])
+        self.addCleanup(theming.use, themes["light"])
+        icons.repaint(self.editor)
+        self.assertNotEqual(row.icon().pixmap(icons.SIZE,
+                                              icons.SIZE).toImage(), was)
+
     def test_removing_a_step_takes_it_out(self):
         self.fill()
         before = self.editor.steps()
@@ -3765,15 +3800,21 @@ class TestTheStepsAreDrawnWithTheirIcons(WindowTestCase):
         for mark in marks:
             self.assertFalse(mark.pixmap().isNull())
 
-    def test_they_take_the_width_of_one_even_where_a_step_has_no_icon(self):
-        """So the names in a column stay in a column."""
+    def test_a_step_that_names_no_icon_is_drawn_with_the_generic_one(self):
+        """A plugin's step, invented today, with no glyph named for it.
+
+        A blank where every other row has a mark reads as a step with
+        something wrong with it, and a plugin should not have to learn the
+        name of a glyph to be drawn like everything around it.
+        """
         window = self.window()
         rows = [("prepare", W.STATE_READY,
                  [(W.Activity("tag_mood", W.SCOPE_EPISODE, "prepare"),
                    W.STATE_READY)])]
         window.workflow_page.show_workflow("Pilot", "", rows)
         mark, = self.marks(window)
-        self.assertTrue(mark.pixmap().isNull())
+        self.assertFalse(mark.pixmap().isNull())
+        self.assertEqual(mark.property("icon_name"), W.DEFAULT_ICON)
         self.assertEqual(mark.width(), icons.SIZE)
 
 

@@ -79,7 +79,10 @@ Step("transcribe",
 ```
 
 An id matching one Podlibre ships **replaces** that step rather than appearing beside it. That is
-how you take over transcription with your own engine.
+how you take over transcription with your own engine. A replacement that names no `icon` keeps
+the one the shipped step has, and a step of your own that names none is drawn with a generic
+mark: every step on screen carries one, so you never have to go looking for the name of a glyph
+to be drawn like everything around you.
 
 `requires` is what turns *ready* into *waiting*, and it lets Podlibre tell the user **which**
 field is missing rather than only that something is. An `automatic` step with no `requires` would

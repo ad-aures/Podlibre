@@ -251,6 +251,16 @@ def _said(translate, key: str, fallback: str) -> str:
     return fallback if said == key else said
 
 
+#: What a step is marked with when it names nothing better. Every step on
+#: screen carries a mark, so that a column of them is recognised at a glance
+#: rather than read word by word -- and a blank where one mark should be is
+#: read as a step that is somehow lesser. A plugin inventing a step should
+#: not have to learn the name of a glyph to be drawn like everything around
+#: it, so the generic one is the application's answer rather than the
+#: plugin's problem. The same mark the drawer's tabs fall back to.
+DEFAULT_ICON = "file"
+
+
 @dataclass(frozen=True)
 class Activity:
     """One thing a podcaster does.
@@ -317,6 +327,11 @@ class Activity:
 
     def display_hint(self, translate) -> str:
         return self.hint or _said(translate, self.hint_key, "")
+
+    @property
+    def display_icon(self) -> str:
+        """The glyph to draw it with: its own, or the generic one."""
+        return self.icon or DEFAULT_ICON
 
     def is_marked(self, context: Context) -> bool:
         return self.id in context.marks(self.scope)
