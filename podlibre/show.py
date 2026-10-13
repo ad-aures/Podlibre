@@ -214,6 +214,7 @@ class Show:
         self._db = _Serialised(connection)
         self._db.execute("PRAGMA foreign_keys = ON")
         self.catalogue = self._load_catalogue()
+        self._match_shipped()
 
     @classmethod
     def create(cls, directory: str, title: str = "", *,
@@ -357,6 +358,44 @@ class Show:
                 required=(row["target"], row["key"]) in demanded,
                 stored=row["stored"]))
         return catalogue
+
+    def _match_shipped(self) -> None:
+        """Bring the show's own catalogue up to the vocabulary this build has.
+
+        The catalogue lives in the show file, so that a podcast carries the
+        fields it is written with and a plugin's field travels with the work
+        it describes. It was written once, when the show was made -- so
+        everything Podlibre shipped afterwards was invisible in a show made
+        before it. Apple's category list went into `category` after the demo
+        show existed, and that show went on offering a line to type a
+        category into instead of the list to pick from; a field taken away
+        stayed for ever, for the same reason.
+
+        Only the two layers Podlibre itself ships are touched. A plugin's
+        fields are the plugin's business, and a show deliberately made
+        without the Podcasting 2.0 layer is not given one here.
+
+        A field this build no longer defines is taken out, and its values go
+        with it: `field_value` references `field_def` and the schema
+        cascades. That is the price of the catalogue belonging to the show --
+        a value no definition covers is one nothing can read, write or
+        publish, and the alternative is a form offering a field this build
+        does not support.
+        """
+        shipped_owners = (F.OWNER_ITUNES, F.OWNER_PODCAST2)
+        here = [d for d in self.catalogue if d.owner in shipped_owners]
+        shipped = F.shipped_fields(
+            include_podcast2=any(d.owner == F.OWNER_PODCAST2 for d in here))
+        if set(here) == set(shipped):
+            return
+        gone = ({(d.target, d.key) for d in here}
+                - {(d.target, d.key) for d in shipped})
+        with self._write() as db:
+            db.executemany(
+                "DELETE FROM field_def WHERE target = ? AND key = ?",
+                sorted(gone))
+            self._install_fields(db, shipped)
+        self.catalogue = self._load_catalogue()
 
     def register_fields(self, defs) -> None:
         """Add a plugin's fields to this show.

@@ -37,8 +37,8 @@ interface written for it — see [editing metadata](../ux/screens.md#editing-met
 
 | Layer | `owner` | Count | Added when |
 |---|---|---|---|
-| iTunes DTD | `itunes` | 27 | the show file is created |
-| Podcasting 2.0 | `podcast2` | 13 | the show file is created |
+| iTunes DTD | `itunes` | 27 | the show file is created, and every time it is opened |
+| Podcasting 2.0 | `podcast2` | 11 | the show file is created, and every time it is opened |
 | A plugin's own | the plugin's id | any | the plugin is loaded |
 
 They are the same kind of thing and they are stored the same way. A plugin's
@@ -214,3 +214,17 @@ the migrations between, in order, in one transaction. Opening a file from a
 Each migration is a function from one version to the next, and the test suite
 checks that a migrated file matches a freshly created one table for table — so a
 migration that forgets something fails the suite rather than shipping.
+
+### The vocabulary is migrated too
+
+The shipped definitions are written into the show file when it is made, so a
+show made by an older build knew only the fields that build had. Opening a show
+therefore matches its two shipped layers against this build's: a field added
+since arrives, a definition that has changed — Apple's category list, say, added
+to `category` long after the first shows existed — is replaced, and a field
+Podlibre no longer defines is taken out with its values, which is what the
+cascade above is for.
+
+Only the shipped layers. A plugin's fields are the plugin's, and a show created
+without the Podcasting 2.0 layer is not given one. A show already matching is
+not written to at all, so opening a podcast is not a change to it.

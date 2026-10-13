@@ -316,6 +316,77 @@ class TestPluginFields(ShowTestCase):
         self.assertIn("podcast:mood", tags)
 
 
+
+class TestAShowMadeByAnEarlierBuild(ShowTestCase):
+    """The catalogue is written into the show file, once, when it is made.
+
+    So everything Podlibre has shipped since is invisible in a show made
+    before it -- which is how a show could go on offering a line to type a
+    category into after the list to pick from had been written.
+    """
+
+    def as_it_was(self, statements) -> None:
+        """Edit the show file the way an older build would have left it."""
+        path = Show.find_file(self.dir)
+        self.show.close()
+        db = sqlite3.connect(path)
+        with db:
+            for statement in statements:
+                db.execute(statement)
+        db.close()
+        self.show = Show.open(self.dir)
+
+    def test_a_field_that_has_gained_a_list_gains_it_here(self):
+        self.as_it_was(["UPDATE field_def SET choices = NULL "
+                        "WHERE key = 'category'"])
+        definition = self.show.catalogue.require(F.SHOW, "category")
+        self.assertEqual(definition.choices, F.APPLE_CATEGORIES)
+
+    def test_a_field_this_build_no_longer_has_goes(self):
+        self.as_it_was(["INSERT INTO field_def (key, target, type, owner, "
+                        "shared) VALUES ('location', 'show', 'text', "
+                        "'podcast2', 1)"])
+        self.assertIsNone(self.show.catalogue.get(F.SHOW, "location"))
+
+    def test_and_so_does_what_it_held(self):
+        """Stated rather than discovered: the schema cascades."""
+        self.as_it_was(["INSERT INTO field_def (key, target, type, owner, "
+                        "shared) VALUES ('location', 'show', 'text', "
+                        "'podcast2', 1)",
+                        "INSERT INTO field_value (key, target, target_id, "
+                        "value) VALUES ('location', 'show', 1, 'Brest')"])
+        left = self.show._db.execute(
+            "SELECT COUNT(*) FROM field_value WHERE key = 'location'").fetchone()
+        self.assertEqual(left[0], 0)
+
+    def test_a_plugins_own_field_is_not_touched(self):
+        self.show.register_fields([F.FieldDef(
+            key="episode_mood", target=F.EPISODE, owner="mood_tagger")])
+        self.assertIsNotNone(self.reopen().catalogue.get(F.EPISODE,
+                                                         "episode_mood"))
+
+    def test_a_show_that_refused_the_extended_layer_is_not_given_one(self):
+        self.show.close()
+        plain = os.path.join(self.tmp, "Plain")
+        self.show = Show.create(plain, "Plain", podcast2=False)
+        self.show.close()
+        self.show = Show.open(plain)
+        self.assertEqual([d.key for d in self.show.catalogue
+                          if d.owner == F.OWNER_PODCAST2], [])
+
+    def test_a_show_that_is_already_right_is_not_written_to(self):
+        """Opening a show must not be a change to it.
+
+        `as_it_was` opens the show again, and the catalogue it finds is this
+        build's own -- so the stamp an edit would have moved stays put.
+        """
+        self.as_it_was(["UPDATE show SET updated_at = "
+                        "'1999-01-01T00:00:00+00:00'"])
+        self.assertEqual(
+            self.show._db.execute("SELECT updated_at FROM show").fetchone()[0],
+            "1999-01-01T00:00:00+00:00")
+
+
 class TestDurability(ShowTestCase):
     def test_a_newer_file_is_refused_rather_than_damaged(self):
         path = Show.find_file(self.dir)

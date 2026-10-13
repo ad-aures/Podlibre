@@ -231,7 +231,7 @@ class TestTheDataModelIsDocumented(unittest.TestCase):
             self.assertIn(owner, self.page)
 
     def test_the_counts_are_right(self):
-        """A page quoting 27 and 13 should be wrong loudly if they change."""
+        """A page quoting the counts should be wrong loudly if they change."""
         shipped = [f for f in F.shipped_fields()]
         itunes = sum(1 for f in shipped if f.owner == "itunes")
         podcast2 = sum(1 for f in shipped if f.owner == "podcast2")

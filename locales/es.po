@@ -762,9 +762,6 @@ msgstr "Duración"
 msgid "field.episode_license"
 msgstr "Licencia"
 
-msgid "field.episode_location"
-msgstr "Ubicación"
-
 msgid "field.episode_number"
 msgstr "Número de episodio"
 
@@ -791,9 +788,6 @@ msgstr "Licencia"
 
 msgid "field.link"
 msgstr "Sitio web"
-
-msgid "field.location"
-msgstr "Ubicación"
 
 msgid "field.locked"
 msgstr "Bloqueado contra transferencia"

@@ -173,6 +173,9 @@ SUBCATEGORY = " > "
 #:
 #: Data rather than a form: the metadata editor offers these and the feed
 #: writer nests them, and neither has a list of its own.
+#:
+#: Copied from Apple's own page, which is the only authority on it:
+#: https://podcasters.apple.com/support/1691-apple-podcasts-categories
 APPLE_CATEGORIES: tuple[str, ...] = tuple(
     parent if child is None else f"{parent}{SUBCATEGORY}{child}"
     for parent, children in (
@@ -185,9 +188,9 @@ APPLE_CATEGORIES: tuple[str, ...] = tuple(
                        "Self-Improvement")),
         ("Fiction", ("Comedy Fiction", "Drama", "Science Fiction")),
         ("Government", ()),
+        ("History", ()),
         ("Health & Fitness", ("Alternative Health", "Fitness", "Medicine",
                               "Mental Health", "Nutrition", "Sexuality")),
-        ("History", ()),
         ("Kids & Family", ("Education for Kids", "Parenting",
                            "Pets & Animals", "Stories for Kids")),
         ("Leisure", ("Animation & Manga", "Automotive", "Aviation", "Crafts",
@@ -204,14 +207,17 @@ APPLE_CATEGORIES: tuple[str, ...] = tuple(
         ("Society & Culture", ("Documentary", "Personal Journals",
                                "Philosophy", "Places & Travel",
                                "Relationships")),
-        ("Sports", ("Baseball", "Basketball", "Boxing", "Cricket",
-                    "Fantasy Sports", "Football", "Golf", "Hockey", "Rugby",
-                    "Running", "Soccer", "Swimming", "Tennis", "Volleyball",
+        # "Football" and "Soccer" are the values a feed carries; Apple shows
+        # them as "American Football" and "Football (Soccer)". The value is
+        # what a directory matches on, so the value is what is offered.
+        ("Sports", ("Baseball", "Basketball", "Cricket", "Fantasy Sports",
+                    "Football", "Golf", "Hockey", "Rugby", "Running",
+                    "Soccer", "Swimming", "Tennis", "Volleyball",
                     "Wilderness", "Wrestling")),
         ("Technology", ()),
+        ("True Crime", ()),
         ("TV & Film", ("After Shows", "Film History", "Film Interviews",
                        "Film Reviews", "TV Reviews")),
-        ("True Crime", ()),
     )
     for child in (None, *children))
 
@@ -281,7 +287,6 @@ PODCAST2_FIELDS: tuple[FieldDef, ...] = (
     _p("locked", SHOW, type="bool", rss_tag="podcast:locked"),
     _p("funding", SHOW, type="url", rss_tag="podcast:funding"),
     _p("license", SHOW, rss_tag="podcast:license"),
-    _p("location", SHOW, rss_tag="podcast:location"),
     _p("medium", SHOW, type="choice",
        choices=("podcast", "music", "video", "film", "audiobook",
                 "newsletter", "blog"),
@@ -292,9 +297,15 @@ PODCAST2_FIELDS: tuple[FieldDef, ...] = (
     _p("chapters_url", EPISODE, type="url", rss_tag="podcast:chapters"),
     _p("person", EPISODE, type="list", rss_tag="podcast:person"),
     _p("soundbite", EPISODE, type="list", rss_tag="podcast:soundbite"),
-    _p("episode_location", EPISODE, rss_tag="podcast:location"),
     _p("episode_license", EPISODE, rss_tag="podcast:license"),
     _p("season_name", EPISODE, rss_tag="podcast:season/@name"),
+
+    # `podcast:location`, on either the show or an episode, is deliberately
+    # absent. The tag is of no use without the `geo` or `osm` attribute
+    # beside it, and turning a place somebody typed into coordinates means
+    # asking a geocoding service over the network. That belongs to a plugin
+    # that can do the asking; a plain text field here would write a name no
+    # directory can place.
 )
 
 
