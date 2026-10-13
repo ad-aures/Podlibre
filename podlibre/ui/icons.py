@@ -43,13 +43,16 @@ FONTS = paths.FONTS
 #: used instead. So is `up`: Adwaita draws `go-up-symbolic` as a bare chevron,
 #: which is the mark the workflow strip's own tab already uses for folding
 #: itself away, and two controls on the same strip drawn alike mean one of
-#: them will be clicked by mistake.
+#: them will be clicked by mistake. And so is `bookmark`: Adwaita's fills its
+#: box top to bottom, so beside a bookmark's name -- in a column whose other
+#: marks come from PodcastFont, which draws well inside its own -- it towered
+#: over the words it belongs to. The ribbon painted below is drawn to the
+#: same proportions as the rest.
 DESKTOP_NAMES = {
     "search": "edit-find-symbolic",
     "sidebar": "sidebar-show-symbolic",
     "back": "go-previous-symbolic",
     "history": "document-open-recent-symbolic",
-    "bookmark": "user-bookmarks-symbolic",
     "remove": "edit-delete-symbolic",
     "expand": "list-add-symbolic",
     "collapse": "list-remove-symbolic",
@@ -236,9 +239,11 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
                               QPointF(12.5, 11)])
     elif name == "bookmark":
         # A ribbon: a tab with a notch cut out of the bottom. Outlined rather
-        # than filled, because at fifteen pixels a filled one is a blob.
-        painter.drawPolyline([QPointF(5, 3), QPointF(13, 3), QPointF(13, 15),
-                              QPointF(9, 11), QPointF(5, 15), QPointF(5, 3)])
+        # than filled, because at fifteen pixels a filled one is a blob. As
+        # tall as the capital letters it sits beside and no taller, which is
+        # what the desktop's own bookmark was not.
+        painter.drawPolyline([QPointF(5, 4), QPointF(13, 4), QPointF(13, 14.5),
+                              QPointF(9, 11), QPointF(5, 14.5), QPointF(5, 4)])
     elif name == "remove":
         # Drawn rather than typed. A multiplication sign in a button is at the
         # mercy of whatever font the desktop substitutes, and this project has

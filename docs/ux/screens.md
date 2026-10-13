@@ -338,6 +338,12 @@ column of steps drawn half in Adwaita and half in PodcastFont is a column in two
 hands, and these are podcasting's own concepts anyway. The font therefore ships with Podlibre
 rather than being a nicety — a build without it is a workflow with no icons on it at all.
 
+The same holds for the three marks down the sidebar, and for the same reason it holds a size as
+well as a hand. A desktop symbolic icon is drawn to fill its box top to bottom, so the desktop's
+bookmark stood half as tall again as the capitals in the name beside it, in a column whose other
+marks come from PodcastFont and sit well inside theirs. That one is painted here instead, no
+taller than the words it belongs to.
+
 **Every button carries one too**, in the shell and on a plugin's page alike — a button that is
 only a word has to be read, where one with a mark beside it is recognised. Two kinds are
 deliberately left as words: the crumbs in the trail, which are a path of names and whose last

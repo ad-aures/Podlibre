@@ -183,6 +183,30 @@ class TestTheIcons(unittest.TestCase):
                     icons.pixmap(activity.icon, "#000000").isNull(),
                     activity.icon)
 
+    def test_the_bookmark_is_drawn_here_rather_than_borrowed(self):
+        """The desktop's own fills its box top to bottom.
+
+        Beside a bookmark's name in the sidebar -- in a column whose other
+        marks come from PodcastFont, which draws well inside its box -- it
+        was half as tall again as the capital letters it belonged to.
+        """
+        from podlibre.ui import icons
+
+        self.assertNotIn("bookmark", icons.DESKTOP_NAMES)
+
+    def test_no_mark_in_the_sidebar_is_taller_than_the_words(self):
+        """Fifteen pixels is the box; a mark that fills it shouts."""
+        from podlibre.ui import icons
+        from podlibre.ui.window import Sidebar
+
+        for name in sorted(set(Sidebar.MARKS.values())):
+            drawn = icons.pixmap(name, "#000000").toImage()
+            rows = [y for y in range(drawn.height())
+                    if any(drawn.pixelColor(x, y).alpha() > 20
+                           for x in range(drawn.width()))]
+            tall = (max(rows) - min(rows) + 1) / drawn.devicePixelRatio()
+            self.assertLessEqual(tall, 13, f"{name} is {tall} tall")
+
     def test_a_name_nothing_can_draw_is_an_error_not_an_empty_space(self):
         from podlibre.ui import icons
 
