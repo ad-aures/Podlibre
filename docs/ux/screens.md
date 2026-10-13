@@ -124,11 +124,14 @@ same step clicking the row below would. A phase nothing can serve yet says so ra
 quiet. A **tab** hangs from the bottom edge of the header bar, labelled *Workflow*
 with a `−` when the strip is showing and a `+` when it is not; it is drawn in the strip's own
 shape, and rolled up it is the only thing left of the strip, which is what says where the strip
-went. A **pencil** on the strip opens the workflow editor — it edits the workflow, so it belongs
-to the workflow rather than to the title bar, where it would have nothing to act on. An **arrow**
-at the other end leaves the episode for the podcast it belongs to: the workflow is two levels
-deep and there was no way back up the second of them, and leaving an episode by the trail landed
-on the podcast's page with the episode's phases still on the strip above it. It is shown only
+went. A **pencil** at the far end of the strip opens the workflow editor — it edits the workflow,
+so it belongs to the workflow rather than to the title bar, where it would have nothing to act
+on, and it sits away from the phases because it is the one control there that does not take you
+anywhere in them. The row stops short of the right corner by the width of the tab, which floats
+over that corner and would otherwise be drawn through whatever reached it. An **arrow** beside
+the phases leaves the episode for the podcast it belongs to: the workflow is two levels deep and
+there was no way back up the second of them, and leaving an episode by the trail landed on the
+podcast's page with the episode's phases still on the strip above it. It is shown only
 inside an episode, because the podcast is the top of the workflow — hidden rather than disabled,
 unlike the header's buttons, since it comes and goes with the rest of the strip and so never
 moves under the pointer.

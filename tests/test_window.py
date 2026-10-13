@@ -3818,6 +3818,57 @@ class TestTheStepsAreDrawnWithTheirIcons(WindowTestCase):
         self.assertEqual(mark.width(), icons.SIZE)
 
 
+class TestWhereTheStripsControlsSit(WindowTestCase):
+    """Up belongs with the steps. Edit does not: it leaves them behind."""
+
+    def bar(self):
+        window = self.window()
+        window.top_bar.show_phases(self.workflow_rows())
+        window.top_bar.offer_up(True)
+        window.resize(1100, 760)
+        window.show()
+        self.addCleanup(window.hide)
+        QApplication.processEvents()
+        return window
+
+    def order(self, window) -> list:
+        row = window.top_bar._outer
+        return [row.itemAt(n).widget() for n in range(row.count())]
+
+    def test_up_sits_beside_the_phases(self):
+        window = self.bar()
+        order = self.order(window)
+        self.assertEqual(order.index(window.top_bar._up) + 1,
+                         order.index(window.top_bar._scroll))
+
+    def test_edit_is_at_the_far_end(self):
+        window = self.bar()
+        self.assertIs(self.order(window)[-1], window.top_bar._edit)
+
+    def test_and_the_row_stops_short_of_the_tab(self):
+        """The tab floats over the strip's right corner and is drawn over
+        whatever is under it, so the corner is kept empty."""
+        from PySide6.QtCore import QPoint
+
+        window = self.bar()
+        edit = window.top_bar._edit
+        right = edit.mapTo(window, QPoint(edit.width(), 0)).x()
+        self.assertLess(right, window.workflow_tab.x())
+
+    def test_and_keeps_doing_so_in_a_language_with_a_longer_word(self):
+        """The room to leave is the tab's own width, which is as long as the
+        word on it -- not a number somebody measured once in English."""
+        from PySide6.QtCore import QPoint
+
+        window = self.bar()
+        window.workflow_tab.setFixedWidth(window.workflow_tab.width() + 90)
+        window._place_workflow_tab()
+        QApplication.processEvents()
+        edit = window.top_bar._edit
+        right = edit.mapTo(window, QPoint(edit.width(), 0)).x()
+        self.assertLess(right, window.workflow_tab.x())
+
+
 class TestHidingTheRibbon(WindowTestCase):
     """The chevron in the title bar takes the strip away, and brings it back.
 

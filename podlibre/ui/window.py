@@ -711,6 +711,10 @@ class WorkflowTab(QToolButton):
     small control at one end of it.
     """
 
+    #: How far in from the window's right edge it hangs. Read by whoever has
+    #: to keep out from under it as well as by the move below.
+    MARGIN = 14
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("WorkflowTab")
@@ -730,7 +734,7 @@ class WorkflowTab(QToolButton):
         parent = self.parentWidget()
         if parent is None:
             return
-        self.move(parent.width() - self.width() - 14, header.height())
+        self.move(parent.width() - self.width() - self.MARGIN, header.height())
 
     def show_as(self, showing: bool) -> None:
         """Point the tab at what the next click does.
@@ -806,9 +810,10 @@ class WorkflowBar(QWidget):
         self._label = QLabel()
         self._label.setObjectName("BarLabel")
 
-        # Beside the name, not at the far end: the tab hangs over the strip's
-        # right corner, and two controls in the same corner would sit on top of
-        # one another. Next to the word it edits is clear enough anyway.
+        # At the far end, away from the steps: it does not go anywhere in this
+        # workflow, it opens the screen where the workflow itself is changed.
+        # The tab hangs over that corner, so `keep_clear` holds the row short
+        # of it rather than leaving the two to overlap.
         self._edit = QToolButton()
         self._edit.setObjectName("BarToggle")
         self._edit.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -836,14 +841,32 @@ class WorkflowBar(QWidget):
         # otherwise sit on top of the chips.
         self._scroll.setFixedHeight(42)
 
-        outer = QHBoxLayout(self)
-        outer.setContentsMargins(12, 6, 12, 6)
-        outer.setSpacing(8)
-        outer.addWidget(self._up)
-        outer.addWidget(self._label)
-        outer.addWidget(self._edit)
-        outer.addWidget(self._scroll, 1)
+        self._outer = QHBoxLayout(self)
+        self._outer.setContentsMargins(12, 6, 12, 6)
+        self._outer.setSpacing(8)
+        self._outer.addWidget(self._label)
+        # Beside the steps, because that is what it is about: the row says
+        # where you are in this workflow, and this is the way out of it into
+        # the one above.
+        self._outer.addWidget(self._up)
+        self._outer.addWidget(self._scroll, 1)
+        self._outer.addWidget(self._edit)
         self.retranslate()
+
+    def keep_clear(self, room: int) -> None:
+        """Leave *room* empty at the right end, for the tab floating over it.
+
+        The tab hangs from the title bar's lower edge and is drawn over
+        whatever is under it. Edit sits in that corner now, and a row that
+        reached the edge would have its last control drawn through.
+        """
+        # The row's own gap as well, so the last control stops short of the
+        # tab rather than against it.
+        room += self._outer.spacing()
+        if self._outer.contentsMargins().right() == room:
+            return
+        left, top, _right, bottom = self._outer.getContentsMargins()
+        self._outer.setContentsMargins(left, top, room, bottom)
 
     def retranslate(self) -> None:
         self._label.setText(t("workflow.bar.label").upper())
@@ -1539,7 +1562,7 @@ class MainWindow(QMainWindow):
         self.top_bar.up_requested.connect(self.go_up)
         self.header.history_requested.connect(self.open_history)
         self.workflow_tab.show_as(True)
-        self.workflow_tab.place_under(self.header)
+        self._place_workflow_tab()
         self.sidebar.chosen.connect(self._sidebar_chosen)
         self.header.back_requested.connect(self.go_back)
         self.header.bookmark_requested.connect(self.bookmark_requested.emit)
@@ -1884,7 +1907,7 @@ class MainWindow(QMainWindow):
         showing = self.top_bar.isHidden()
         self.top_bar.setVisible(showing)
         self.workflow_tab.show_as(showing)
-        self.workflow_tab.place_under(self.header)
+        self._place_workflow_tab()
 
     def toggle_sidebar(self, *, remember: bool = True) -> None:
         """Slide the sidebar out of the way, or back.
@@ -2293,13 +2316,24 @@ class MainWindow(QMainWindow):
     def _centre_palette(self) -> None:
         self.palette.move(max(0, (self.width() - self.palette.width()) // 2), 70)
 
+    def _place_workflow_tab(self) -> None:
+        """Put the tab back on the right edge, and the strip out from under it.
+
+        Two things in one corner: the tab floats over the strip, so the strip
+        is held short of the width the tab takes -- including the word on it,
+        which is as long as the language makes it.
+        """
+        self.workflow_tab.place_under(self.header)
+        self.top_bar.keep_clear(self.workflow_tab.width()
+                                + self.workflow_tab.MARGIN)
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self.palette.isVisible():
             self._centre_palette()
         # It is placed by hand rather than by a layout, so it has to be put
         # back on the right edge whenever the window changes width.
-        self.workflow_tab.place_under(self.header)
+        self._place_workflow_tab()
 
     def set_status(self, text: str) -> None:
         self.status_said.emit(text)
