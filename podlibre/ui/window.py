@@ -28,9 +28,8 @@ from ..tasks import RUNNING
 from .. import fields as F
 from .. import log as L
 from .fields_editor import FieldsEditor
-from .screens import (ErrorsPanel, LogPanel, PluginsScreen,
-                      PreferencesScreen, ShowScreen, ShowsScreen,
-                      TasksScreen, WelcomeScreen, _clear, _label)
+from .screens import (ErrorsPanel, LogPanel, PluginsScreen, ShowScreen,
+                      ShowsScreen, TasksScreen, WelcomeScreen, _clear, _label)
 
 #: One row of the workflow. Fixed, because a list of steps that jitters as its
 #: labels change length is harder to read than one that does not.
@@ -336,13 +335,18 @@ class _SidebarRow(QWidget):
 
 
 class Sidebar(QWidget):
-    """Shows at the top, bookmarks under them, and nothing else.
+    """Shows at the top, bookmarks under them, Plugins and Preferences at the
+    foot.
 
     Episodes are deliberately absent: a show can have hundreds, and the command
-    palette finds one faster than a tree ever will. So are Plugins, Tasks and
-    Preferences: they are tabs on the drawer along the foot of the window, and
-    a sidebar entry for a drawer that is already on screen is the same button
-    twice.
+    palette finds one faster than a tree ever will. So are Tasks, the Log and
+    whatever is wrong: those are tabs on the drawer along the foot of the
+    window, glanced at without leaving the work, and a sidebar entry for a
+    drawer that is already on screen is the same button twice.
+
+    Plugins and Preferences are not like that. They are pages, read and
+    changed rather than glanced at, and the foot of the sidebar is where
+    somebody looks for them.
     """
 
     #: The sidebar is this wide, always. It is declared rather than derived so
@@ -380,9 +384,15 @@ class Sidebar(QWidget):
         into.addWidget(_label(text.upper(), "SidebarHeading"))
 
     #: What each kind of entry is marked with. The library is a list, a show
-    #: is a podcast, a bookmark is a bookmark: three marks for three kinds of
-    #: row, so a sidebar of names is readable at a glance rather than read.
-    MARKS = {"shows": "listing", "show": "microphone", "bookmark": "bookmark"}
+    #: is a podcast, a bookmark is a bookmark: a mark per kind of row, so a
+    #: sidebar of names is readable at a glance rather than read.
+    MARKS = {"shows": "listing", "show": "microphone", "bookmark": "bookmark",
+             "plugins": "plugin", "preferences": "settings"}
+
+    #: The entries at the foot, in order. Pages, not drawer tabs, which is
+    #: why they are here at all: `_sidebar_chosen` sends any entry whose kind
+    #: is a page key to that page.
+    FOOT = (("plugins", "nav.plugins"), ("preferences", "nav.preferences"))
 
     def _entry(self, text: str, kind: str, payload, into,
                removable: bool = False) -> QPushButton:
@@ -497,12 +507,16 @@ class Sidebar(QWidget):
                 where = f"{where} · {_timecode(bookmark.at_ms)}"
             entry.setToolTip(f"{bookmark.label}\n{where}")
 
-        # Plugins, Tasks and Preferences used to be pinned at the foot. They
-        # are tabs on the drawer along the bottom of the window, whose handle
-        # is on screen at all times -- so the entries here were a second
-        # button for the same thing, two corners apart. The stretch stays:
+        # The stretch pushes what follows to the bottom of the sidebar, and
         # without it the shows and bookmarks spread down the whole height.
         self._layout.addStretch(1)
+        # Below it, the two screens that belong to the application rather
+        # than to a podcast. Tasks, the Log and what is wrong are not here:
+        # they are tabs on the drawer, whose handle is on screen at all
+        # times, and an entry here for one of those would be the same button
+        # twice, two corners apart.
+        for kind, key in self.FOOT:
+            self._entry(t(key), kind, None, self._layout)
         # Rebuilding wipes the highlight, so put it back where it was.
         self.mark_current(getattr(self, "_current", ""))
 
@@ -966,10 +980,15 @@ class WorkflowBar(QWidget):
 class BottomPanel(QWidget):
     """The drawer along the foot of the window.
 
-    Tasks, plugins, preferences and whatever is wrong are not places you go,
-    they are things you glance at while you are somewhere else -- and as
+    What is running, what is wrong and what has been said are not places you
+    go, they are things you glance at while you are somewhere else -- and as
     full screens they took the work away to show you a list. They live down
     here instead, under the work, opened and closed without leaving it.
+
+    Plugins and Preferences are not among them. They are read and changed
+    rather than glanced at, a third of a window is not enough for either,
+    and a sidebar entry is where somebody looks for a settings screen: both
+    are pages of their own.
 
     Its handle is the status line: the words along the bottom, the progress
     of whatever is running, and a button per tab. That is why the progress
@@ -990,9 +1009,8 @@ class BottomPanel(QWidget):
     #: The mark on each tab. A tab is a word in a row of words along the foot
     #: of the window, and words in the same type are found by reading; the
     #: mark is what is recognised. A tab this does not know about -- one put
-    #: there from outside, as Preferences is -- gets the plain one.
-    MARKS = {"tasks": "running", "plugins": "plugin", "errors": "warning",
-             "preferences": "settings", "log": "file"}
+    #: there from outside -- gets the plain one.
+    MARKS = {"tasks": "running", "errors": "warning", "log": "file"}
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1505,8 +1523,11 @@ class MainWindow(QMainWindow):
         self.tasks_page = TasksScreen(tasks) if tasks is not None else None
         if self.tasks_page is not None:
             self.panel.add_tab("tasks", t("nav.tasks"), self.tasks_page)
+        # A full page rather than a tab in the drawer: a card per plugin,
+        # each with what it provides, what it waits for and what it may
+        # touch, is a screen to read rather than a list to glance at.
         self.plugins_page = PluginsScreen()
-        self.panel.add_tab("plugins", t("nav.plugins"), self.plugins_page)
+        self._add_page("plugins", self.plugins_page)
         # What is wrong right now, in one place: the fields a feed cannot be
         # published without, the plugins that would not load, the work that
         # failed. It was a window of its own, which the file chooser for the
@@ -1606,6 +1627,8 @@ class MainWindow(QMainWindow):
             "welcome": "",
             "show": "",            # set to the show's own name when one opens
             "shows": t("nav.shows"),
+            "plugins": t("nav.plugins"),
+            "preferences": t("nav.preferences"),
         })
 
         self._restore_sidebar()
@@ -1644,9 +1667,7 @@ class MainWindow(QMainWindow):
                 if callable(retranslate):
                     retranslate()
         self.panel.retranslate({"tasks": t("nav.tasks"),
-                                "plugins": t("nav.plugins"),
                                 "errors": t("nav.errors"),
-                                "preferences": t("nav.preferences"),
                                 "log": t("nav.log")})
         # The language just took the count off the Errors tab.
         self._count_trouble(self.errors_page.trouble())
@@ -2169,10 +2190,6 @@ class MainWindow(QMainWindow):
     def close_panel(self) -> None:
         """Shut it, leaving the status line."""
         self.panel.close_panel()
-
-    def put_in_panel(self, key: str, title: str, widget: QWidget) -> None:
-        """Give the drawer another tab. How Preferences gets in."""
-        self.panel.add_tab(key, title, widget)
 
     def may_start(self, step: str) -> bool:
         """Whether *step* may run now.

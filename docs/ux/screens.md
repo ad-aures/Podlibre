@@ -53,15 +53,21 @@ ones beside it, and the title with them.
 
 ## The sidebar
 
-Shows at the top, bookmarks under them, and nothing else. Episodes are **not** in the sidebar: a
-show can have hundreds, and the command palette finds one faster than a tree ever will. Neither
-are Plugins, Tasks and Preferences: they were pinned at the foot until they became tabs on the
+Shows at the top, bookmarks under them, and **Plugins and Preferences at the foot**. Episodes
+are **not** in the sidebar: a show can have hundreds, and the command palette finds one faster
+than a tree ever will. Neither are Tasks, the Log and whatever is wrong: those are tabs on the
 drawer along the bottom of the window, whose handle is on screen whatever you are doing — an
-entry here was the same button twice, two corners apart.
+entry here would be the same button twice, two corners apart.
+
+Plugins and Preferences are not like that. They are **pages**, shown in the whole window: a card
+per plugin saying what it provides, what it waits for and what it may touch is a screen to read
+rather than a list to glance at, a third of a window is not much for either of them, and the
+foot of the sidebar is where somebody looks for a settings screen.
 
 Each row carries a mark: a list for the library, a microphone for a podcast, a ribbon for a
-bookmark. It is painted in the row's own ink rather than set as an icon, so the row you are on
-draws it in the colour of its highlight and a show whose folder has gone draws it faint.
+bookmark, a bracket for the plugins and a dial for the preferences. It is painted in the row's
+own ink rather than set as an icon, so the row you are on draws it in the colour of its
+highlight and a show whose folder has gone draws it faint.
 
 A bookmark can be an episode or a moment inside one. *"Pickup to re-record"* points at a position
 in the audio, not merely at a file. It is named by hand, and what the dialog offers to start with
@@ -270,11 +276,14 @@ the palette for the things they do constantly.
 
 ## The drawer, and what is in it
 
-Tasks, plugins, preferences and whatever is wrong are not places you go: they are things you
+What is running, what is wrong and what has been said are not places you go: they are things you
 glance at while you are somewhere else. They live in a **collapsible panel along the foot of the
 window**, opened and closed without leaving the work and without counting as somewhere you have
 been — the back button does not walk through it. As full screens they took the work off the
 screen to show you a list, and coming back was a navigation step.
+
+Three tabs, and no more: Tasks, Errors and the Log. Plugins and Preferences are not glanced at,
+they are read and changed, so they are pages of their own reached from the foot of the sidebar.
 
 Its handle is the status line: the words along the bottom, the progress of whatever is running,
 and a button per tab. Clicking a tab opens the drawer on it; clicking it again shuts it.

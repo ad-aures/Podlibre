@@ -113,14 +113,21 @@ class TestWhatIsReachable(WindowTestCase):
         for key in ("welcome", "shows", "workflow"):
             self.assertIn(key, window.pages, key)
 
-    def test_and_the_drawer_has_the_rest(self):
-        """Tasks, plugins, errors and preferences are things to glance at
-        while you are somewhere else, so they are tabs at the foot of the
-        window rather than screens that take the work away."""
+    def test_and_the_drawer_has_what_you_only_glance_at(self):
+        """What is running, what is wrong and what has been said: three
+        things you look at without leaving the work, so they are tabs at the
+        foot of the window rather than screens that take the work away."""
         window = self.window()
-        for key in ("tasks", "plugins", "errors"):
+        for key in ("tasks", "errors", "log"):
             self.assertIn(key, window.panel.tabs(), key)
-        self.assertNotIn("tasks", window.pages)
+            self.assertNotIn(key, window.pages, key)
+
+    def test_and_plugins_is_a_page_of_its_own(self):
+        """A card per plugin, each saying what it provides, what it waits
+        for and what it may touch: a screen to read, not a glance."""
+        window = self.window()
+        self.assertIn("plugins", window.pages)
+        self.assertNotIn("plugins", window.panel.tabs())
 
     def test_each_page_can_be_shown(self):
         window = self.window()
@@ -1633,7 +1640,7 @@ class TestHowFarAlongTheWorkIs(WindowTestCase):
 
 
 class TestTheDrawerAtTheFoot(WindowTestCase):
-    """Tasks, plugins, errors and preferences, under the work.
+    """What is running, what is wrong and what has been said, under the work.
 
     They were screens of their own: looking at what was running took the
     work off the screen to show you a list, and coming back was a navigation
@@ -1663,16 +1670,16 @@ class TestTheDrawerAtTheFoot(WindowTestCase):
 
     def test_and_puts_it_back_where_it_was(self):
         window = self.window()
-        window.open_panel("plugins")
+        window.open_panel("errors")
         window.panel._toggle.click()
         window.panel._toggle.click()
-        self.assertEqual(window.panel.current(), "plugins")
+        self.assertEqual(window.panel.current(), "errors")
 
     def test_the_same_tab_again_shuts_it(self):
         """One button going both ways, like every other drawer handle."""
         window = self.window()
-        window.open_panel("plugins")
-        window.panel._tabs["plugins"].click()
+        window.open_panel("errors")
+        window.panel._tabs["errors"].click()
         self.assertEqual(window.panel.current(), "")
 
     def test_opening_it_is_not_leaving_the_page(self):
@@ -1685,29 +1692,23 @@ class TestTheDrawerAtTheFoot(WindowTestCase):
         self.assertEqual(window._history, been,
                          "the drawer was remembered as somewhere you had been")
 
-    def test_the_sidebar_does_not_repeat_them(self):
-        """It had an entry for each pinned at its foot, two corners away from
-        a handle that is on screen whatever you are doing."""
+    def test_the_sidebar_does_not_repeat_what_the_handle_holds(self):
+        """An entry pinned at the foot of the sidebar for a tab that is on
+        screen whatever you are doing is the same button twice, two corners
+        apart."""
         window = self.window()
         labels = [b.text() for b in window.sidebar.findChildren(QPushButton)]
-        for key in ("tasks", "plugins", "preferences"):
+        for key in ("tasks", "errors", "log"):
             self.assertNotIn(i18n.t(f"nav.{key}"), labels, key)
 
     def test_a_tab_on_the_handle_opens_it(self):
-        """Which is how they are reached now, besides the palette."""
+        """Which is how the drawer is reached, besides the palette."""
         window = self.window()
         tabs = [b for b in window.panel.handle.findChildren(QPushButton)
-                if b.text() == i18n.t("nav.plugins")]
+                if b.text() == i18n.t("nav.log")]
         self.assertEqual(len(tabs), 1)
         tabs[0].click()
-        self.assertEqual(window.panel.current(), "plugins")
-
-    def test_preferences_is_a_tab_like_the_others(self):
-        """It is put there by whoever builds it, from outside the window."""
-        window = self.window()
-        window.put_in_panel("preferences", "Preferences", QLabel("Prefs"))
-        window.open_panel("preferences")
-        self.assertEqual(window.panel.current(), "preferences")
+        self.assertEqual(window.panel.current(), "log")
 
 
 class TestProgressHasOneHome(WindowTestCase):
@@ -2417,6 +2418,47 @@ class TestTheWorkflowStrip(WindowTestCase):
             self.assertFalse(window.top_bar.isHidden(), page)
 
 
+class TestWhatIsAtTheFootOfTheSidebar(WindowTestCase):
+    """Plugins and Preferences are pages, and this is where they are reached.
+
+    They were taken out when they were tabs on the drawer, because an entry
+    here for a handle that is on screen whatever you are doing is the same
+    button twice. As pages they belong here again.
+    """
+
+    def labels(self, window):
+        return [b.text() for b in window.sidebar.findChildren(QPushButton)]
+
+    def test_they_are_the_last_two_entries(self):
+        window = self.window()
+        self.assertEqual(self.labels(window)[-2:],
+                         [i18n.t("nav.plugins"), i18n.t("nav.preferences")])
+
+    def test_each_one_goes_to_its_page(self):
+        window = self.window()
+        # Preferences is mounted from outside the window, by whoever knows
+        # the themes and the languages.
+        window.mount_page("preferences", QLabel("Prefs"))
+        for key in ("plugins", "preferences"):
+            entry, = [b for b in window.sidebar.findChildren(QPushButton)
+                      if b.text() == i18n.t(f"nav.{key}")]
+            entry.click()
+            self.assertEqual(window.current_page(), key, key)
+
+    def test_and_is_marked_like_everything_else_in_there(self):
+        window = self.window()
+        for key, mark in (("plugins", "plugin"), ("preferences", "settings")):
+            entry, = [b for b in window.sidebar.findChildren(QPushButton)
+                      if b.text() == i18n.t(f"nav.{key}")]
+            self.assertEqual(entry.property("mark"), mark)
+
+    def test_the_page_highlights_its_entry(self):
+        window = self.window()
+        window.show_page("plugins")
+        self.assertEqual([b.text() for b in window.sidebar._buttons
+                          if b.isChecked()], [i18n.t("nav.plugins")])
+
+
 class TestTheSidebarSaysWhereYouAre(WindowTestCase):
     """The highlight was set only by a click here and wiped by every rebuild,
     so it was usually showing nothing or the wrong thing."""
@@ -2500,6 +2542,16 @@ class TestWhatTheMenuButtonHeld(WindowTestCase):
     def test_preferences_keeps_the_shortcut_the_menu_showed(self):
         _window, commands = self.commands()
         self.assertEqual(commands["preferences.open"].shortcut, "Ctrl+,")
+
+    def test_the_two_screens_go_to_their_pages(self):
+        """And not to a drawer tab, which is where they used to live."""
+        window, commands = self.commands()
+        window.mount_page("preferences", QLabel("Prefs"))
+        for command_id, key in (("plugins.open", "plugins"),
+                                ("preferences.open", "preferences")):
+            commands[command_id].run()
+            self.assertEqual(window.current_page(), key, command_id)
+            self.assertEqual(window.panel.current(), "", command_id)
 
     def test_and_the_log_opens_the_drawer(self):
         window, commands = self.commands()
@@ -2973,10 +3025,12 @@ class TestThePluginsScreen(WindowTestCase):
         self.assertTrue(any("No plugins installed" in t
                             for t in self.texts(window)))
 
-    def test_it_is_reachable_from_its_tab(self):
+    def test_it_is_reachable_from_the_sidebar(self):
         window = self.window()
-        window.panel._tabs["plugins"].click()
-        self.assertEqual(window.panel.current(), "plugins")
+        entry, = [b for b in window.sidebar.findChildren(QPushButton)
+                  if b.text() == i18n.t("nav.plugins")]
+        entry.click()
+        self.assertEqual(window.current_page(), "plugins")
 
     def test_it_follows_the_language(self):
         window = self.window()
@@ -3171,7 +3225,7 @@ class TestDroppingAPage(WindowTestCase):
         window = self.window()
         window.mount_page("mine", QLabel("Mine"))
         window.show_page("mine")
-        window.open_panel("preferences")
+        window.open_panel("errors")
         window.drop_page("mine")
         self.assertNotIn("mine", window._history)
 
@@ -3771,7 +3825,7 @@ class TestTheRibbonsButtons(WindowTestCase):
             {"chapters": "tagger"},
             [W.Activity("chapters", W.SCOPE_EPISODE, "enrich",
                         provides=("tagger",), title="Chapters")])
-        window.open_panel("plugins")
+        window.show_page("plugins")
 
         self.click(self.chip_named(window, i18n.t("phase.enrich.title")))
         self.assertEqual(window.current_page(), "tagger")
@@ -3790,7 +3844,7 @@ class TestTheRibbonsButtons(WindowTestCase):
         """Rather than going quiet, which is how these came to look dead."""
         window = self.episode()
         window.remember_activities({})
-        window.open_panel("plugins")
+        window.show_page("plugins")
         self.click(self.chip_named(window, i18n.t("phase.transcribe.title")))
         self.assertEqual(window.status.text(), i18n.t("workflow.needs_plugin"))
         self.assertEqual(window.current_page(), "workflow")
@@ -3811,7 +3865,7 @@ class TestTheRibbonsButtons(WindowTestCase):
                                 W.Context(show, None), set())
         window.remember_activities({})
         window.top_bar.show_phases(rows)
-        window.open_panel("plugins")
+        window.show_page("plugins")
 
         self.click(self.chips(window)[0])
         self.assertEqual(window.current_page(), "show_details")
@@ -4048,7 +4102,7 @@ class TestHidingTheRibbon(WindowTestCase):
     def test_it_stays_away_when_the_page_changes(self):
         window = self.bar()
         window.workflow_tab.click()
-        window.open_panel("plugins")
+        window.show_page("plugins")
         QApplication.processEvents()
         self.assertTrue(window.top_bar.isHidden())
 

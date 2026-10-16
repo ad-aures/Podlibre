@@ -102,13 +102,13 @@ def build_registry(window: MainWindow) -> Registry:
             ("shows.open", "command.shows", "Shows", "",
              lambda: window.show_page("shows")),
             ("plugins.open", "command.plugins", "Plugins", "",
-             lambda: window.open_panel("plugins")),
+             lambda: window.show_page("plugins")),
             ("tasks.open", "command.tasks", "Tasks", "",
              lambda: window.open_panel("tasks")),
             ("log.open", "command.log", "Tasks", "",
              lambda: window.open_panel("log")),
             ("preferences.open", "command.preferences", "Preferences", "Ctrl+,",
-             lambda: window.open_panel("preferences")),
+             lambda: window.show_page("preferences")),
             # A podcast has a workflow as well as an episode, so this needs
             # only a show. It is still guarded: with nothing open at all the
             # page has nothing on it.
@@ -363,7 +363,10 @@ def add_preferences(app, window: MainWindow, themes: dict, theme_id: str) -> Non
 
     screen = PreferencesScreen(themes, i18n.LANGUAGES, theme=theme_id,
                                language="en")
-    window.put_in_panel("preferences", i18n.t("nav.preferences"), screen)
+    # A page of its own, reached from the foot of the sidebar: a third of a
+    # window is not much for a screen of settings, and the drawer is for
+    # what you glance at rather than what you go and change.
+    window.mount_page("preferences", screen)
 
     def use_theme(key: str) -> None:
         app.setStyleSheet(theming.stylesheet(themes[key]))
