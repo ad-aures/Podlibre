@@ -25,6 +25,8 @@ painted behind it: anything at all can be in a corner — the header, the status
 panel in the open drawer — and a mask cuts whatever is there without each of them having to know.
 A maximised window is square again; there is no desktop in its corner for the cut to show.
 
+Minimise, maximise and close are **three circles**, as they are in GNOME's own windows.
+
 A browser's shape, because it is the one every reader of this screen already knows. On the
 **left, the ways through the work**: the sidebar toggle, back, forward, home, and the pages you
 have been on. In the **middle, where you are**. On the **right, what belongs to the application

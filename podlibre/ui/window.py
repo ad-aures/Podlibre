@@ -215,7 +215,9 @@ class WindowControls(QWidget):
         self.setObjectName("WindowControls")
         row = QHBoxLayout(self)
         row.setContentsMargins(6, 0, 0, 0)
-        row.setSpacing(2)
+        # Far enough apart to read as three buttons now that each has a
+        # ground of its own; two pixels was a gap between rounded squares.
+        row.setSpacing(6)
         self.minimise = self._button("minimise", t("window.minimise"))
         self.maximise = self._button("maximise", t("window.maximise"))
         self.close = self._button("close", t("window.close"))

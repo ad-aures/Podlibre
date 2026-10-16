@@ -443,13 +443,28 @@ QPlainTextEdit {{ color: {c['text']}; }}
     selection-color: {c['text']};
 }}
 #Prompt:focus {{ border-color: {c['accent']}; }}
-#WindowButton {{
-    background: transparent;
+/* Minimise, maximise and close: three circles in the corner, the way the
+   desktop draws them. The name is written under `#HeaderBar` rather than
+   alone because `#HeaderBar QPushButton` above is the more specific
+   selector of the two, and its eight-pixel radius won every argument --
+   which is how three round buttons came out as rounded squares. Half of
+   twenty-eight is fourteen, and a radius of half the box is a circle. */
+#HeaderBar #WindowButton {{
+    /* The window's own ground, which is the colour furthest from the
+       header's in both themes -- lighter in one, darker in the other --
+       and so the one that makes a circle on the header read as a circle.
+       `sunk` is a hair away from the header in the light theme. */
+    background: {c['window']};
     border: none;
     border-radius: 14px;
+    padding: 5px;
+    /* The header's buttons carry a minimum width so that a painted mark
+       is not clipped to a sliver. These are square by their own doing,
+       and that minimum made them 38 wide: a pill, not a circle. */
+    min-width: 0;
 }}
-#WindowButton:hover {{ background: {c['sunk']}; }}
-#WindowButton[closes="true"]:hover {{ background: {c['crit']}; }}
+#HeaderBar #WindowButton:hover {{ background: {c['line']}; }}
+#HeaderBar #WindowButton[closes="true"]:hover {{ background: {c['crit']}; }}
 #HomeTile {{
     background: {c['surface']};
     border: 1px solid {c['line']};

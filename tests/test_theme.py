@@ -402,6 +402,54 @@ class TestThePromptIsRound(unittest.TestCase):
                                 f"{name}: the left edge is not drawn")
 
 
+class TestTheWindowButtonsAreCircles(unittest.TestCase):
+    """Minimise, maximise and close, the way the desktop draws them.
+
+    They were rounded squares: `#HeaderBar QPushButton` is a more specific
+    selector than `#WindowButton`, so the header's eight-pixel radius and
+    its minimum width both won, and the buttons came out 38 wide.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def button(self, palette):
+        """One of the three, in a header, under *palette*."""
+        from PySide6.QtWidgets import QPushButton, QWidget
+
+        header = QWidget()
+        self.addCleanup(header.deleteLater)
+        header.setObjectName("HeaderBar")
+        header.setStyleSheet(T.stylesheet(palette))
+        button = QPushButton(header)
+        button.setObjectName("WindowButton")
+        button.setFixedSize(28, 28)
+        button.show()
+        self.addCleanup(button.hide)
+        self.app.processEvents()
+        return button
+
+    def test_they_are_as_round_as_they_are_wide(self):
+        for name, palette in T.discover(SHIPPED).items():
+            button = self.button(palette)
+            # Asked of the button on screen and not of its size hint: the
+            # stylesheet's minimum width is applied to the one and not the
+            # other, and it is the one on screen that is the wrong shape.
+            self.assertEqual(button.width(), button.height(),
+                             f"{name}: the header's minimum width widened it")
+            # A radius of half a box 28 wide cuts about eight pixels off the
+            # top row; a rounded square of radius eight cuts three.
+            self.assertGreaterEqual(corner_cut(button), 6, name)
+
+    def test_and_they_are_not_the_colour_of_the_bar_they_sit_on(self):
+        """A circle the colour of its ground is not a circle."""
+        for name, palette in T.discover(SHIPPED).items():
+            self.assertNotEqual(palette.colours["window"],
+                                palette.colours["header"], name)
+
+
 class TestWhatColourAnIconIsDrawnIn(unittest.TestCase):
     """One answer for the whole application.
 
