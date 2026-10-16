@@ -184,7 +184,10 @@ class TestWhatIsReachable(WindowTestCase):
 
 class TestTheSidebar(WindowTestCase):
     def test_it_starts_open(self):
-        self.assertEqual(self.window().sidebar.maximumWidth(),
+        # The column, not the podcast list inside it: the sidebar is a
+        # stack now -- the podcasts, or the sections of Settings -- and the
+        # width that slides shut belongs to the stack.
+        self.assertEqual(self.window().sidebars.maximumWidth(),
                          MainWindow.SIDEBAR_WIDTH)
 
     def test_toggling_closes_it(self):
@@ -198,7 +201,7 @@ class TestTheSidebar(WindowTestCase):
         window = self.window()
         window.toggle_sidebar()
         self.assertEqual(QSettings().value("ui/sidebar"), "closed")
-        self.assertEqual(self.window().sidebar.maximumWidth(), 0)
+        self.assertEqual(self.window().sidebars.maximumWidth(), 0)
 
     def test_it_can_be_closed_without_being_remembered(self):
         """So a screenshot or a test does not change what the user chose."""
@@ -2651,6 +2654,41 @@ class TestWhatIsNotInTheSidebar(WindowTestCase):
         self.assertEqual(window.current_page(), "settings")
         self.assertIs(window.settings_page.stack.currentWidget(),
                       window.plugins_page)
+
+
+class TestThereIsOnlyOneSidebar(WindowTestCase):
+    """Settings used to put a second list of choices beside the first.
+
+    A window has one column down the left. The page that comes with a list
+    of its own puts it there, and the podcasts step aside while it is open.
+    """
+
+    def test_settings_puts_its_sections_down_the_left(self):
+        window = self.window()
+        window.open_settings()
+        self.assertIs(window.sidebars.currentWidget(),
+                      window.settings_page.sections)
+
+    def test_and_leaving_brings_the_podcasts_back(self):
+        window = self.window()
+        window.open_settings()
+        window.go_home()
+        self.assertIs(window.sidebars.currentWidget(), window.sidebar)
+
+    def test_the_page_itself_holds_only_the_pane(self):
+        """The list is in the sidebar, so it must not also be in the page."""
+        window = self.window()
+        self.assertEqual(widgets_in(window.settings_page.layout()),
+                         [window.settings_page.stack])
+
+    def test_the_section_you_pick_is_still_the_pane_you_get(self):
+        """The list changed places; it did not stop working."""
+        window = self.window()
+        window.open_settings()
+        sections = window.settings_page.sections
+        for row in range(sections.count()):
+            sections.setCurrentRow(row)
+            self.assertEqual(window.settings_page.stack.currentIndex(), row)
 
 
 class TestThePrompt(WindowTestCase):

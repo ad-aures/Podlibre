@@ -639,6 +639,11 @@ class SettingsScreen(QWidget):
     settings screen on every desktop is built -- and the way a browser puts
     its extensions behind the same list. As one scrolling column, the two
     cards of appearance would be a hat on a screenful of plugin cards.
+
+    The list itself is not laid out here: a window has one sidebar, and
+    while this page is open the sections are what belongs in it. The screen
+    builds the list and leaves it in `sections` for whoever mounts the page
+    to put down the left; what is laid out here is the pane beside it.
     """
 
     def __init__(self, panes, parent=None):
@@ -648,7 +653,6 @@ class SettingsScreen(QWidget):
 
         self.sections = QListWidget()
         self.sections.setObjectName("SettingsSections")
-        self.sections.setFixedWidth(200)
         self.sections.setFrameShape(QFrame.Shape.NoFrame)
         self.stack = QStackedWidget()
         for key, pane in self._panes:
@@ -660,7 +664,6 @@ class SettingsScreen(QWidget):
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
-        row.addWidget(self.sections)
         row.addWidget(self.stack, 1)
 
     def add_pane(self, key: str, pane, first: bool = False) -> None:

@@ -1885,11 +1885,21 @@ class MainWindow(QMainWindow):
             self.mount_page("shows", PlaceholderPage(
                 t("nav.shows"), t("shows.subtitle")))
 
+        # One sidebar. The settings sections are a list down the left like
+        # the podcasts are, and two of those side by side is one column of
+        # choices too many: the page that has its own list puts it in the
+        # sidebar, and the podcasts step aside while it is open.
+        self.sidebars = QStackedWidget()
+        self.sidebars.setMinimumWidth(0)
+        self.sidebars.setMaximumWidth(self.SIDEBAR_WIDTH)
+        self.sidebars.addWidget(self.sidebar)
+        self.sidebars.addWidget(self.settings_page.sections)
+
         body = QWidget()
         row = QHBoxLayout(body)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(0)
-        row.addWidget(self.sidebar)
+        row.addWidget(self.sidebars)
         row.addWidget(self.stack, 1)
 
         # The drawer's handle is the status line: the words along the
@@ -2270,16 +2280,17 @@ class MainWindow(QMainWindow):
         settles into the space instead of jumping into it, and the sidebar keeps
         its scroll position and selection while it is away.
         """
-        opening = self.sidebar.maximumWidth() == 0
+        opening = self.sidebars.maximumWidth() == 0
         self._slide_sidebar(self.SIDEBAR_WIDTH if opening else 0)
         self.header.sidebar_button.setChecked(opening)
         if remember:
             QSettings().setValue("ui/sidebar", "open" if opening else "closed")
 
     def _slide_sidebar(self, target: int) -> None:
-        self._sidebar_animation = QPropertyAnimation(self.sidebar, b"maximumWidth")
+        self._sidebar_animation = QPropertyAnimation(self.sidebars,
+                                                     b"maximumWidth")
         self._sidebar_animation.setDuration(160)
-        self._sidebar_animation.setStartValue(self.sidebar.maximumWidth())
+        self._sidebar_animation.setStartValue(self.sidebars.maximumWidth())
         self._sidebar_animation.setEndValue(target)
         self._sidebar_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._sidebar_animation.start()
@@ -2287,7 +2298,7 @@ class MainWindow(QMainWindow):
     def _restore_sidebar(self) -> None:
         """However it was left last time. Closed stays closed across restarts."""
         closed = QSettings().value("ui/sidebar", "open") == "closed"
-        self.sidebar.setMaximumWidth(0 if closed else self.SIDEBAR_WIDTH)
+        self.sidebars.setMaximumWidth(0 if closed else self.SIDEBAR_WIDTH)
         self.header.sidebar_button.setChecked(not closed)
 
     # -- navigation --------------------------------------------------------
@@ -2362,6 +2373,10 @@ class MainWindow(QMainWindow):
         # it, through the palette, through a step in the workflow, or back.
         # Highlighting only on a click meant it was usually wrong.
         self.sidebar.mark_current(key)
+        # Settings brings its own list down the left; every other page
+        # leaves the podcasts there.
+        self.sidebars.setCurrentWidget(
+            self.settings_page.sections if key == "settings" else self.sidebar)
         self.top_bar.mark_current(step)
         self.page_opened.emit(key)
 

@@ -459,9 +459,16 @@ QPlainTextEdit {{ color: {c['text']}; }}
 }}
 #HomeTile:hover {{ border-color: {c['accent']}; }}
 #HomeTip {{ color: {c['text_faint']}; font-size: 9pt; }}
+/* The sections of Settings, which are drawn in the sidebar while that
+   page is open: the sidebar's own ground and edge, not a card's. Without
+   the first two lines it keeps the border and the rounded corners every
+   other list has, and a card down the left of the window is not a
+   sidebar. */
 #SettingsSections {{
     background: {c['sunk']};
+    border: none;
     border-right: 1px solid {c['line']};
+    border-radius: 0;
     padding: 12px 6px;
 }}
 #SettingsSections::item {{ padding: 8px 10px; border-radius: 8px; }}

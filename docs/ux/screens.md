@@ -86,6 +86,9 @@ keeps it, and **Plugins** is a section of it. **Bookmarks** have gone to the top
 same reason a browser puts them there: down here they competed for height with the podcasts
 themselves, and a short window showed four of them and no podcasts at all.
 
+**There is one sidebar, not two.** A page that brings a list of its own puts it here while it is
+open — Settings does, with its sections — and the podcasts come back when you leave.
+
 Each row carries a mark: a list for the library, a microphone for a podcast. It is painted in the row's own ink rather than set as an icon, so the row you are on
 draws it in the colour of its highlight and a show whose folder has gone draws it faint.
 
@@ -292,6 +295,10 @@ sections down the left and a pane beside it, the way every settings screen on ev
 built — and the way a browser puts its extensions behind the same list. **Appearance and
 language** is two cards; **Plugins** is a screenful on its own, which is why they are sections
 rather than one long column.
+
+**There is one sidebar.** The list of sections is not a second column beside the podcasts: it is
+drawn in the sidebar while Settings is open, and the podcasts come back when you leave. Two
+columns of choices down the left of one window is one column too many.
 
 The window builds the page with Plugins in it, and whoever knows the themes on disk adds the
 appearance pane: that way the cog always opens something.
