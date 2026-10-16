@@ -442,6 +442,13 @@ QPlainTextEdit {{ color: {c['text']}; }}
     selection-color: {c['text']};
 }}
 #Prompt:focus {{ border-color: {c['accent']}; }}
+#WindowButton {{
+    background: transparent;
+    border: none;
+    border-radius: 14px;
+}}
+#WindowButton:hover {{ background: {c['sunk']}; }}
+#WindowButton[closes="true"]:hover {{ background: {c['crit']}; }}
 #HomeTile {{
     background: {c['surface']};
     border: 1px solid {c['line']};

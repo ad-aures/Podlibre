@@ -2759,6 +2759,97 @@ class TestThePrompt(WindowTestCase):
         self.assertTrue(window.header.bookmark_action.isEnabled())
 
 
+class TestTheWindowDrawsItsOwnFrame(WindowTestCase):
+    """One bar, not two.
+
+    The system's title bar said the name of the application above a header
+    that says where you are, which is a row of pixels spent on something
+    the task switcher already has. Taking it away means carrying the three
+    buttons it had, and giving back the moving and resizing it did.
+    """
+
+    def test_there_is_no_system_title_bar(self):
+        window = self.window()
+        self.assertTrue(window.windowFlags()
+                        & Qt.WindowType.FramelessWindowHint)
+
+    def test_the_header_carries_the_three_buttons(self):
+        window = self.window()
+        controls = window.header.controls
+        for button in (controls.minimise, controls.maximise, controls.close):
+            self.assertTrue(button.isEnabled())
+            self.assertFalse(button.icon().isNull())
+
+    def test_maximise_goes_both_ways(self):
+        window = self.window()
+        window.show()
+        self.addCleanup(window.hide)
+        window.header.controls.maximise.click()
+        self.assertTrue(window.isMaximized())
+        window.header.controls.maximise.click()
+        self.assertFalse(window.isMaximized())
+
+    def test_and_the_middle_button_says_which_way(self):
+        """A button that does the opposite of what its mark says is worse
+        than one with no mark."""
+        window = self.window()
+        window.show()
+        self.addCleanup(window.hide)
+        self.assertEqual(window.header.controls.maximise.property("icon_name"),
+                         "maximise")
+        window.header.controls.maximise.click()
+        self.assertEqual(window.header.controls.maximise.property("icon_name"),
+                         "restore")
+
+    def test_a_double_click_on_the_bar_does_the_same(self):
+        window = self.window()
+        window.show()
+        self.addCleanup(window.hide)
+        QTest.mouseDClick(window.header, Qt.MouseButton.LeftButton)
+        self.assertTrue(window.isMaximized())
+
+    def test_close_shuts_the_window(self):
+        window = self.window()
+        window.show()
+        window.header.controls.close.click()
+        self.assertFalse(window.isVisible())
+
+    def test_dragging_the_bar_moves_the_window(self):
+        """Through the window manager where it will take it, and by hand
+        where it will not -- so there is always a way to move the window."""
+        window = self.window()
+        window.show()
+        self.addCleanup(window.hide)
+        QApplication.processEvents()
+        was = window.pos()
+        QTest.mousePress(window.header, Qt.MouseButton.LeftButton,
+                         pos=QPoint(window.header.width() // 2, 10))
+        if window.header._dragged_from is None:
+            self.skipTest("the window manager took the drag")
+        QTest.mouseMove(window.header,
+                        QPoint(window.header.width() // 2 + 40, 30))
+        QApplication.processEvents()
+        QTest.mouseRelease(window.header, Qt.MouseButton.LeftButton)
+        self.assertNotEqual(window.pos(), was)
+
+    def test_the_corner_can_be_pulled(self):
+        """A window with no frame has no corner, so it is given one."""
+        from PySide6.QtWidgets import QSizeGrip
+
+        window = self.window()
+        self.assertTrue(window.panel.handle.findChildren(QSizeGrip))
+
+    def test_the_edges_are_for_resizing(self):
+        """A press five pixels in is the window's, not the page's."""
+        window = self.window()
+        window.resize(900, 600)
+        self.assertTrue(window._edge_at(QPoint(1, 300))
+                        & Qt.Edge.LeftEdge)
+        self.assertTrue(window._edge_at(QPoint(899, 599))
+                        & Qt.Edge.BottomEdge)
+        self.assertEqual(window._edge_at(QPoint(400, 300)), Qt.Edge(0))
+
+
 class TestTheHomePage(WindowTestCase):
     """What Podlibre opens on, and what Home goes back to.
 

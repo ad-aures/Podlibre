@@ -55,6 +55,15 @@ msgstr "Zoek een opdracht, een aflevering, wat dan ook"
 msgid "header.menu"
 msgstr "Hoofdmenu"
 
+msgid "window.minimise"
+msgstr "Minimaliseren"
+
+msgid "window.maximise"
+msgstr "Maximaliseren"
+
+msgid "window.close"
+msgstr "Sluiten"
+
 msgid "header.no_show"
 msgstr "Geen programma geopend"
 

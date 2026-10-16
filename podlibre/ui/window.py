@@ -19,8 +19,8 @@ from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit,
                               QListWidget, QListWidgetItem, QMainWindow,
                               QMenu, QProgressBar, QPushButton, QScrollArea,
-                              QSizePolicy, QStackedWidget, QToolButton,
-                              QVBoxLayout, QWidget)
+                              QSizeGrip, QSizePolicy, QStackedWidget,
+                              QToolButton, QVBoxLayout, QWidget)
 
 from .. import workflow as W
 from ..i18n import t
@@ -201,6 +201,56 @@ class Prompt(QLineEdit):
         super().keyPressEvent(event)
 
 
+class WindowControls(QWidget):
+    """Minimise, maximise and close, for a window that has no title bar.
+
+    Podlibre draws one bar, not two: the system's title bar said the name
+    of the application and nothing else, above a header that says where you
+    are. Taking it away means drawing the three buttons it carried.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("WindowControls")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(6, 0, 0, 0)
+        row.setSpacing(2)
+        self.minimise = self._button("minimise", t("window.minimise"))
+        self.maximise = self._button("maximise", t("window.maximise"))
+        self.close = self._button("close", t("window.close"))
+        self.close.setProperty("closes", True)
+        for button in (self.minimise, self.maximise, self.close):
+            row.addWidget(button)
+        self.minimise.clicked.connect(lambda: self.window().showMinimized())
+        self.maximise.clicked.connect(self.toggle_maximised)
+        self.close.clicked.connect(lambda: self.window().close())
+
+    def _button(self, name: str, tip: str) -> QPushButton:
+        button = QPushButton()
+        button.setObjectName("WindowButton")
+        button.setFixedSize(28, 28)
+        button.setToolTip(tip)
+        icons.apply(button, name, "text_dim")
+        return button
+
+    def toggle_maximised(self) -> None:
+        """Out to the whole screen, or back to the size it was."""
+        said = self.window()
+        if said.isMaximized():
+            said.showNormal()
+        else:
+            said.showMaximized()
+        self.repaint_icons()
+
+    def repaint_icons(self) -> None:
+        """The middle button says what the next press does."""
+        icons.apply(self.maximise,
+                    "restore" if self.window().isMaximized() else "maximise",
+                    "text_dim")
+        icons.apply(self.minimise, "minimise", "text_dim")
+        icons.apply(self.close, "close", "text_dim")
+
+
 class HeaderBar(QWidget):
     """Where you are, how you got here, and what the window itself offers.
 
@@ -273,6 +323,8 @@ class HeaderBar(QWidget):
             self.settings_requested)
         self.menu_button = self._tool("menu", t("header.menu"),
                                       self.menu_requested)
+        # The window's own, because there is no title bar to carry them.
+        self.controls = WindowControls()
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 6, 8, 6)
@@ -285,7 +337,43 @@ class HeaderBar(QWidget):
         for button in (self.bookmarks_button, self.settings_button,
                        self.menu_button):
             layout.addWidget(button)
+        layout.addWidget(self.controls)
         self.repaint_icons()
+
+    def mousePressEvent(self, event):
+        """Press the bar where nothing else is, and the window moves.
+
+        What a title bar did. `startSystemMove` hands the drag to the
+        window manager, which is what makes snapping to an edge and the
+        shadow under the window work -- a hand-rolled move does neither.
+        A build where the handle is not there yet falls back to moving the
+        window itself, so the one way to move it is never no way at all.
+        """
+        if event.button() != Qt.MouseButton.LeftButton:
+            super().mousePressEvent(event)
+            return
+        handle = self.window().windowHandle()
+        if handle is not None and handle.startSystemMove():
+            return
+        self._dragged_from = (event.globalPosition().toPoint()
+                              - self.window().frameGeometry().topLeft())
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        """The fallback drag, for a platform that would not take the move."""
+        if getattr(self, "_dragged_from", None) is not None:
+            self.window().move(event.globalPosition().toPoint()
+                               - self._dragged_from)
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._dragged_from = None
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        """What a double-click on a title bar does everywhere."""
+        self.controls.toggle_maximised()
 
     def _tool(self, name: str, tip: str, clicked, *, checkable: bool = False,
               enabled: bool = True) -> QPushButton:
@@ -319,6 +407,7 @@ class HeaderBar(QWidget):
         # The star is an action inside the field rather than a button beside
         # it, so it is drawn here by hand rather than by `apply`.
         self.bookmark_action.setIcon(icons.icon("bookmark", icons.ink()))
+        self.controls.repaint_icons()
 
     def _switch(self, yes: bool, *buttons: QPushButton) -> None:
         """Switch buttons on or off.
@@ -1087,6 +1176,11 @@ class BottomPanel(QWidget):
         self._along.addWidget(self.status, 1)
         self._along.addWidget(self.bar)
         self._along.addWidget(self.percent)
+        # A window with no frame has no corner to pull, so it is given one.
+        # The edges answer to a press as well, but a grip is the one that
+        # can be seen.
+        self._grip = QSizeGrip(self.handle)
+        self._along.addWidget(self._grip, 0, Qt.AlignmentFlag.AlignBottom)
         self._sign()
 
         self._column = QVBoxLayout(self)
@@ -1606,6 +1700,12 @@ class MainWindow(QMainWindow):
                  tasks=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Podlibre")
+        # One bar, not two. The system's title bar said the name of the
+        # application above a header that says where you are, which is a
+        # row of pixels spent on something already written in the task
+        # switcher. The header carries the window's own buttons instead,
+        # and `startSystemMove` hands dragging back to the window manager.
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
         self.resize(1100, 720)
         self.registry = registry or Registry()
         self._serving: dict[str, str] = {}
@@ -2415,6 +2515,40 @@ class MainWindow(QMainWindow):
                 self.show_page(key, remember=False)
                 return
         self._say_where_you_can_go()
+
+    #: How close to an edge a press has to be to pull the window's size
+    #: about rather than land on what is under it. Wider than it looks: the
+    #: grip in the corner is the one that can be seen, and this is for the
+    #: hand that goes to an edge out of habit.
+    EDGE = 5
+
+    def _edge_at(self, point) -> Qt.Edge:
+        """Which edges a point is within reach of, as Qt names them."""
+        edges = Qt.Edge(0)
+        if point.x() <= self.EDGE:
+            edges |= Qt.Edge.LeftEdge
+        elif point.x() >= self.width() - self.EDGE:
+            edges |= Qt.Edge.RightEdge
+        if point.y() <= self.EDGE:
+            edges |= Qt.Edge.TopEdge
+        elif point.y() >= self.height() - self.EDGE:
+            edges |= Qt.Edge.BottomEdge
+        return edges
+
+    def mousePressEvent(self, event):
+        """A press at the edge of a window with no frame resizes it.
+
+        Handed to the window manager, which is what makes it feel like
+        every other window: the alternative is following the pointer by
+        hand, which lags and fights tiling. A press that reaches here at
+        all is one no widget wanted, so nothing is taken from anything.
+        """
+        edges = self._edge_at(event.position().toPoint())
+        handle = self.windowHandle()
+        if (event.button() == Qt.MouseButton.LeftButton and edges
+                and handle is not None and handle.startSystemResize(edges)):
+            return
+        super().mousePressEvent(event)
 
     def go_home(self) -> None:
         """The house: back to the front of the application."""

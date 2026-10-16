@@ -55,6 +55,15 @@ msgstr "Buscar un comando, un episodio, lo que sea"
 msgid "header.menu"
 msgstr "Menú principal"
 
+msgid "window.minimise"
+msgstr "Minimizar"
+
+msgid "window.maximise"
+msgstr "Maximizar"
+
+msgid "window.close"
+msgstr "Cerrar"
+
 msgid "header.no_show"
 msgstr "Ningún programa abierto"
 

@@ -56,6 +56,10 @@ DESKTOP_NAMES = {
     "home": "go-home-symbolic",
     "menu": "open-menu-symbolic",
     "bookmarks": "user-bookmarks-symbolic",
+    "minimise": "window-minimize-symbolic",
+    "maximise": "window-maximize-symbolic",
+    "restore": "window-restore-symbolic",
+    "close": "window-close-symbolic",
     "history": "document-open-recent-symbolic",
     "remove": "edit-delete-symbolic",
     "expand": "list-add-symbolic",
@@ -307,6 +311,17 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
                               QPointF(11.8, 3.8), QPointF(14.2, 6.2),
                               QPointF(6.6, 13.8), QPointF(3, 15)])
         painter.drawLine(10.2, 5.4, 12.6, 7.8)
+    elif name == "minimise":
+        painter.drawLine(4, 12, 14, 12)
+    elif name == "maximise":
+        painter.drawRect(QRectF(4.5, 4.5, 9.0, 9.0))
+    elif name == "restore":
+        painter.drawRect(QRectF(4.5, 6.5, 7.0, 7.0))
+        painter.drawPolyline([QPointF(7, 4.5), QPointF(13.5, 4.5),
+                              QPointF(13.5, 11)])
+    elif name == "close":
+        painter.drawLine(5, 5, 13, 13)
+        painter.drawLine(13, 5, 5, 13)
     elif name == "waiting":
         # A ring, for a step there is nothing in yet. Drawn rather than taken
         # from the font, which has every mark podcasting needs and no empty

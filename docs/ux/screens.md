@@ -9,6 +9,15 @@ below are the result.
 
 ## The header bar
 
+**There is no title bar.** It said the name of the application above a header that says where
+you are, which is a row of pixels spent on something the task switcher already knows. The window
+draws its own frame instead: minimise, maximise and close sit at the right end of the header,
+dragging the bar moves the window and a double-click on it maximises, a press at any edge
+resizes, and the status strip carries a grip in its corner for the hand that wants something to
+pull. The move and the resize are handed to the window manager rather than followed by hand,
+which is what keeps snapping, tiling and the shadow under the window working; where a platform
+refuses to take the drag, the bar moves the window itself, so there is never no way to move it.
+
 A browser's shape, because it is the one every reader of this screen already knows. On the
 **left, the ways through the work**: the sidebar toggle, back, forward, home, and the pages you
 have been on. In the **middle, where you are**. On the **right, what belongs to the application
