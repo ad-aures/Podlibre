@@ -6,6 +6,7 @@ are checked without a display.
 import os
 import shutil
 import sys
+from collections import Counter
 import tempfile
 import unittest
 
@@ -240,17 +241,21 @@ class TestTheScrollbarCanBeSeen(unittest.TestCase):
         from PySide6.QtWidgets import QApplication
         cls.app = QApplication.instance() or QApplication([])
 
-    def handle(self, palette):
-        """The colour of the scrollbar's handle, and the ground behind it,
-        as drawn -- rather than as written in the stylesheet."""
-        from PySide6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
+    def bar(self, palette):
+        """A real scrollbar, with something to scroll, under *palette*.
 
-        was = self.app.styleSheet()
-        self.addCleanup(self.app.setStyleSheet, was)
-        self.app.setStyleSheet(T.stylesheet(palette))
+        The sheet goes on the scroll area and not on the application: a
+        stylesheet set on `QApplication` re-resolves the style of every
+        widget alive in the process, and a suite that has built a few
+        hundred windows has tens of thousands of them -- 1.4 seconds a call
+        by the end. It cascades to the children either way, which is all
+        this needs.
+        """
+        from PySide6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
 
         area = QScrollArea()
         self.addCleanup(area.deleteLater)
+        area.setStyleSheet(T.stylesheet(palette))
         area.setWidgetResizable(True)
         body = QWidget()
         body.setAutoFillBackground(True)
@@ -263,17 +268,18 @@ class TestTheScrollbarCanBeSeen(unittest.TestCase):
         self.addCleanup(area.hide)
         self.app.processEvents()
         self.app.processEvents()
+        return area.verticalScrollBar()
 
-        bar = area.verticalScrollBar()
+    def drawn(self, palette) -> Counter:
+        """Every colour the bar is drawn in, as drawn rather than as written
+        in the stylesheet."""
+        bar = self.bar(palette)
         self.assertGreater(bar.maximum(), 0, "nothing to scroll")
         self.assertTrue(bar.isVisible(), "no scrollbar at all")
         image = bar.grab().toImage()
-        seen: dict = {}
-        for x in range(image.width()):
-            for y in range(image.height()):
-                colour = image.pixelColor(x, y)
-                seen[colour.name()] = seen.get(colour.name(), 0) + 1
-        return seen
+        return Counter(image.pixelColor(x, y).name()
+                       for x in range(image.width())
+                       for y in range(image.height()))
 
     @staticmethod
     def luminance(name: str) -> float:
@@ -294,27 +300,20 @@ class TestTheScrollbarCanBeSeen(unittest.TestCase):
 
     def test_the_handle_stands_out_from_the_page_behind_it(self):
         for name, palette in T.discover(SHIPPED).items():
-            seen = self.handle(palette)
+            seen = self.drawn(palette)
             ground = palette.colours["surface"]
             handles = [colour for colour in seen
                        if self.contrast(colour, ground) >= 2.0]
             self.assertTrue(
                 handles,
                 f"{name}: nothing on the scrollbar stands out from {ground}; "
-                f"it drew {sorted(seen, key=seen.get, reverse=True)[:3]}")
+                f"it drew {[colour for colour, _ in seen.most_common(3)]}")
 
     def test_and_is_wide_enough_to_take_hold_of(self):
-        from PySide6.QtWidgets import QScrollArea
-
-        was = self.app.styleSheet()
-        self.addCleanup(self.app.setStyleSheet, was)
-        self.app.setStyleSheet(T.stylesheet(T.discover(SHIPPED)["light"]))
-        area = QScrollArea()
-        self.addCleanup(area.deleteLater)
-        area.show()
-        self.addCleanup(area.hide)
-        self.app.processEvents()
-        self.assertGreaterEqual(area.verticalScrollBar().width(), 12)
+        """Fourteen and not the twelve it was: the handle sat inside a
+        four-pixel margin of it, which is a hairline to aim at."""
+        self.assertGreaterEqual(
+            self.bar(T.discover(SHIPPED)["light"]).width(), 14)
 
 
 class TestWhatColourAnIconIsDrawnIn(unittest.TestCase):
