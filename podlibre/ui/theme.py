@@ -465,12 +465,15 @@ QPlainTextEdit {{ color: {c['text']}; }}
 }}
 #HeaderBar #WindowButton:hover {{ background: {c['line']}; }}
 #HeaderBar #WindowButton[closes="true"]:hover {{ background: {c['crit']}; }}
+/* A podcast on the home page: its cover, with its name under it. The name
+   is quiet because the picture is what is being read -- a wall of bold
+   words under four pictures is two things competing to be the tile. */
 #HomeTile {{
     background: {c['surface']};
     border: 1px solid {c['line']};
     border-radius: 12px;
-    padding: 14px 16px;
-    font-weight: bold;
+    padding: 10px;
+    font-size: 9pt;
 }}
 #HomeTile:hover {{ border-color: {c['accent']}; }}
 #HomeTip {{ color: {c['text_faint']}; font-size: 9pt; }}

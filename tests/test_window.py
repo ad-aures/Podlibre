@@ -2950,21 +2950,73 @@ class TestTheHomePage(WindowTestCase):
     is left is where to start.
     """
 
+    def tiles(self, window) -> list:
+        """The podcast tiles. They are tool buttons rather than push
+        buttons: a picture with a name under it is a shape a push button
+        does not have."""
+        from PySide6.QtWidgets import QAbstractButton
+
+        return [button
+                for button in window.home_page.findChildren(QAbstractButton)
+                if button.objectName() == "HomeTile"]
+
     def test_the_podcasts_are_tiles_on_it(self):
         window = self.window(with_show=True)
         window.show_page("home")
-        said = [b.text() for b in window.home_page.findChildren(QPushButton)]
-        self.assertIn("Ondes Courtes", said)
+        self.assertIn("Ondes Courtes", [t.text() for t in self.tiles(window)])
 
     def test_pressing_one_asks_for_it_by_path(self):
         window = self.window(with_show=True)
         window.show_page("home")
         asked = []
         window.home_page.show_chosen.connect(asked.append)
-        tile, = [b for b in window.home_page.findChildren(QPushButton)
-                 if b.text() == "Ondes Courtes"]
+        tile, = [t for t in self.tiles(window) if t.text() == "Ondes Courtes"]
         tile.click()
         self.assertEqual(asked, [os.path.join(self.tmp, "Ondes Courtes")])
+
+    def test_every_tile_carries_a_picture(self):
+        """A home page of pictures is how a browser's is read; a tile with
+        no picture on it is a gap in the wall."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        for tile in self.tiles(window):
+            self.assertFalse(tile.icon().isNull(), tile.text())
+
+    def test_a_podcast_with_no_artwork_gets_the_mark_in_grey(self):
+        """Grey, because it stands in for a picture rather than claiming to
+        be one: a wall of tiles in Podlibre's pink would read as a wall of
+        podcasts belonging to Podlibre."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        tile, = [t for t in self.tiles(window) if t.text() == "Ondes Courtes"]
+        image = tile.icon().pixmap(72, 72).toImage()
+        coloured = [(x, y) for y in range(image.height())
+                    for x in range(image.width())
+                    if len({image.pixelColor(x, y).red(),
+                            image.pixelColor(x, y).green(),
+                            image.pixelColor(x, y).blue()}) > 1]
+        self.assertEqual(coloured, [], "there is colour in the stand-in")
+
+    def test_and_a_podcast_with_artwork_gets_its_own(self):
+        """And the tile is drawn again when the picture appears: the
+        library knows nothing about artwork, so nothing else would say
+        that this page had changed."""
+        from PySide6.QtGui import QColor, QPixmap
+        from podlibre.show import Show
+
+        window = self.window(with_show=True)
+        cover = os.path.join(self.tmp, "cover.png")
+        red = QPixmap(64, 64)
+        red.fill(QColor("#ff0000"))
+        self.assertTrue(red.save(cover))
+        show = Show.open(os.path.join(self.tmp, "Ondes Courtes"))
+        self.addCleanup(show.close)
+        show.set_field("show", 1, "image", cover)
+        window.home_page.artwork_from = Show.image_of
+        window.home_page.freshen()
+        tile, = [t for t in self.tiles(window) if t.text() == "Ondes Courtes"]
+        image = tile.icon().pixmap(72, 72).toImage()
+        self.assertEqual(image.pixelColor(36, 36).name(), "#ff0000")
 
     def test_an_empty_library_has_no_tiles_and_no_heading(self):
         """What is left is the status page: a mark, a sentence, and
@@ -2974,6 +3026,7 @@ class TestTheHomePage(WindowTestCase):
         said = [b.text() for b in window.home_page.findChildren(QPushButton)]
         self.assertEqual(said, [i18n.t("welcome.import"),
                                 i18n.t("welcome.create")])
+        self.assertEqual(self.tiles(window), [])
         self.assertFalse(window.home_page._recent_heading.isVisibleTo(
             window.home_page))
 
@@ -2982,8 +3035,7 @@ class TestTheHomePage(WindowTestCase):
         window.show_page("home")
         self.library.create(os.path.join(self.tmp, "Later"), "Later")
         window.refresh_sidebar()
-        said = [b.text() for b in window.home_page.findChildren(QPushButton)]
-        self.assertIn("Later", said)
+        self.assertIn("Later", [t.text() for t in self.tiles(window)])
 
     def test_it_carries_a_tip(self):
         window = self.window()

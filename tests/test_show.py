@@ -251,6 +251,38 @@ class TestFields(ShowTestCase):
         self.assertEqual(got, {"title": "Le son du silence", "season": 2})
 
 
+class TestReadingAShowsPictureWithoutOpeningIt(ShowTestCase):
+    """The home page draws a tile per podcast and has to know where each one
+    keeps its cover. Opening six shows to find out would migrate six files
+    as a side effect of drawing a page, which is a surprising thing for a
+    page to do."""
+
+    def test_a_show_with_no_picture_says_so(self):
+        self.assertEqual(Show.image_of(self.dir), "")
+
+    def test_a_path_of_its_own_comes_back_as_it_was_stored(self):
+        self.show.set_show_field("image", "/pictures/cover.png")
+        self.assertEqual(Show.image_of(self.dir), "/pictures/cover.png")
+
+    def test_a_relative_one_is_read_against_the_show_folder(self):
+        """A podcast is a folder, and a cover kept inside it travels with
+        it: the path alone would be read against wherever Podlibre was
+        started from."""
+        self.show.set_show_field("image", "cover.png")
+        self.assertEqual(Show.image_of(self.dir),
+                         os.path.join(self.dir, "cover.png"))
+
+    def test_a_url_is_left_alone(self):
+        """`itunes:image` is a URL in a feed, so an imported show carries
+        one; joining it to a folder would make nonsense of it."""
+        self.show.set_show_field("image", "https://example.org/cover.png")
+        self.assertEqual(Show.image_of(self.dir),
+                         "https://example.org/cover.png")
+
+    def test_a_folder_that_holds_no_show_is_not_an_error(self):
+        self.assertEqual(Show.image_of(self.tmp), "")
+
+
 class TestWhatAFeedCannotBePublishedWithout(ShowTestCase):
     """The fields a directory refuses a feed over, asked of the show.
 

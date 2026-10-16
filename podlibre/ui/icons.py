@@ -23,8 +23,8 @@ import json
 import os
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import (QColor, QFont, QFontDatabase, QIcon, QPainter, QPen,
-                           QPixmap)
+from PySide6.QtGui import (QColor, QFont, QFontDatabase, QIcon, QImage,
+                           QPainter, QPen, QPixmap)
 from PySide6.QtSvg import QSvgRenderer
 
 from .. import paths
@@ -417,6 +417,47 @@ def logo(height: int, ratio: float = 1.0) -> QPixmap:
     renderer.render(painter, QRectF(0, 0, width, height))
     painter.end()
     return pixmap
+
+
+def _greyed(image: QImage) -> QImage:
+    """The same picture with the colour taken out of it, alpha and all.
+
+    Qt's own grayscale format has no alpha channel, so converting a picture
+    to it turns everything the picture does not cover into black. The alpha
+    is lifted off first and put back afterwards.
+    """
+    alpha = image.convertToFormat(QImage.Format.Format_Alpha8)
+    grey = image.convertToFormat(QImage.Format.Format_Grayscale8)
+    out = grey.convertToFormat(QImage.Format.Format_ARGB32)
+    out.setAlphaChannel(alpha)
+    return out
+
+
+def stand_in(size: int, ratio: float = 1.0) -> QPixmap:
+    """Podlibre's square mark in grey: the artwork of a podcast with none.
+
+    Square, and from the icon rather than the logo, because it stands where
+    a cover goes. Grey because it is standing in for a picture rather than
+    claiming to be one -- a row of tiles in Podlibre's pink would read as a
+    row of podcasts belonging to Podlibre.
+
+    Comes back null when the file is missing, as `logo` does, so a build
+    that forgot to bundle the mark draws nothing rather than a broken
+    picture.
+    """
+    renderer = QSvgRenderer(paths.ICON)
+    if not renderer.isValid():
+        return QPixmap()
+    pixmap = QPixmap(int(size * ratio), int(size * ratio))
+    pixmap.setDevicePixelRatio(ratio)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    renderer.render(painter, QRectF(0, 0, size, size))
+    painter.end()
+    grey = QPixmap.fromImage(_greyed(pixmap.toImage()))
+    grey.setDevicePixelRatio(ratio)
+    return grey
 
 
 def ink(widget=None, token: str = "") -> str:

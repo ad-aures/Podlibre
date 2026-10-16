@@ -113,8 +113,16 @@ needs to say.
 
 The page Podlibre opens on, and what the house button goes back to. A browser's home page, in
 the shape that works for one: the mark, the one or two things worth doing, **the podcasts you
-were last in** as a row of tiles, and a line of advice taken at random from four. The field
+were last in** as a wall of tiles, and a line of advice taken at random from four. The field
 above it is empty, so what it shows is its own invitation — *Type a command, or ask…*
+
+**A tile is a picture with a name under it**, three to a row, because a picture is how somebody
+recognises the thing they keep coming back to — and a podcast has one already: the cover every
+directory shows. It is read from the show file, cropped square from the middle and taken in at
+the corners. A podcast with no cover yet gets **Podlibre's own mark in grey**: a stand-in says
+*there is no picture here* where a gap says *something went wrong*, and the mark in its own pink
+would read as a podcast belonging to Podlibre. The picture counts as part of the page, so giving
+a show a cover redraws its tile — nothing else about the library has changed.
 
 Before there is anything in the library the tiles are simply absent, and what is left is GNOME's
 status page: a mark, a sentence, and somewhere to start. One page either way, rather than a

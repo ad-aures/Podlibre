@@ -16,15 +16,16 @@ import time
 from PySide6.QtCore import (QPointF, QRectF, QSize, Qt, QTimer, QUrl,
                             Signal, qVersion)
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontDatabase,
-                           QGuiApplication, QPainter, QPen)
+                           QGuiApplication, QIcon, QPainter, QPainterPath,
+                           QPen, QPixmap)
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox,
-                               QFileDialog, QFrame, QHBoxLayout, QInputDialog,
-                               QLayout,
+                               QFileDialog, QFrame, QGridLayout, QHBoxLayout,
+                               QInputDialog, QLayout,
                                QLabel, QListWidget, QListWidgetItem,
                                QMessageBox, QPlainTextEdit, QProgressBar,
                                QPushButton, QSizePolicy,
-                               QScrollArea, QStackedWidget, QVBoxLayout,
-                               QWidget)
+                               QScrollArea, QStackedWidget, QToolButton,
+                               QVBoxLayout, QWidget)
 
 from .. import fields as F
 from .. import log as L
@@ -875,7 +876,9 @@ class HomeScreen(QWidget):
         self._recent_heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
         middle.addWidget(self._recent_heading)
         middle.addSpacing(8)
-        self._recent = QHBoxLayout()
+        # A grid rather than a row: a tile is a picture now, and six
+        # pictures across are narrower than they are useful.
+        self._recent = QGridLayout()
         self._recent.setSpacing(10)
         self._recent.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         middle.addLayout(self._recent)
@@ -898,6 +901,10 @@ class HomeScreen(QWidget):
 
         #: Set by whoever knows the library: what to put in the tiles.
         self.shows_from = None
+        #: Set by whoever can read a show file: given a show's path, says
+        #: where its artwork is. Left unset, every tile shows the stand-in,
+        #: which is what a window built without the launcher gets.
+        self.artwork_from = None
         self._shown: list = []
         self.freshen()
 
@@ -905,9 +912,19 @@ class HomeScreen(QWidget):
     #: and so on, so a translator sees them as sentences rather than as a
     #: list to keep in order.
     TIPS = 4
-    #: How many podcasts the row of tiles holds. A row, not a list: the
+    #: How many podcasts the tiles hold. A handful, not a list: the
     #: library is one click away and says all of them.
     RECENT = 6
+    #: How many tiles to a row. Three of them fit the column this page is
+    #: laid out in, and six make two rows of three.
+    ACROSS = 3
+    #: How big a tile's picture is. Square, because podcast artwork is
+    #: square everywhere a podcast is published.
+    COVER = 72
+    #: How wide a tile is, picture and name alike. Declared rather than
+    #: derived so that a long podcast name cannot widen it; the name is cut
+    #: to fit instead.
+    TILE = 128
 
     def showEvent(self, event):
         """Asked for when it is opened, so a podcast made two screens ago is
@@ -929,24 +946,91 @@ class HomeScreen(QWidget):
         # Said every time, because the first time is the one where the list
         # has not changed and the heading is still showing over nothing.
         self._recent_heading.setVisible(bool(shows))
-        if [entry.path for entry in shows] == [e.path for e in self._shown]:
+        # The picture counts as well as the podcast: giving a show its
+        # artwork changes this page, and nothing else about the show has.
+        drawn = [(entry.path, self._artwork(entry)) for entry in shows]
+        if drawn == self._shown:
             return
-        self._shown = shows
+        self._shown = drawn
         _clear(self._recent)
-        for entry in shows:
-            self._recent.addWidget(self._tile(entry))
+        for at, (entry, (_path, cover)) in enumerate(zip(shows, drawn)):
+            self._recent.addWidget(self._tile(entry, cover),
+                                   at // self.ACROSS, at % self.ACROSS)
 
-    def _tile(self, entry) -> QPushButton:
-        """One podcast, as something to press."""
-        tile = QPushButton(entry.name)
+    def _artwork(self, entry) -> str:
+        """Where this podcast keeps its picture, if anyone can say."""
+        if self.artwork_from is None:
+            return ""
+        return self.artwork_from(entry.path) or ""
+
+    def _tile(self, entry, cover: str) -> QToolButton:
+        """One podcast: its picture, with its name under it.
+
+        A browser's home page is a wall of pictures rather than a list of
+        words, because a picture is how somebody recognises the thing they
+        keep coming back to. A podcast has one -- it is the cover every
+        directory shows -- so the tile is it.
+        """
+        tile = QToolButton()
         tile.setObjectName("HomeTile")
+        tile.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        tile.setIconSize(QSize(self.COVER, self.COVER))
+        tile.setIcon(QIcon(self._cover(cover)))
+        # Both, because a tool button asks for the room its picture and its
+        # name need and gets the room the stylesheet's padding leaves: the
+        # name was drawn half off the bottom of the tile.
+        tile.setFixedSize(self.TILE, self.TILE)
+        # Cut to the tile rather than allowed to widen it: podcast names run
+        # long, and one of them must not set the size of the row.
+        tile.setText(tile.fontMetrics().elidedText(
+            entry.name, Qt.TextElideMode.ElideRight, self.TILE - 24))
         tile.setCursor(Qt.CursorShape.PointingHandCursor)
-        tile.setToolTip(entry.path)
+        tile.setToolTip(entry.name if entry.available else entry.path)
         tile.setEnabled(entry.available)
-        icons.apply(tile, "microphone")
         tile.clicked.connect(
             lambda _checked=False, path=entry.path: self.show_chosen.emit(path))
         return tile
+
+    def _cover(self, said: str) -> QPixmap:
+        """The picture at *said* at the size a tile wants it, or the stand-in.
+
+        Cropped from the middle rather than squashed: artwork is square by
+        convention, and the one that is not would otherwise be drawn out of
+        shape. A picture that will not load -- a path to a file that has
+        been moved, a URL out of a feed -- is a podcast with no artwork as
+        far as this page is concerned.
+        """
+        ratio = self.devicePixelRatioF()
+        picture = QPixmap(said) if said else QPixmap()
+        if picture.isNull():
+            return icons.stand_in(self.COVER, ratio)
+        side = int(self.COVER * ratio)
+        filled = picture.scaled(side, side,
+                                Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                                Qt.TransformationMode.SmoothTransformation)
+        square = filled.copy((filled.width() - side) // 2,
+                             (filled.height() - side) // 2, side, side)
+        return self._rounded(square, ratio)
+
+    #: How round the corner of a cover is. The stand-in's own corners are
+    #: rounded -- it is drawn that way -- and a square picture beside it
+    #: would be the odd one out.
+    CORNER = 8
+
+    def _rounded(self, picture: QPixmap, ratio: float) -> QPixmap:
+        """The same picture with its corners taken off."""
+        out = QPixmap(picture.size())
+        out.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(out)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        corner = self.CORNER * ratio
+        shape = QPainterPath()
+        shape.addRoundedRect(QRectF(out.rect()), corner, corner)
+        painter.setClipPath(shape)
+        painter.drawPixmap(0, 0, picture)
+        painter.end()
+        out.setDevicePixelRatio(ratio)
+        return out
 
     def offer_import(self, available: bool) -> None:
         """Whether a plugin can import a feed, now.

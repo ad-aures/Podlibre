@@ -1297,6 +1297,9 @@ def main(argv: list[str] | None = None) -> int:
     window.shows_page.opened.connect(lambda path: open_show(window, path))
     window.show_requested.connect(lambda path: open_show(window, path))
     window.show_forgotten.connect(lambda path: forget_show(window, path))
+    # The window draws the tiles from the library; what the library does not
+    # know is where each show keeps its picture, which is in the show file.
+    window.home_page.artwork_from = Show.image_of
     window.home_page.create_requested.connect(window.shows_page.create)
     window.home_page.show_chosen.connect(lambda path: open_show(window, path))
     # Through the activity, not a plugin name: whichever plugin declares

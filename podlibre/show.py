@@ -298,6 +298,40 @@ class Show:
         finally:
             db.close()
 
+    @classmethod
+    def image_of(cls, directory: str) -> str:
+        """Where a show's artwork is, read without opening it properly.
+
+        The same read-only glance as `title_of`, for the same reason: a home
+        page drawing six tiles should not migrate six show files to find six
+        pictures.
+
+        Returns an empty string when there is none, which is what a podcast
+        nobody has given a picture to looks like. A path stored relative to
+        the show folder comes back joined to it; anything with a scheme in
+        it -- an `itunes:image` read out of a feed is a URL -- comes back as
+        it was stored, for the caller to make what it can of.
+        """
+        found = cls.find_file(directory)
+        if not found:
+            return ""
+        try:
+            db = sqlite3.connect(f"file:{found}?mode=ro", uri=True)
+        except sqlite3.Error:
+            return ""
+        try:
+            row = db.execute(
+                "SELECT value FROM field_value WHERE key = 'image' "
+                "AND target = ? AND target_id = 1", (F.SHOW,)).fetchone()
+        except sqlite3.Error:
+            return ""               # too old, too new, or not ours to read
+        finally:
+            db.close()
+        said = (row[0] if row else "") or ""
+        if not said or os.path.isabs(said) or "://" in said:
+            return said
+        return os.path.join(directory, said)
+
     @staticmethod
     def _migrate(db: sqlite3.Connection, path: str) -> None:
         row = db.execute("SELECT version FROM schema_version").fetchone()
