@@ -61,10 +61,13 @@ class Log:
     drawing the log must not be walking a deque that a worker is appending
     to.
 
-    Nobody is told when a line arrives, deliberately. The one thing that
-    draws the log is a widget, and a worker thread may not touch a widget:
-    the panel reads this while it is on screen instead, which is the same
-    rule the Tasks list follows.
+    Nobody is told when a line arrives, deliberately. This is one list for
+    the whole process and it outlives any window that draws it: a listener
+    would have to be taken off again by every panel that had registered
+    one, and a line said on a worker thread afterwards would reach a widget
+    that has gone. The panel reads this while it is on screen instead. The
+    Tasks list is told rather than reading, because its registry belongs to
+    one window and goes when the window goes.
     """
 
     def __init__(self, keep: int = KEEP):
@@ -76,7 +79,7 @@ class Log:
         self.count = 0
 
     def say(self, said: str, *, level: str = INFO, source: str = "") -> Line:
-        line = Line(at=time.time(), said=str(said), level=level, source=source)
+        line = Line(at=time.time(), said=said, level=level, source=source)
         with self._lock:
             self._lines.append(line)
             self.count += 1

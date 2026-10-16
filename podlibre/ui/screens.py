@@ -834,12 +834,17 @@ def report_header() -> str:
         ""))
 
 
-def copy_button(what, said) -> QPushButton:
-    """A button that puts *what()* on the clipboard and says so through *said*.
+def copy_row(outer, what, said) -> QPushButton:
+    """A Copy button in a row of its own, under whatever a panel shows.
 
     Shared because both panels that hold something worth reporting -- what
-    is wrong, and everything that was said -- need the same button, and the
-    clipboard call written twice is the one that gets fixed once.
+    is wrong, and everything that was said -- need the same button in the
+    same place: the clipboard call written twice is the one that gets fixed
+    once, and a margin written twice is a margin that drifts.
+
+    Both panels live as long as the window does, which is just as well:
+    the connection keeps this closure alive and the closure keeps the
+    panel. A panel that came and went would want a bound method here.
     """
     button = QPushButton(t("panel.copy"))
     button.setProperty("copies", True)
@@ -850,6 +855,11 @@ def copy_button(what, said) -> QPushButton:
         said.emit(t("panel.copied"))
 
     button.clicked.connect(copy)
+    row = QHBoxLayout()
+    row.setContentsMargins(0, 8, 0, 0)
+    row.addWidget(button)
+    row.addStretch(1)
+    outer.addLayout(row)
     return button
 
 
@@ -861,9 +871,12 @@ class LogPanel(QWidget):
     them is what somebody is asked for when they report a problem, and a
     windowed build has no terminal behind it to go and read.
 
-    Drawn rather than pushed to: a line can be said from a worker thread,
-    and only the thread that draws may touch a widget. So the view catches
-    up while it is on screen, and does nothing at all while it is not.
+    Drawn rather than pushed to. The Tasks list is told when something
+    moves, because its registry belongs to this window and goes when the
+    window goes; the log is one list for the whole process, there is no way
+    to stop listening to it, and a line said on a worker thread would reach
+    a panel that has been closed. So the view catches up while it is on
+    screen, and does nothing at all while it is not.
     """
 
     #: Something to put in the status line. The panel has no way to reach
@@ -896,12 +909,7 @@ class LogPanel(QWidget):
         self.view.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         outer.addWidget(self.view, 1)
 
-        self.copy = copy_button(self.log.text, self.said)
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 8, 0, 0)
-        row.addWidget(self.copy)
-        row.addStretch(1)
-        outer.addLayout(row)
+        self.copy = copy_row(outer, self.log.text, self.said)
 
         holder = QVBoxLayout(self)
         holder.setContentsMargins(0, 0, 0, 0)
@@ -926,9 +934,9 @@ class LogPanel(QWidget):
         if self.log.count == self._drawn:
             return
         self._drawn = self.log.count
-        lines = self.log.lines()
-        self.view.setPlainText("\n".join(str(line) for line in lines)
-                               if lines else t("log.nothing"))
+        # The same text the Copy button hands over, so what is read and
+        # what is pasted cannot drift apart.
+        self.view.setPlainText(self.log.text() or t("log.nothing"))
         # At the end, which is where what just happened is.
         self.view.verticalScrollBar().setValue(
             self.view.verticalScrollBar().maximum())
@@ -937,9 +945,11 @@ class LogPanel(QWidget):
         self._headings[0].setText(t("log.title"))
         self._headings[1].setText(t("log.explanation"))
         self.copy.setText(t("panel.copy"))
-        # The empty message is the only translated thing in the view.
+        # The empty message is the only translated thing in the view, and
+        # `showEvent` redraws anyway: a hidden panel can wait.
         self._drawn = -1
-        self.refresh()
+        if self.isVisible():
+            self.refresh()
 
 
 class ErrorsPanel(QWidget):
@@ -999,12 +1009,7 @@ class ErrorsPanel(QWidget):
         # What is wrong, as text somebody can put in an issue. A list you
         # can read and cannot hand over is a list that gets retyped by hand
         # and arrives wrong.
-        self.copy = copy_button(self.text, self.said)
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 8, 0, 0)
-        row.addWidget(self.copy)
-        row.addStretch(1)
-        outer.addLayout(row)
+        self.copy = copy_row(outer, self.text, self.said)
 
         holder = QVBoxLayout(self)
         holder.setContentsMargins(0, 0, 0, 0)
@@ -1062,15 +1067,9 @@ class ErrorsPanel(QWidget):
                   (t("errors.tasks"),
                    [f"{task.title}: {task.error}"
                     for task in self.failed_tasks()]))
-        lines: list[str] = []
-        for heading, rows in groups:
-            if not rows:
-                continue
-            if lines:
-                lines.append("")
-            lines.append(heading)
-            lines.extend(f"- {row}" for row in rows)
-        return "\n".join(lines) if lines else t("errors.nothing")
+        blocks = ["\n".join([heading] + [f"- {row}" for row in rows])
+                  for heading, rows in groups if rows]
+        return "\n\n".join(blocks) or t("errors.nothing")
 
     def heading(self, key: str) -> None:
         """A heading over a group, with air above it unless it is the first.

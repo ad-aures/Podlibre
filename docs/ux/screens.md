@@ -332,9 +332,11 @@ doing, which makes a number on it the whole of the telling.
 with the time and, where it has one, what said it. Whoever reports a problem is asked for the
 log, and there was none to give: the status line says one thing at a time and forgets it, the
 Errors panel holds what is wrong *now* rather than what happened, and a windowed build has no
-terminal behind it to go and read — on Windows there is no console at all. So everything the
-status line says is kept, every task that failed, every plugin that would not load, and anything
-the libraries underneath log for themselves.
+terminal behind it to go and read — on Windows there is no console at all. So each thing the
+application announces in the status line is kept, every task that failed, every plugin that
+would not load, and anything the libraries underneath log for themselves. What is *not* kept is
+the tally the strip rewrites as work moves — *Nothing running*, *2 tasks running* — because five
+hundred lines of that is a log with nothing in it.
 
 It is held in memory, not written to a file: it exists to be copied into an issue, and a log
 nobody can find is a log nobody sends. It also means it goes when Podlibre goes, which is the
