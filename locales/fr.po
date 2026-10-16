@@ -49,9 +49,6 @@ msgstr "Aucune émission"
 msgid "nav.no_bookmarks"
 msgstr "Aucun signet"
 
-msgid "header.find"
-msgstr "Chercher une commande, un épisode, n'importe quoi"
-
 msgid "header.menu"
 msgstr "Menu principal"
 

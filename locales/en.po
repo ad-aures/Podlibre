@@ -49,9 +49,6 @@ msgstr "No show yet"
 msgid "nav.no_bookmarks"
 msgstr "Nothing bookmarked"
 
-msgid "header.find"
-msgstr "Find a command, an episode, anything"
-
 msgid "header.menu"
 msgstr "Main menu"
 

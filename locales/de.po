@@ -49,9 +49,6 @@ msgstr "Noch keine Sendung"
 msgid "nav.no_bookmarks"
 msgstr "Keine Lesezeichen"
 
-msgid "header.find"
-msgstr "Befehl, Episode oder sonst etwas suchen"
-
 msgid "header.menu"
 msgstr "Hauptmenü"
 

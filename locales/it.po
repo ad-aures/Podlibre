@@ -49,9 +49,6 @@ msgstr "Nessun programma ancora"
 msgid "nav.no_bookmarks"
 msgstr "Nessun segnalibro"
 
-msgid "header.find"
-msgstr "Cerca un comando, un episodio, qualsiasi cosa"
-
 msgid "header.menu"
 msgstr "Menu principale"
 

@@ -49,9 +49,6 @@ msgstr "Nog geen programma"
 msgid "nav.no_bookmarks"
 msgstr "Niets met een bladwijzer"
 
-msgid "header.find"
-msgstr "Zoek een opdracht, een aflevering, wat dan ook"
-
 msgid "header.menu"
 msgstr "Hoofdmenu"
 
