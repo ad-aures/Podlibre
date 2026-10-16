@@ -869,11 +869,6 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
         window.plugins_page.catch_up()
     # And in the drawer's Errors tab, where everything that is wrong is.
     window.errors_page.set_failures(window.plugins.failures)
-    for where, why in window.plugins.failures:
-        # In the log as well, because the Errors panel holds what is wrong
-        # now: a plugin switched off after it failed takes its own failure
-        # off that list, and the report is written afterwards.
-        log.say(f"{where}: {why}", level=log.ERROR, source="plugins")
 
     if redraw and show is not None:
         # The workflow is drawn from what can serve it, so it has to be redrawn:

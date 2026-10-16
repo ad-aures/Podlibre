@@ -21,6 +21,8 @@ sys.path.insert(0, ROOT)
 
 HAVE_PLUGGY = importlib.util.find_spec("pluggy") is not None
 
+from podlibre import log                                  # noqa: E402
+
 if HAVE_PLUGGY:
     from podlibre import loader
 
@@ -267,3 +269,40 @@ class TestAFolderPythonCannotImport(LoaderTestCase):
     def test_a_usable_name_is_not_complained_about(self):
         self.write(self.bundled, "greeting_plugin", self.SIMPLE)
         self.assertEqual(loader.unusable(self.bundled), {})
+
+
+class TestAFailureIsSaidOnce(LoaderTestCase):
+    """What would not load goes in the log, where it is discovered.
+
+    The Plugins screen and the Errors panel both hold what is wrong *now*: a
+    plugin switched off after it failed takes its own failure off both. The
+    log is what is left to hand to whoever asks -- and the shell used to say
+    the whole list again every time a switch was flipped.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.mine = log.Log()
+        self.was, log.LOG = log.LOG, self.mine
+        self.addCleanup(setattr, log, "LOG", self.was)
+
+    def load_them(self):
+        loader.Plugins([self.user, self.bundled]).load(context=None)
+        return self.mine.lines()
+
+    def test_a_plugin_that_will_not_import_is_in_it(self):
+        self.write(self.bundled, "broken_plugin", "import not_a_real_module")
+        line, = self.load_them()
+        self.assertEqual(line.level, log.ERROR)
+        self.assertEqual(line.source, "plugins")
+        self.assertIn("broken_plugin", line.said)
+
+    def test_and_so_is_a_folder_python_cannot_import(self):
+        self.write(self.bundled, "my-plugin", self.SIMPLE)
+        line, = self.load_them()
+        self.assertEqual(line.level, log.ERROR)
+        self.assertIn("my-plugin", line.said)
+
+    def test_a_plugin_that_loads_is_not_worth_a_line(self):
+        self.write(self.bundled, "greeting_plugin", self.SIMPLE)
+        self.assertEqual(self.load_them(), [])

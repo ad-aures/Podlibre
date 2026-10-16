@@ -29,6 +29,7 @@ import sys
 
 import pluggy
 
+from . import log
 from .hookspecs import PROJECT, PodlibreHookSpecs
 
 #: What a plugin decorates its implementations with::
@@ -291,15 +292,24 @@ class Plugins:
 
     def load(self, context) -> dict:
         """Find and register everything that is switched on."""
-        self.failures = list(unusable(*self.directories).items())
 
-        def went_wrong(problem):
-            print(problem)
-            self.failures.append((problem.where, str(problem.cause)))
+        def went_wrong(where, why) -> None:
+            # Said here, where a failure comes into existence, and so said
+            # once. The Plugins screen and the Errors panel both hold what
+            # is wrong *now* -- a plugin switched off after it failed takes
+            # its own failure off both -- and the report is written
+            # afterwards. This was a `print` to the terminal that a windowed
+            # build has not got.
+            self.failures.append((where, str(why)))
+            log.say(f"{where}: {why}", level=log.ERROR, source="plugins")
 
+        self.failures = []
+        for where, why in unusable(*self.directories).items():
+            went_wrong(where, why)
         self.loaded = load_all(self.manager, self.directories, context=context,
                                disabled=self.settings if self.settings else (),
-                               report=went_wrong)
+                               report=lambda problem: went_wrong(problem.where,
+                                                                 problem.cause))
         return self.loaded
 
     def found(self) -> dict:
