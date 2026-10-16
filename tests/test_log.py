@@ -152,6 +152,13 @@ class TestTheLoggingModuleReachesIt(unittest.TestCase):
         self.logger.warning("that file is odd")
         self.assertEqual(self.log.lines()[0].level, L.ERROR)
 
+    def test_a_library_that_narrates_itself_at_debug_is_not_kept(self):
+        """The root logger's level filters only what inherits it, and five
+        hundred lines of connection chatter would push out the one line
+        that mattered."""
+        self.logger.debug("about to open a socket")
+        self.assertEqual(self.log.lines(), [])
+
     def test_a_traceback_comes_with_it(self):
         """Half of a useful report is the traceback."""
         try:

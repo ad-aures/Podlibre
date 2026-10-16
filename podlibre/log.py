@@ -98,7 +98,13 @@ class Log:
         go nowhere at all. Installed on the root logger, this is how
         everything that was going to be printed is kept instead.
         """
-        return _Handler(self)
+        handler = _Handler(self)
+        # With its own floor, because the root logger's level filters only
+        # the loggers that inherit it: a library or a plugin that sets its
+        # own to DEBUG would otherwise narrate itself through the whole
+        # five-hundred-line budget, which is what the level is set to avoid.
+        handler.setLevel(logging.INFO)
+        return handler
 
 
 class _Handler(logging.Handler):
