@@ -328,6 +328,8 @@ is its text — *Ondes Courtes › Episodes ‹ Le son du silence › Metadata* 
 right edge bookmarks what it is showing. `Ctrl K` from anywhere puts the cursor in it;
 `Escape`, or clicking away, puts the trail back.
 
+**The field is a pill**, the shape a browser gives the one that does this job.
+
 The trail used to be a row of buttons, each one a way back up. Back, up and the sidebar are all
 within reach of the same hand, so the field has one job here instead of two.
 

@@ -323,6 +323,85 @@ class TestTheScrollbarCanBeSeen(unittest.TestCase):
             self.bar(T.discover(SHIPPED)["light"]).width(), 14)
 
 
+MAGENTA = 0xFFFF00FF
+
+
+def corner_cut(widget) -> int:
+    """How many pixels of the widget's top row it leaves unpainted.
+
+    The measure of a rounded corner: zero is a square one. Drawn on a
+    ground nothing else paints, and with the children alone -- `render`
+    fills the whole rectangle with the widget's own background first,
+    which would hide the corners it does not paint.
+    """
+    from PySide6.QtCore import QPoint
+    from PySide6.QtGui import QImage, QRegion
+    from PySide6.QtWidgets import QWidget
+
+    image = QImage(widget.size(), QImage.Format.Format_ARGB32)
+    image.fill(MAGENTA)
+    widget.render(image, QPoint(), QRegion(), QWidget.RenderFlag.DrawChildren)
+    cut = 0
+    while cut < image.width() and image.pixel(cut, 0) == MAGENTA:
+        cut += 1
+    return cut
+
+
+class TestThePromptIsRound(unittest.TestCase):
+    """The field in the middle of the header is a pill, and was a rectangle.
+
+    Qt draws no rounding whatever when the radius is more than half the box,
+    so `border-radius: 15px` on a field 28 high gave square corners -- the
+    rule looked generous and drew nothing. The sheet pins the height for
+    that reason, and this is the check that the two stay in step.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def field(self, palette):
+        """The Prompt, drawn under *palette*.
+
+        A bare line edit by that name: the shape is the stylesheet's doing
+        and not the widget's, so this needs none of the window.
+        """
+        from PySide6.QtWidgets import QLineEdit
+
+        prompt = QLineEdit()
+        self.addCleanup(prompt.deleteLater)
+        prompt.setObjectName("Prompt")
+        prompt.setStyleSheet(T.stylesheet(palette))
+        prompt.resize(240, prompt.sizeHint().height())
+        return prompt
+
+    def test_its_corners_are_cut_away(self):
+        for name, palette in T.discover(SHIPPED).items():
+            # Half of a box 32 high is a radius of 16, which leaves about
+            # eleven pixels of the top row unpainted. Eight is "round",
+            # with room for a hair of antialiasing either way.
+            self.assertGreaterEqual(
+                corner_cut(self.field(palette)), 8,
+                f"{name}: the top of the field runs to its corner")
+
+    def test_and_its_sides_do_not_move(self):
+        """The cut is the corner only: a pill is still a field, and the
+        text in it sits on a straight edge."""
+        from PySide6.QtCore import QPoint
+        from PySide6.QtGui import QImage, QRegion
+        from PySide6.QtWidgets import QWidget
+
+        for name, palette in T.discover(SHIPPED).items():
+            prompt = self.field(palette)
+            image = QImage(prompt.size(), QImage.Format.Format_ARGB32)
+            image.fill(MAGENTA)
+            prompt.render(image, QPoint(), QRegion(),
+                          QWidget.RenderFlag.DrawChildren)
+            self.assertNotEqual(image.pixel(0, image.height() // 2), MAGENTA,
+                                f"{name}: the left edge is not drawn")
+
+
 class TestWhatColourAnIconIsDrawnIn(unittest.TestCase):
     """One answer for the whole application.
 

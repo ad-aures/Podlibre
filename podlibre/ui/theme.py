@@ -424,18 +424,19 @@ QPlainTextEdit {{ color: {c['text']}; }}
                 border-color: {c['line']}; font-weight: normal; }}
 #PillBlocked {{ color: {c['warn']}; background: {c['warn_soft']}; }}
 
-/* --- a step, wherever it is drawn ---
-   A mark and a name, the way a bookmark bar is a favicon and a title. The
-   state is in the mark and nowhere else: a strip of coloured grounds reads
-   as a row of warnings, and what varies between steps should be the
-   smallest thing on the row rather than the largest. Shape as well as
-   colour, because colour alone does not say "done" to every reader -- each
-   state has a mark of its own, painted by `icons` in the colour
-   `window.PILL` names, which is why no colour for it is written here. */
+/* --- the Prompt ---
+   The one field in the middle of the header, in the shape a browser gives
+   its address bar: a pill. The height is pinned here so that the radius
+   can be exactly half of it, because Qt draws no rounding at all when the
+   radius is more than half the box -- which is how a radius of 15 on a box
+   28 high came out square. `min-height` is the contents; the box is that
+   plus the padding and the border, so 22 + 8 + 2 = 32, and 16 is half. */
 #Prompt {{
     background: {c['surface']};
     border: 1px solid {c['line']};
-    border-radius: 15px;
+    border-radius: 16px;
+    min-height: 22px;
+    max-height: 22px;
     padding: 4px 12px;
     color: {c['text']};
     selection-background-color: {c['accent_soft']};
@@ -474,6 +475,14 @@ QPlainTextEdit {{ color: {c['text']}; }}
     border-radius: 10px;
 }}
 #BookmarkRows {{ background: transparent; }}
+/* --- a step, wherever it is drawn ---
+   A mark and a name, the way a bookmark bar is a favicon and a title. The
+   state is in the mark and nowhere else: a strip of coloured grounds reads
+   as a row of warnings, and what varies between steps should be the
+   smallest thing on the row rather than the largest. Shape as well as
+   colour, because colour alone does not say "done" to every reader -- each
+   state has a mark of its own, painted by `icons` in the colour
+   `window.PILL` names, which is why no colour for it is written here. */
 #Chip {{
     /* Explicitly nothing: a styled widget with no ground named paints its
        palette's own, which on the dark theme drew a lighter box round every
