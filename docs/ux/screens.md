@@ -18,6 +18,13 @@ pull. The move and the resize are handed to the window manager rather than follo
 which is what keeps snapping, tiling and the shadow under the window working; where a platform
 refuses to take the drag, the bar moves the window itself, so there is never no way to move it.
 
+**The corners are cut round**, twelve pixels, which is what the desktop cuts its own windows by.
+A frameless window is a bare rectangle, and a bare rectangle among rounded ones reads as a window
+whose decorations have gone missing. The cut is a mask on the central widget rather than a shape
+painted behind it: anything at all can be in a corner — the header, the status strip, a plugin's
+panel in the open drawer — and a mask cuts whatever is there without each of them having to know.
+A maximised window is square again; there is no desktop in its corner for the cut to show.
+
 A browser's shape, because it is the one every reader of this screen already knows. On the
 **left, the ways through the work**: the sidebar toggle, back, forward, home, and the pages you
 have been on. In the **middle, where you are**. On the **right, what belongs to the application

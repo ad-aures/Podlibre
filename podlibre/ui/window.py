@@ -13,9 +13,10 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from PySide6.QtCore import (QEasingCurve, QPoint, QPropertyAnimation,
-                           QSettings, QSize, Qt, Signal)
-from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QShortcut
+from PySide6.QtCore import (QEasingCurve, QEvent, QPoint, QPropertyAnimation,
+                           QRectF, QSettings, QSize, Qt, Signal)
+from PySide6.QtGui import (QColor, QFont, QIcon, QKeySequence, QPainterPath,
+                           QRegion, QShortcut)
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit,
                               QListWidget, QListWidgetItem, QMainWindow,
                               QMenu, QProgressBar, QPushButton, QScrollArea,
@@ -1756,6 +1757,9 @@ class MainWindow(QMainWindow):
         # switcher. The header carries the window's own buttons instead,
         # and `startSystemMove` hands dragging back to the window manager.
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        # So that the corners cut away by `round_the_corners` show the
+        # desktop rather than a square of the window's own colour.
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.resize(1100, 720)
         self.registry = registry or Registry()
         self._serving: dict[str, str] = {}
@@ -1987,6 +1991,9 @@ class MainWindow(QMainWindow):
         # Home, whatever is in the library: it is the podcasts you were last
         # in when there are any, and where to start when there are none.
         self.show_page("home", remember=False)
+        # Cut now rather than at the first resize, so a window that is
+        # never shown -- a test's -- has the shape of one that is.
+        self.round_the_corners()
 
     def retranslate(self) -> None:
         """Re-read every string after the language has changed.
@@ -2605,6 +2612,46 @@ class MainWindow(QMainWindow):
             return
         super().mousePressEvent(event)
 
+    #: How round the corners are. Twelve pixels is what GNOME cuts its own
+    #: windows by -- measured off a screenshot of Web rather than guessed.
+    CORNER = 12
+
+    def round_the_corners(self) -> None:
+        """Cut the corners off, the way the desktop cuts every other window.
+
+        A window with no frame is a bare rectangle, and a bare rectangle
+        among rounded ones reads as a window whose decorations have gone
+        missing.
+
+        The cut is a mask because anything at all can be in a corner -- the
+        header, the status strip, a plugin's panel in the open drawer -- and
+        a mask cuts whatever is there without each of them having to know.
+        It goes on the central widget rather than on the window: a mask on a
+        window is the window manager's to honour, and Wayland has nothing to
+        honour it with, while a mask on a widget is Qt's own clipping and
+        works everywhere. What is cut away shows the window beneath, which
+        paints nothing there because it is translucent.
+
+        Square again when the window is maximised: there is no desktop in
+        the corner for the cut to show, and the desktop squares its own
+        windows for the same reason.
+        """
+        inside = self.centralWidget()
+        if inside is None:
+            return
+        if self.isMaximized() or self.isFullScreen():
+            inside.clearMask()
+            return
+        shape = QPainterPath()
+        shape.addRoundedRect(QRectF(inside.rect()), self.CORNER, self.CORNER)
+        inside.setMask(QRegion(shape.toFillPolygon().toPolygon()))
+
+    def changeEvent(self, event):
+        """Maximised or restored: the corners follow the window's state."""
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            self.round_the_corners()
+
     def go_home(self) -> None:
         """The house: back to the front of the application."""
         self.show_page("home")
@@ -2850,6 +2897,9 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        # The mask is the window's own size, so it is cut again at every
+        # size the window takes.
+        self.round_the_corners()
         if self.palette.isVisible():
             self._place_palette()
         # It is placed by hand rather than by a layout, so it has to be put

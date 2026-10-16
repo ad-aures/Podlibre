@@ -2844,6 +2844,54 @@ class TestTheWindowDrawsItsOwnFrame(WindowTestCase):
         window = self.window()
         self.assertTrue(window.panel.handle.findChildren(QSizeGrip))
 
+    def shown(self):
+        """A window on screen at a size of its own, for the shape of it."""
+        window = self.window()
+        window.show()
+        self.addCleanup(window.hide)
+        window.resize(900, 600)
+        QApplication.processEvents()
+        return window
+
+    def test_the_corners_are_cut_round(self):
+        """A bare rectangle among the desktop's rounded windows reads as a
+        window that has lost its frame."""
+        window = self.shown()
+        inside = window.centralWidget()
+        self.assertFalse(inside.mask().contains(QPoint(0, 0)),
+                         "the top left corner is square")
+        self.assertFalse(inside.mask().contains(
+            QPoint(inside.width() - 1, inside.height() - 1)),
+            "the bottom right corner is square")
+        self.assertTrue(inside.mask().contains(
+            QPoint(inside.width() // 2, inside.height() // 2)))
+
+    def test_and_the_cut_is_the_size_of_the_window(self):
+        """The mask is made from the central widget's own rectangle, which
+        is the thing that has to have been laid out first."""
+        window = self.shown()
+        window.resize(1000, 640)
+        QApplication.processEvents()
+        inside = window.centralWidget()
+        self.assertEqual(inside.mask().boundingRect(), inside.rect())
+
+    def test_and_what_is_cut_away_is_see_through(self):
+        """A cut corner on an opaque window would show the window's own
+        colour, which is a notch rather than a rounded corner."""
+        self.assertTrue(self.window().testAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground))
+
+    def test_but_a_maximised_window_is_square(self):
+        """There is no desktop in the corner of a maximised window, and the
+        desktop squares its own windows for that reason."""
+        window = self.shown()
+        window.showMaximized()
+        QApplication.processEvents()
+        self.assertTrue(window.centralWidget().mask().isEmpty())
+        window.showNormal()
+        QApplication.processEvents()
+        self.assertFalse(window.centralWidget().mask().isEmpty())
+
     def test_the_edges_are_for_resizing(self):
         """A press five pixels in is the window's, not the page's."""
         window = self.window()
