@@ -220,9 +220,12 @@ are always there to go back to.
 
 One card per plugin found — switched on or off, loaded or not. Each says what it is, who wrote it,
 its version and date, what steps it provides, what fields it adds, and what it says it does, from
-a fixed vocabulary: *network*, *files*, *audio*, *models*, *processes*. The list scrolls; the
-caveat below stays above it, because it is the one thing here nobody should be able to scroll
-past unread.
+a fixed vocabulary: *network*, *files*, *audio*, *models*, *processes*.
+
+The whole page scrolls, heading and caveat and all, rather than the cards scrolling inside a
+frame with those held still above them: a card is a dozen lines tall, and with a third of the
+screen standing still and the drawer open at the foot, six plugins were read through a
+letterbox. The caveat is still the first thing on the page, which is when it is read.
 
 A card also says **what the plugin waits for**, and which plugin provides it. Plugins never
 import one another, so the only dependency one can have on another is a field its steps require
@@ -365,6 +368,13 @@ written into the feed nested inside its parent, which is the only shape a direct
 
 One light theme and one dark, following the system by default. Six languages at launch: English,
 French, German, Dutch, Italian and Spanish.
+
+A scrollbar is drawn where there is more than fits, in both themes, and **it can be seen**: it
+used to be four pixels of the line colour, which on the light theme is near-white on white, so a
+list of eight plugins looked like a list of two with nothing on screen to say otherwise. The
+handle is now drawn in the faint text colour, which stands out from the page behind it — there
+is a test that measures exactly that, on each shipped theme, rather than trusting the stylesheet
+to say so.
 
 Icons come from three places, in order: the **desktop's own icon theme**, so Podlibre looks like
 the rest of a GNOME session and follows whatever the user has chosen; **PodcastFont**, for the

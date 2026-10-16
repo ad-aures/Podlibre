@@ -1447,28 +1447,33 @@ class PluginsScreen(QWidget):
         outer.addWidget(self._caveat)
         outer.addSpacing(10)
 
-        # Scrolled, like the Tasks screen: a card is twelve lines tall and
-        # four plugins already run off the bottom of the window. The heading
-        # and the caveat above stay put, because the caveat is the one thing
-        # on this screen a user should not be able to scroll away unread.
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
         body = QWidget()
         self._list = QVBoxLayout(body)
         self._list.setContentsMargins(0, 0, 0, 0)
         self._list.setSpacing(8)
-        # Without this the scroll area sizes the body to its viewport and the
-        # layout squashes every card to fit, drawing twelve wrapped lines on
-        # top of one another. The constraint makes the body as tall as its
-        # cards need, which is what gives the scroll area something to scroll.
+        # Without this the layout squashes every card to fit whatever room
+        # there is, drawing twelve wrapped lines on top of one another.
         self._list.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
-        scroll.setWidget(body)
-        outer.addWidget(scroll, 1)
+        outer.addWidget(body)
+        outer.addStretch(1)
+        outer.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+
+        # The whole page scrolls, heading and caveat and all, rather than the
+        # list of cards scrolling inside a fixed frame. A card is twelve
+        # lines tall, so in a window with the drawer open the list had a
+        # letterbox of a hundred pixels to show six plugins through while a
+        # third of the screen stood still above it. The caveat is still the
+        # first thing on the page, which is when it is read.
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(page)
 
         holder = QVBoxLayout(self)
         holder.setContentsMargins(0, 0, 0, 0)
-        holder.addWidget(page)
+        holder.addWidget(scroll)
 
         self._loaded: list = []
         self._failed: list = []

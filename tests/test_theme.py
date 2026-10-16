@@ -230,6 +230,93 @@ class TestTheIcons(unittest.TestCase):
                 self.assertFalse(icons.pixmap(name, "#000000").isNull(), name)
 
 
+class TestTheScrollbarCanBeSeen(unittest.TestCase):
+    """It was four pixels of the line colour: on the light theme, near-white
+    on white. A list of eight plugins looked like a list of two, because
+    nothing on screen said there was more below it."""
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def handle(self, palette):
+        """The colour of the scrollbar's handle, and the ground behind it,
+        as drawn -- rather than as written in the stylesheet."""
+        from PySide6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
+
+        was = self.app.styleSheet()
+        self.addCleanup(self.app.setStyleSheet, was)
+        self.app.setStyleSheet(T.stylesheet(palette))
+
+        area = QScrollArea()
+        self.addCleanup(area.deleteLater)
+        area.setWidgetResizable(True)
+        body = QWidget()
+        body.setAutoFillBackground(True)
+        column = QVBoxLayout(body)
+        for n in range(30):
+            column.addWidget(QLabel(f"row {n}"))
+        area.setWidget(body)
+        area.resize(300, 120)
+        area.show()
+        self.addCleanup(area.hide)
+        self.app.processEvents()
+        self.app.processEvents()
+
+        bar = area.verticalScrollBar()
+        self.assertGreater(bar.maximum(), 0, "nothing to scroll")
+        self.assertTrue(bar.isVisible(), "no scrollbar at all")
+        image = bar.grab().toImage()
+        seen: dict = {}
+        for x in range(image.width()):
+            for y in range(image.height()):
+                colour = image.pixelColor(x, y)
+                seen[colour.name()] = seen.get(colour.name(), 0) + 1
+        return seen
+
+    @staticmethod
+    def luminance(name: str) -> float:
+        """Relative luminance, the way contrast is measured."""
+        def channel(value: float) -> float:
+            value /= 255
+            return (value / 12.92 if value <= 0.03928
+                    else ((value + 0.055) / 1.055) ** 2.4)
+
+        red, green, blue = (int(name[at:at + 2], 16) for at in (1, 3, 5))
+        return (0.2126 * channel(red) + 0.7152 * channel(green)
+                + 0.0722 * channel(blue))
+
+    def contrast(self, one: str, other: str) -> float:
+        light, dark = sorted((self.luminance(one), self.luminance(other)),
+                             reverse=True)
+        return (light + 0.05) / (dark + 0.05)
+
+    def test_the_handle_stands_out_from_the_page_behind_it(self):
+        for name, palette in T.discover(SHIPPED).items():
+            seen = self.handle(palette)
+            ground = palette.colours["surface"]
+            handles = [colour for colour in seen
+                       if self.contrast(colour, ground) >= 2.0]
+            self.assertTrue(
+                handles,
+                f"{name}: nothing on the scrollbar stands out from {ground}; "
+                f"it drew {sorted(seen, key=seen.get, reverse=True)[:3]}")
+
+    def test_and_is_wide_enough_to_take_hold_of(self):
+        from PySide6.QtWidgets import QScrollArea
+
+        was = self.app.styleSheet()
+        self.addCleanup(self.app.setStyleSheet, was)
+        self.app.setStyleSheet(T.stylesheet(T.discover(SHIPPED)["light"]))
+        area = QScrollArea()
+        self.addCleanup(area.deleteLater)
+        area.show()
+        self.addCleanup(area.hide)
+        self.app.processEvents()
+        self.assertGreaterEqual(area.verticalScrollBar().width(), 12)
+
+
 class TestWhatColourAnIconIsDrawnIn(unittest.TestCase):
     """One answer for the whole application.
 

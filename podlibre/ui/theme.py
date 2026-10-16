@@ -502,25 +502,29 @@ QScrollArea, QScrollArea > QWidget > QWidget {{
     border: none;
 }}
 
-/* Thin and inside the margin, so it never sits on a card's border. */
-QScrollBar:vertical {{ background: transparent; width: 12px; margin: 4px 2px; }}
+/* Inside the margin, so it never sits on a card's border -- but wide enough
+   and dark enough to be seen. It was four pixels of the line colour, which on
+   the light theme is near-white on white: a list of eight plugins looked like
+   a list of two, because nothing on screen said there was more below. */
+QScrollBar:vertical {{ background: transparent; width: 14px; margin: 4px 2px; }}
 QScrollBar::handle:vertical {{
-    background: {c['line']};
+    background: {c['text_faint']};
     border-radius: 4px;
     min-height: 32px;
-    margin: 0 4px;
+    margin: 0 2px;
 }}
-QScrollBar::handle:vertical:hover {{ background: {c['text_faint']}; }}
+QScrollBar::handle:vertical:hover {{ background: {c['text_dim']}; }}
 /* The horizontal one was never styled, so the workflow strip -- the one place
    that scrolls sideways -- drew the platform's own white bar across a dark
    theme. */
-QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px 4px; }}
+QScrollBar:horizontal {{ background: transparent; height: 14px; margin: 2px 4px; }}
 QScrollBar::handle:horizontal {{
-    background: {c['line']};
+    background: {c['text_faint']};
     border-radius: 4px;
-    min-width: 24px;
+    min-width: 32px;
+    margin: 2px 0;
 }}
-QScrollBar::handle:horizontal:hover {{ background: {c['text_faint']}; }}
+QScrollBar::handle:horizontal:hover {{ background: {c['text_dim']}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 QProgressBar {{

@@ -3661,15 +3661,22 @@ class TestThePluginsScreenScrolls(WindowTestCase):
 
         self.assertEqual(len(self.page(6).findChildren(QScrollArea)), 1)
 
-    def test_the_caveat_above_them_does_not_scroll_away(self):
-        """It is the one thing on this screen a user should not be able to
-        scroll past unread."""
+    def test_the_whole_page_scrolls_and_not_just_the_cards(self):
+        """Heading and caveat included.
+
+        With them standing still above the list, a window with the drawer
+        open gave six plugins a letterbox of a hundred pixels to be read
+        through while a third of the screen was held by four lines that do
+        not change. The caveat is still the first thing on the page, which
+        is when it is read.
+        """
         from PySide6.QtWidgets import QScrollArea
 
         page = self.page(6)
         scroll, = page.findChildren(QScrollArea)
-        inside = scroll.widget().findChildren(QLabel)
-        self.assertNotIn(i18n.t("uses.caveat"), [l.text() for l in inside])
+        inside = [label.text() for label in scroll.widget().findChildren(QLabel)]
+        self.assertIn(i18n.t("uses.caveat"), inside)
+        self.assertIn(i18n.t("plugins.title"), inside)
 
     def test_the_cards_keep_their_height_rather_than_being_squashed(self):
         """A word-wrapped label in a scroll area reports one line until it is
@@ -3679,7 +3686,10 @@ class TestThePluginsScreenScrolls(WindowTestCase):
         one, many = self.page(1), self.page(8)
         tall = [p.findChildren(QScrollArea)[0].widget().sizeHint().height()
                 for p in (one, many)]
-        self.assertGreater(tall[1], tall[0] * 5, "the cards were compressed")
+        # Per card, so that the page's own heading -- which is inside the
+        # scroll area too -- does not flatter the measurement.
+        self.assertGreater((tall[1] - tall[0]) / 7, 80,
+                           "the cards were compressed")
 
 
 class TestWhatAPluginWaitsFor(WindowTestCase):
