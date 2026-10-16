@@ -40,7 +40,7 @@ msgstr "Protokoll"
 msgid "nav.errors"
 msgstr "Fehler"
 
-msgid "nav.preferences"
+msgid "nav.settings"
 msgstr "Einstellungen"
 
 msgid "nav.no_shows"
@@ -207,10 +207,10 @@ msgid "workflow.steps_done"
 msgstr "{done} von {total} Schritten erledigt"
 
 msgid "prefs.title"
-msgstr "Einstellungen"
+msgstr "Erscheinungsbild und Sprache"
 
 msgid "prefs.subtitle"
-msgstr "Aussehen und Sprache. Sprachmodelle kommen mit dem Meilenstein, der sie finanziert."
+msgstr "Sprachmodelle kommen mit dem Meilenstein, der sie finanziert."
 
 msgid "prefs.appearance"
 msgstr "Aussehen"
@@ -663,7 +663,7 @@ msgstr "Zu den Aufgaben"
 msgid "command.log"
 msgstr "Zum Protokoll"
 
-msgid "command.preferences"
+msgid "command.settings"
 msgstr "Zu den Einstellungen"
 
 msgid "command.workflow"

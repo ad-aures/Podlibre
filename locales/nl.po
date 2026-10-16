@@ -40,8 +40,8 @@ msgstr "Logboek"
 msgid "nav.errors"
 msgstr "Fouten"
 
-msgid "nav.preferences"
-msgstr "Voorkeuren"
+msgid "nav.settings"
+msgstr "Instellingen"
 
 msgid "nav.no_shows"
 msgstr "Nog geen programma"
@@ -207,10 +207,10 @@ msgid "workflow.steps_done"
 msgstr "{done} van {total} stappen klaar"
 
 msgid "prefs.title"
-msgstr "Voorkeuren"
+msgstr "Weergave en taal"
 
 msgid "prefs.subtitle"
-msgstr "Uiterlijk en taal. Taalmodellen komen met de mijlpaal die ze betaalt."
+msgstr "Taalmodellen komen met de mijlpaal die ze betaalt."
 
 msgid "prefs.appearance"
 msgstr "Uiterlijk"
@@ -663,8 +663,8 @@ msgstr "Naar Taken"
 msgid "command.log"
 msgstr "Naar het Logboek"
 
-msgid "command.preferences"
-msgstr "Naar Voorkeuren"
+msgid "command.settings"
+msgstr "Ga naar Instellingen"
 
 msgid "command.workflow"
 msgstr "Naar de werkwijze van de aflevering"

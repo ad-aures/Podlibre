@@ -93,7 +93,7 @@ def build_registry(window: MainWindow) -> Registry:
     their titles written in.
     """
     registry = window.registry
-    for group in ("Podlibre", "Shows", "Plugins", "Tasks", "Preferences",
+    for group in ("Podlibre", "Shows", "Plugins", "Tasks", "Settings",
                   "Workflow"):
         registry.remove_where(group)
     # The keystroke, where the shell binds one, so the palette can say so. A
@@ -102,13 +102,13 @@ def build_registry(window: MainWindow) -> Registry:
             ("shows.open", "command.shows", "Shows", "",
              lambda: window.show_page("shows")),
             ("plugins.open", "command.plugins", "Plugins", "",
-             lambda: window.show_page("plugins")),
+             lambda: window.open_settings("nav.plugins")),
             ("tasks.open", "command.tasks", "Tasks", "",
              lambda: window.open_panel("tasks")),
             ("log.open", "command.log", "Tasks", "",
              lambda: window.open_panel("log")),
-            ("preferences.open", "command.preferences", "Preferences", "Ctrl+,",
-             lambda: window.show_page("preferences")),
+            ("settings.open", "command.settings", "Settings", "Ctrl+,",
+             window.open_settings),
             # A podcast has a workflow as well as an episode, so this needs
             # only a show. It is still guarded: with nothing open at all the
             # page has nothing on it.
@@ -373,16 +373,20 @@ def add_about(window: MainWindow) -> None:
     window.about_requested.connect(show_it)
 
 
-def add_preferences(app, window: MainWindow, themes: dict, theme_id: str) -> None:
-    """The Preferences screen, and what choosing something does."""
+def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
+    """The Settings page, and what choosing something on it does.
+
+    Built here rather than in the window because this is what knows the
+    themes on disk and the catalogues beside them. The plugins pane is the
+    window's own screen, which the launcher fills: it is a section of
+    Settings now rather than an entry in the sidebar, the way a browser
+    keeps its extensions behind the same list.
+    """
     from .ui.screens import PreferencesScreen
 
     screen = PreferencesScreen(themes, i18n.LANGUAGES, theme=theme_id,
                                language="en")
-    # A page of its own, reached from the foot of the sidebar: a third of a
-    # window is not much for a screen of settings, and the drawer is for
-    # what you glance at rather than what you go and change.
-    window.mount_page("preferences", screen)
+    window.settings_page.add_pane("prefs.title", screen, first=True)
 
     def use_theme(key: str) -> None:
         app.setStyleSheet(theming.stylesheet(themes[key]))
@@ -1291,7 +1295,7 @@ def main(argv: list[str] | None = None) -> int:
     # `import_show` serves it, and the window already maps activity -> plugin.
     window.welcome_page.import_requested.connect(
         lambda: window.open_activity("import_show"))
-    add_preferences(app, window, themes, chosen.id)
+    add_settings(app, window, themes, chosen.id)
     add_workflow_editor(window, lambda: window.current_show)
     add_about(window)
     load_plugins(window, show, extra=options["plugin_dirs"])

@@ -442,6 +442,16 @@ QPlainTextEdit {{ color: {c['text']}; }}
     selection-color: {c['text']};
 }}
 #Prompt:focus {{ border-color: {c['accent']}; }}
+#SettingsSections {{
+    background: {c['sunk']};
+    border-right: 1px solid {c['line']};
+    padding: 12px 6px;
+}}
+#SettingsSections::item {{ padding: 8px 10px; border-radius: 8px; }}
+#SettingsSections::item:selected {{
+    background: {c['accent_soft']};
+    color: {c['accent']};
+}}
 #BookmarkList {{
     background: {c['surface']};
     border: 1px solid {c['line']};

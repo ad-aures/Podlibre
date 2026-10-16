@@ -30,8 +30,9 @@ from ..tasks import RUNNING
 from .. import fields as F
 from .. import log as L
 from .fields_editor import FieldsEditor
-from .screens import (ErrorsPanel, LogPanel, PluginsScreen, ShowScreen,
-                      ShowsScreen, TasksScreen, WelcomeScreen, _clear, _label)
+from .screens import (ErrorsPanel, LogPanel, PluginsScreen, SettingsScreen,
+                      ShowScreen, ShowsScreen, TasksScreen, WelcomeScreen,
+                      _clear, _label)
 
 #: One row of the workflow. Fixed, because a list of steps that jitters as its
 #: labels change length is harder to read than one that does not.
@@ -268,7 +269,7 @@ class HeaderBar(QWidget):
         self.bookmarks_button = self._tool("bookmarks", t("nav.bookmarks"),
                                            self.bookmarks_requested)
         self.settings_button = self._tool(
-            "settings", f"{t('nav.preferences')}  (Ctrl+,)",
+            "settings", f"{t('nav.settings')}  (Ctrl+,)",
             self.settings_requested)
         self.menu_button = self._tool("menu", t("header.menu"),
                                       self.menu_requested)
@@ -469,7 +470,7 @@ class _SidebarRow(QWidget):
 
 
 class Sidebar(QWidget):
-    """The podcasts, and Plugins at the foot.
+    """The podcasts, and nothing else.
 
     Episodes are deliberately absent: a show can have hundreds, and the
     command palette finds one faster than a tree ever will. So are Tasks, the
@@ -520,7 +521,7 @@ class Sidebar(QWidget):
     #: What each kind of entry is marked with. The library is a list, a show
     #: is a podcast, a bookmark is a bookmark: a mark per kind of row, so a
     #: sidebar of names is readable at a glance rather than read.
-    MARKS = {"shows": "listing", "show": "microphone", "plugins": "plugin"}
+    MARKS = {"shows": "listing", "show": "microphone"}
 
     def _entry(self, text: str, kind: str, payload, into,
                removable: bool = False) -> QPushButton:
@@ -609,18 +610,9 @@ class Sidebar(QWidget):
                 lambda _p, w=button, path=entry_or_none.path:
                     self._offer_removal(w, "show", path))
 
-        # The stretch pushes what follows to the bottom of the sidebar, and
-        # without it the shows and bookmarks spread down the whole height.
+        # Without it the shows spread down the whole height, which reads as
+        # a list that goes on rather than one that has ended.
         self._layout.addStretch(1)
-        # Below it, the screen that belongs to the application rather than
-        # to a podcast. Being a page is the whole of what makes it reachable
-        # from here: `_sidebar_chosen` sends an entry whose kind is a page
-        # key to that page. Preferences is not here any more -- it is the cog
-        # in the header, where a browser keeps it. Tasks, the Log and what is
-        # wrong are not here either: they are tabs on the drawer, whose
-        # handle is on screen at all times, and an entry here for one of
-        # those would be the same button twice, two corners apart.
-        self._entry(t("nav.plugins"), "plugins", None, self._layout)
         # Rebuilding wipes the highlight, so put it back where it was.
         self.mark_current(getattr(self, "_current", ""))
 
@@ -1686,11 +1678,13 @@ class MainWindow(QMainWindow):
         self.tasks_page = TasksScreen(tasks) if tasks is not None else None
         if self.tasks_page is not None:
             self.panel.add_tab("tasks", t("nav.tasks"), self.tasks_page)
-        # A full page rather than a tab in the drawer: a card per plugin,
-        # each with what it provides, what it waits for and what it may
-        # touch, is a screen to read rather than a list to glance at.
+        # Built here because the launcher fills it, shown as a section of
+        # Settings: a card per plugin, each with what it provides, what it
+        # waits for and what it may touch, is a screen to read -- and what
+        # is plugged in is a setting, not a place in the podcast.
         self.plugins_page = PluginsScreen()
-        self._add_page("plugins", self.plugins_page)
+        self.settings_page = SettingsScreen([("nav.plugins", self.plugins_page)])
+        self._add_page("settings", self.settings_page)
         # What is wrong right now, in one place: the fields a feed cannot be
         # published without, the plugins that would not load, the work that
         # failed. It was a window of its own, which the file chooser for the
@@ -1765,7 +1759,8 @@ class MainWindow(QMainWindow):
         self.header.back_requested.connect(self.go_back)
         self.header.forward_requested.connect(self.go_forward)
         self.header.home_requested.connect(self.go_home)
-        self.header.settings_requested.connect(self.open_settings)
+        self.header.settings_requested.connect(
+            lambda: self.open_settings())
         self.header.menu_requested.connect(self.open_menu)
         self.header.bookmarks_requested.connect(self.open_bookmarks)
         self.bookmarks = BookmarkList(self)
@@ -1805,8 +1800,7 @@ class MainWindow(QMainWindow):
             "welcome": "",
             "show": "",            # set to the show's own name when one opens
             "shows": t("nav.shows"),
-            "plugins": t("nav.plugins"),
-            "preferences": t("nav.preferences"),
+            "settings": t("nav.settings"),
         })
 
         self._restore_sidebar()
@@ -2412,12 +2406,16 @@ class MainWindow(QMainWindow):
         self.bookmarks.fill(self._bookmarks())
         self.bookmarks.open_under(self.header.bookmarks_button)
 
-    def open_settings(self) -> None:
-        """The cog. Preferences is mounted from outside the window -- by
-        whoever knows the themes and the languages -- so in a window built
-        without it there is nothing to open."""
-        if "preferences" in self.pages:
-            self.show_page("preferences")
+    def open_settings(self, section: str = "") -> None:
+        """The cog, and the command. *section* is one of the page's own keys.
+
+        The window builds the page, with the plugins in it; whoever knows
+        the themes and the catalogues adds the appearance pane to it. That
+        way the cog always opens something.
+        """
+        if section:
+            self.settings_page.show_section(section)
+        self.show_page("settings")
 
     def menu(self) -> QMenu:
         """The hamburger's menu: what the application can do that has no

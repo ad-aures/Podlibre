@@ -149,12 +149,12 @@ class TestWhatIsReachable(WindowTestCase):
             self.assertIn(key, window.panel.tabs(), key)
             self.assertNotIn(key, window.pages, key)
 
-    def test_and_plugins_is_a_page_of_its_own(self):
-        """A card per plugin, each saying what it provides, what it waits
-        for and what it may touch: a screen to read, not a glance."""
+    def test_and_settings_is_a_page_of_its_own(self):
+        """What Podlibre looks like, what language it speaks and what is
+        plugged into it: a screen to read and change, not a glance."""
         window = self.window()
-        self.assertIn("plugins", window.pages)
-        self.assertNotIn("plugins", window.panel.tabs())
+        self.assertIn("settings", window.pages)
+        self.assertNotIn("settings", window.panel.tabs())
 
     def test_each_page_can_be_shown(self):
         window = self.window()
@@ -2609,39 +2609,31 @@ class TestTheWorkflowStrip(WindowTestCase):
             self.assertFalse(window.top_bar.isHidden(), page)
 
 
-class TestWhatIsAtTheFootOfTheSidebar(WindowTestCase):
-    """Plugins is a page, and this is where it is reached.
+class TestWhatIsNotInTheSidebar(WindowTestCase):
+    """The podcasts, and nothing else.
 
-    It was taken out when it was a tab on the drawer, because an entry here
-    for a handle that is on screen whatever you are doing is the same button
-    twice. As a page it belongs here again. Preferences does not: it is the
-    cog in the header, where a browser keeps it.
+    Everything that is not one has somewhere better: Tasks, the Log and what
+    is wrong are tabs on the drawer; bookmarks are a list in the top corner;
+    Plugins and appearance are sections of Settings, behind the cog.
     """
 
-    def test_plugins_is_the_last_entry(self):
+    def test_neither_plugins_nor_settings_is_an_entry(self):
         window = self.window()
-        self.assertEqual(self.sidebar_labels(window)[-1], i18n.t("nav.plugins"))
+        said = self.sidebar_labels(window)
+        for key in ("nav.plugins", "nav.settings", "nav.bookmarks"):
+            self.assertNotIn(i18n.t(key), said, key)
 
-    def test_preferences_is_not_there_at_all(self):
+    def test_the_cog_is_what_opens_them(self):
         window = self.window()
-        self.assertNotIn(i18n.t("nav.preferences"),
-                         self.sidebar_labels(window))
+        window.header.settings_button.click()
+        self.assertEqual(window.current_page(), "settings")
 
-    def test_it_goes_to_its_page(self):
+    def test_and_plugins_is_a_section_of_it(self):
         window = self.window()
-        self.sidebar_entry(window, i18n.t("nav.plugins")).click()
-        self.assertEqual(window.current_page(), "plugins")
-
-    def test_and_is_marked_like_everything_else_in_there(self):
-        window = self.window()
-        entry = self.sidebar_entry(window, i18n.t("nav.plugins"))
-        self.assertEqual(entry.property("mark"), "plugin")
-
-    def test_the_page_highlights_its_entry(self):
-        window = self.window()
-        window.show_page("plugins")
-        self.assertEqual([b.text() for b in window.sidebar._buttons
-                          if b.isChecked()], [i18n.t("nav.plugins")])
+        window.open_settings("nav.plugins")
+        self.assertEqual(window.current_page(), "settings")
+        self.assertIs(window.settings_page.stack.currentWidget(),
+                      window.plugins_page)
 
 
 class TestThePrompt(WindowTestCase):
@@ -2764,20 +2756,20 @@ class TestTheWayThroughThePages(WindowTestCase):
 
     def test_forward_is_off_until_you_have_been_back(self):
         window = self.window()
-        window.show_page("plugins")
+        window.open_settings("nav.plugins")
         self.assertFalse(window.header.forward_button.isEnabled())
 
     def test_going_back_offers_the_way_forward(self):
         window = self.window()
-        window.show_page("plugins")
+        window.open_settings("nav.plugins")
         window.go_back()
         self.assertTrue(window.header.forward_button.isEnabled())
         window.go_forward()
-        self.assertEqual(window.current_page(), "plugins")
+        self.assertEqual(window.current_page(), "settings")
 
     def test_and_forward_is_spent_once_it_is_used(self):
         window = self.window()
-        window.show_page("plugins")
+        window.open_settings("nav.plugins")
         window.go_back()
         window.go_forward()
         self.assertFalse(window.header.forward_button.isEnabled())
@@ -2786,7 +2778,7 @@ class TestTheWayThroughThePages(WindowTestCase):
         """As in every browser: the pages ahead of you are the ones you
         walked back through, and this is not one of them."""
         window = self.window()
-        window.show_page("plugins")
+        window.open_settings("nav.plugins")
         window.go_back()
         window.show_page("shows")
         self.assertFalse(window.header.forward_button.isEnabled())
@@ -2804,22 +2796,14 @@ class TestTheWayThroughThePages(WindowTestCase):
 
     def test_home_goes_to_the_front(self):
         window = self.window()
-        window.show_page("plugins")
+        window.open_settings("nav.plugins")
         window.header.home_button.click()
         self.assertEqual(window.current_page(), "welcome")
 
-    def test_the_cog_opens_preferences(self):
-        window = self.window()
-        window.mount_page("preferences", QLabel("Prefs"))
-        window.header.settings_button.click()
-        self.assertEqual(window.current_page(), "preferences")
-
-    def test_and_says_nothing_when_there_are_none_to_open(self):
-        """Preferences is mounted from outside the window, so a window built
-        without it has no page to go to."""
+    def test_the_cog_opens_settings(self):
         window = self.window()
         window.header.settings_button.click()
-        self.assertNotEqual(window.current_page(), "preferences")
+        self.assertEqual(window.current_page(), "settings")
 
 
 class TestTheSidebarSaysWhereYouAre(WindowTestCase):
@@ -2901,11 +2885,11 @@ class TestWhatTheMenuButtonHeld(WindowTestCase):
             self.assertIn(i18n.t(key), said, key)
 
     def test_and_nothing_that_has_one(self):
-        """Preferences is the cog beside it, Plugins is in the sidebar. A
-        thing in two places is two things to keep in step."""
+        """Settings is the cog beside it, and Plugins is a section of that.
+        A thing in two places is two things to keep in step."""
         window = self.window()
         said = [action.text() for action in self.menu_of(window).actions()]
-        self.assertNotIn(i18n.t("nav.preferences"), said)
+        self.assertNotIn(i18n.t("nav.settings"), said)
         self.assertNotIn(i18n.t("nav.plugins"), said)
 
     def menu_of(self, window):
@@ -2929,17 +2913,19 @@ class TestWhatTheMenuButtonHeld(WindowTestCase):
 
     def test_preferences_keeps_the_shortcut_the_menu_showed(self):
         _window, commands = self.commands()
-        self.assertEqual(commands["preferences.open"].shortcut, "Ctrl+,")
+        self.assertEqual(commands["settings.open"].shortcut, "Ctrl+,")
 
-    def test_the_two_screens_go_to_their_pages(self):
-        """And not to a drawer tab, which is where they used to live."""
+    def test_both_of_them_go_to_settings(self):
+        """Plugins is a section of it now, so the command opens the page on
+        that section rather than going somewhere of its own."""
         window, commands = self.commands()
-        window.mount_page("preferences", QLabel("Prefs"))
-        for command_id, key in (("plugins.open", "plugins"),
-                                ("preferences.open", "preferences")):
+        for command_id in ("plugins.open", "settings.open"):
+            window.show_page("shows")
             commands[command_id].run()
-            self.assertEqual(window.current_page(), key, command_id)
+            self.assertEqual(window.current_page(), "settings", command_id)
             self.assertEqual(window.panel.current(), "", command_id)
+        self.assertIs(window.settings_page.stack.currentWidget(),
+                      window.plugins_page)
 
     def test_and_the_log_opens_the_drawer(self):
         window, commands = self.commands()
@@ -3293,14 +3279,14 @@ class TestEverythingFollowsTheLanguage(WindowTestCase):
                   for b in window.panel.handle.findChildren(QPushButton)]
         self.assertIn("Aufgaben", labels)
 
-    def test_preferences_follows(self):
+    def test_the_appearance_pane_follows(self):
         from podlibre.ui.screens import PreferencesScreen
         from podlibre.ui.theme import Theme
 
         window = self.window()
         screen = PreferencesScreen({"light": Theme("light", "Light", {})},
                                    {"en": "English", "fr": "Français"})
-        window.mount_page("preferences", screen)
+        window.settings_page.add_pane("prefs.title", screen, first=True)
         english = screen._headings[0].text()
 
         i18n.set_language(LOCALES, "fr")
@@ -3413,10 +3399,11 @@ class TestThePluginsScreen(WindowTestCase):
         self.assertTrue(any("No plugins installed" in t
                             for t in self.texts(window)))
 
-    def test_it_is_reachable_from_the_sidebar(self):
+    def test_it_is_reachable_through_settings(self):
         window = self.window()
-        self.sidebar_entry(window, i18n.t("nav.plugins")).click()
-        self.assertEqual(window.current_page(), "plugins")
+        window.open_settings("nav.plugins")
+        self.assertIs(window.settings_page.stack.currentWidget(),
+                      window.plugins_page)
 
     def test_it_follows_the_language(self):
         window = self.window()
@@ -4008,8 +3995,20 @@ class TestThePluginsScreenScrolls(WindowTestCase):
                            uses=["audio"]) for n in range(how_many)]
 
     def page(self, how_many: int):
+        """The plugins pane, on screen with its cards in it.
+
+        Shown, and opened on its section of Settings: a pane two stacks deep
+        that nothing has laid out reports the same height whatever is in it,
+        because a word-wrapped label says one line until it is told how wide
+        it is.
+        """
         window = self.window()
+        window.resize(900, 560)
+        window.show()
+        self.addCleanup(window.hide)
+        window.open_settings("nav.plugins")
         window.plugins_page.set_plugins(self.rows(how_many))
+        QApplication.processEvents()
         return window.plugins_page
 
     def test_the_cards_are_in_a_scroll_area(self):
@@ -4061,7 +4060,7 @@ class TestThePluginsScreenScrolls(WindowTestCase):
         window.resize(900, 560)
         window.show()
         self.addCleanup(window.hide)
-        window.show_page("plugins")
+        window.open_settings("nav.plugins")
         window.plugins_page.set_plugins(self.rows(16))
         QApplication.processEvents()
         scroll, = window.plugins_page.findChildren(QScrollArea)
@@ -4215,7 +4214,7 @@ class TestTheRibbonsButtons(WindowTestCase):
         which is a guess made on the user's behalf."""
         window = self.episode()
         self.tagger(window)
-        window.show_page("plugins")
+        window.open_settings("nav.plugins")
 
         self.click(self.chip_named(window, "Chapters"))
         self.assertEqual(window.current_page(), "tagger")
@@ -4230,11 +4229,11 @@ class TestTheRibbonsButtons(WindowTestCase):
         """Rather than going quiet, which is how these came to look dead."""
         window = self.episode()
         window.remember_activities({})
-        window.show_page("plugins")
+        window.open_settings("nav.plugins")
         self.click(self.chip_named(window,
                                    i18n.t("activity.transcribe.title")))
         self.assertEqual(window.status.text(), i18n.t("workflow.needs_plugin"))
-        self.assertEqual(window.current_page(), "plugins")
+        self.assertEqual(window.current_page(), "settings")
 
     def test_with_no_episode_open_it_opens_the_step_itself(self):
         """The strip shows the *show's* steps then -- describing it, its
@@ -4248,7 +4247,7 @@ class TestTheRibbonsButtons(WindowTestCase):
                                 W.Context(show, None), set())
         window.remember_activities({})
         window.top_bar.show_phases(rows)
-        window.show_page("plugins")
+        window.open_settings("nav.plugins")
 
         self.click(self.chips(window)[0])
         self.assertEqual(window.current_page(), "show_details")
@@ -4474,7 +4473,7 @@ class TestHidingTheRibbon(WindowTestCase):
     def test_it_stays_away_when_the_page_changes(self):
         window = self.bar()
         window.workflow_tab.click()
-        window.show_page("plugins")
+        window.open_settings("nav.plugins")
         QApplication.processEvents()
         self.assertTrue(window.top_bar.isHidden())
 

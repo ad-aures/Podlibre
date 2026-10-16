@@ -40,8 +40,8 @@ msgstr "Registro"
 msgid "nav.errors"
 msgstr "Errori"
 
-msgid "nav.preferences"
-msgstr "Preferenze"
+msgid "nav.settings"
+msgstr "Impostazioni"
 
 msgid "nav.no_shows"
 msgstr "Nessun programma ancora"
@@ -207,10 +207,10 @@ msgid "workflow.steps_done"
 msgstr "{done} di {total} passi fatti"
 
 msgid "prefs.title"
-msgstr "Preferenze"
+msgstr "Aspetto e lingua"
 
 msgid "prefs.subtitle"
-msgstr "Aspetto e lingua. I modelli linguistici arrivano con la tappa che li finanzia."
+msgstr "I modelli linguistici arriveranno con la tappa che li finanzia."
 
 msgid "prefs.appearance"
 msgstr "Aspetto"
@@ -663,8 +663,8 @@ msgstr "Vai alle Attività"
 msgid "command.log"
 msgstr "Vai al Registro"
 
-msgid "command.preferences"
-msgstr "Vai alle Preferenze"
+msgid "command.settings"
+msgstr "Vai alle Impostazioni"
 
 msgid "command.workflow"
 msgstr "Vai al flusso di lavoro dell'episodio"

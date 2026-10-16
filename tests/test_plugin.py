@@ -776,7 +776,7 @@ class TestTheScreenKeepsUpWithTheSwitch(PluginTestCase):
         self.real = self.real_window()
         launcher.load_plugins(self.real, self.show, extra=[self.root],
                               state=os.path.join(self.tmp, "settings.json"))
-        self.real.show_page("plugins")
+        self.real.open_settings("nav.plugins")
         self.real.show()
         self.addCleanup(self.real.hide)
         QApplication.processEvents()
@@ -1089,7 +1089,7 @@ class TestTwoPluginsForOneStep(PluginTestCase):
 
     def test_and_the_card_shows_it(self):
         """The row carries the line; this is that the card puts it on screen."""
-        self.real.show_page("plugins")
+        self.real.open_settings("nav.plugins")
         self.real.show()
         self.addCleanup(self.real.hide)
         QApplication.processEvents()
@@ -1262,7 +1262,7 @@ class TestThePodcastsOwnWorkflow(PluginTestCase):
         self.assertEqual(self.real.current_page(), "show_details")
 
     def test_the_episodes_step_opens_the_list(self):
-        self.real.show_page("plugins")
+        self.real.open_settings("nav.plugins")
         self.real.open_activity("episodes")
         self.assertEqual(self.real.current_page(), "show")
 
@@ -1280,7 +1280,7 @@ class TestThePodcastsOwnWorkflow(PluginTestCase):
         podcast has a workflow of its own to show."""
         self.real.registry = self.launcher.build_registry(self.real)
         commands = {c.id: c for c in self.real.registry.all()}
-        self.real.show_page("plugins")
+        self.real.open_settings("nav.plugins")
         commands["workflow.open"].run()
         self.assertEqual(self.real.current_page(), "workflow")
 

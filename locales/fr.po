@@ -40,8 +40,8 @@ msgstr "Journal"
 msgid "nav.errors"
 msgstr "Erreurs"
 
-msgid "nav.preferences"
-msgstr "Préférences"
+msgid "nav.settings"
+msgstr "Réglages"
 
 msgid "nav.no_shows"
 msgstr "Aucune émission"
@@ -207,10 +207,10 @@ msgid "workflow.steps_done"
 msgstr "{done} étapes sur {total}"
 
 msgid "prefs.title"
-msgstr "Préférences"
+msgstr "Apparence et langue"
 
 msgid "prefs.subtitle"
-msgstr "Apparence et langue. Les modèles de langue arriveront avec le jalon qui les finance."
+msgstr "Les modèles de langue arriveront avec le jalon qui les finance."
 
 msgid "prefs.appearance"
 msgstr "Apparence"
@@ -663,8 +663,8 @@ msgstr "Aller aux tâches"
 msgid "command.log"
 msgstr "Aller au Journal"
 
-msgid "command.preferences"
-msgstr "Aller aux préférences"
+msgid "command.settings"
+msgstr "Aller aux Réglages"
 
 msgid "command.workflow"
 msgstr "Aller au workflow de l'épisode"

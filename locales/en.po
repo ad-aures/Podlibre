@@ -40,8 +40,8 @@ msgstr "Log"
 msgid "nav.errors"
 msgstr "Errors"
 
-msgid "nav.preferences"
-msgstr "Preferences"
+msgid "nav.settings"
+msgstr "Settings"
 
 msgid "nav.no_shows"
 msgstr "No show yet"
@@ -207,10 +207,10 @@ msgid "workflow.steps_done"
 msgstr "{done} of {total} steps done"
 
 msgid "prefs.title"
-msgstr "Preferences"
+msgstr "Appearance and language"
 
 msgid "prefs.subtitle"
-msgstr "Appearance and language. Language models arrive with the milestone that funds them."
+msgstr "Language models arrive with the milestone that funds them."
 
 msgid "prefs.appearance"
 msgstr "Appearance"
@@ -663,8 +663,8 @@ msgstr "Go to Tasks"
 msgid "command.log"
 msgstr "Go to the Log"
 
-msgid "command.preferences"
-msgstr "Go to Preferences"
+msgid "command.settings"
+msgstr "Go to Settings"
 
 msgid "command.workflow"
 msgstr "Go to the episode workflow"

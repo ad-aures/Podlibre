@@ -22,7 +22,8 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox,
                                QLabel, QListWidget, QListWidgetItem,
                                QMessageBox, QPlainTextEdit, QProgressBar,
                                QPushButton, QSizePolicy,
-                               QScrollArea, QVBoxLayout, QWidget)
+                               QScrollArea, QStackedWidget, QVBoxLayout,
+                               QWidget)
 
 from .. import fields as F
 from .. import log as L
@@ -627,6 +628,67 @@ class TasksScreen(QWidget):
 
     def _row(self, task) -> QWidget:
         return task_card(task, self.owner_names, self.stop_requested.emit)
+
+
+class SettingsScreen(QWidget):
+    """Everything about Podlibre itself: how it looks, what language it
+    speaks, and what is plugged into it.
+
+    A list of sections down the left and a pane beside it, the way every
+    settings screen on every desktop is built -- and the way a browser puts
+    its extensions behind the same list. As one scrolling column, the two
+    cards of appearance would be a hat on a screenful of plugin cards.
+    """
+
+    def __init__(self, panes, parent=None):
+        """*panes* is ``[(translation key, widget), …]``, in order."""
+        super().__init__(parent)
+        self._panes = list(panes)
+
+        self.sections = QListWidget()
+        self.sections.setObjectName("SettingsSections")
+        self.sections.setFixedWidth(200)
+        self.sections.setFrameShape(QFrame.Shape.NoFrame)
+        self.stack = QStackedWidget()
+        for key, pane in self._panes:
+            QListWidgetItem(t(key), self.sections)
+            self.stack.addWidget(pane)
+        self.sections.currentRowChanged.connect(self.stack.setCurrentIndex)
+        self.sections.setCurrentRow(0)
+
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addWidget(self.sections)
+        row.addWidget(self.stack, 1)
+
+    def add_pane(self, key: str, pane, first: bool = False) -> None:
+        """Another section, from outside. How appearance gets in.
+
+        The window builds this page so that the cog always opens something;
+        the launcher is what knows the themes on disk, and adds that pane
+        when it has them.
+        """
+        at = 0 if first else len(self._panes)
+        self._panes.insert(at, (key, pane))
+        self.sections.insertItem(at, QListWidgetItem(t(key)))
+        self.stack.insertWidget(at, pane)
+        self.sections.setCurrentRow(0)
+
+    def show_section(self, key: str) -> None:
+        """Open the section with that key, if it is one of them."""
+        for row, (name, _pane) in enumerate(self._panes):
+            if name == key:
+                self.sections.setCurrentRow(row)
+                return
+
+    def retranslate(self) -> None:
+        """The section names, and then each pane's own strings."""
+        for row, (key, pane) in enumerate(self._panes):
+            self.sections.item(row).setText(t(key))
+            said = getattr(pane, "retranslate", None)
+            if callable(said):
+                said()
 
 
 class PreferencesScreen(QWidget):

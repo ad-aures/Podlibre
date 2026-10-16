@@ -12,7 +12,7 @@ below are the result.
 A browser's shape, because it is the one every reader of this screen already knows. On the
 **left, the ways through the work**: the sidebar toggle, back, forward, home, and the pages you
 have been on. In the **middle, where you are**. On the **right, what belongs to the application
-rather than to any podcast**: the bookmarks, the Preferences cog, and the hamburger. The
+rather than to any podcast**: the bookmarks, the Settings cog, and the hamburger. The
 middle is the **Prompt**, which is both of the first two things at once.
 
 The **hamburger is back**. It was taken away once, and the two things that lived only on it —
@@ -61,21 +61,16 @@ ones beside it, and the title with them.
 
 ## The sidebar
 
-The podcasts, and **Plugins at the foot**. Episodes are **not** in the sidebar: a show can have
+The podcasts, and nothing else. Episodes are **not** in the sidebar: a show can have
 hundreds, and the command palette finds one faster than a tree ever will. Neither are Tasks, the
 Log and whatever is wrong: those are tabs on the drawer along the bottom of the window, whose
 handle is on screen whatever you are doing — an entry here would be the same button twice, two
-corners apart. **Preferences** is not here either: it is the cog in the header, where a browser
-keeps it. **Bookmarks** have gone to the top corner, for the same reason a browser puts them
-there — down here they competed for height with the podcasts themselves, and a short window
-showed four of them and no podcasts at all.
+corners apart. **Settings** is not here either — it is the cog in the header, where a browser
+keeps it, and **Plugins** is a section of it. **Bookmarks** have gone to the top corner, for the
+same reason a browser puts them there: down here they competed for height with the podcasts
+themselves, and a short window showed four of them and no podcasts at all.
 
-Plugins is not like any of those. It is a **page**, shown in the whole window: a card per plugin
-saying what it provides, what it waits for and what it may touch is a screen to read rather than
-a list to glance at, and the foot of the sidebar is where somebody looks for it.
-
-Each row carries a mark: a list for the library, a microphone for a podcast, a bracket for the
-plugins. It is painted in the row's own ink rather than set as an icon, so the row you are on
+Each row carries a mark: a list for the library, a microphone for a podcast. It is painted in the row's own ink rather than set as an icon, so the row you are on
 draws it in the colour of its highlight and a show whose folder has gone draws it faint.
 
 ## Bookmarks
@@ -257,7 +252,18 @@ and removing one takes it out without uninstalling anything. Neither a shipped w
 plugin offers can be deleted; saving changes to either makes a copy of your own, so the originals
 are always there to go back to.
 
-## Plugins
+## Settings
+
+What Podlibre itself looks like, what language it speaks, and what is plugged into it: a list of
+sections down the left and a pane beside it, the way every settings screen on every desktop is
+built — and the way a browser puts its extensions behind the same list. **Appearance and
+language** is two cards; **Plugins** is a screenful on its own, which is why they are sections
+rather than one long column.
+
+The window builds the page with Plugins in it, and whoever knows the themes on disk adds the
+appearance pane: that way the cog always opens something.
+
+### Plugins
 
 One card per plugin found — switched on or off, loaded or not. Each says what it is, who wrote it,
 its version and date, what steps it provides, what fields it adds, and what it says it does, from
@@ -336,8 +342,8 @@ window**, opened and closed without leaving the work and without counting as som
 been — the back button does not walk through it. As full screens they took the work off the
 screen to show you a list, and coming back was a navigation step.
 
-Three tabs, and no more: Tasks, Errors and the Log. Plugins and Preferences are not glanced at,
-they are read and changed, so they are pages of their own reached from the foot of the sidebar.
+Three tabs, and no more: Tasks, Errors and the Log. Settings is not glanced at — it is read and
+changed — so it is a page of its own, behind the cog.
 
 Its handle is the status line: the words along the bottom, the progress of whatever is running,
 and a button per tab. Clicking a tab opens the drawer on it; clicking it again shuts it.
@@ -461,7 +467,7 @@ taller than the words it belongs to.
 **Every button carries one too**, in the shell and on a plugin's page alike — a button that is
 only a word has to be read, where one with a mark beside it is recognised. Two kinds are
 deliberately left as words: the crumbs in the trail, which are a path of names and whose last
-part is not a button at all, and the option pills in Preferences, where the same mark six times
+part is not a button at all, and the option pills in Settings, where the same mark six times
 over would say nothing about which language is which.
 
 What colour an icon is drawn in is decided in one place rather than by each screen, which is
