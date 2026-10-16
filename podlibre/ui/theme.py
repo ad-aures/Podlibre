@@ -433,6 +433,12 @@ QPlainTextEdit {{ color: {c['text']}; }}
    colour, because colour alone does not say "done" to every reader -- each
    state has a mark of its own, painted by `icons` in the colour
    `window.PILL` names, which is why no colour for it is written here. */
+#BookmarkList {{
+    background: {c['surface']};
+    border: 1px solid {c['line']};
+    border-radius: 10px;
+}}
+#BookmarkRows {{ background: transparent; }}
 #Chip {{
     /* Explicitly nothing: a styled widget with no ground named paints its
        palette's own, which on the dark theme drew a lighter box round every

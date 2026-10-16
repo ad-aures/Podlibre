@@ -582,6 +582,15 @@ msgstr "“{name}” uit de bibliotheek gehaald. De map is onaangeroerd."
 msgid "header.back"
 msgstr "Terug"
 
+msgid "header.forward"
+msgstr "Vooruit"
+
+msgid "header.home"
+msgstr "Start"
+
+msgid "header.menu"
+msgstr "Menu"
+
 msgid "header.history"
 msgstr "Eerder bezochte pagina's"
 
@@ -902,9 +911,6 @@ msgstr "Wat directory's en spelers over deze aflevering tonen. Wordt al doende o
 
 msgid "workflow.bar.open_page"
 msgstr "Werkstroompagina openen"
-
-msgid "header.assistant_off"
-msgstr "Schakel een LLM-plug-in in om de assistent te gebruiken"
 
 msgid "plugins.homepage"
 msgstr "Bekijk de pagina"

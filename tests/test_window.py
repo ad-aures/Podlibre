@@ -556,8 +556,9 @@ class TestEpisodesInThePalette(WindowTestCase):
         self.assertIn("Go to Tasks", self.rows(window))
 
 
-class TestBookmarksInTheSidebar(WindowTestCase):
-    """The sidebar's bookmark section, which used to be a permanent placeholder.
+class TestBookmarksInTheCorner(WindowTestCase):
+    """The list under the button in the top corner, where a browser keeps
+    them. Down the sidebar they competed for height with the podcasts.
 
     A bookmark lives in the show file so it travels when a show is copied, and
     it can point at a moment inside an episode rather than only at the episode.
@@ -575,24 +576,35 @@ class TestBookmarksInTheSidebar(WindowTestCase):
     def window_showing(self, show) -> MainWindow:
         window = self.window()
         window.find_bookmarks = show.bookmarks
-        window.refresh_sidebar()
         return window
 
-    def labels(self, window) -> list:
-        return self.sidebar_labels(window)
+    def opened(self, window):
+        """The list as the button leaves it: filled, and on screen."""
+        window.open_bookmarks()
+        self.addCleanup(window.bookmarks.hide)
+        return window.bookmarks
+
+    def rows(self, window) -> list:
+        listing = self.opened(window)._list
+        return [listing.item(n) for n in range(listing.count())]
 
     def test_they_are_listed(self):
         window = self.window_showing(self.show_with_bookmarks())
-        self.assertIn("Pickup to re-record", self.labels(window))
-        self.assertIn("Finish the edit", self.labels(window))
+        said = [item.text() for item in self.rows(window)]
+        self.assertIn("Pickup to re-record", said)
+        self.assertIn("Finish the edit", said)
 
-    def test_with_none_it_says_so_and_cannot_be_clicked(self):
-        window = self.window()
+    def test_the_sidebar_does_not_list_them_any_more(self):
+        window = self.window_showing(self.show_with_bookmarks())
         window.refresh_sidebar()
-        placeholder = [b for b in window.sidebar.findChildren(QPushButton)
-                       if b.text() == i18n.t("nav.no_bookmarks")]
-        self.assertEqual(len(placeholder), 1)
-        self.assertFalse(placeholder[0].isEnabled())
+        self.assertNotIn("Finish the edit", self.sidebar_labels(window))
+        self.assertNotIn(i18n.t("nav.bookmarks"), self.sidebar_labels(window))
+
+    def test_with_none_it_says_so_and_cannot_be_chosen(self):
+        window = self.window()
+        row, = self.rows(window)
+        self.assertEqual(row.text(), i18n.t("nav.no_bookmarks"))
+        self.assertFalse(row.flags() & Qt.ItemFlag.ItemIsEnabled)
 
     def test_choosing_one_reports_which(self):
         show = self.show_with_bookmarks()
@@ -601,31 +613,64 @@ class TestBookmarksInTheSidebar(WindowTestCase):
         window.bookmark_chosen.connect(chosen.append)
 
         wanted = [b for b in show.bookmarks() if b.label == "Finish the edit"][0]
-        button = [b for b in window.sidebar.findChildren(QPushButton)
-                  if b.text() == "Finish the edit"][0]
-        button.click()
+        listing = self.opened(window)._list
+        row, = [item for item in self.rows(window)
+                if item.text() == "Finish the edit"]
+        listing.itemClicked.emit(row)
         self.assertEqual(chosen, [wanted.id])
+
+    def test_and_the_list_goes_away_behind_you(self):
+        show = self.show_with_bookmarks()
+        window = self.window_showing(show)
+        listing = self.opened(window)._list
+        listing.itemClicked.emit(self.rows(window)[0])
+        self.assertFalse(window.bookmarks.isVisible())
+
+    def test_removing_one_reports_which(self):
+        show = self.show_with_bookmarks()
+        window = self.window_showing(show)
+        removed = []
+        window.bookmark_removed.connect(removed.append)
+
+        listing = self.opened(window)._list
+        row, = [item for item in self.rows(window)
+                if item.text() == "Finish the edit"]
+        listing.setCurrentItem(row)
+        window.bookmarks._forget.click()
+        wanted = [b for b in show.bookmarks() if b.label == "Finish the edit"][0]
+        self.assertEqual(removed, [wanted.id])
+
+    def test_a_row_is_picked_from_the_start_so_remove_knows_which(self):
+        """It opens on the first, which is what lets the keyboard alone walk
+        it: down to the one you want, Enter to go there."""
+        window = self.window_showing(self.show_with_bookmarks())
+        listing = self.opened(window)
+        self.assertEqual(listing._list.currentRow(), 0)
+        self.assertTrue(listing._forget.isEnabled())
+
+    def test_but_there_is_nothing_to_remove_when_there_are_none(self):
+        """A button that acts on "whichever is picked" with nothing to pick
+        is a button that does nothing when pressed."""
+        window = self.window()
+        self.assertFalse(self.opened(window)._forget.isEnabled())
 
     def test_a_moment_says_where_it_points(self):
         """A list of bare labels stops meaning anything after a dozen."""
-        show = self.show_with_bookmarks()
-        window = self.window_showing(show)
-        button = [b for b in window.sidebar.findChildren(QPushButton)
-                  if b.text() == "Pickup to re-record"][0]
-        self.assertIn("Le son du silence", button.toolTip())
-        self.assertIn("1:32", button.toolTip())
-        # And the name in full, which the row itself shortens to fit.
-        self.assertIn("Pickup to re-record", button.toolTip())
+        window = self.window_showing(self.show_with_bookmarks())
+        row, = [item for item in self.rows(window)
+                if item.text() == "Pickup to re-record"]
+        self.assertIn("Le son du silence", row.toolTip())
+        self.assertIn("1:32", row.toolTip())
 
-    def test_a_show_that_cannot_be_read_still_draws_the_sidebar(self):
+    def test_a_show_that_cannot_be_read_still_opens_the_list(self):
         window = self.window()
 
         def angry():
             raise sqlite3.OperationalError("database is locked")
 
         window.find_bookmarks = angry
-        window.refresh_sidebar()            # must not raise
-        self.assertIn(i18n.t("nav.no_bookmarks"), self.labels(window))
+        row, = self.rows(window)            # must not raise
+        self.assertEqual(row.text(), i18n.t("nav.no_bookmarks"))
 
     def test_the_window_remembers_which_episode_is_on_screen(self):
         """So "bookmark this episode" knows what "this" is."""
@@ -664,22 +709,9 @@ class TestMakingAndUnmakingBookmarks(WindowTestCase):
         shortcut.activated.emit()
         self.assertEqual(asked, [True])
 
-    def test_a_bookmark_offers_a_way_to_remove_it(self):
-        show = Show.create(os.path.join(self.tmp, "Show"), "Show")
-        self.addCleanup(show.close)
-        episode = show.add_episode("Pilot")
-        show.add_bookmark(episode.id, "Finish the edit")
-
-        window = self.window()
-        window.find_bookmarks = show.bookmarks
-        window.refresh_sidebar()
-
-        button = [b for b in window.sidebar.findChildren(QPushButton)
-                  if b.text() == "Finish the edit"][0]
-        self.assertEqual(button.contextMenuPolicy(),
-                         Qt.ContextMenuPolicy.CustomContextMenu)
-
-    def test_removing_one_reports_which(self):
+    def test_the_list_forgets_it_once_the_show_has(self):
+        """The list is filled when it is opened, so what it says is what the
+        show says now rather than what it said when the window was built."""
         show = Show.create(os.path.join(self.tmp, "Show"), "Show")
         self.addCleanup(show.close)
         episode = show.add_episode("Pilot")
@@ -687,30 +719,16 @@ class TestMakingAndUnmakingBookmarks(WindowTestCase):
 
         window = self.window()
         window.find_bookmarks = show.bookmarks
-        window.refresh_sidebar()
-        removed = []
-        window.bookmark_removed.connect(removed.append)
 
-        window.sidebar.remove_requested.emit("bookmark", bookmark.id)
-        self.assertEqual(removed, [bookmark.id])
+        def said():
+            window.open_bookmarks()
+            window.bookmarks.hide()
+            listing = window.bookmarks._list
+            return [listing.item(n).text() for n in range(listing.count())]
 
-    def test_the_sidebar_forgets_it_once_the_show_has(self):
-        show = Show.create(os.path.join(self.tmp, "Show"), "Show")
-        self.addCleanup(show.close)
-        episode = show.add_episode("Pilot")
-        bookmark = show.add_bookmark(episode.id, "Finish the edit")
-
-        window = self.window()
-        window.find_bookmarks = show.bookmarks
-        window.refresh_sidebar()
-        self.assertIn("Finish the edit",
-                      [b.text() for b in window.sidebar.findChildren(QPushButton)])
-
+        self.assertIn("Finish the edit", said())
         show.remove_bookmark(bookmark.id)
-        window.refresh_sidebar()
-        labels = [b.text() for b in window.sidebar.findChildren(QPushButton)]
-        self.assertNotIn("Finish the edit", labels)
-        self.assertIn(i18n.t("nav.no_bookmarks"), labels)
+        self.assertEqual(said(), [i18n.t("nav.no_bookmarks")])
 
 
 class TestThePaletteFitsBothGroups(WindowTestCase):
@@ -2019,31 +2037,27 @@ class TestRemovingThingsFromTheSidebar(WindowTestCase):
     """
 
     def filled(self):
-        self.library.create(os.path.join(self.tmp, "Ondes Courtes"), "Ondes Courtes")
-        show = Show.create(os.path.join(self.tmp, "Other"), "Other")
-        self.addCleanup(show.close)
-        episode = show.add_episode("Pilot")
-        bookmark = show.add_bookmark(episode.id, "Pickup here")
+        for name in ("Ondes Courtes", "Micros de poche"):
+            self.library.create(os.path.join(self.tmp, name), name)
         window = self.window()
-        window.find_bookmarks = show.bookmarks
         window.refresh_sidebar()
-        return window, bookmark
+        return window
 
     def remove_buttons(self, window):
         return [b for b in window.sidebar.findChildren(QPushButton)
                 if b.objectName() == "SidebarRemove"]
 
-    def test_a_show_and_a_bookmark_each_get_one(self):
-        window, _bookmark = self.filled()
+    def test_every_show_gets_one(self):
+        window = self.filled()
         self.assertEqual(len(self.remove_buttons(window)), 2)
 
     def test_they_are_hidden_until_the_pointer_arrives(self):
-        window, _bookmark = self.filled()
+        window = self.filled()
         for button in self.remove_buttons(window):
             self.assertTrue(button.isHidden())
 
     def test_hovering_a_row_reveals_its_own_button_only(self):
-        window, _bookmark = self.filled()
+        window = self.filled()
         from PySide6.QtCore import QEvent
         from PySide6.QtGui import QEnterEvent
         from PySide6.QtCore import QPointF
@@ -2058,19 +2072,12 @@ class TestRemovingThingsFromTheSidebar(WindowTestCase):
         self.assertEqual(shown, [True, False])
 
     def test_removing_a_show_asks_for_it_by_path(self):
-        window, _bookmark = self.filled()
+        window = self.filled()
         asked = []
         window.show_forgotten.connect(asked.append)
         window.sidebar.remove_requested.emit(
             "show", os.path.join(self.tmp, "Ondes Courtes"))
         self.assertEqual(asked, [os.path.join(self.tmp, "Ondes Courtes")])
-
-    def test_removing_a_bookmark_still_goes_the_other_way(self):
-        window, bookmark = self.filled()
-        asked = []
-        window.bookmark_removed.connect(asked.append)
-        window.sidebar.remove_requested.emit("bookmark", bookmark.id)
-        self.assertEqual(asked, [bookmark.id])
 
     def test_the_placeholder_rows_have_no_remove_button(self):
         """"No show yet" is not a thing you can remove."""
@@ -2080,10 +2087,11 @@ class TestRemovingThingsFromTheSidebar(WindowTestCase):
 
     def test_forgetting_a_show_leaves_its_folder_alone(self):
         from podlibre.__main__ import forget_show
-        window, _bookmark = self.filled()
+        window = self.filled()
         where = os.path.join(self.tmp, "Ondes Courtes")
         forget_show(window, where)
-        self.assertEqual(self.library.all(), [])
+        self.assertEqual([entry.name for entry in self.library.all()],
+                         ["Micros de poche"])
         self.assertTrue(os.path.isdir(where), "the folder was deleted")
         self.assertIn("Ondes Courtes", window.status.text())
 
@@ -2231,17 +2239,11 @@ class TestTheSidebarKeepsItsWidth(WindowTestCase):
 
 
 class TestPlaceholdersLookUnavailable(WindowTestCase):
-    """"Nothing bookmarked" is a statement, not something to click."""
+    """"No show yet" is a statement, not something to click."""
 
     def placeholder(self, window, label):
         return [b for b in window.sidebar.findChildren(QPushButton)
                 if b.text() == label][0]
-
-    def test_no_bookmarks_is_disabled(self):
-        window = self.window()
-        window.refresh_sidebar()
-        self.assertFalse(
-            self.placeholder(window, i18n.t("nav.no_bookmarks")).isEnabled())
 
     def test_no_shows_is_disabled(self):
         window = self.window()
@@ -2290,14 +2292,28 @@ class TestSidebarLabelsShorten(WindowTestCase):
             _window, button = self.narrow_window(width)
             button.grab()
 
-    def test_a_squeezed_label_is_elided_rather_than_cut(self):
+    def test_a_long_name_is_elided_rather_than_cut(self):
+        """A name too long for the row, in a window with room for the
+        sidebar: what is drawn ends in an ellipsis, and the button goes on
+        reporting the whole name."""
         from PySide6.QtCore import Qt as _Qt
-        _window, button = self.narrow_window(560)
+        from podlibre.ui.window import _SidebarButton
+
+        long_name = "Ondes Courtes de la Nuit Profonde et Tranquille"
+        self.library.create(os.path.join(self.tmp, "Long"), long_name)
+        window = self.window()
+        window.resize(1100, 400)
+        window.refresh_sidebar()
+        window.show()
+        self.addCleanup(window.hide)
+        button = [b for b in window.sidebar.findChildren(_SidebarButton)
+                  if b.text() == long_name][0]
         room = button.rect().adjusted(button.PAD, 0, -button.PAD, 0).width()
+        self.assertGreater(room, 0, "the sidebar was squeezed to nothing")
         shown = button.fontMetrics().elidedText(
             button.text(), _Qt.TextElideMode.ElideRight, room)
-        if shown != button.text():
-            self.assertTrue(shown.endswith("…"), shown)
+        self.assertNotEqual(shown, button.text(), "it fitted after all")
+        self.assertTrue(shown.endswith("…"), shown)
 
     def test_a_name_that_fits_is_not_shortened(self):
         """Measured against this machine's own fonts, not against a guess.
@@ -2586,38 +2602,105 @@ class TestTheWorkflowStrip(WindowTestCase):
 
 
 class TestWhatIsAtTheFootOfTheSidebar(WindowTestCase):
-    """Plugins and Preferences are pages, and this is where they are reached.
+    """Plugins is a page, and this is where it is reached.
 
-    They were taken out when they were tabs on the drawer, because an entry
-    here for a handle that is on screen whatever you are doing is the same
-    button twice. As pages they belong here again.
+    It was taken out when it was a tab on the drawer, because an entry here
+    for a handle that is on screen whatever you are doing is the same button
+    twice. As a page it belongs here again. Preferences does not: it is the
+    cog in the header, where a browser keeps it.
     """
 
-    def test_they_are_the_last_two_entries(self):
+    def test_plugins_is_the_last_entry(self):
         window = self.window()
-        self.assertEqual(self.sidebar_labels(window)[-2:],
-                         [i18n.t("nav.plugins"), i18n.t("nav.preferences")])
+        self.assertEqual(self.sidebar_labels(window)[-1], i18n.t("nav.plugins"))
 
-    def test_each_one_goes_to_its_page(self):
+    def test_preferences_is_not_there_at_all(self):
         window = self.window()
-        # Preferences is mounted from outside the window, by whoever knows
-        # the themes and the languages.
-        window.mount_page("preferences", QLabel("Prefs"))
-        for key in ("plugins", "preferences"):
-            self.sidebar_entry(window, i18n.t(f"nav.{key}")).click()
-            self.assertEqual(window.current_page(), key, key)
+        self.assertNotIn(i18n.t("nav.preferences"),
+                         self.sidebar_labels(window))
+
+    def test_it_goes_to_its_page(self):
+        window = self.window()
+        self.sidebar_entry(window, i18n.t("nav.plugins")).click()
+        self.assertEqual(window.current_page(), "plugins")
 
     def test_and_is_marked_like_everything_else_in_there(self):
         window = self.window()
-        for key, mark in (("plugins", "plugin"), ("preferences", "settings")):
-            entry = self.sidebar_entry(window, i18n.t(f"nav.{key}"))
-            self.assertEqual(entry.property("mark"), mark)
+        entry = self.sidebar_entry(window, i18n.t("nav.plugins"))
+        self.assertEqual(entry.property("mark"), "plugin")
 
     def test_the_page_highlights_its_entry(self):
         window = self.window()
         window.show_page("plugins")
         self.assertEqual([b.text() for b in window.sidebar._buttons
                           if b.isChecked()], [i18n.t("nav.plugins")])
+
+
+class TestTheWayThroughThePages(WindowTestCase):
+    """Back, forward and home, as every browser has them.
+
+    Forward is new: going back used to be a one-way trip, so a step opened
+    by mistake cost the way back to where you had been.
+    """
+
+    def test_forward_is_off_until_you_have_been_back(self):
+        window = self.window()
+        window.show_page("plugins")
+        self.assertFalse(window.header.forward_button.isEnabled())
+
+    def test_going_back_offers_the_way_forward(self):
+        window = self.window()
+        window.show_page("plugins")
+        window.go_back()
+        self.assertTrue(window.header.forward_button.isEnabled())
+        window.go_forward()
+        self.assertEqual(window.current_page(), "plugins")
+
+    def test_and_forward_is_spent_once_it_is_used(self):
+        window = self.window()
+        window.show_page("plugins")
+        window.go_back()
+        window.go_forward()
+        self.assertFalse(window.header.forward_button.isEnabled())
+
+    def test_going_somewhere_new_abandons_the_way_forward(self):
+        """As in every browser: the pages ahead of you are the ones you
+        walked back through, and this is not one of them."""
+        window = self.window()
+        window.show_page("plugins")
+        window.go_back()
+        window.show_page("shows")
+        self.assertFalse(window.header.forward_button.isEnabled())
+
+    def test_a_page_that_has_gone_is_stepped_over(self):
+        """A plugin's screen goes when its plugin stops."""
+        window = self.window()
+        window.mount_page("mine", QLabel("Mine"))
+        window.show_page("mine")
+        window.go_back()
+        window.drop_page("mine")
+        window.go_forward()
+        self.assertNotEqual(window.current_page(), "mine")
+        self.assertFalse(window.header.forward_button.isEnabled())
+
+    def test_home_goes_to_the_front(self):
+        window = self.window()
+        window.show_page("plugins")
+        window.header.home_button.click()
+        self.assertEqual(window.current_page(), "welcome")
+
+    def test_the_cog_opens_preferences(self):
+        window = self.window()
+        window.mount_page("preferences", QLabel("Prefs"))
+        window.header.settings_button.click()
+        self.assertEqual(window.current_page(), "preferences")
+
+    def test_and_says_nothing_when_there_are_none_to_open(self):
+        """Preferences is mounted from outside the window, so a window built
+        without it has no page to go to."""
+        window = self.window()
+        window.header.settings_button.click()
+        self.assertNotEqual(window.current_page(), "preferences")
 
 
 class TestTheSidebarSaysWhereYouAre(WindowTestCase):
@@ -2669,11 +2752,12 @@ class TestTheSidebarSaysWhereYouAre(WindowTestCase):
 
 
 class TestWhatTheMenuButtonHeld(WindowTestCase):
-    """The menu button is gone; what was only on it had to go somewhere.
+    """The hamburger is back, and everything on it is in the palette too.
 
-    Everything else it offered -- Preferences, Plugins, Tasks -- is in the
-    sidebar. About and editing the workflow were on the menu alone, so removing
-    the button would have removed them from the application.
+    It was taken away once and the two things that lived only on it -- About,
+    and editing the workflow -- went with it. They are commands now, which is
+    why the menu can be built from what the window can do rather than being
+    the only way to reach any of it.
     """
 
     def commands(self):
@@ -2684,9 +2768,33 @@ class TestWhatTheMenuButtonHeld(WindowTestCase):
         launcher.build_registry(window)
         return window, {c.id: c for c in window.registry.all()}
 
-    def test_there_is_no_menu_button(self):
+    def test_the_header_has_one(self):
         window = self.window()
-        self.assertFalse(hasattr(window.header, "menu_button"))
+        self.assertTrue(window.header.menu_button.isEnabled())
+
+    def test_it_holds_what_has_no_button_of_its_own(self):
+        """Built when it is asked for, so it says what is true now."""
+        window = self.window()
+        menu = self.menu_of(window)
+        said = [action.text() for action in menu.actions()]
+        for key in ("menu.edit_workflow", "nav.log", "menu.about",
+                    "command.quit"):
+            self.assertIn(i18n.t(key), said, key)
+
+    def test_and_nothing_that_has_one(self):
+        """Preferences is the cog beside it, Plugins is in the sidebar. A
+        thing in two places is two things to keep in step."""
+        window = self.window()
+        said = [action.text() for action in self.menu_of(window).actions()]
+        self.assertNotIn(i18n.t("nav.preferences"), said)
+        self.assertNotIn(i18n.t("nav.plugins"), said)
+
+    def menu_of(self, window):
+        """What the hamburger would drop. Asking the window for it rather
+        than clicking the button: a menu that opens waits for a click."""
+        menu = window.menu()
+        self.addCleanup(menu.deleteLater)
+        return menu
 
     def test_about_is_reachable(self):
         _window, commands = self.commands()

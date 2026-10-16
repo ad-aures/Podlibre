@@ -52,6 +52,10 @@ DESKTOP_NAMES = {
     "search": "edit-find-symbolic",
     "sidebar": "sidebar-show-symbolic",
     "back": "go-previous-symbolic",
+    "forward": "go-next-symbolic",
+    "home": "go-home-symbolic",
+    "menu": "open-menu-symbolic",
+    "bookmarks": "user-bookmarks-symbolic",
     "history": "document-open-recent-symbolic",
     "remove": "edit-delete-symbolic",
     "expand": "list-add-symbolic",
@@ -114,6 +118,8 @@ PODCAST_NAMES = {
     "delete": "delete",
     "filter": "filter",
     "listing": "playlist",
+    "home": "home",
+    "menu": "hamburger",
 }
 
 _podcast_family: str | None = None
@@ -225,6 +231,12 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
     elif name == "back":
         painter.drawLine(11, 4, 6, 9)
         painter.drawLine(6, 9, 11, 14)
+    elif name == "forward":
+        # Back, mirrored. The pair has to be drawn in one hand: a forward
+        # arrow from somewhere else beside this back one reads as two
+        # different controls.
+        painter.drawLine(7, 4, 12, 9)
+        painter.drawLine(12, 9, 7, 14)
     elif name == "up":
         # An arrow with a stem rather than a bare chevron: a chevron is what
         # the strip's tab folds itself away with and what the back button is
@@ -245,6 +257,16 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
         # what the desktop's own bookmark was not.
         painter.drawPolyline([QPointF(5, 4), QPointF(13, 4), QPointF(13, 14.5),
                               QPointF(9, 11), QPointF(5, 14.5), QPointF(5, 4)])
+    elif name == "bookmarks":
+        # Two ribbons, one behind the other: the list of them, against the
+        # single ribbon that makes one. Drawn here because Adwaita's own is
+        # one ribbon filling its box, which says "bookmark" and not "the
+        # bookmarks".
+        painter.drawPolyline([QPointF(4, 14.5), QPointF(4, 4),
+                              QPointF(10, 4), QPointF(10, 14.5),
+                              QPointF(7, 11.5), QPointF(4, 14.5)])
+        painter.drawPolyline([QPointF(12, 12), QPointF(12, 6),
+                              QPointF(14.5, 6)])
     elif name == "remove":
         # Drawn rather than typed. A multiplication sign in a button is at the
         # mercy of whatever font the desktop substitutes, and this project has

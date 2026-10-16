@@ -139,16 +139,30 @@ def _row(*widgets, spacing: int = 8, margins=(0, 0, 0, 0)) -> QWidget:
 
 
 class HeaderBar(QWidget):
-    """Title, subtitle, and the two buttons GNOME would put there."""
+    """Where you are, how you got here, and what the window itself offers.
+
+    A browser's shape, because it is the one every reader of this screen
+    already knows: the ways through the work on the left -- the sidebar,
+    back, forward, home, the pages you have been on -- what you are looking
+    at in the middle, and what belongs to the application rather than to any
+    podcast on the right.
+    """
 
     palette_requested = Signal()
-    assistant_requested = Signal()
     sidebar_toggled = Signal()
     back_requested = Signal()
+    forward_requested = Signal()
+    home_requested = Signal()
     #: The button beside Back: "show me the pages I have been on." The window
     #: holds the history, so it is the one that makes the menu.
     history_requested = Signal()
     bookmark_requested = Signal()
+    #: The list of them, which is a different question from making one.
+    bookmarks_requested = Signal()
+    settings_requested = Signal()
+    #: The hamburger: what has no button of its own. The window makes the
+    #: menu, because what is in it is what the window can do.
+    menu_requested = Signal()
     about_requested = Signal()
     #: Carries the page key, so a screen can fill itself when it is reached
     #: rather than being kept up to date whether anyone is looking or not.
@@ -161,41 +175,23 @@ class HeaderBar(QWidget):
         # stylesheet's background is silently ignored.
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setFixedHeight(48)
+        #: Every button here, with the mark it carries, for `repaint_icons`.
+        self._buttons: list = []
 
-        self.sidebar_button = QPushButton()
-        self.sidebar_button.setProperty("variant", "flat")
-        self.sidebar_button.setFixedWidth(32)
-        self.sidebar_button.setCheckable(True)
+        self.sidebar_button = self._tool(
+            "sidebar", f"{t('header.sidebar')}  (Ctrl+B)", self.sidebar_toggled,
+            checkable=True)
         self.sidebar_button.setChecked(True)
-        self.sidebar_button.setToolTip(f"{t('header.sidebar')}  (Ctrl+B)")
-        self.sidebar_button.clicked.connect(self.sidebar_toggled)
-
-        self.back_button = QPushButton()
-        self.back_button.setProperty("variant", "flat")
-        self.back_button.setFixedWidth(32)
-        self.back_button.setToolTip(t("header.back"))
-        self.back_button.clicked.connect(self.back_requested)
         # Disabled rather than hidden: a button that comes and goes moves the
         # ones beside it, and the title with them.
-        self.back_button.setEnabled(False)
-
-        # Beside the back button, which goes one page: the rest of where you
-        # have been is a list, and a list is what a menu is for. It used to be
-        # kept in the breadcrumb, which made the trail a record of the walk
-        # rather than of the place.
-        self.history_button = QPushButton()
-        self.history_button.setProperty("variant", "flat")
-        self.history_button.setFixedWidth(32)
-        self.history_button.setToolTip(t("header.history"))
-        self.history_button.clicked.connect(self.history_requested)
-        self.history_button.setEnabled(False)
-
-        self.bookmark_button = QPushButton()
-        self.bookmark_button.setProperty("variant", "flat")
-        self.bookmark_button.setFixedWidth(32)
-        self.bookmark_button.setToolTip(f"{t('header.bookmark')}  (Ctrl+D)")
-        self.bookmark_button.clicked.connect(self.bookmark_requested)
-        self.bookmark_button.setEnabled(False)
+        self.back_button = self._tool("back", t("header.back"),
+                                      self.back_requested, enabled=False)
+        self.forward_button = self._tool("forward", t("header.forward"),
+                                         self.forward_requested, enabled=False)
+        self.home_button = self._tool("home", t("header.home"),
+                                      self.home_requested)
+        self.history_button = self._tool("history", t("header.history"),
+                                         self.history_requested, enabled=False)
 
         # Beside the back button rather than centred: a trail says where you
         # are *and* what you are inside, and the back button is the other half
@@ -212,43 +208,50 @@ class HeaderBar(QWidget):
         column.addStretch(1)
         self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        search = QPushButton()
-        search.setProperty("variant", "flat")
-        search.setFixedWidth(32)
-        search.setToolTip(f"{t('header.find')}  (Ctrl+K)")
-        search.clicked.connect(self.palette_requested)
-
-        # Beside the palette, because both are ways of asking rather than
-        # places to go. Off until something can answer: an assistant nobody has
-        # enabled is a button that does nothing, so it says what would make it
-        # work instead of being hidden -- a feature nobody can find is one
-        # nobody enables.
-        # The workflow's own controls, in the title bar rather than on the
-        # strip they act on: the strip goes away entirely when it is hidden, so
-        # a control living on it would go with it and leave no way back.
-        self.assistant_button = assistant = QPushButton()
-        assistant.setProperty("variant", "flat")
-        assistant.setFixedWidth(32)
-        assistant.setEnabled(False)
-        assistant.setToolTip(t("header.assistant_off"))
-        assistant.clicked.connect(self.assistant_requested)
+        self.search_button = self._tool(
+            "search", f"{t('header.find')}  (Ctrl+K)", self.palette_requested)
+        self.bookmark_button = self._tool(
+            "bookmark", f"{t('header.bookmark')}  (Ctrl+D)",
+            self.bookmark_requested, enabled=False)
+        self.bookmarks_button = self._tool("bookmarks", t("nav.bookmarks"),
+                                           self.bookmarks_requested)
+        self.settings_button = self._tool(
+            "settings", f"{t('nav.preferences')}  (Ctrl+,)",
+            self.settings_requested)
+        self.menu_button = self._tool("menu", t("header.menu"),
+                                      self.menu_requested)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 6, 8, 6)
         layout.setSpacing(6)
-        layout.addWidget(self.sidebar_button)
-        layout.addWidget(self.back_button)
-        layout.addWidget(self.history_button)
-        layout.addWidget(self.bookmark_button)
+        for button in (self.sidebar_button, self.back_button,
+                       self.forward_button, self.home_button,
+                       self.history_button):
+            layout.addWidget(button)
         layout.addWidget(titles, 1)
-        layout.addWidget(search)
-        layout.addWidget(assistant)
-        self._buttons = ((self.sidebar_button, "sidebar"),
-                         (self.back_button, "back"),
-                         (self.history_button, "history"),
-                         (self.bookmark_button, "bookmark"),
-                         (search, "search"), (assistant, "assistant"))
+        for button in (self.search_button, self.bookmark_button,
+                       self.bookmarks_button, self.settings_button,
+                       self.menu_button):
+            layout.addWidget(button)
         self.repaint_icons()
+
+    def _tool(self, name: str, tip: str, clicked, *, checkable: bool = False,
+              enabled: bool = True) -> QPushButton:
+        """One of the small flat buttons this bar is made of.
+
+        There are nine, which was nine copies of the same five lines. The
+        mark is remembered here rather than listed again further down, so a
+        button added without one cannot be drawn blank.
+        """
+        button = QPushButton()
+        button.setProperty("variant", "flat")
+        button.setFixedWidth(32)
+        button.setToolTip(tip)
+        button.setCheckable(checkable)
+        button.setEnabled(enabled)
+        button.clicked.connect(clicked)
+        self._buttons.append((button, name))
+        return button
 
     def repaint_icons(self) -> None:
         """Redraw the icons, after a theme change or an enabling.
@@ -256,8 +259,8 @@ class HeaderBar(QWidget):
         Which ink is `icons.ink`'s business: a button that is off is drawn in
         the faint one, and Qt greys a disabled icon itself only when the icon
         offers a pixmap for that state -- these are built from a single one,
-        so the assistant, off until a plugin can answer it, was drawn at full
-        strength and looked merely unresponsive rather than unavailable.
+        so Forward with nowhere to go was drawn at full strength and looked
+        merely unresponsive rather than unavailable.
         """
         for button, name in self._buttons:
             icons.apply(button, name)
@@ -275,6 +278,10 @@ class HeaderBar(QWidget):
     def allow_back(self, yes: bool) -> None:
         """Both ways back at once: one page, or the list of them."""
         self._switch(yes, self.back_button, self.history_button)
+
+    def allow_forward(self, yes: bool) -> None:
+        """Whether there is anywhere to go back to after going back."""
+        self._switch(yes, self.forward_button)
 
     def allow_bookmark(self, yes: bool) -> None:
         """There is something to bookmark, or there is not."""
@@ -392,18 +399,18 @@ class _SidebarRow(QWidget):
 
 
 class Sidebar(QWidget):
-    """Shows at the top, bookmarks under them, Plugins and Preferences at the
-    foot.
+    """The podcasts, and Plugins at the foot.
 
-    Episodes are deliberately absent: a show can have hundreds, and the command
-    palette finds one faster than a tree ever will. So are Tasks, the Log and
-    whatever is wrong: those are tabs on the drawer along the foot of the
-    window, glanced at without leaving the work, and a sidebar entry for a
-    drawer that is already on screen is the same button twice.
+    Episodes are deliberately absent: a show can have hundreds, and the
+    command palette finds one faster than a tree ever will. So are Tasks, the
+    Log and whatever is wrong: those are tabs on the drawer along the foot of
+    the window, glanced at without leaving the work, and a sidebar entry for
+    a drawer that is already on screen is the same button twice. Bookmarks
+    have gone to the top corner, where a browser keeps them: down here they
+    competed for height with the podcasts themselves.
 
-    Plugins and Preferences are not like that. They are pages, read and
-    changed rather than glanced at, and the foot of the sidebar is where
-    somebody looks for them.
+    Plugins is not like any of those. It is a page, read rather than glanced
+    at, and the foot of the sidebar is where somebody looks for it.
     """
 
     #: The sidebar is this wide, always. It is declared rather than derived so
@@ -443,8 +450,7 @@ class Sidebar(QWidget):
     #: What each kind of entry is marked with. The library is a list, a show
     #: is a podcast, a bookmark is a bookmark: a mark per kind of row, so a
     #: sidebar of names is readable at a glance rather than read.
-    MARKS = {"shows": "listing", "show": "microphone", "bookmark": "bookmark",
-             "plugins": "plugin", "preferences": "settings"}
+    MARKS = {"shows": "listing", "show": "microphone", "plugins": "plugin"}
 
     def _entry(self, text: str, kind: str, payload, into,
                removable: bool = False) -> QPushButton:
@@ -506,7 +512,7 @@ class Sidebar(QWidget):
         for button in self._buttons:
             button.setChecked(button.property("page_key") == key)
 
-    def rebuild(self, shows: list[str], bookmarks: list[str]) -> None:
+    def rebuild(self, shows: list) -> None:
         _clear(self._layout)
         self._buttons.clear()
 
@@ -533,44 +539,18 @@ class Sidebar(QWidget):
                 lambda _p, w=button, path=entry_or_none.path:
                     self._offer_removal(w, "show", path))
 
-        self._heading(t("nav.bookmarks"), self._layout)
-        for bookmark in bookmarks or [None]:
-            if bookmark is None:
-                entry = self._entry(t("nav.no_bookmarks"), "bookmark", None,
-                                    self._layout)
-                entry.setEnabled(False)
-                continue
-            entry = self._entry(bookmark.label, "bookmark", bookmark.id,
-                                self._layout, removable=True)
-            # Reachable with the menu key as well as the right button, because
-            # a bookmark you cannot delete is a bookmark you stop making.
-            entry.setContextMenuPolicy(
-                Qt.ContextMenuPolicy.CustomContextMenu)
-            entry.customContextMenuRequested.connect(
-                lambda _point, b=bookmark.id, w=entry:
-                    self._offer_removal(w, "bookmark", b))
-            # The episode it points into, and the moment if it has one: a list
-            # of labels alone stops meaning anything after a dozen of them.
-            # The label above it because a bookmark is named after the place
-            # it was made -- "Ondes Courtes / Episode 3 / Import audio" -- and
-            # a name that long is shortened to fit the sidebar.
-            where = bookmark.episode_title
-            if bookmark.at_ms is not None:
-                where = f"{where} · {_timecode(bookmark.at_ms)}"
-            entry.setToolTip(f"{bookmark.label}\n{where}")
-
         # The stretch pushes what follows to the bottom of the sidebar, and
         # without it the shows and bookmarks spread down the whole height.
         self._layout.addStretch(1)
-        # Below it, the two screens that belong to the application rather
-        # than to a podcast. Being pages is the whole of what makes them
-        # reachable from here: `_sidebar_chosen` sends an entry whose kind is
-        # a page key to that page. Tasks, the Log and what is wrong are not
-        # here -- they are tabs on the drawer, whose handle is on screen at
-        # all times, and an entry here for one of those would be the same
-        # button twice, two corners apart.
-        for kind in ("plugins", "preferences"):
-            self._entry(t(f"nav.{kind}"), kind, None, self._layout)
+        # Below it, the screen that belongs to the application rather than
+        # to a podcast. Being a page is the whole of what makes it reachable
+        # from here: `_sidebar_chosen` sends an entry whose kind is a page
+        # key to that page. Preferences is not here any more -- it is the cog
+        # in the header, where a browser keeps it. Tasks, the Log and what is
+        # wrong are not here either: they are tabs on the drawer, whose
+        # handle is on screen at all times, and an entry here for one of
+        # those would be the same button twice, two corners apart.
+        self._entry(t("nav.plugins"), "plugins", None, self._layout)
         # Rebuilding wipes the highlight, so put it back where it was.
         self.mark_current(getattr(self, "_current", ""))
 
@@ -1269,6 +1249,99 @@ def _section_font(base: QFont) -> QFont:
     return font
 
 
+class BookmarkList(QFrame):
+    """The bookmarks, in a list under the button that opens them.
+
+    They were pinned down the sidebar, where they competed for height with
+    the podcasts and pushed the one page-level control -- Plugins -- out of
+    sight on a short window. A browser keeps them in the top corner, out of
+    the way until they are wanted, and so does this.
+
+    A list rather than a menu: a bookmark is a name, the episode it points
+    into and the moment inside it, which is more than a menu row can carry
+    -- and removing one needs somewhere to put the control, which a menu of
+    actions has not got.
+    """
+
+    chosen = Signal(int)
+    remove_requested = Signal(int)
+
+    #: Carried on each row, so the buttons know which bookmark is which.
+    PAYLOAD = Qt.ItemDataRole.UserRole
+
+    def __init__(self, parent=None):
+        super().__init__(parent, Qt.WindowType.Popup)
+        self.setObjectName("BookmarkList")
+        self.setFixedWidth(320)
+
+        self._list = QListWidget()
+        self._list.setObjectName("BookmarkRows")
+        self._list.setFrameShape(QFrame.Shape.NoFrame)
+        self._list.itemActivated.connect(self._open)
+        self._list.itemClicked.connect(self._open)
+        self._list.currentItemChanged.connect(
+            lambda current, _was: self._forget.setEnabled(
+                current is not None
+                and current.data(self.PAYLOAD) is not None))
+
+        self._forget = QPushButton(t("bookmark.remove"))
+        self._forget.setEnabled(False)
+        icons.apply(self._forget, "remove")
+        self._forget.clicked.connect(self._remove)
+
+        column = QVBoxLayout(self)
+        column.setContentsMargins(8, 8, 8, 8)
+        column.setSpacing(6)
+        column.addWidget(self._list)
+        column.addWidget(self._forget)
+
+    def fill(self, bookmarks) -> None:
+        """Draw the list. An empty one says so rather than being an empty box."""
+        self._list.clear()
+        self._forget.setEnabled(False)
+        for bookmark in bookmarks:
+            # The episode it points into, and the moment if it has one: a
+            # list of labels alone stops meaning anything after a dozen.
+            where = bookmark.episode_title
+            if bookmark.at_ms is not None:
+                where = f"{where} \u00b7 {_timecode(bookmark.at_ms)}"
+            item = QListWidgetItem(bookmark.label)
+            item.setData(self.PAYLOAD, bookmark.id)
+            item.setToolTip(f"{bookmark.label}\n{where}")
+            icons.mark_item(item, "bookmark", "text_dim")
+            self._list.addItem(item)
+        if not bookmarks:
+            empty = QListWidgetItem(t("nav.no_bookmarks"))
+            empty.setFlags(Qt.ItemFlag.NoItemFlags)
+            self._list.addItem(empty)
+        rows = max(1, min(self._list.count(), 8))
+        self._list.setFixedHeight(rows * 26 + 8)
+
+    def open_under(self, button) -> None:
+        """Drop it from the button that asked for it, right edge aligned.
+
+        From the right, because the button is in the right corner and a
+        popup hung from its left edge would run off the window.
+        """
+        corner = button.mapToGlobal(button.rect().bottomRight())
+        self.move(corner.x() - self.width(), corner.y() + 4)
+        self.show()
+        self._list.setFocus()
+
+    def _open(self, item) -> None:
+        payload = item.data(self.PAYLOAD)
+        if payload is not None:
+            self.hide()
+            self.chosen.emit(payload)
+
+    def _remove(self) -> None:
+        item = self._list.currentItem()
+        payload = item.data(self.PAYLOAD) if item is not None else None
+        if payload is not None:
+            self.hide()
+            self.remove_requested.emit(payload)
+
+
 class CommandPalette(QFrame):
     """Ctrl+K. The primary way to reach anything.
 
@@ -1547,6 +1620,10 @@ class MainWindow(QMainWindow):
         #: a page depends on which episode was open at the time and that is
         #: not recoverable afterwards.
         self._history: list[tuple[str, str]] = []
+        #: Where you were before going back, in the order you left them. A
+        #: new move from anywhere abandons it, the way a browser does: the
+        #: pages ahead of you are only the ones you walked back through.
+        self._forward: list[tuple[str, str]] = []
         #: The step whose page is open, if a step opened it.
         self._step_here = ""
         self.library = library
@@ -1650,6 +1727,14 @@ class MainWindow(QMainWindow):
         self._place_workflow_tab()
         self.sidebar.chosen.connect(self._sidebar_chosen)
         self.header.back_requested.connect(self.go_back)
+        self.header.forward_requested.connect(self.go_forward)
+        self.header.home_requested.connect(self.go_home)
+        self.header.settings_requested.connect(self.open_settings)
+        self.header.menu_requested.connect(self.open_menu)
+        self.header.bookmarks_requested.connect(self.open_bookmarks)
+        self.bookmarks = BookmarkList(self)
+        self.bookmarks.chosen.connect(self.bookmark_chosen)
+        self.bookmarks.remove_requested.connect(self.bookmark_removed)
         self.header.bookmark_requested.connect(self.bookmark_requested.emit)
         self.show_page_view.episode_chosen.connect(self.episode_opened.emit)
         self.show_page_view.episode_wanted.connect(self.episode_requested.emit)
@@ -1732,7 +1817,7 @@ class MainWindow(QMainWindow):
     # -- the library -------------------------------------------------------
     def refresh_sidebar(self) -> None:
         shows = list(self.library.all()) if self.library else []
-        self.sidebar.rebuild(shows, self._bookmarks())
+        self.sidebar.rebuild(shows)
 
     def _bookmarks(self) -> list:
         """Whatever the open show has, or nothing when none is open."""
@@ -2046,8 +2131,12 @@ class MainWindow(QMainWindow):
             # A session's worth of navigation, not a lifetime's. The limit is
             # about not holding keys for pages that no longer exist.
             del self._history[:-30]
+            # Going somewhere new abandons the way forward, as it does in
+            # every browser: the pages ahead are the ones you walked back
+            # through, and this is not one of them any more.
+            self._forward.clear()
         self.stack.setCurrentWidget(self.pages[key])
-        self.header.allow_back(bool(self._history))
+        self._say_where_you_can_go()
         step = step or self._step_on(key)
         # Kept, because the workflow is drawn from the show file and the show
         # file cannot know which page somebody has open. See `current_step`.
@@ -2258,9 +2347,75 @@ class MainWindow(QMainWindow):
         while self._history:
             key, _said = self._history.pop()
             if key in self.pages:
+                here = self.current_page()
+                if here is not None:
+                    self._forward.append((here, self._where_said()))
                 self.show_page(key, remember=False)
                 return
-        self.header.allow_back(False)
+        self._say_where_you_can_go()
+
+    def go_forward(self) -> None:
+        """The way back out of going back, one page at a time."""
+        while self._forward:
+            key, _said = self._forward.pop()
+            if key in self.pages:
+                here = self.current_page()
+                if here is not None:
+                    self._history.append((here, self._where_said()))
+                self.show_page(key, remember=False)
+                return
+        self._say_where_you_can_go()
+
+    def go_home(self) -> None:
+        """The house: back to the front of the application."""
+        self.show_page("welcome")
+
+    def open_bookmarks(self) -> None:
+        """The list, filled when it is opened rather than kept in step.
+
+        Nothing tells the window a bookmark was made -- the show does the
+        making -- so a list kept up to date would be one more thing to
+        remember to refresh. Reading them takes a query.
+        """
+        self.bookmarks.fill(self._bookmarks())
+        self.bookmarks.open_under(self.header.bookmarks_button)
+
+    def open_settings(self) -> None:
+        """The cog. Preferences is mounted from outside the window -- by
+        whoever knows the themes and the languages -- so in a window built
+        without it there is nothing to open."""
+        if "preferences" in self.pages:
+            self.show_page("preferences")
+
+    def menu(self) -> QMenu:
+        """The hamburger's menu: what the application can do that has no
+        button of its own.
+
+        Made rather than kept, like the history's, so it says what is true
+        now -- and so a test can read it without a menu opening on screen
+        and waiting for a click that never comes.
+        """
+        menu = QMenu(self)
+        menu.addAction(t("menu.edit_workflow"), self.open_workflow_editor)
+        menu.addAction(t("nav.log"), lambda: self.open_panel("log"))
+        menu.addSeparator()
+        menu.addAction(t("menu.about"), self.about_requested.emit)
+        menu.addAction(t("command.quit"), QApplication.quit)
+        return menu
+
+    def open_menu(self) -> None:
+        """Drop that menu under the button that asked for it."""
+        button = self.header.menu_button
+        menu = self.menu()
+        menu.exec(button.mapToGlobal(QPoint(0, button.height())))
+        # Built fresh each time, so it is not left parented to the window for
+        # the rest of the session.
+        menu.deleteLater()
+
+    def _say_where_you_can_go(self) -> None:
+        """Switch the two arrows to match what is left of the trail."""
+        self.header.allow_back(bool(self._history))
+        self.header.allow_forward(bool(self._forward))
 
     def go_back_to(self, index: int) -> None:
         """Return to the page at *index* in the history, dropping what came
@@ -2273,6 +2428,9 @@ class MainWindow(QMainWindow):
         """
         key, _said = self._history[index]
         del self._history[index:]
+        # The trail is being rewritten, so what was ahead of you is no
+        # longer anywhere you walked back from.
+        self._forward.clear()
         self.show_page(key, remember=False)
 
     def history_menu(self) -> QMenu:
@@ -2352,15 +2510,10 @@ class MainWindow(QMainWindow):
         self.show_page("show")
 
     def _sidebar_remove(self, kind: str, payload) -> None:
-        if kind == "bookmark":
-            self.bookmark_removed.emit(payload)
-        elif kind == "show":
+        if kind == "show":
             self.show_forgotten.emit(payload)
 
     def _sidebar_chosen(self, kind: str, payload) -> None:
-        if kind == "bookmark" and payload is not None:
-            self.bookmark_chosen.emit(payload)
-            return
         if kind == "show" and payload is not None:
             self.show_requested.emit(payload)
             return

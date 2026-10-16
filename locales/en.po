@@ -582,6 +582,15 @@ msgstr "“{name}” removed from the library. Its folder is untouched."
 msgid "header.back"
 msgstr "Back"
 
+msgid "header.forward"
+msgstr "Forward"
+
+msgid "header.home"
+msgstr "Home"
+
+msgid "header.menu"
+msgstr "Menu"
+
 msgid "header.history"
 msgstr "Pages you have been on"
 
@@ -902,9 +911,6 @@ msgstr "What directories and players show about this episode. Saved as you go."
 
 msgid "workflow.bar.open_page"
 msgstr "Open the workflow page"
-
-msgid "header.assistant_off"
-msgstr "Enable an LLM plugin to use the assistant"
 
 msgid "plugins.homepage"
 msgstr "Visit its page"

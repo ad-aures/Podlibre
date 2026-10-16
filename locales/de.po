@@ -582,6 +582,15 @@ msgstr "„{name}“ aus der Bibliothek entfernt. Der Ordner bleibt unberührt."
 msgid "header.back"
 msgstr "Zurück"
 
+msgid "header.forward"
+msgstr "Vorwärts"
+
+msgid "header.home"
+msgstr "Startseite"
+
+msgid "header.menu"
+msgstr "Menü"
+
 msgid "header.history"
 msgstr "Besuchte Seiten"
 
@@ -902,9 +911,6 @@ msgstr "Was Verzeichnisse und Player über diese Folge anzeigen. Wird laufend ge
 
 msgid "workflow.bar.open_page"
 msgstr "Workflow-Seite öffnen"
-
-msgid "header.assistant_off"
-msgstr "Aktivieren Sie ein LLM-Plugin, um den Assistenten zu nutzen"
 
 msgid "plugins.homepage"
 msgstr "Seite aufrufen"

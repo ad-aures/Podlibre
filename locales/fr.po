@@ -582,6 +582,15 @@ msgstr "« {name} » retiré de la bibliothèque. Son dossier est intact."
 msgid "header.back"
 msgstr "Retour"
 
+msgid "header.forward"
+msgstr "Suivant"
+
+msgid "header.home"
+msgstr "Accueil"
+
+msgid "header.menu"
+msgstr "Menu"
+
 msgid "header.history"
 msgstr "Pages déjà visitées"
 
@@ -902,9 +911,6 @@ msgstr "Ce que les annuaires et les lecteurs affichent à propos de cet épisode
 
 msgid "workflow.bar.open_page"
 msgstr "Ouvrir la page du flux de travail"
-
-msgid "header.assistant_off"
-msgstr "Activez un plugin LLM pour utiliser l'assistant"
 
 msgid "plugins.homepage"
 msgstr "Voir sa page"

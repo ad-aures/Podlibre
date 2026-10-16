@@ -582,6 +582,15 @@ msgstr "“{name}” quitado de la biblioteca. Su carpeta queda intacta."
 msgid "header.back"
 msgstr "Atrás"
 
+msgid "header.forward"
+msgstr "Adelante"
+
+msgid "header.home"
+msgstr "Inicio"
+
+msgid "header.menu"
+msgstr "Menú"
+
 msgid "header.history"
 msgstr "Páginas ya visitadas"
 
@@ -902,9 +911,6 @@ msgstr "Lo que los directorios y reproductores muestran sobre este episodio. Se 
 
 msgid "workflow.bar.open_page"
 msgstr "Abrir la página del flujo de trabajo"
-
-msgid "header.assistant_off"
-msgstr "Active un plugin LLM para usar el asistente"
 
 msgid "plugins.homepage"
 msgstr "Ver su página"

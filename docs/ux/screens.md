@@ -9,8 +9,21 @@ below are the result.
 
 ## The header bar
 
-Left to right: the sidebar toggle, back, the history, bookmark, then where you are, then the two
-ways of asking — the command palette and the assistant.
+A browser's shape, because it is the one every reader of this screen already knows. On the
+**left, the ways through the work**: the sidebar toggle, back, forward, home, and the pages you
+have been on. In the **middle, where you are**. On the **right, what belongs to the application
+rather than to any podcast**: the command palette, the bookmark star, the Preferences cog, and
+the hamburger.
+
+The **hamburger is back**. It was taken away once, and the two things that lived only on it —
+About, and editing the workflow — went with it. They are commands now, so the menu is built from
+what the window can do rather than being the only way to reach any of it, and it holds what has
+no button of its own: editing the workflow, the Log, About, and Quit. Nothing that has a button
+elsewhere is repeated in it; a thing in two places is two things to keep in step.
+
+**Forward** is new. Going back used to be a one-way trip, so a step opened by mistake cost the
+way back to where you had been. It is spent once used, and going somewhere new abandons it — the
+pages ahead of you are the ones you walked back through, as in every browser.
 
 Where you are is a **trail**, beside the back button rather than centred, each part clickable,
 with the subtitle under it. A trail says where you are *and* what you are inside, and the back
@@ -43,31 +56,35 @@ podcast and which episode is what tells them apart. Choosing one goes there and 
 after it, so the back button keeps walking backwards rather than into a list of places already
 left.
 
-The assistant sits beside the palette, because both are ways of asking rather than places to go.
-It is **off until something can answer**, and says why — *"Enable an LLM plugin to use the
-assistant"* — rather than being hidden. A feature nobody can find is a feature nobody enables.
-There is no model in this version.
-
 Buttons are disabled rather than hidden when they do not apply: one that comes and goes moves the
 ones beside it, and the title with them.
 
 ## The sidebar
 
-Shows at the top, bookmarks under them, and **Plugins and Preferences at the foot**. Episodes
-are **not** in the sidebar: a show can have hundreds, and the command palette finds one faster
-than a tree ever will. Neither are Tasks, the Log and whatever is wrong: those are tabs on the
-drawer along the bottom of the window, whose handle is on screen whatever you are doing — an
-entry here would be the same button twice, two corners apart.
+The podcasts, and **Plugins at the foot**. Episodes are **not** in the sidebar: a show can have
+hundreds, and the command palette finds one faster than a tree ever will. Neither are Tasks, the
+Log and whatever is wrong: those are tabs on the drawer along the bottom of the window, whose
+handle is on screen whatever you are doing — an entry here would be the same button twice, two
+corners apart. **Preferences** is not here either: it is the cog in the header, where a browser
+keeps it. **Bookmarks** have gone to the top corner, for the same reason a browser puts them
+there — down here they competed for height with the podcasts themselves, and a short window
+showed four of them and no podcasts at all.
 
-Plugins and Preferences are not like that. They are **pages**, shown in the whole window: a card
-per plugin saying what it provides, what it waits for and what it may touch is a screen to read
-rather than a list to glance at, a third of a window is not much for either of them, and the
-foot of the sidebar is where somebody looks for a settings screen.
+Plugins is not like any of those. It is a **page**, shown in the whole window: a card per plugin
+saying what it provides, what it waits for and what it may touch is a screen to read rather than
+a list to glance at, and the foot of the sidebar is where somebody looks for it.
 
-Each row carries a mark: a list for the library, a microphone for a podcast, a ribbon for a
-bookmark, a bracket for the plugins and a dial for the preferences. It is painted in the row's
-own ink rather than set as an icon, so the row you are on draws it in the colour of its
-highlight and a show whose folder has gone draws it faint.
+Each row carries a mark: a list for the library, a microphone for a podcast, a bracket for the
+plugins. It is painted in the row's own ink rather than set as an icon, so the row you are on
+draws it in the colour of its highlight and a show whose folder has gone draws it faint.
+
+## Bookmarks
+
+They live under the ribbon in the top corner, in a **list**: the name, with the episode it
+points into and the moment inside it in its tooltip, and a button under them that removes the
+one you have picked. A list rather than a menu, because a bookmark is all three of those things
+and a menu row can only ever be the first — and because removing one needs somewhere to put the
+control. It is filled when it is opened, so it says what the show says now.
 
 A bookmark can be an episode or a moment inside one. *"Pickup to re-record"* points at a position
 in the audio, not merely at a file. It is named by hand, and what the dialog offers to start with
