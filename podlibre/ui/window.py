@@ -623,8 +623,6 @@ class WorkflowPage(QWidget):
         self._phases.setSpacing(8)
         self._scroll.setWidget(self._body)
         outer.addWidget(self._scroll, 1)
-        #: Each phase's heading, so the strip above can send you to one.
-        self._headings: dict[str, QWidget] = {}
 
     def show_nothing_yet(self, show_name: str) -> None:
         """A show with no episodes: say so, and offer the way out.
@@ -636,7 +634,6 @@ class WorkflowPage(QWidget):
         self.title.setText(show_name)
         self.subtitle.setText(t("workflow.no_episodes"))
         _clear(self._phases)
-        self._headings.clear()
 
         button = QPushButton(t("workflow.first_episode"))
         button.setProperty("variant", "primary")
@@ -653,13 +650,11 @@ class WorkflowPage(QWidget):
         self.title.setText(title)
         self.subtitle.setText(subtitle)
         _clear(self._phases)
-        self._headings.clear()
 
         missing = dict(missing or {})
         for phase, _phase_state, entries in rows:
-            heading = _label(t(W.phase_title_key(phase)).upper(), "PhaseHeading")
-            self._headings[phase] = heading
-            self._phases.addWidget(heading)
+            self._phases.addWidget(
+                _label(t(W.phase_title_key(phase)).upper(), "PhaseHeading"))
             listing = QListWidget()
             listing.setObjectName("Card")
             listing.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
@@ -705,19 +700,6 @@ class WorkflowPage(QWidget):
                         item.data(Qt.ItemDataRole.UserRole)))
             self._phases.addWidget(listing)
         self._phases.addStretch(1)
-
-    def show_phase(self, phase: str) -> bool:
-        """Bring one phase into view, and say whether there was one.
-
-        What a chip on the strip above does. The page is where steps are read
-        and chosen, so the strip's job is to put you at the right part of it
-        rather than to be a second place to choose from.
-        """
-        heading = self._headings.get(phase)
-        if heading is None:
-            return False
-        self._scroll.ensureWidgetVisible(heading, 0, self._scroll.height())
-        return True
 
 
 class Breadcrumb(QWidget):
@@ -830,16 +812,18 @@ class WorkflowTab(QToolButton):
 
 
 class WorkflowBar(QWidget):
-    """The workflow across the top, as its phases.
+    """The workflow across the top: a chip for every step.
 
-    For knowing where you are without leaving what you are doing. It shows the
-    phases and their state, and nothing else: the page is where steps are read
-    and chosen, and the button beside the strip goes there.
+    Shaped like a browser's bookmark bar, which is the control it does the
+    same job as -- the things you go to over and over, one line of marks and
+    names, always there and never in the way. Each step carries its state's
+    mark, so the whole of the work is readable without leaving the page you
+    are on, and clicking one goes there.
 
-    It used to have a second mode listing every step, which was the only way to
-    click one from here. That is what the page does, with room for the state
-    and the reason beside each step, so the strip no longer tries to be a
-    cramped sideways copy of it.
+    Phases are the headings between them rather than chips of their own.
+    They group the steps and that is all they ever did: a chip for a phase
+    was one click for "whichever step in here can be opened", which is a
+    guess on the user's behalf that the steps themselves make unnecessary.
 
     The tab in the corner puts the whole strip away, and the pencil here goes
     with it: it edits the workflow, so it belongs to the workflow rather than
@@ -848,8 +832,8 @@ class WorkflowBar(QWidget):
 
     #: The pencil: change the workflow itself.
     edit_requested = Signal()
-    #: A phase was clicked. Carries the phase id.
-    phase_chosen = Signal(str)
+    #: A step was clicked. Carries the activity id.
+    step_chosen = Signal(str)
     #: The arrow: leave this workflow for the one it belongs to.
     up_requested = Signal()
 
@@ -858,10 +842,10 @@ class WorkflowBar(QWidget):
         self.setObjectName("WorkflowBar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._rows = []
-        #: The phase the page on screen belongs to, emphasised on the strip.
+        #: The step whose page is on screen, emphasised on the strip.
         self._current = None
-        #: The chip drawn for each phase, so the mark can move without the
-        #: row being built again.
+        #: The chip drawn for each step, by activity id, so the mark can move
+        #: without the row being built again.
         self._chips: dict = {}
 
         # The way out of an episode and into the podcast it belongs to. The
@@ -966,35 +950,27 @@ class WorkflowBar(QWidget):
                 for phase, _state, entries in self._rows
                 for activity, _entry_state in entries]
 
-    def steps_in(self, phase: str) -> list:
-        """The ids of the steps in one phase, in the order it shows them."""
-        return [a.id for p, a in self.steps() if p == phase]
-
-    def phase_of(self, activity_id: str) -> str | None:
-        """Which phase holds that step, or nothing if the strip has not got it."""
-        return next((p for p, a in self.steps() if a.id == activity_id), None)
-
     def show_phases(self, rows) -> None:
         """Take the same rows the page below is drawn from."""
         self._rows = list(rows)
         self.setVisible(bool(self._rows))
         self._draw()
 
-    def mark_current(self, phase: str | None) -> None:
-        """Emphasise the phase the window is showing work from.
+    def mark_current(self, step: str | None) -> None:
+        """Emphasise the step whose page the window is showing.
 
-        The strip said how every phase was going and nothing at all about
-        which one you were in, so after opening a step there was no way to
-        read where you were from the one control whose job that is.
+        The strip said how every step was going and nothing at all about
+        which one you were in, so after opening one there was no way to read
+        where you were from the one control whose job that is.
         """
-        if phase == self._current:
+        if step == self._current:
             return
-        self._current = phase
+        self._current = step
         # The two chips that changed, rather than all of them: the mark moves
         # on every page change, and rebuilding the row to move it destroys and
         # rebuilds every chip -- ten times the work of repolishing two.
         for name, chip in self._chips.items():
-            wanted = name == phase
+            wanted = name == step
             if chip.property("current") != wanted:
                 chip.setProperty("current", wanted)
                 chip.style().unpolish(chip)
@@ -1004,10 +980,11 @@ class WorkflowBar(QWidget):
         _clear(self._strip)
         self._chips = {}
 
-        for phase, phase_state, _entries in self._rows:
-            chip = self._chip(t(W.phase_title_key(phase)), phase_state, phase)
-            self._chips[phase] = chip
-            self._strip.addWidget(chip)
+        for _phase, _phase_state, entries in self._rows:
+            for activity, state in entries:
+                chip = self._chip(activity, state)
+                self._chips[activity.id] = chip
+                self._strip.addWidget(chip)
         self._strip.addStretch(1)
         # A resizable scroll area sizes its widget to the viewport, which would
         # squeeze thirteen chips past their own minimum until they overlapped.
@@ -1018,15 +995,16 @@ class WorkflowBar(QWidget):
         # words, so holding the row to the minimum still clipped the first chips.
         self._inner.setMinimumWidth(self._strip.sizeHint().width())
 
-    def _chip(self, text: str, state: str, phase: str):
-        chip = Chip(text, state)
+    def _chip(self, activity, state: str):
+        chip = Chip(activity.display_title(t), state)
         chip.setCursor(Qt.CursorShape.PointingHandCursor)
         # A property rather than another object name: the chip keeps its
-        # state's colour and the stylesheet adds the emphasis on top, so
+        # state's mark and the stylesheet adds the emphasis on top, so
         # "where I am" and "how it is going" stay two separate signals.
-        chip.setProperty("current", phase == self._current)
+        chip.setProperty("current", activity.id == self._current)
         chip.setToolTip(f"{t(PILL[state].key)} — {t('workflow.bar.go')}")
-        chip.clicked.connect(lambda p=phase: self.phase_chosen.emit(p))
+        chip.clicked.connect(
+            lambda step=activity.id: self.step_chosen.emit(step))
         # Its own width, never less: a chip squeezed below its text overlaps
         # the one beside it.
         chip.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -1665,7 +1643,7 @@ class MainWindow(QMainWindow):
         self.header.palette_requested.connect(self.open_palette)
         self.workflow_tab.clicked.connect(self.toggle_workflow_bar)
         self.top_bar.edit_requested.connect(self.open_workflow_editor)
-        self.top_bar.phase_chosen.connect(self.open_phase)
+        self.top_bar.step_chosen.connect(self.open_activity)
         self.top_bar.up_requested.connect(self.go_up)
         self.header.history_requested.connect(self.open_history)
         self.workflow_tab.show_as(True)
@@ -1834,39 +1812,6 @@ class MainWindow(QMainWindow):
             return set()
         return {task.owner for task in self.tasks.all()
                 if task.state == RUNNING and task.owner}
-
-    def open_phase(self, phase: str) -> None:
-        """Open the work in that phase: its first step that has a door.
-
-        The same thing clicking that step on the page below does, so a chip
-        on the strip is a shortcut to the work rather than a second way of
-        looking at it.
-
-        It scrolled the page to the phase before, which is no use: with five
-        phases in a window this size the phase is usually already on screen,
-        so four clicks in five changed nothing a user could see -- which is
-        indistinguishable from a button that does nothing. Before that it
-        refused outright whenever no episode was open. Both were me making
-        the strip's colours a lie.
-        """
-        for activity_id in self.top_bar.steps_in(phase):
-            if self.page_for(activity_id) in self.pages:
-                self.open_activity(activity_id)
-                return
-        # Nothing in this phase can be opened yet. Go to the page and say so:
-        # the phase is on the strip precisely because it is part of the work,
-        # and silence is what made these look broken in the first place. The
-        # chip stays marked -- it is still where the user asked to be.
-        #
-        # Unconditionally: it asked for an open episode, so the Publish chip
-        # of a podcast with no publisher installed moved nothing and marked
-        # nothing, though the podcast's workflow was on the page behind it.
-        # There is no way to click a chip that is not there, which is what
-        # the guard was really asking about.
-        self.show_page("workflow")
-        self.top_bar.mark_current(phase)
-        self.workflow_page.show_phase(phase)
-        self.set_status(t("workflow.needs_plugin"))
 
     def open_workflow_editor(self) -> None:
         """The pencil on the strip, and the command of the same name."""
@@ -2112,7 +2057,7 @@ class MainWindow(QMainWindow):
         # it, through the palette, through a step in the workflow, or back.
         # Highlighting only on a click meant it was usually wrong.
         self.sidebar.mark_current(key)
-        self.top_bar.mark_current(self.top_bar.phase_of(step))
+        self.top_bar.mark_current(step)
         self.page_opened.emit(key)
 
     #: Pages that are a level of the podcast rather than a step inside one:

@@ -165,6 +165,22 @@ def show_ribbon(window: MainWindow, show):
                  if state == W.STATE_NOT_READY})
 
 
+def redraw_workflow(window: MainWindow, show) -> None:
+    """Draw the workflow again for whichever level is open.
+
+    What changing page needs: the step you have open reads as `started`, and
+    that is the one state taken from the window rather than from the show
+    file. Neither of these moves the page, so this cannot send anybody
+    anywhere -- it only re-reads what is there.
+    """
+    if show is None:
+        return
+    if window.current_episode is not None:
+        draw_the_episode(window, show, window.current_episode, announce=False)
+    else:
+        show_ribbon(window, show)
+
+
 def draw_the_show(window: MainWindow, show) -> None:
     """The podcast on screen: its strip, its workflow page, its own page.
 
@@ -464,6 +480,9 @@ def attach_show(window: MainWindow, show) -> None:
     # Up out of an episode: the podcast's own workflow has to be read from the
     # show, which is the one thing the window cannot do for itself.
     wire(window.up_requested, lambda: draw_the_show(window, show))
+    # The step you have open is the one state the workflow cannot read from
+    # the show file, so changing page is a reason to draw it again.
+    wire(window.page_opened, lambda _key: redraw_workflow(window, show))
     wire(window.folder_requested, lambda: reveal_folder(window, show))
 
     # What a feed cannot be published without, in the drawer at the foot of

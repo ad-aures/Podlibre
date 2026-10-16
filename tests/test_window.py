@@ -2517,12 +2517,32 @@ class TestTheWorkflowStrip(WindowTestCase):
         window = self.window()
         self.assertFalse(window.top_bar.isHidden())
 
-    def test_collapsed_it_shows_the_phases(self):
+    def test_it_shows_every_step(self):
+        """A chip each, the way a bookmark bar holds the places you keep
+        going back to. Phases are the headings between them."""
         window = self.window()
         window.top_bar.show_phases(self.rows(window))
         texts = self.chips(window)
-        self.assertIn("Prepare", texts)
-        self.assertNotIn("Import audio", texts)
+        self.assertIn("Import audio", texts)
+        self.assertNotIn("Prepare", texts)
+
+    def test_and_says_each_steps_name_once_and_once_only(self):
+        """A step has a name. The phases were drawn between the runs of
+        steps, which gave one step two titles -- "TRANSCRIBE" beside
+        "Transcribe" worst of all -- so the strip is the steps and nothing
+        else: no phase names, and no rules between them either."""
+        window = self.window()
+        rows = self.rows(window)
+        window.top_bar.show_phases(rows)
+        inside = window.top_bar._inner.findChildren(QWidget)
+        said = [w.text() for w in inside if isinstance(w, QLabel)]
+        for phase, _state, _entries in rows:
+            self.assertNotIn(i18n.t(W.phase_title_key(phase)).upper(), said)
+        from podlibre.ui.window import Chip
+
+        loose = [w for w in inside
+                 if not isinstance(w, QLabel) and not isinstance(w, Chip)]
+        self.assertEqual(loose, [], "something is drawn between the steps")
 
 
     def test_redrawing_leaves_no_old_chips_behind(self):
@@ -3950,7 +3970,7 @@ class TestAPluginsPage(WindowTestCase):
 
 
 class TestTheRibbonsButtons(WindowTestCase):
-    """The strip's phases looked like buttons and were labels.
+    """The strip's steps looked like buttons and were labels.
 
     The worst of both: the colour said "press me" and pressing did not even
     say no.
@@ -3967,9 +3987,9 @@ class TestTheRibbonsButtons(WindowTestCase):
 
         return window.top_bar.findChildren(Chip)
 
-    def test_every_phase_is_something_you_can_click(self):
+    def test_every_step_is_something_you_can_click(self):
         window = self.episode()
-        self.assertTrue(self.chips(window), "the strip has no phases on it")
+        self.assertTrue(self.chips(window), "the strip has no steps on it")
         for chip in self.chips(window):
             self.assertEqual(chip.cursor().shape(),
                              Qt.CursorShape.PointingHandCursor, chip.text())
@@ -3987,49 +4007,45 @@ class TestTheRibbonsButtons(WindowTestCase):
     def chip_named(self, window, name: str):
         return next(c for c in self.chips(window) if c.text() == name)
 
-    def test_clicking_one_opens_the_work_in_it(self):
-        """Not a scroll to it. With five phases in a window this size the
-        phase is usually already on screen, so scrolling changed nothing a
-        user could see in four clicks out of five."""
-        window = self.episode()
+    def tagger(self, window):
+        """A plugin serving one step, so a chip has somewhere to go."""
         window.mount_page("tagger", QLabel("Tagger"))
         window.remember_activities(
             {"chapters": "tagger"},
             [W.Activity("chapters", W.SCOPE_EPISODE, "enrich",
                         provides=("tagger",), title="Chapters")])
+
+    def test_clicking_one_opens_that_step(self):
+        """The step itself, not "whichever step in this phase has a page",
+        which is a guess made on the user's behalf."""
+        window = self.episode()
+        self.tagger(window)
         window.show_page("plugins")
 
-        self.click(self.chip_named(window, i18n.t("phase.enrich.title")))
+        self.click(self.chip_named(window, "Chapters"))
         self.assertEqual(window.current_page(), "tagger")
 
     def test_and_the_trail_says_where_that_came_from(self):
         window = self.episode()
-        window.mount_page("tagger", QLabel("Tagger"))
-        window.remember_activities(
-            {"chapters": "tagger"},
-            [W.Activity("chapters", W.SCOPE_EPISODE, "enrich",
-                        provides=("tagger",), title="Chapters")])
-        self.click(self.chip_named(window, i18n.t("phase.enrich.title")))
+        self.tagger(window)
+        self.click(self.chip_named(window, "Chapters"))
         self.assertEqual(window.header.crumbs.trail()[-1], "Chapters")
 
-    def test_a_phase_nothing_can_serve_yet_says_so(self):
+    def test_a_step_nothing_can_serve_yet_says_so(self):
         """Rather than going quiet, which is how these came to look dead."""
         window = self.episode()
         window.remember_activities({})
         window.show_page("plugins")
-        self.click(self.chip_named(window, i18n.t("phase.transcribe.title")))
+        self.click(self.chip_named(window,
+                                   i18n.t("activity.transcribe.title")))
         self.assertEqual(window.status.text(), i18n.t("workflow.needs_plugin"))
-        self.assertEqual(window.current_page(), "workflow")
-
-    def test_a_phase_the_page_does_not_have_does_not_pretend(self):
-        window = self.episode()
-        self.assertFalse(window.workflow_page.show_phase("invented"))
+        self.assertEqual(window.current_page(), "plugins")
 
     def test_with_no_episode_open_it_opens_the_step_itself(self):
-        """The strip shows the *show's* phases then -- making an episode,
-        describing the show -- which the episode's page does not hold. It
-        used to refuse, which is how the screen people land on came to have
-        a row of coloured buttons that did nothing."""
+        """The strip shows the *show's* steps then -- describing it, its
+        episodes, publishing it -- which the episode's page does not hold.
+        It used to refuse, which is how the screen people land on came to
+        have a row of coloured buttons that did nothing."""
         window = self.window()
         show = Show.create(os.path.join(self.tmp, "S2"), "S2")
         self.addCleanup(show.close)
@@ -4050,7 +4066,7 @@ class TestTheRibbonsButtons(WindowTestCase):
 
 
 class TestTheStripSaysWhereYouAre(WindowTestCase):
-    """It said how every phase was going and nothing at all about which one
+    """It said how every step was going and nothing at all about which one
     you were in -- on the one control whose job that is."""
 
     def chips(self, window) -> list:
@@ -4067,11 +4083,12 @@ class TestTheStripSaysWhereYouAre(WindowTestCase):
                             show_name="Ondes", episode_id=1)
         return window
 
-    def test_the_phase_the_page_belongs_to_is_the_marked_one(self):
+    def test_the_step_whose_page_is_open_is_the_marked_one(self):
         """Opening an episode lands on its first step with a page, which is
-        `metadata` -- so the Enrich chip is the one you are in."""
+        `metadata`."""
         window = self.episode()
-        self.assertEqual(self.marked(window), [i18n.t("phase.enrich.title")])
+        self.assertEqual(self.marked(window),
+                         [i18n.t("activity.metadata.title")])
 
     def test_the_mark_follows_you(self):
         window = self.episode()
@@ -4081,9 +4098,9 @@ class TestTheStripSaysWhereYouAre(WindowTestCase):
             [W.Activity("import_audio", W.SCOPE_EPISODE, "prepare",
                         provides=("tagger",), title="Import audio")])
         window.open_activity("import_audio")
-        self.assertEqual(self.marked(window), [i18n.t("phase.prepare.title")])
+        self.assertEqual(self.marked(window), ["Import audio"])
 
-    def test_a_page_serving_two_phases_marks_the_one_you_opened(self):
+    def test_a_page_serving_two_steps_marks_the_one_you_opened(self):
         """The filters are in Prepare and in Edit, so the page alone cannot
         say which of them you went to: the mark stayed on the first."""
         window = self.episode()
@@ -4095,28 +4112,19 @@ class TestTheStripSaysWhereYouAre(WindowTestCase):
              W.Activity("normalise_loudness", W.SCOPE_EPISODE, "edit",
                         provides=("filters",))])
         window.open_activity("normalise_loudness")
-        self.assertEqual(self.marked(window), [i18n.t("phase.edit.title")])
+        self.assertEqual(self.marked(window),
+                         [i18n.t("activity.normalise_loudness.title")])
 
-    def test_a_phase_nothing_serves_is_marked_where_you_asked_to_be(self):
+    def test_a_step_nothing_serves_leaves_you_where_you_were(self):
+        """It says why in the status line rather than moving you somewhere
+        that cannot show it either."""
         window = self.episode()
         window.remember_activities({})
-        window.open_phase("transcribe")
-        self.assertEqual(window.current_page(), "workflow")
-        self.assertEqual(self.marked(window),
-                         [i18n.t("phase.transcribe.title")])
-
-    def test_a_podcasts_phase_nothing_serves_is_marked_too(self):
-        """It asked for an open episode, so the Publish chip of a podcast
-        with no publisher installed moved nothing and marked nothing."""
-        window = self.window(with_show=True)
-        show = window.current_show
-        window.top_bar.show_phases(
-            W.phase_progress(W.SHOW_WORKFLOW, W.registry(),
-                             W.Context(show, None), set()))
-        window.remember_activities({})
-        window.open_phase("publish")
-        self.assertEqual(window.current_page(), "workflow")
-        self.assertEqual(self.marked(window), [i18n.t("phase.publish.title")])
+        window.show_page("shows")
+        window.open_activity("transcribe")
+        self.assertEqual(window.current_page(), "shows")
+        self.assertEqual(window.status.text(), i18n.t("workflow.needs_plugin"))
+        self.assertEqual(self.marked(window), [])
 
     def test_a_page_that_is_no_part_of_the_workflow_marks_nothing(self):
         """Rather than leaving the last one lit, which would say you were
@@ -4126,9 +4134,7 @@ class TestTheStripSaysWhereYouAre(WindowTestCase):
         self.assertEqual(self.marked(window), [])
 
     def test_the_podcasts_steps_are_a_chip_each(self):
-        """Describe it, its episodes, publish it. With `episodes` sharing the
-        `show` phase the strip drew two chips for three steps, and the list of
-        episodes could not be reached from the strip at all."""
+        """Describe it, its episodes, publish it."""
         window = self.window()
         show = Show.create(os.path.join(self.tmp, "S3"), "S3")
         self.addCleanup(show.close)
@@ -4136,9 +4142,9 @@ class TestTheStripSaysWhereYouAre(WindowTestCase):
             W.phase_progress(W.SHOW_WORKFLOW, W.registry(),
                              W.Context(show, None), set()))
         self.assertEqual([c.text() for c in self.chips(window)],
-                         [i18n.t("phase.show.title"),
-                          i18n.t("phase.episodes.title"),
-                          i18n.t("phase.publish.title")])
+                         [i18n.t("activity.show_metadata.title"),
+                          i18n.t("activity.episodes.title"),
+                          i18n.t("activity.publish_show.title")])
 
 
 class TestTheStepsAreDrawnWithTheirIcons(WindowTestCase):

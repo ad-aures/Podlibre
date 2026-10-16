@@ -140,21 +140,26 @@ busy, not broken. *Started* is the only state Podlibre cannot read from the show
 knows what is finished and what is running, and only the window knows what you have open — so a
 step that runs itself is never *Started*: nobody is filling it in.
 
-Above the page, a **strip** shows the phases and their state, so you can tell where you are
-without leaving what you are doing. The phase you are in is ringed in the accent colour and its
-name set in full-strength bold, while its mark goes on saying how the work is going — so *where
-I am* and *how this is going* stay two signals rather than one fighting the other. It shows the phases and nothing else: the page is
-where steps are read and chosen — and clicking a phase on the strip opens the work in it, the
-same step clicking the row below would. A phase nothing can serve yet says so rather than going
-quiet. A **tab** hangs from the bottom edge of the header bar, labelled *Workflow*
+Above the page, a **strip** shows **every step**, a chip each, in the shape a browser gives its
+bookmark bar: a mark and a name, one line of them, always there and never in the way. It is the
+whole of the work readable without leaving the page you are on, and clicking a step goes to it.
+The phases are the headings between the runs of steps rather than chips of their own — they
+group, they are not somewhere to go. A chip for a phase meant one click for *whichever step in
+here can be opened*, which is a guess made on the user's behalf that the steps themselves make
+unnecessary.
+
+The step you have open is ringed in the accent colour and its name set in full-strength bold,
+while its mark goes on saying how the work is going — so *where I am* and *how this is going*
+stay two signals rather than one fighting the other. A step nothing can serve yet says so in the
+status line rather than going quiet, and leaves you where you were. A **tab** hangs from the bottom edge of the header bar, labelled *Workflow*
 with a `−` when the strip is showing and a `+` when it is not; it is drawn in the strip's own
 shape, and rolled up it is the only thing left of the strip, which is what says where the strip
 went. A **pencil** at the far end of the strip opens the workflow editor — it edits the workflow,
 so it belongs to the workflow rather than to the title bar, where it would have nothing to act
-on, and it sits away from the phases because it is the one control there that does not take you
-anywhere in them. The row stops short of the right corner by the width of the tab, which floats
+on, and it sits away from the steps because it is the one control there that does not take you
+to one of them. The row stops short of the right corner by the width of the tab, which floats
 over that corner and would otherwise be drawn through whatever reached it. An **arrow** beside
-the phases leaves the episode for the podcast it belongs to: the workflow is two levels deep and
+the steps leaves the episode for the podcast it belongs to: the workflow is two levels deep and
 there was no way back up the second of them, and leaving an episode by the trail landed on the
 podcast's page with the episode's phases still on the strip above it. It is shown only
 inside an episode, because the podcast is the top of the workflow — hidden rather than disabled,

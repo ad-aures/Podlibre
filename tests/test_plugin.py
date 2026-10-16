@@ -1298,7 +1298,10 @@ class TestThePodcastsOwnWorkflow(PluginTestCase):
             return None
 
         title = i18n.t("activity.show_metadata.title")
-        self.assertEqual(state_of(title), i18n.t("workflow.ready"))
+        # Started rather than Ready: opening the podcast lands on this very
+        # step's page, and a step you have open and have not finished is the
+        # one state read from the window rather than from the show file.
+        self.assertEqual(state_of(title), i18n.t("workflow.active"))
         self.show.set_show_field("description", "Short waves, long talks.")
         self.launcher.open_the_show(self.real, self.show)
         self.assertEqual(state_of(title), i18n.t("workflow.done"))
