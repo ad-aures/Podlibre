@@ -28,7 +28,7 @@ from PySide6.QtGui import (QColor, QFont, QFontDatabase, QIcon, QPainter, QPen,
 from PySide6.QtSvg import QSvgRenderer
 
 from .. import paths
-from .theme import in_force as theme_in_force
+from .theme import in_force as theme_in_force, palette as theme_palette
 
 #: Where the bundled font and its glyph map live. From `paths`, like every
 #: other bundled directory, so a frozen build finds it in the extraction
@@ -109,6 +109,7 @@ PODCAST_NAMES = {
     "warning": "warning",
     "plugin": "code",
     "running": "refresh",
+    "check": "check",
     "duplicate": "tag-images",
     "delete": "delete",
     "filter": "filter",
@@ -284,6 +285,11 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
                               QPointF(11.8, 3.8), QPointF(14.2, 6.2),
                               QPointF(6.6, 13.8), QPointF(3, 15)])
         painter.drawLine(10.2, 5.4, 12.6, 7.8)
+    elif name == "waiting":
+        # A ring, for a step there is nothing in yet. Drawn rather than taken
+        # from the font, which has every mark podcasting needs and no empty
+        # circle: the one shape that says "this exists and is still empty".
+        painter.drawEllipse(QPointF(9, 9), 4.5, 4.5)
     elif name == "link":
         painter.drawPolyline([QPointF(10, 4), QPointF(14, 4), QPointF(14, 8)])
         painter.drawLine(14, 4, 9, 9)
@@ -394,7 +400,7 @@ def ink(widget=None, token: str = "") -> str:
     Being switched off is not handled here -- `apply` hands the icon a faint
     pixmap for that state, so a button greys itself without anybody asking.
     """
-    colours = theme_in_force().colours
+    colours = theme_palette(theme_in_force())
     if token:
         return colours[token]
     if widget is not None and widget.property("variant") == "primary":
@@ -423,7 +429,7 @@ def apply(widget, name: str, token: str = "", text: str | None = None) -> None:
         # every state. So the faint version is handed over here, and a button
         # switched off is drawn as unavailable rather than merely
         # unresponsive, without whoever switched it off having to know.
-        drawn.addPixmap(pixmap(name, theme_in_force().colours["text_faint"]),
+        drawn.addPixmap(pixmap(name, ink(token="text_faint")),
                         QIcon.Mode.Disabled)
         widget.setIcon(drawn)
         widget.setIconSize(QSize(SIZE, SIZE))

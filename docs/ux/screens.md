@@ -121,10 +121,29 @@ both. What an episode's own work ends with is its metadata. A podcaster with six
 recorded wants six files, not six visits to six pages. Finished steps stay visible. Steps that no installed plugin
 provides stay visible too, greyed, saying *Needs a plugin*.
 
+Every step, wherever it is drawn, says which of six states it is in with a mark before its name.
+A mark as well as a colour, because colour alone does not say *done* to every reader — and the
+colour is in the mark and nowhere else: a strip of coloured grounds reads as a row of warnings,
+so what varies between steps is the smallest thing on the row rather than the largest.
+
+| State | Colour | Mark | When |
+|---|---|---|---|
+| *Waiting* | grey | an empty ring | something it needs does not exist yet |
+| *Ready* | purple | a play triangle | it can be started |
+| *Started* | pink | a pencil | its page is open in front of you, and it is not finished |
+| *Ongoing* | red | a turning arrow | a task is running for it right now |
+| *Done* | green | a check | the data says so, or you said so |
+| *Needs a plugin* | amber | a code mark | nothing installed can do it |
+
+The red is the one a studio puts on the door, not the one an error is written in: the step is
+busy, not broken. *Started* is the only state Podlibre cannot read from the show file — the file
+knows what is finished and what is running, and only the window knows what you have open — so a
+step that runs itself is never *Started*: nobody is filling it in.
+
 Above the page, a **strip** shows the phases and their state, so you can tell where you are
 without leaving what you are doing. The phase you are in is ringed in the accent colour and its
-name set in bold — it keeps its state's colour, so *where I am* and *how this is going* stay two
-signals rather than one fighting the other. It shows the phases and nothing else: the page is
+name set in full-strength bold, while its mark goes on saying how the work is going — so *where
+I am* and *how this is going* stay two signals rather than one fighting the other. It shows the phases and nothing else: the page is
 where steps are read and chosen — and clicking a phase on the strip opens the work in it, the
 same step clicking the row below would. A phase nothing can serve yet says so rather than going
 quiet. A **tab** hangs from the bottom edge of the header bar, labelled *Workflow*

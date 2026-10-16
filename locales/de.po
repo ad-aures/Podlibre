@@ -597,6 +597,9 @@ msgstr "{plugin} darf {capability} nicht mehr verwenden. Gilt ab dem nächsten S
 msgid "workflow.ongoing"
 msgstr "Läuft"
 
+msgid "workflow.active"
+msgstr "Begonnen"
+
 msgid "workflow.not_ready"
 msgstr "Wartet"
 

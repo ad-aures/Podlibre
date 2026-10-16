@@ -2398,6 +2398,98 @@ class TestStartingAStepByItself(WindowTestCase):
         self.assertEqual(self.transcriber.told, [])
 
 
+class TestHowAStateIsShown(WindowTestCase):
+    """Six states, each with its own colour and its own mark.
+
+    A mark as well as a colour, because colour alone does not say "done" to
+    everyone reading the screen -- and the two are chosen in one table so a
+    state cannot gain one and not the other.
+    """
+
+    def test_every_state_has_a_look_nothing_else_has(self):
+        from podlibre.ui.window import PILL
+
+        self.assertEqual(set(PILL), set(W.STATES))
+        for part in ("mark", "ink"):
+            seen = [getattr(PILL[state], part) for state in W.STATES]
+            self.assertEqual(len(set(seen)), len(seen), part)
+
+    def test_a_chip_wears_the_mark_and_says_the_word(self):
+        from podlibre.ui.window import Chip, PILL
+
+        chip = Chip("Prepare", W.STATE_DONE)
+        self.addCleanup(chip.deleteLater)
+        self.assertEqual(chip.text(), "Prepare")
+        self.assertEqual(chip._mark.property("icon_name"),
+                         PILL[W.STATE_DONE].mark)
+        self.assertFalse(chip._mark.pixmap().isNull())
+
+    def test_and_wears_its_states_colour_through_a_theme_change(self):
+        """The mark is a pixmap painted in one colour, so it has to say
+        which colour it was asked for or a theme change leaves it there."""
+        from podlibre.ui.window import Chip, PILL
+
+        chip = Chip("Prepare", W.STATE_ACTIVE)
+        self.addCleanup(chip.deleteLater)
+        self.assertEqual(chip._mark.property("icon_token"),
+                         PILL[W.STATE_ACTIVE].ink)
+
+    def test_every_states_colour_is_one_a_theme_offers(self):
+        """Including the derived ones: `focus` is mixed rather than named,
+        and an icon asking for a colour no theme has raises where it paints."""
+        from podlibre.ui import theme as theming
+        from podlibre.ui.window import PILL
+
+        colours = theming.palette(theming.in_force())
+        for state in W.STATES:
+            self.assertIn(PILL[state].ink, colours, state)
+
+    def test_and_the_six_are_six_different_colours_in_each_theme(self):
+        """The colour is the whole of what the mark adds, so two states
+        drawn in one colour are two states nobody can tell apart."""
+        from podlibre import paths as _paths
+        from podlibre.ui import theme as theming
+        from podlibre.ui.window import PILL
+
+        for name, theme in theming.discover(_paths.THEMES).items():
+            colours = theming.palette(theme)
+            seen = [colours[PILL[state].ink] for state in W.STATES]
+            self.assertEqual(len(set(seen)), len(seen), f"{name}: {seen}")
+
+    def test_the_colour_is_in_the_mark_and_nowhere_else(self):
+        """A strip of coloured grounds reads as a row of warnings. What
+        varies between steps is the smallest thing on the row."""
+        from podlibre.ui.window import Chip
+
+        chip = Chip("Prepare", W.STATE_ONGOING)
+        self.addCleanup(chip.deleteLater)
+        self.assertEqual(chip.objectName(), "Chip")
+        self.assertEqual(chip._word.objectName(), "ChipWord")
+
+
+class TestWhichStepYouAreOn(WindowTestCase):
+    """What makes a step *active*. The workflow is read from the show file,
+    which knows what is finished and what is running but not what somebody
+    has open in front of them."""
+
+    def test_a_page_a_step_opens_says_which_step(self):
+        window = self.window()
+        window.show_page("episode_details")
+        self.assertEqual(window.current_step, "metadata")
+
+    def test_a_page_no_step_opens_says_nothing(self):
+        window = self.window()
+        window.show_page("shows")
+        self.assertEqual(window.current_step, "")
+
+    def test_and_a_page_serving_two_steps_is_told_which(self):
+        """One plugin page serves several steps, so the page alone cannot
+        say which of them was opened."""
+        window = self.window()
+        window.show_page("episode_details", step="chapters")
+        self.assertEqual(window.current_step, "chapters")
+
+
 class TestTheWorkflowStrip(WindowTestCase):
     """The workflow across the top: where you are, without leaving the page.
 
@@ -2444,7 +2536,9 @@ class TestTheWorkflowStrip(WindowTestCase):
 
 
     def chips(self, window):
-        return [c.text() for c in window.top_bar._inner.findChildren(QLabel)]
+        from podlibre.ui.window import Chip
+
+        return [c.text() for c in window.top_bar._inner.findChildren(Chip)]
 
     def test_the_strip_says_what_it_is(self):
         """A row of pills with no label reads as something left over, not as

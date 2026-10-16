@@ -160,16 +160,34 @@ def in_force() -> Theme:
     return shipped.get("light") or next(iter(shipped.values()))
 
 
-def stylesheet(theme: Theme) -> str:
-    """The whole of Podlibre's appearance, from a dozen colours."""
+def palette(theme: Theme) -> dict:
+    """A theme's colours, and the ones worked out from them.
+
+    Derived rather than named, so a theme file stays fourteen lines: a quiet
+    ground under each state, a separator that does not cut a card in half,
+    and the pink a step is drawn in while it is being filled in -- half the
+    red of something happening over the accent the work is done in, which
+    lands on a pink in a light theme and in a dark one without either having
+    to say so.
+
+    One function rather than a few lines inside `stylesheet`, because the
+    sheet is not the only thing that asks: an icon is painted in a colour
+    too, and `icons.ink` could not ask for one the sheet alone knew about.
+    """
     c = dict(theme.colours)
     surface = c["surface"]
-    # Quiet grounds for the state pills, and a separator that does not cut a
-    # card in half. Derived rather than named, so a theme stays short.
+    c["focus"] = _mix(c["crit"], c["accent"], 0.5)
     c["ok_soft"] = _mix(c["ok"], surface, 0.16)
     c["warn_soft"] = _mix(c["warn"], surface, 0.16)
     c["crit_soft"] = _mix(c["crit"], surface, 0.16)
+    c["focus_soft"] = _mix(c["focus"], surface, 0.16)
     c["hairline"] = _mix(c["line"], surface, 0.55)
+    return c
+
+
+def stylesheet(theme: Theme) -> str:
+    """The whole of Podlibre's appearance, from a dozen colours."""
+    c = palette(theme)
     c["font"] = FONT_STACK
     return f"""
 /* Generated from the {theme.name} palette. */
@@ -384,10 +402,10 @@ QPlainTextEdit {{ color: {c['text']}; }}
    an asterisk at label size is three pixels of colour otherwise. */
 #RequiredMark {{ color: {c['crit']}; font-weight: bold; }}
 
-/* --- state pills ---
-   Shape as well as colour: a reader scanning a column of steps should see
-   which are done without reading a word, and colour alone does not do that
-   for everyone. */
+/* --- pills ---
+   A word on a quiet ground: what a task is doing, what became of a plugin.
+   Bare labels, so the shape is on the label itself. The workflow's own
+   states are not these -- see the block below. */
 #PillDone, #PillOngoing, #PillReady, #PillWaiting, #PillBlocked {{
     font-size: 8pt;
     font-weight: bold;
@@ -396,34 +414,45 @@ QPlainTextEdit {{ color: {c['text']}; }}
     border: 1px solid transparent;
 }}
 #PillDone {{ color: {c['ok']}; background: {c['ok_soft']}; }}
-/* Ongoing carries the accent: it is the one state that means something is
-   happening right now, and it should be the thing the eye lands on. */
 #PillOngoing {{ color: {c['accent_text']}; background: {c['accent']}; }}
-/* Ready is quiet on purpose. A column of steps you *could* start should not
-   shout; it is the done ones and the running one that carry information. */
 #PillReady {{
     color: {c['text_faint']};
     background: {c['sunk']};
     border-color: {c['line']};
     font-weight: normal;
 }}
-/* Waiting on something, and blocked for want of a plugin, are different kinds
-   of "not now": one resolves itself, the other needs the user to go and
-   install something. */
 #PillWaiting {{ color: {c['text_faint']}; background: transparent;
                 border-color: {c['line']}; font-weight: normal; }}
 #PillBlocked {{ color: {c['warn']}; background: {c['warn_soft']}; }}
-/* The phase you are in, on the strip. It keeps its state's colour and gains
-   the accent around it, so "where I am" and "how this is going" stay two
-   signals instead of one fighting the other. The strip said how every phase
-   was going and nothing about which one you were in, which is the one
-   question the control is there to answer. */
-#PillDone[current="true"], #PillOngoing[current="true"],
-#PillReady[current="true"], #PillWaiting[current="true"],
-#PillBlocked[current="true"] {{
-    border-color: {c['accent']};
-    font-weight: bold;
+
+/* --- a step, wherever it is drawn ---
+   A mark and a name, the way a bookmark bar is a favicon and a title. The
+   state is in the mark and nowhere else: a strip of coloured grounds reads
+   as a row of warnings, and what varies between steps should be the
+   smallest thing on the row rather than the largest. Shape as well as
+   colour, because colour alone does not say "done" to every reader -- each
+   state has a mark of its own, painted by `icons` in the colour
+   `window.PILL` names, which is why no colour for it is written here. */
+#Chip {{
+    /* Explicitly nothing: a styled widget with no ground named paints its
+       palette's own, which on the dark theme drew a lighter box round every
+       step. */
+    background: transparent;
+    border-radius: 10px;
+    border: 1px solid transparent;
 }}
+#Chip:hover {{ background: {c['sunk']}; }}
+#ChipMark, #StateMark {{ background: transparent; }}
+#ChipWord {{ color: {c['text_dim']}; background: transparent; }}
+#StateWord {{ font-size: 8pt; color: {c['text_faint']};
+              background: transparent; }}
+/* The phase you are in, on the strip. The ring and the darker word say
+   "here", while the mark goes on saying how the work is going: two signals
+   instead of one fighting the other. The strip said how every phase was
+   going and nothing about which one you were in, which is the one question
+   the control is there to answer. */
+#Chip[current="true"] {{ border-color: {c['accent']}; }}
+#Chip[current="true"] #ChipWord {{ color: {c['text']}; font-weight: bold; }}
 
 /* --- the drawer at the foot of the window --- */
 #BottomPanel {{

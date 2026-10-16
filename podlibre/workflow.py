@@ -65,16 +65,20 @@ def phase_title_key(phase_id: str) -> str:
 # is finished is finished whatever else is true; a step being worked on now
 # outranks one merely waiting.
 #
-# There is deliberately no "current". One step being singled out as *the* place
-# you are only makes sense when work is a queue, and it is not: several steps
-# can be under way at once, and several can be waiting on different things.
+# There is still no "where was I": work on a podcast is not a queue, and
+# several steps are commonly under way or waiting on different things at once.
+# `active` is not that. It says "this is the one open in front of you, and it
+# is not finished", which no amount of reading the show file can answer --
+# which is why it is the one state handed in from outside rather than worked
+# out here.
 STATE_NEEDS_PLUGIN = "needs_plugin"   # nothing installed serves it
 STATE_DONE = "done"                   # the data says so, or the user did
 STATE_ONGOING = "ongoing"             # a task is running for it right now
+STATE_ACTIVE = "active"               # open in front of the user, unfinished
 STATE_NOT_READY = "not_ready"         # something it needs does not exist yet
 STATE_READY = "ready"                 # it can be started
 
-STATES = (STATE_NEEDS_PLUGIN, STATE_DONE, STATE_ONGOING,
+STATES = (STATE_NEEDS_PLUGIN, STATE_DONE, STATE_ONGOING, STATE_ACTIVE,
           STATE_NOT_READY, STATE_READY)
 
 
@@ -529,12 +533,19 @@ def builtin_workflows(scope: str | None = None) -> tuple[Workflow, ...]:
 
 # -- what the navigation draws -----------------------------------------------
 def progress(workflow: Workflow, known: dict[str, Activity], context: Context,
-             installed: Iterable[str] = ()) -> list[tuple[Activity, str]]:
+             installed: Iterable[str] = (), active: str = ""
+             ) -> list[tuple[Activity, str]]:
     """``[(activity, state), …]`` in the workflow's own order.
 
     Each state is decided on its own, in the order :data:`STATES` lists. There
     is no "where was I" step: work on a podcast is not a queue, and several
     steps are commonly under way or waiting on different things at once.
+
+    *active* is the step whose page is open, which the window knows and the
+    show file cannot: the data says what is finished and what is running, and
+    only the shell can say what somebody is sitting in front of. A step that
+    runs itself is never marked that way -- nobody is filling it in, and the
+    mark would stop it starting, since starting is what `ready` triggers.
     """
     installed = set(installed)
     context.invalidate()
@@ -546,6 +557,8 @@ def progress(workflow: Workflow, known: dict[str, Activity], context: Context,
             rows.append((activity, STATE_DONE))
         elif activity.is_running(context):
             rows.append((activity, STATE_ONGOING))
+        elif activity.id == active and not activity.automatic:
+            rows.append((activity, STATE_ACTIVE))
         elif activity.missing(context):
             rows.append((activity, STATE_NOT_READY))
         else:
@@ -567,7 +580,8 @@ def waiting_to_start(rows) -> list:
 
 
 def phase_progress(workflow: Workflow, known: dict[str, Activity],
-                   context: Context, installed: Iterable[str] = ()
+                   context: Context, installed: Iterable[str] = (),
+                   active: str = ""
                    ) -> list[tuple[str, str, list[tuple[Activity, str]]]]:
     """The same, grouped: ``[(phase, phase_state, rows), …]``.
 
@@ -575,10 +589,11 @@ def phase_progress(workflow: Workflow, known: dict[str, Activity],
     last, and only the phases this workflow actually uses are returned.
 
     A phase takes the state of the most interesting thing in it: ongoing if
-    anything in it is running, done only if all of it is, blocked only if all of
-    it is, ready if anything can be started, and waiting otherwise.
+    anything in it is running, the one being filled in next, done only if all
+    of it is, blocked only if all of it is, ready if anything can be started,
+    and waiting otherwise.
     """
-    rows = progress(workflow, known, context, installed)
+    rows = progress(workflow, known, context, installed, active)
     by_phase: dict[str, list[tuple[Activity, str]]] = {}
     for activity, state in rows:
         by_phase.setdefault(activity.phase, []).append((activity, state))
@@ -594,6 +609,8 @@ def phase_progress(workflow: Workflow, known: dict[str, Activity],
         states = {s for _, s in entries}
         if STATE_ONGOING in states:
             phase_state = STATE_ONGOING
+        elif STATE_ACTIVE in states:
+            phase_state = STATE_ACTIVE
         elif states == {STATE_DONE}:
             phase_state = STATE_DONE
         elif states == {STATE_NEEDS_PLUGIN}:

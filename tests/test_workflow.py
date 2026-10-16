@@ -530,6 +530,73 @@ class TestSomethingIsRunning(WorkflowTestCase):
                          W.STATE_READY)
 
 
+class TestTheStepYouAreOn(WorkflowTestCase):
+    """`active` is the one state a traversal cannot work out.
+
+    The show file says what is finished and what is running. Only the window
+    knows what somebody has open in front of them, so it hands that in.
+    """
+
+    def states(self, active: str = "", workflow=W.FULL_EPISODE):
+        return {a.id: s for a, s in
+                W.progress(workflow, self.known, self.ctx, self.installed,
+                           active)}
+
+    def test_the_one_that_is_open_and_unfinished_is_active(self):
+        self.assertEqual(self.states("import_audio")["import_audio"],
+                         W.STATE_ACTIVE)
+
+    def test_and_it_is_the_only_row_that_changes(self):
+        was, now = self.states(), self.states("import_audio")
+        self.assertEqual(
+            {step: state for step, state in now.items() if step != "import_audio"},
+            {step: state for step, state in was.items() if step != "import_audio"})
+
+    def test_nothing_is_active_when_nobody_is_on_anything(self):
+        self.assertNotIn(W.STATE_ACTIVE, self.states().values())
+
+    def test_a_finished_step_stays_done_however_long_you_look_at_it(self):
+        self.add_clip()
+        self.assertEqual(self.states("import_audio")["import_audio"],
+                         W.STATE_DONE)
+
+    def test_a_running_step_stays_ongoing(self):
+        """Watching a task is not the same as doing the work yourself."""
+        context = W.Context(self.show, self.episode.id,
+                            running=lambda: {"everything"})
+        states = {a.id: s for a, s in
+                  W.progress(W.FULL_EPISODE, self.known, context,
+                             self.installed, "import_audio")}
+        self.assertEqual(states["import_audio"], W.STATE_ONGOING)
+
+    def test_a_step_that_runs_itself_is_never_active(self):
+        """`ready` is what sets an automatic step going, so marking the one
+        on screen would stop it starting."""
+        activity = W.Activity("auto", W.SCOPE_EPISODE, "prepare",
+                              provides=("mine",), automatic=True)
+        mine = W.Workflow("test", "Test", activity_ids=("auto",))
+        rows = W.progress(mine, W.registry([activity]), self.ctx,
+                          installed=("mine",), active="auto")
+        self.assertEqual([state for _activity, state in rows],
+                         [W.STATE_READY])
+        self.assertEqual([a.id for a in W.waiting_to_start(rows)], ["auto"])
+
+    def test_the_phase_holding_it_says_so_too(self):
+        rows = W.phase_progress(W.FULL_EPISODE, self.known, self.ctx,
+                                self.installed, "import_audio")
+        states = {phase: state for phase, state, _entries in rows}
+        self.assertEqual(states["prepare"], W.STATE_ACTIVE)
+
+    def test_but_a_phase_with_something_running_in_it_says_that_first(self):
+        """One of them is the machine working, which outranks the human."""
+        context = W.Context(self.show, self.episode.id,
+                            running=lambda: {"everything"})
+        rows = W.phase_progress(W.FULL_EPISODE, self.known, context,
+                                self.installed, "import_audio")
+        states = {phase: state for phase, state, _entries in rows}
+        self.assertEqual(states["prepare"], W.STATE_ONGOING)
+
+
 class TestStartingByItself(WorkflowTestCase):
     """An automatic step runs when what it needs appears.
 

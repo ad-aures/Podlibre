@@ -33,12 +33,19 @@ Every step is judged on its own, in this order. The order is the whole definitio
 | `needs_plugin` | Nothing installed serves it. |
 | `done` | The data says so, or the user did. |
 | `ongoing` | A task is running for it right now. |
+| `active` | Its page is open in front of the user, and it is not finished. |
 | `not_ready` | Something it requires does not exist yet. |
 | `ready` | It can be started. |
 
-There is deliberately no *current* step. Work on a podcast is not a queue: several steps are
-commonly under way at once, and several can be waiting on different things. Singling out one place
-as *where you are* hides that, and was wrong as often as it was right.
+There is still no *where was I* step. Work on a podcast is not a queue: several steps are commonly
+under way at once, and several can be waiting on different things. Singling out one place as the
+place you are hides that, and was wrong as often as it was right.
+
+`active` is not that. It says "this one is open in front of you and unfinished", which is a fact
+about the window rather than about the show, and it is the one state the traversal does not work
+out: the shell passes in the step whose page is open and everything else is read from the show
+file. A step that runs itself is never marked `active` — nobody is filling it in, and the mark
+would stop it starting, since `ready` is what sets an automatic step going.
 
 `ongoing` is read from the task registry rather than stored, so a crash cannot leave a step
 claiming to be running. `not_ready` is computed from `requires`, and the interface says *which*

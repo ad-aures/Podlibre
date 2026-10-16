@@ -597,6 +597,9 @@ msgstr "{plugin} mag {capability} niet meer gebruiken. Het geldt zodra de extens
 msgid "workflow.ongoing"
 msgstr "Bezig"
 
+msgid "workflow.active"
+msgstr "Begonnen"
+
 msgid "workflow.not_ready"
 msgstr "Wacht"
 

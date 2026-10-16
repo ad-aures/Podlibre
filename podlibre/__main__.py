@@ -148,7 +148,7 @@ def show_ribbon(window: MainWindow, show):
     context = W.Context(show, None, running=window.running_plugins)
     rows = W.phase_progress(
         show.workflow(W.SCOPE_SHOW, window.plugin_workflows()),
-        known, context, window.installed_plugins())
+        known, context, window.installed_plugins(), window.current_step)
     window.top_bar.show_phases(rows)
 
     steps = [(activity, state) for _phase, _state, entries in rows
@@ -243,7 +243,7 @@ def draw_the_episode(window: MainWindow, show, episode_id: int,
     # The workflow this show uses, which the user may have edited or replaced,
     # rather than one way of working imposed on every podcast.
     rows = W.phase_progress(show.workflow(offered=window.plugin_workflows()),
-                            known, context, installed)
+                            known, context, installed, window.current_step)
     # Flattened once and used three times: the count, the tooltips, and the
     # automatic steps. Each of those used to walk the rows again, and the last
     # of them traversed the whole workflow a second time.

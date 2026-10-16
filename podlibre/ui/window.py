@@ -11,6 +11,8 @@ holds places rather than actions, boxed lists, and one accent used sparingly.
 """
 from __future__ import annotations
 
+from typing import NamedTuple
+
 from PySide6.QtCore import (QEasingCurve, QPoint, QPropertyAnimation,
                            QSettings, QSize, Qt, Signal)
 from PySide6.QtGui import QColor, QFont, QKeySequence, QShortcut
@@ -35,29 +37,84 @@ from .screens import (ErrorsPanel, LogPanel, PluginsScreen, ShowScreen,
 #: labels change length is harder to read than one that does not.
 ROW_HEIGHT = 42
 
-#: ``state -> (translation key, style)``. The key is resolved when the row is
-#: drawn, so changing language redraws rather than restarts.
-PILL = {W.STATE_DONE: ("workflow.done", "PillDone"),
-        W.STATE_ONGOING: ("workflow.ongoing", "PillOngoing"),
-        W.STATE_READY: ("workflow.ready", "PillReady"),
-        W.STATE_NOT_READY: ("workflow.not_ready", "PillWaiting"),
-        W.STATE_NEEDS_PLUGIN: ("workflow.needs_plugin", "PillBlocked")}
+class Look(NamedTuple):
+    """How one state is shown."""
+
+    #: The word for it, resolved when it is drawn so that changing language
+    #: redraws rather than restarts.
+    key: str
+    #: The mark that goes before the step's name. A state is said twice --
+    #: the colour and the shape -- because colour alone does not say "done"
+    #: to every reader.
+    mark: str
+    #: The colour both are drawn in. Named here as well as in the stylesheet
+    #: because a pixmap has to be painted in something and a stylesheet
+    #: cannot be asked what colour it chose.
+    ink: str
 
 
-class Chip(QLabel):
-    """A phase on the strip. A label, because the stylesheet paints the pills
-    by object name and a button brings a frame, a focus ring and a press
-    state nobody asked for -- and a thing that is clicked.
+#: The six states a step can be in, and how each one looks.
+PILL = {
+    W.STATE_DONE: Look("workflow.done", "check", "ok"),
+    W.STATE_ONGOING: Look("workflow.ongoing", "running", "crit"),
+    W.STATE_ACTIVE: Look("workflow.active", "pencil", "focus"),
+    W.STATE_READY: Look("workflow.ready", "play", "accent"),
+    W.STATE_NOT_READY: Look("workflow.not_ready", "waiting", "text_faint"),
+    W.STATE_NEEDS_PLUGIN: Look("workflow.needs_plugin", "plugin", "warn"),
+}
 
-    They looked like buttons and did nothing, which is the worst of both: the
-    colour said "press me" and pressing did not even say no.
+
+def _state_mark(state: str) -> QLabel:
+    """The mark for a state, in the state's own colour.
+
+    The one coloured thing about a step. Every step carries one, wherever it
+    is drawn: on the strip, on the page, and in whatever a plugin builds
+    that shows a step at all.
+    """
+    look = PILL[state]
+    mark = _label("", "StateMark")
+    mark.setFixedWidth(icons.SIZE)
+    icons.apply(mark, look.mark, look.ink)
+    return mark
+
+
+class Chip(QWidget):
+    """A step on the strip: its state's mark, and its name.
+
+    A widget holding two labels rather than one label, because the mark is a
+    pixmap and the name is words. A widget rather than a button for the
+    reason it always was -- a button brings a frame, a focus ring and a
+    press state nobody asked for, and these are clicked in one place and
+    read in another.
+
+    The cursor is the caller's business, set where `clicked` is connected: a
+    chip that looks pressable and is not is the worst of both, which is what
+    these were before they went anywhere.
     """
 
     clicked = Signal()
 
-    def __init__(self, text: str, parent=None):
-        super().__init__(text, parent)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
+    def __init__(self, text: str, state: str, parent=None):
+        super().__init__(parent)
+        self.setObjectName("Chip")
+        # Without this a plain QWidget paints nothing of its own, and the
+        # stylesheet's ground is silently ignored.
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._mark = _state_mark(state)
+        self._mark.setObjectName("ChipMark")
+        self._word = _label(text, "ChipWord")
+        row = QHBoxLayout(self)
+        # In the layout rather than as stylesheet padding: a plain widget's
+        # children are laid out inside its contents rect, which padding on a
+        # bare QWidget does not reliably move.
+        row.setContentsMargins(9, 3, 11, 3)
+        row.setSpacing(5)
+        row.addWidget(self._mark)
+        row.addWidget(self._word)
+
+    def text(self) -> str:
+        """What it says. The word, not the mark."""
+        return self._word.text()
 
     def mouseReleaseEvent(self, event):
         """On release, not press: a press that leaves the widget is not a
@@ -609,8 +666,6 @@ class WorkflowPage(QWidget):
             listing.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             last = len(entries) - 1
             for n, (activity, state) in enumerate(entries):
-                key, pill_style = PILL[state]
-                text = t(key)
                 item = QListWidgetItem()
                 item.setData(Qt.ItemDataRole.UserRole, activity.id)
                 if state == W.STATE_NEEDS_PLUGIN:
@@ -625,9 +680,14 @@ class WorkflowPage(QWidget):
                 # Named, because the row now leads with the step's glyph and
                 # "the first label in it" stopped being the step's name.
                 name = _label(activity.display_title(t), "StepName")
-                pill = _label(text, pill_style)
-                widget = _row(_step_mark(activity.display_icon), name, None,
-                              pill, margins=(12, 0, 10, 0))
+                # The state first, the step's own glyph after it: the column
+                # is read down the left edge, and how a step is going is what
+                # is being read for. The word at the far end says the same
+                # thing for anyone who does not know the marks yet.
+                widget = _row(_state_mark(state),
+                              _step_mark(activity.display_icon), name, None,
+                              _label(t(PILL[state].key), "StateWord"),
+                              margins=(12, 0, 10, 0))
                 widget.setObjectName("RowLast" if n == last else "Row")
                 widget.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
                 widget.setFixedHeight(ROW_HEIGHT)
@@ -959,14 +1019,13 @@ class WorkflowBar(QWidget):
         self._inner.setMinimumWidth(self._strip.sizeHint().width())
 
     def _chip(self, text: str, state: str, phase: str):
-        key, style = PILL[state]
-        chip = Chip(text)
-        chip.setObjectName(style)
+        chip = Chip(text, state)
+        chip.setCursor(Qt.CursorShape.PointingHandCursor)
         # A property rather than another object name: the chip keeps its
         # state's colour and the stylesheet adds the emphasis on top, so
         # "where I am" and "how it is going" stay two separate signals.
         chip.setProperty("current", phase == self._current)
-        chip.setToolTip(f"{t(key)} — {t('workflow.bar.go')}")
+        chip.setToolTip(f"{t(PILL[state].key)} — {t('workflow.bar.go')}")
         chip.clicked.connect(lambda p=phase: self.phase_chosen.emit(p))
         # Its own width, never less: a chip squeezed below its text overlaps
         # the one beside it.
@@ -1510,6 +1569,8 @@ class MainWindow(QMainWindow):
         #: a page depends on which episode was open at the time and that is
         #: not recoverable afterwards.
         self._history: list[tuple[str, str]] = []
+        #: The step whose page is open, if a step opened it.
+        self._step_here = ""
         self.library = library
         self.tasks = tasks
 
@@ -2043,6 +2104,9 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.pages[key])
         self.header.allow_back(bool(self._history))
         step = step or self._step_on(key)
+        # Kept, because the workflow is drawn from the show file and the show
+        # file cannot know which page somebody has open. See `current_step`.
+        self._step_here = step or ""
         self._draw_trail(key, step)
         # The sidebar should say where you are however you got there -- through
         # it, through the palette, through a step in the workflow, or back.
@@ -2219,6 +2283,17 @@ class MainWindow(QMainWindow):
         finding out too late. Saying why is the checker's job.
         """
         return True if self.may_run is None else bool(self.may_run(step))
+
+    @property
+    def current_step(self) -> str:
+        """The step whose page is open, or "" when none did.
+
+        What makes a step *active*: the workflow is read from the show file,
+        and the show file knows what is finished and what is running but not
+        what somebody has in front of them. Whoever draws the workflow hands
+        this to :func:`podlibre.workflow.progress`.
+        """
+        return self._step_here
 
     def current_page(self) -> str | None:
         """Which page is on show, by key."""
