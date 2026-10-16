@@ -3698,13 +3698,15 @@ class TestThePluginsScreenScrolls(WindowTestCase):
     """Four plugins already run off the bottom of the window, and a card is
     a dozen lines tall."""
 
+    def rows(self, how_many: int) -> list:
+        return [plugin_row(id=f"p{n}", name=f"Plugin {n}",
+                           description="A plugin that does something useful.",
+                           steps=["One", "Two"], fields=["a", "b"],
+                           uses=["audio"]) for n in range(how_many)]
+
     def page(self, how_many: int):
         window = self.window()
-        window.plugins_page.set_plugins(
-            [plugin_row(id=f"p{n}", name=f"Plugin {n}",
-                        description="A plugin that does something useful.",
-                        steps=["One", "Two"], fields=["a", "b"],
-                        uses=["audio"]) for n in range(how_many)])
+        window.plugins_page.set_plugins(self.rows(how_many))
         return window.plugins_page
 
     def test_the_cards_are_in_a_scroll_area(self):
@@ -3741,6 +3743,27 @@ class TestThePluginsScreenScrolls(WindowTestCase):
         # scroll area too -- does not flatter the measurement.
         self.assertGreater((tall[1] - tall[0]) / 7, 80,
                            "the cards were compressed")
+
+    def test_and_there_really_is_something_to_scroll(self):
+        """What the cards ask for is not what the user can reach.
+
+        The page has to ask to be taller than the window it is in, or
+        sixteen cards are laid out inside one viewport with nothing to
+        scroll -- and the height each card reports is unchanged, so the test
+        above stays green while fifteen of them are out of reach.
+        """
+        from PySide6.QtWidgets import QScrollArea
+
+        window = self.window()
+        window.resize(900, 560)
+        window.show()
+        self.addCleanup(window.hide)
+        window.show_page("plugins")
+        window.plugins_page.set_plugins(self.rows(16))
+        QApplication.processEvents()
+        scroll, = window.plugins_page.findChildren(QScrollArea)
+        self.assertGreater(scroll.verticalScrollBar().maximum(), 0,
+                           "sixteen cards fitted inside one viewport")
 
 
 class TestWhatAPluginWaitsFor(WindowTestCase):

@@ -1446,15 +1446,19 @@ class PluginsScreen(QWidget):
         outer.addWidget(self._caveat)
         outer.addSpacing(10)
 
-        body = QWidget()
-        self._list = QVBoxLayout(body)
+        self._list = QVBoxLayout()
         self._list.setContentsMargins(0, 0, 0, 0)
         self._list.setSpacing(8)
-        # Without this the layout squashes every card to fit whatever room
-        # there is, drawing twelve wrapped lines on top of one another.
-        self._list.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
-        outer.addWidget(body)
+        outer.addLayout(self._list)
         outer.addStretch(1)
+        # The cards are as tall as they are: without this the layout squashes
+        # every one of them into whatever room there is, drawing twelve
+        # wrapped lines on top of one another, and the page stops being
+        # taller than the window so there is nothing to scroll at all. One
+        # constraint, on the page's own layout, as the Preferences screen
+        # does it: the page is what the scroll area resizes, so the minimum
+        # has to come from the page's layout. The same call on the list
+        # inside it changed nothing.
         outer.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
 
         # The whole page scrolls, heading and caveat and all, rather than the
