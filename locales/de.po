@@ -190,9 +190,6 @@ msgstr "Fehlgeschlagene Arbeit"
 msgid "panel.hide"
 msgstr "Leiste ausblenden"
 
-msgid "panel.show"
-msgstr "Leiste einblenden"
-
 msgid "log.title"
 msgstr "Protokoll"
 

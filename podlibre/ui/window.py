@@ -1153,8 +1153,6 @@ class BottomPanel(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._tabs: dict[str, QPushButton] = {}
         self._open = ""
-        #: The tab it was last open on, so the sign puts it back there.
-        self._last = ""
 
         self.stack = QStackedWidget()
         self.stack.setFixedHeight(self.HEIGHT)
@@ -1168,13 +1166,16 @@ class BottomPanel(QWidget):
         self.bar.hide()
         self.percent.hide()
 
-        # The sign the drawer is pulled open and shut by, in the same shape
-        # as the workflow strip's: a mark that says what the next click does.
-        self._toggle = QToolButton()
-        self._toggle.setObjectName("PanelTab")
-        self._toggle.setAutoRaise(True)
-        self._toggle.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._toggle.clicked.connect(self._pull)
+        # The cross that shuts the drawer, shown only while there is a
+        # drawer to shut. A tab is what opens one -- the row of them says
+        # what is in there -- so a sign that opened "whichever was last"
+        # was a second way in with nothing to say for itself.
+        self._close = QToolButton()
+        self._close.setObjectName("PanelTab")
+        self._close.setAutoRaise(True)
+        self._close.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._close.clicked.connect(self.close_panel)
+        icons.apply(self._close, "close", "text_dim")
 
         self.handle = QWidget()
         self.handle.setObjectName("StatusStrip")
@@ -1217,21 +1218,16 @@ class BottomPanel(QWidget):
         self.handle.style().unpolish(self.handle)
         self.handle.style().polish(self.handle)
 
-    def _pull(self) -> None:
-        """Open the drawer where it was last, or shut it."""
-        if self._open:
-            self.close_panel()
-        elif self._tabs:
-            self.open_tab(self._last or next(iter(self._tabs)))
-
     def _sign(self) -> None:
-        """Draw the sign for what the next pull does, and put it last."""
-        icons.apply(self._toggle, "collapse" if self._open else "expand",
-                    "text_dim")
-        self._toggle.setToolTip(t("panel.hide" if self._open
-                                  else "panel.show"))
-        self._along.removeWidget(self._toggle)
-        self._along.addWidget(self._toggle)
+        """Show the cross while the drawer is open, and keep it last.
+
+        Last whatever arrives after it: tabs are added as plugins turn up,
+        and each of them would otherwise land to the right of the cross.
+        """
+        self._close.setVisible(bool(self._open))
+        self._close.setToolTip(t("panel.hide"))
+        self._along.removeWidget(self._close)
+        self._along.addWidget(self._close)
 
     def add_tab(self, key: str, title: str, widget: QWidget) -> None:
         """Put *widget* in the drawer, with a button on the handle."""
@@ -1267,7 +1263,7 @@ class BottomPanel(QWidget):
         page = self._page(key)
         if page is None:
             return
-        self._open = self._last = key
+        self._open = key
         self.stack.setCurrentWidget(page)
         self.stack.show()
         self._arrange()

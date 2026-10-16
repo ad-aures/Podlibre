@@ -409,7 +409,10 @@ Three tabs, and no more: Tasks, Errors and the Log. Settings is not glanced at �
 changed — so it is a page of its own, behind the cog.
 
 Its handle is the status line: the words along the bottom, the progress of whatever is running,
-and a button per tab. Clicking a tab opens the drawer on it; clicking it again shuts it.
+and a button per tab. Clicking a tab opens the drawer on it; clicking it again shuts it, and so
+does **the cross at the end of the strip**, which is there only while there is a drawer to shut.
+A tab is what opens one — the row of them says what is in there — so the sign that opened
+*whichever was last* was a second way in with nothing of its own to say.
 
 **The handle rides on top of the drawer when it is open** and goes back to the foot of the
 window when it shuts. A tab belongs above what it opens: with the row left underneath, the eye

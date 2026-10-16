@@ -1752,22 +1752,32 @@ class TestTheDrawerAtTheFoot(WindowTestCase):
         self.assertEqual(window.panel.current(), "tasks")
         self.assertIs(window.panel.stack.currentWidget(), window.tasks_page)
 
-    def test_the_sign_pulls_it_open_and_shut(self):
-        """A mark that says what the next click does, in the same shape as
-        the workflow strip's."""
-        window = self.window()
-        window.panel._toggle.click()
-        self.assertEqual(window.panel.current(), "tasks",
-                         "nothing opened on the first tab")
-        window.panel._toggle.click()
-        self.assertEqual(window.panel.current(), "")
-
-    def test_and_puts_it_back_where_it_was(self):
+    def test_the_cross_shuts_it(self):
+        """A tab is what opens the drawer; the cross is what shuts it,
+        which is how every panel on every desktop is shut."""
         window = self.window()
         window.open_panel("errors")
-        window.panel._toggle.click()
-        window.panel._toggle.click()
-        self.assertEqual(window.panel.current(), "errors")
+        window.panel._close.click()
+        self.assertEqual(window.panel.current(), "")
+
+    def test_and_there_is_no_cross_until_there_is_something_to_shut(self):
+        """Shut, the strip is a row of tabs and a status line. A cross on
+        it would be a button for closing what is not open."""
+        window = self.window()
+        self.assertFalse(window.panel._close.isVisibleTo(window.panel))
+        window.open_panel("errors")
+        self.assertTrue(window.panel._close.isVisibleTo(window.panel))
+        window.panel.close_panel()
+        self.assertFalse(window.panel._close.isVisibleTo(window.panel))
+
+    def test_the_cross_stays_at_the_end_of_the_row(self):
+        """Tabs arrive as plugins do, and each of them would otherwise land
+        to the right of it."""
+        window = self.window()
+        window.open_panel("errors")
+        window.panel.add_tab("late", "Late", QWidget())
+        row = widgets_in(window.panel.handle.layout())
+        self.assertIs(row[-1], window.panel._close)
 
     def test_the_same_tab_again_shuts_it(self):
         """One button going both ways, like every other drawer handle."""

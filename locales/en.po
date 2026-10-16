@@ -190,9 +190,6 @@ msgstr "Work that failed"
 msgid "panel.hide"
 msgstr "Hide the panel"
 
-msgid "panel.show"
-msgstr "Show the panel"
-
 msgid "log.title"
 msgstr "Log"
 

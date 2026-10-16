@@ -190,9 +190,6 @@ msgstr "Trabajo que falló"
 msgid "panel.hide"
 msgstr "Ocultar el panel"
 
-msgid "panel.show"
-msgstr "Mostrar el panel"
-
 msgid "log.title"
 msgstr "Registro"
 

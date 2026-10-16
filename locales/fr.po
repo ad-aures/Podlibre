@@ -190,9 +190,6 @@ msgstr "Tâches en échec"
 msgid "panel.hide"
 msgstr "Masquer le panneau"
 
-msgid "panel.show"
-msgstr "Afficher le panneau"
-
 msgid "log.title"
 msgstr "Journal"
 

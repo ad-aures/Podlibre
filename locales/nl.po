@@ -190,9 +190,6 @@ msgstr "Mislukt werk"
 msgid "panel.hide"
 msgstr "Paneel verbergen"
 
-msgid "panel.show"
-msgstr "Paneel tonen"
-
 msgid "log.title"
 msgstr "Logboek"
 
