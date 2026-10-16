@@ -354,6 +354,10 @@ right edge bookmarks what it is showing. `Ctrl K` from anywhere puts the cursor 
 
 **The field is a pill**, the shape a browser gives the one that does this job.
 
+**The cursor landing in it empties it.** What it was saying is where you already are; what is
+wanted is the next thing, and the placeholder is what offers it — *Type a command, or ask…*.
+Nothing is lost by it: the trail comes back the moment the field is left.
+
 The trail used to be a row of buttons, each one a way back up. Back, up and the sidebar are all
 within reach of the same hand, so the field has one job here instead of two.
 

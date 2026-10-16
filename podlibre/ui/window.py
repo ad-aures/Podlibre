@@ -180,10 +180,16 @@ class Prompt(QLineEdit):
         self.setText(self._where)
 
     def focusInEvent(self, event):
-        """Selected, not cleared: the first keystroke replaces the trail,
-        and a click that was a mistake leaves it readable."""
+        """Emptied: a field you have just clicked into is a field you are
+        about to type in, and what it was saying is where you already are.
+
+        The placeholder comes up in its place -- "Type a command, or ask"
+        -- which is the offer, and the trail comes back by itself when the
+        focus leaves. It selected the trail instead, and a selected line of
+        text is something to read around rather than an invitation.
+        """
         super().focusInEvent(event)
-        self.selectAll()
+        self.clear()
 
     def focusOutEvent(self, event):
         super().focusOutEvent(event)

@@ -2735,6 +2735,30 @@ class TestThePrompt(WindowTestCase):
         self.assertTrue(any(i18n.t("command.tasks") in row for row in said),
                         said)
 
+    def test_the_cursor_landing_in_it_empties_it(self):
+        """What it was saying is where you already are. What is wanted is
+        the next thing, and the placeholder is what offers it."""
+        window = self.on_screen()
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(),
+                            show_name="Ondes")
+        self.assertTrue(window.header.prompt.text())
+        window.header.prompt.setFocus()
+        QApplication.processEvents()
+        self.assertEqual(window.header.prompt.text(), "")
+        self.assertTrue(window.header.prompt.placeholderText())
+
+    def test_and_what_it_was_saying_comes_back(self):
+        """Emptying it is not forgetting it: leaving the field says where
+        you are again."""
+        window = self.on_screen()
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(),
+                            show_name="Ondes")
+        was = window.header.prompt.text()
+        window.header.prompt.setFocus()
+        QApplication.processEvents()
+        window.header.prompt.clearFocus()
+        self.assertEqual(window.header.prompt.text(), was)
+
     def test_escape_puts_back_where_you_are(self):
         window = self.on_screen()
         window.show_episode("Pilot", "0 of 13", self.workflow_rows(),
