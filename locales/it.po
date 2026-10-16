@@ -431,6 +431,21 @@ msgstr "Crea un nuovo programma"
 msgid "welcome.palette"
 msgstr "Tutto il resto è a un tasto di distanza — Ctrl+K"
 
+msgid "home.recent"
+msgstr "I tuoi podcast"
+
+msgid "home.tip.1"
+msgstr "Suggerimento: premi Ctrl+K e scrivi quello che vuoi. Ci sono tutti i comandi."
+
+msgid "home.tip.2"
+msgstr "Suggerimento: un podcast è una cartella. Copiala altrove e porta con sé episodi, segnalibri e impostazioni."
+
+msgid "home.tip.3"
+msgstr "Suggerimento: ogni funzione è un'estensione, comprese quelle incluse. Attivale nelle Impostazioni."
+
+msgid "home.tip.4"
+msgstr "Suggerimento: la striscia in alto è il lavoro. I segni dicono cosa è fatto e un clic porta al passo."
+
 msgid "plugins.working"
 msgstr "In lavorazione…"
 

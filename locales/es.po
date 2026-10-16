@@ -431,6 +431,21 @@ msgstr "Crear un programa nuevo"
 msgid "welcome.palette"
 msgstr "Todo lo demás está a una tecla — Ctrl+K"
 
+msgid "home.recent"
+msgstr "Tus pódcast"
+
+msgid "home.tip.1"
+msgstr "Consejo: pulsa Ctrl+K y escribe lo que quieras. Todos los comandos están ahí."
+
+msgid "home.tip.2"
+msgstr "Consejo: un pódcast es una carpeta. Cópiala y se llevará sus episodios, marcadores y ajustes."
+
+msgid "home.tip.3"
+msgstr "Consejo: cada función es un complemento, incluidas las que vienen con Podlibre. Actívalas en Ajustes."
+
+msgid "home.tip.4"
+msgstr "Consejo: la banda superior es el trabajo. Sus marcas dicen qué está hecho y al pulsar un paso vas a él."
+
 msgid "plugins.working"
 msgstr "Trabajando…"
 

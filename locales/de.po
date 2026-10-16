@@ -431,6 +431,21 @@ msgstr "Neue Sendung anlegen"
 msgid "welcome.palette"
 msgstr "Alles andere ist einen Tastendruck entfernt — Strg+K"
 
+msgid "home.recent"
+msgstr "Ihre Podcasts"
+
+msgid "home.tip.1"
+msgstr "Tipp: Strg+K drücken und eintippen, was Sie wollen. Jeder Befehl steht dort."
+
+msgid "home.tip.2"
+msgstr "Tipp: Ein Podcast ist ein Ordner. Kopieren Sie ihn, und Folgen, Lesezeichen und Einstellungen kommen mit."
+
+msgid "home.tip.3"
+msgstr "Tipp: Jede Funktion ist ein Plugin, auch die mitgelieferten. Ein- und ausschalten in den Einstellungen."
+
+msgid "home.tip.4"
+msgstr "Tipp: Die Leiste oben ist die Arbeit. Ihre Zeichen sagen, was fertig ist, und ein Klick führt zum Schritt."
+
 msgid "plugins.working"
 msgstr "Arbeitet…"
 

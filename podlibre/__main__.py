@@ -208,7 +208,7 @@ def open_the_show(window: MainWindow, show) -> None:
     `episodes` step of its workflow and the trail goes back to it.
     """
     if show is None:
-        window.show_page("shows" if window.library.all() else "welcome")
+        window.show_page("shows" if window.library.all() else "home")
         return
     draw_the_show(window, show)
     window.open_first_step()
@@ -885,7 +885,7 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
     # Here rather than once at startup: switching the importer on or off is
     # exactly the moment the welcome screen's answer changes, and this is the
     # one path both launching and switching go through.
-    window.welcome_page.offer_import(
+    window.home_page.offer_import(
         window.plugin_for("import_show") is not None)
     if window.plugins_page is not None:
         window.plugins_page.set_failures(window.plugins.failures)
@@ -1290,10 +1290,11 @@ def main(argv: list[str] | None = None) -> int:
     window.shows_page.opened.connect(lambda path: open_show(window, path))
     window.show_requested.connect(lambda path: open_show(window, path))
     window.show_forgotten.connect(lambda path: forget_show(window, path))
-    window.welcome_page.create_requested.connect(window.shows_page.create)
+    window.home_page.create_requested.connect(window.shows_page.create)
+    window.home_page.show_chosen.connect(lambda path: open_show(window, path))
     # Through the activity, not a plugin name: whichever plugin declares
     # `import_show` serves it, and the window already maps activity -> plugin.
-    window.welcome_page.import_requested.connect(
+    window.home_page.import_requested.connect(
         lambda: window.open_activity("import_show"))
     add_settings(app, window, themes, chosen.id)
     add_workflow_editor(window, lambda: window.current_show)

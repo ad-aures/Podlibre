@@ -454,7 +454,7 @@ class TestSwitchingAPluginOff(PluginTestCase):
         ''')
         self.launcher.load_plugins(self.real, self.show, extra=[self.root],
                                    state=os.path.join(self.tmp, "s2.json"))
-        welcome = self.real.welcome_page
+        welcome = self.real.home_page
         self.assertTrue(welcome._import.isVisibleTo(welcome))
         self.launcher.switch_plugin(self.real, self.show, "feeds_plugin",
                                     False)

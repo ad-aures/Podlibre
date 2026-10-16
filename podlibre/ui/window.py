@@ -30,8 +30,8 @@ from ..tasks import RUNNING
 from .. import fields as F
 from .. import log as L
 from .fields_editor import FieldsEditor
-from .screens import (ErrorsPanel, LogPanel, PluginsScreen, SettingsScreen,
-                      ShowScreen, ShowsScreen, TasksScreen, WelcomeScreen,
+from .screens import (ErrorsPanel, HomeScreen, LogPanel, PluginsScreen,
+                      SettingsScreen, ShowScreen, ShowsScreen, TasksScreen,
                       _clear, _label)
 
 #: One row of the workflow. Fixed, because a list of steps that jitters as its
@@ -828,6 +828,8 @@ class WorkflowBar(QWidget):
     edit_requested = Signal()
     #: A step was clicked. Carries the activity id.
     step_chosen = Signal(str)
+    #: There are steps now, or there are no longer any.
+    steps_changed = Signal()
     #: The arrow: leave this workflow for the one it belongs to.
     up_requested = Signal()
 
@@ -944,11 +946,18 @@ class WorkflowBar(QWidget):
                 for phase, _state, entries in self._rows
                 for activity, _entry_state in entries]
 
+    #: Whether the strip has anything to show. The tab above it follows
+    #: this: a tab that unfolds an empty shelf is a control that does
+    #: nothing, and the page people land on had one.
+    def has_steps(self) -> bool:
+        return bool(self._rows)
+
     def show_phases(self, rows) -> None:
         """Take the same rows the page below is drawn from."""
         self._rows = list(rows)
         self.setVisible(bool(self._rows))
         self._draw()
+        self.steps_changed.emit()
 
     def mark_current(self, step: str | None) -> None:
         """Emphasise the step whose page the window is showing.
@@ -1665,8 +1674,13 @@ class MainWindow(QMainWindow):
         self.pages: dict[str, QWidget] = {}
         self._add_page("workflow", self.workflow_page)
 
-        self.welcome_page = WelcomeScreen()
-        self._add_page("welcome", self.welcome_page)
+        self.home_page = HomeScreen()
+        # The window knows the library -- the sidebar is drawn from it -- so
+        # the tiles are drawn from the same place rather than from whoever
+        # happens to build the window.
+        if library is not None:
+            self.home_page.shows_from = library.all
+        self._add_page("home", self.home_page)
         # One show: its episodes and what it holds. Between the library of
         # shows and an episode's workflow, which is where it was missing.
         self.show_page_view = ShowScreen()
@@ -1749,11 +1763,17 @@ class MainWindow(QMainWindow):
         prompt.gave_up.connect(self.close_palette)
         self.palette.closed.connect(prompt.clearFocus)
         self.workflow_tab.clicked.connect(self.toggle_workflow_bar)
+        # The tab belongs to the strip: with no workflow open there is
+        # nothing under it, and the page people land on had a tab that
+        # unfolded an empty shelf.
+        self.top_bar.steps_changed.connect(self._place_workflow_tab)
         self.top_bar.edit_requested.connect(self.open_workflow_editor)
         self.top_bar.step_chosen.connect(self.open_activity)
         self.top_bar.up_requested.connect(self.go_up)
         self.header.history_requested.connect(self.open_history)
         self.workflow_tab.show_as(True)
+        # Nothing is open yet, so there is no workflow and no shelf to fold.
+        self.top_bar.setVisible(False)
         self._place_workflow_tab()
         self.sidebar.chosen.connect(self._sidebar_chosen)
         self.header.back_requested.connect(self.go_back)
@@ -1794,10 +1814,10 @@ class MainWindow(QMainWindow):
             # already knew how to redraw; neither was ever told.
             self.task_moved.connect(self._task_moved)
             self.tasks.listen(lambda _task: self.task_moved.emit())
-        # What the header says on each page. The welcome page gets nothing:
-        # it carries its own heading, and the window's title bar is right above.
+        # What the header says on each page. Home gets nothing: it carries
+        # its own heading, and its name is on the button that opens it.
         self._page_titles.update({
-            "welcome": "",
+            "home": "",
             "show": "",            # set to the show's own name when one opens
             "shows": t("nav.shows"),
             "settings": t("nav.settings"),
@@ -1809,8 +1829,9 @@ class MainWindow(QMainWindow):
         # first impression than a sentence saying where to start.
         # Where the window opens is not somewhere you came from, so it is not
         # a step to go back from.
-        self.show_page("shows" if (library and library.all()) else "welcome",
-                       remember=False)
+        # Home, whatever is in the library: it is the podcasts you were last
+        # in when there are any, and where to start when there are none.
+        self.show_page("home", remember=False)
 
     def retranslate(self) -> None:
         """Re-read every string after the language has changed.
@@ -1848,6 +1869,9 @@ class MainWindow(QMainWindow):
     def refresh_sidebar(self) -> None:
         shows = list(self.library.all()) if self.library else []
         self.sidebar.rebuild(shows)
+        # The home page lists them too, and a podcast made or forgotten is
+        # exactly when both are wrong.
+        self.home_page.freshen()
 
     def _bookmarks(self) -> list:
         """Whatever the open show has, or nothing when none is open."""
@@ -2394,7 +2418,7 @@ class MainWindow(QMainWindow):
 
     def go_home(self) -> None:
         """The house: back to the front of the application."""
-        self.show_page("welcome")
+        self.show_page("home")
 
     def open_bookmarks(self) -> None:
         """The list, filled when it is opened rather than kept in step.
@@ -2517,7 +2541,14 @@ class MainWindow(QMainWindow):
         The shell's pages carry their own name. A plugin's page has none, and
         is named by the step it serves -- which is the name the user clicked
         to get there.
+
+        Home is the exception on purpose: the field says nothing while you
+        are on it, because an empty field with "Type a command, or ask" in
+        it is the invitation that page is for. A list of places still needs
+        a name for it, and it is the name on the button.
         """
+        if page_key == "home":
+            return t("header.home")
         named = self._page_titles.get(page_key)
         if named:
             return named
@@ -2602,6 +2633,7 @@ class MainWindow(QMainWindow):
         is held short of the width the tab takes -- including the word on it,
         which is as long as the language makes it.
         """
+        self.workflow_tab.setVisible(self.top_bar.has_steps())
         self.workflow_tab.place_under(self.header)
         self.top_bar.keep_clear(self.workflow_tab.width()
                                 + self.workflow_tab.MARGIN)

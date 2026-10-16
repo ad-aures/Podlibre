@@ -137,7 +137,7 @@ class WindowTestCase(unittest.TestCase):
 class TestWhatIsReachable(WindowTestCase):
     def test_every_screen_has_a_page(self):
         window = self.window()
-        for key in ("welcome", "shows", "workflow"):
+        for key in ("home", "shows", "workflow"):
             self.assertIn(key, window.pages, key)
 
     def test_and_the_drawer_has_what_you_only_glance_at(self):
@@ -165,11 +165,15 @@ class TestWhatIsReachable(WindowTestCase):
     def test_an_empty_library_opens_on_welcome(self):
         """A list of nothing is a worse first impression than a sentence."""
         window = self.window()
-        self.assertIs(window.stack.currentWidget(), window.pages["welcome"])
+        self.assertIs(window.stack.currentWidget(), window.pages["home"])
 
-    def test_a_library_with_something_in_it_opens_on_shows(self):
-        window = self.window(with_show=True)
-        self.assertIs(window.stack.currentWidget(), window.pages["shows"])
+    def test_it_opens_on_home_whatever_is_in_the_library(self):
+        """Home is the podcasts you were last in when there are any, and
+        where to start when there are none: one page, either way."""
+        for library in (True, False):
+            window = self.window(with_show=library)
+            self.assertIs(window.stack.currentWidget(),
+                          window.pages["home"], f"library: {library}")
 
     def test_the_sidebar_lists_the_library(self):
         window = self.window(with_show=True)
@@ -1478,10 +1482,10 @@ class TestTheHeaderDoesNotRepeatTheApplicationName(WindowTestCase):
             window.show_page(key)
             self.assertNotIn("Podlibre", window.header.trail(), key)
 
-    def test_the_welcome_page_says_nothing(self):
+    def test_the_home_page_says_nothing(self):
         """It carries its own heading, and the title bar is right above it."""
         window = self.window()
-        window.show_page("welcome")
+        window.show_page("home")
         self.assertEqual(window.header.trail(), [])
 
     def test_the_workflow_page_says_the_show_and_the_episode(self):
@@ -2010,29 +2014,29 @@ class TestAShowHasItsOwnScreen(WindowTestCase):
         self.assertEqual(window.header.trail()[0], "Ondes Courtes")
 
 
-class TestTheWelcomeScreensButtons(WindowTestCase):
+class TestTheHomeScreensButtons(WindowTestCase):
     """Importing a feed is offered first when anything can do it. Nothing
     ships that can at the moment, and a primary button reading "Import from
     RSS" that opens the create dialog instead is worse than no button."""
 
     def test_with_an_importer_it_is_offered(self):
         window = self.window()
-        window.welcome_page.offer_import(True)
-        self.assertTrue(window.welcome_page._import.isVisibleTo(
-            window.welcome_page))
-        self.assertEqual(window.welcome_page._import.property("variant"),
+        window.home_page.offer_import(True)
+        self.assertTrue(window.home_page._import.isVisibleTo(
+            window.home_page))
+        self.assertEqual(window.home_page._import.property("variant"),
                          "primary")
 
     def test_without_one_it_is_not_drawn_at_all(self):
         window = self.window()
-        window.welcome_page.offer_import(False)
-        self.assertFalse(window.welcome_page._import.isVisibleTo(
-            window.welcome_page))
+        window.home_page.offer_import(False)
+        self.assertFalse(window.home_page._import.isVisibleTo(
+            window.home_page))
 
     def test_and_making_one_becomes_the_thing_to_do(self):
         window = self.window()
-        window.welcome_page.offer_import(False)
-        self.assertEqual(window.welcome_page._create.property("variant"),
+        window.home_page.offer_import(False)
+        self.assertEqual(window.home_page._create.property("variant"),
                          "primary")
 
 
@@ -2126,7 +2130,7 @@ class TestTheHeaderButtons(WindowTestCase):
 
     def test_it_walks_back_more_than_one_step(self):
         window = self.window()
-        for page in ("shows", "workflow", "welcome"):
+        for page in ("shows", "workflow", "home"):
             window.show_page(page)
         window.go_back()
         window.go_back()
@@ -2532,14 +2536,22 @@ class TestTheWorkflowStrip(WindowTestCase):
         context = W.Context(show, episode.id)
         return W.phase_progress(show.workflow(), known, context, {"mine"})
 
-    def test_it_is_there_from_the_start(self):
-        """It used to appear once there was a workflow and vanish otherwise,
-        which moved everything below it by the strip's own height each time."""
+    def test_it_comes_with_the_workflow_and_goes_with_it(self):
+        """It used to sit there empty before anything was open, with a tab
+        above it that unfolded an empty shelf -- on the page people land on,
+        which is the one place that costs most. It costs the page under it a
+        jump of the strip's height when a podcast opens, which is a
+        navigation that redraws everything anyway.
+        """
         # isHidden rather than isVisible: the window itself is never shown in
         # these tests, so isVisible is False for every widget in it and would
         # make each of these pass without testing anything.
         window = self.window()
+        self.assertTrue(window.top_bar.isHidden())
+        self.assertTrue(window.workflow_tab.isHidden())
+        window.top_bar.show_phases(self.rows(window))
         self.assertFalse(window.top_bar.isHidden())
+        self.assertFalse(window.workflow_tab.isHidden())
 
     def test_it_shows_every_step(self):
         """A chip each, the way a bookmark bar holds the places you keep
@@ -2604,7 +2616,7 @@ class TestTheWorkflowStrip(WindowTestCase):
         too, and a strip that came and went shifted the page under the pointer."""
         window = self.window()
         window.top_bar.show_phases(self.rows(window))
-        for page in ("shows", "welcome", "show", "workflow"):
+        for page in ("shows", "home", "show", "workflow"):
             window.show_page(page)
             self.assertFalse(window.top_bar.isHidden(), page)
 
@@ -2747,6 +2759,68 @@ class TestThePrompt(WindowTestCase):
         self.assertTrue(window.header.bookmark_action.isEnabled())
 
 
+class TestTheHomePage(WindowTestCase):
+    """What Podlibre opens on, and what Home goes back to.
+
+    A browser's home page, in the shape that works for one: the mark, the
+    one or two things worth doing, the podcasts you were last in, and a line
+    of advice. Before there is anything in it, the tiles are absent and what
+    is left is where to start.
+    """
+
+    def test_the_podcasts_are_tiles_on_it(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        said = [b.text() for b in window.home_page.findChildren(QPushButton)]
+        self.assertIn("Ondes Courtes", said)
+
+    def test_pressing_one_asks_for_it_by_path(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        asked = []
+        window.home_page.show_chosen.connect(asked.append)
+        tile, = [b for b in window.home_page.findChildren(QPushButton)
+                 if b.text() == "Ondes Courtes"]
+        tile.click()
+        self.assertEqual(asked, [os.path.join(self.tmp, "Ondes Courtes")])
+
+    def test_an_empty_library_has_no_tiles_and_no_heading(self):
+        """What is left is the status page: a mark, a sentence, and
+        somewhere to start."""
+        window = self.window()
+        window.show_page("home")
+        said = [b.text() for b in window.home_page.findChildren(QPushButton)]
+        self.assertEqual(said, [i18n.t("welcome.import"),
+                                i18n.t("welcome.create")])
+        self.assertFalse(window.home_page._recent_heading.isVisibleTo(
+            window.home_page))
+
+    def test_a_podcast_made_now_is_on_it_when_you_come_back(self):
+        window = self.window()
+        window.show_page("home")
+        self.library.create(os.path.join(self.tmp, "Later"), "Later")
+        window.refresh_sidebar()
+        said = [b.text() for b in window.home_page.findChildren(QPushButton)]
+        self.assertIn("Later", said)
+
+    def test_it_carries_a_tip(self):
+        window = self.window()
+        window.show_page("home")
+        said = window.home_page._tip.text()
+        self.assertTrue(said)
+        self.assertIn(said, [i18n.t(f"home.tip.{n}") for n in
+                             range(1, window.home_page.TIPS + 1)])
+
+    def test_a_library_that_will_not_read_still_draws_the_page(self):
+        def angry():
+            raise OSError("the library file is locked")
+
+        window = self.window()
+        window.home_page.shows_from = angry
+        window.show_page("home")            # must not raise
+        self.assertTrue(window.home_page._tip.text())
+
+
 class TestTheWayThroughThePages(WindowTestCase):
     """Back, forward and home, as every browser has them.
 
@@ -2798,7 +2872,7 @@ class TestTheWayThroughThePages(WindowTestCase):
         window = self.window()
         window.open_settings("nav.plugins")
         window.header.home_button.click()
-        self.assertEqual(window.current_page(), "welcome")
+        self.assertEqual(window.current_page(), "home")
 
     def test_the_cog_opens_settings(self):
         window = self.window()
@@ -2821,7 +2895,7 @@ class TestTheSidebarSaysWhereYouAre(WindowTestCase):
     def test_going_somewhere_else_moves_the_highlight(self):
         window = self.window()
         window.show_page("shows")
-        window.show_page("welcome")
+        window.show_page("home")
         self.assertEqual(self.checked(window), [])
 
     def test_it_survives_the_sidebar_being_rebuilt(self):
@@ -3892,7 +3966,7 @@ class TestTheHistory(WindowTestCase):
     def pages_visited(self, window):
         window.mount_page("one", QLabel("One"))
         window.mount_page("two", QLabel("Two"))
-        for key in ("one", "two", "welcome"):
+        for key in ("one", "two", "home"):
             window.show_page(key)
 
     def test_it_lists_where_you_have_been_most_recent_first(self):
@@ -3900,7 +3974,7 @@ class TestTheHistory(WindowTestCase):
         self.pages_visited(window)
         self.assertEqual([a.text() for a in window.history_menu().actions()],
                          [W.readable("two"), W.readable("one"),
-                          i18n.t("nav.shows")])
+                          W.readable("home")])
 
     def test_each_one_says_where_it_was_in_full(self):
         """The trail as it read at the time: "Metadata" six times over is a
@@ -3930,11 +4004,11 @@ class TestTheHistory(WindowTestCase):
         window = self.window(with_show=True)
         window.mount_page("one", QLabel("One"))
         window.mount_page("two", QLabel("Two"))
-        for key in ("one", "two", "one", "two", "welcome"):
+        for key in ("one", "two", "one", "two", "home"):
             window.show_page(key)
         self.assertEqual([a.text() for a in window.history_menu().actions()],
                          [W.readable("two"), W.readable("one"),
-                          i18n.t("nav.shows")])
+                          W.readable("home")])
 
     def test_and_the_row_kept_is_the_latest_of_them(self):
         """The older of two identical rows goes nowhere the newer one does
@@ -3942,7 +4016,7 @@ class TestTheHistory(WindowTestCase):
         window = self.window(with_show=True)
         window.mount_page("one", QLabel("One"))
         window.mount_page("two", QLabel("Two"))
-        for key in ("one", "two", "one", "welcome"):
+        for key in ("one", "two", "one", "home"):
             window.show_page(key)
         row, = [a for a in window.history_menu().actions()
                 if a.text() == W.readable("one")]
@@ -3951,13 +4025,13 @@ class TestTheHistory(WindowTestCase):
         # The last visit to "one" was after "two", so "two" is still behind us.
         self.assertEqual([a.text() for a in window.history_menu().actions()],
                          [W.readable("two"), W.readable("one"),
-                          i18n.t("nav.shows")])
+                          W.readable("home")])
 
     def test_choosing_one_goes_there(self):
         window = self.window(with_show=True)
         self.pages_visited(window)
         window.history_menu().actions()[-1].trigger()
-        self.assertEqual(window.current_page(), "shows")
+        self.assertEqual(window.current_page(), "home")
 
     def test_and_drops_what_came_after_it(self):
         """Or the list would be a record of everywhere you had been rather

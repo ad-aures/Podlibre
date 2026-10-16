@@ -431,6 +431,21 @@ msgstr "Een nieuw programma maken"
 msgid "welcome.palette"
 msgstr "Al het andere is één toetsaanslag ver — Ctrl+K"
 
+msgid "home.recent"
+msgstr "Jouw podcasts"
+
+msgid "home.tip.1"
+msgstr "Tip: druk op Ctrl+K en typ wat je wilt. Elke opdracht staat erin."
+
+msgid "home.tip.2"
+msgstr "Tip: een podcast is een map. Kopieer hem en de afleveringen, bladwijzers en instellingen gaan mee."
+
+msgid "home.tip.3"
+msgstr "Tip: elke functie is een plug-in, ook de meegeleverde. Zet ze aan of uit in Instellingen."
+
+msgid "home.tip.4"
+msgstr "Tip: de balk bovenaan is het werk. De tekens zeggen wat klaar is, en een klik brengt je naar een stap."
+
 msgid "plugins.working"
 msgstr "Bezig…"
 

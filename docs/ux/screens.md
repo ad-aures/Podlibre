@@ -88,6 +88,20 @@ number, and the step. An episode's title on its own said neither which podcast t
 belonged to nor what you were doing when you made it, which is what a list of a dozen of them
 needs to say.
 
+## Home
+
+The page Podlibre opens on, and what the house button goes back to. A browser's home page, in
+the shape that works for one: the mark, the one or two things worth doing, **the podcasts you
+were last in** as a row of tiles, and a line of advice taken at random from four. The field
+above it is empty, so what it shows is its own invitation — *Type a command, or ask…*
+
+Before there is anything in the library the tiles are simply absent, and what is left is GNOME's
+status page: a mark, a sentence, and somewhere to start. One page either way, rather than a
+welcome screen that is replaced by a library screen the moment it has served its purpose.
+
+The tiles are asked for when the page is opened, so a podcast made two screens ago is on it when
+you come back.
+
 ## First run
 
 Create a podcast — and, when a plugin can do it, import one you already publish. A podcaster with
@@ -166,7 +180,10 @@ stay two signals rather than one fighting the other. A step nothing can serve ye
 status line rather than going quiet, and leaves you where you were. A **tab** hangs from the bottom edge of the header bar, labelled *Workflow*
 with a `−` when the strip is showing and a `+` when it is not; it is drawn in the strip's own
 shape, and rolled up it is the only thing left of the strip, which is what says where the strip
-went. A **pencil** at the far end of the strip opens the workflow editor — it edits the workflow,
+went. The strip and its tab are **absent until there is a workflow**: before a podcast is open
+there is nothing in it, and an empty shelf with a tab that unfolds it is two controls that do
+nothing on the page people land on. A **pencil** at the far end of the strip opens the workflow
+editor — it edits the workflow,
 so it belongs to the workflow rather than to the title bar, where it would have nothing to act
 on, and it sits away from the steps because it is the one control there that does not take you
 to one of them. The row stops short of the right corner by the width of the tab, which floats

@@ -431,6 +431,21 @@ msgstr "Create a new show"
 msgid "welcome.palette"
 msgstr "Everything else is one keystroke away — Ctrl+K"
 
+msgid "home.recent"
+msgstr "Your podcasts"
+
+msgid "home.tip.1"
+msgstr "Tip: press Ctrl+K and type what you want. Every command is in there."
+
+msgid "home.tip.2"
+msgstr "Tip: a podcast is a folder. Copy it elsewhere and its episodes, bookmarks and settings go with it."
+
+msgid "home.tip.3"
+msgstr "Tip: every feature is a plugin, including the ones Podlibre ships. Switch them on and off in Settings."
+
+msgid "home.tip.4"
+msgstr "Tip: the strip across the top is the work. Its marks say what is done, and clicking a step goes there."
+
 msgid "plugins.working"
 msgstr "Working…"
 

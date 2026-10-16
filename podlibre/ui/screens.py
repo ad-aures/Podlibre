@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import platform
+import random
 import time
 
 from PySide6.QtCore import (QPointF, QRectF, QSize, Qt, QTimer, QUrl,
@@ -790,13 +791,15 @@ def _state_word(state: str) -> str:
     return state if said == key else said
 
 
-class WelcomeScreen(QWidget):
-    """What Podlibre looks like before there is anything in it.
+class HomeScreen(QWidget):
+    """The page Podlibre opens on, and what Home goes back to.
 
-    GNOME calls this a status page: a mark, a sentence, and the one or two
-    things worth doing. An empty list with buttons under it says "something is
-    missing"; this says "here is where to start", which is the same screen
-    doing a different job.
+    A browser's home page, in the shape that works for one: the mark, the
+    one or two things worth doing, the podcasts you were last in, and a
+    line of advice. Before there is anything in it, the tiles are simply
+    absent and what is left is GNOME's status page -- a mark, a sentence,
+    and somewhere to start -- which is the same screen doing the other half
+    of its job.
 
     Importing a feed is offered first when anything can do it: a podcaster
     with a show already published is working inside a minute. Nothing ships
@@ -807,6 +810,8 @@ class WelcomeScreen(QWidget):
 
     import_requested = Signal()
     create_requested = Signal()
+    #: A tile was pressed. Carries the show's path, as the library's rows do.
+    show_chosen = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -856,12 +861,89 @@ class WelcomeScreen(QWidget):
         middle.addLayout(buttons)
         middle.addSpacing(26)
 
+        middle.addSpacing(26)
+
+        # The podcasts you were last in, as a row of tiles: the first thing
+        # a browser's home page offers is the places you keep going back
+        # to, and the first thing a podcast editor is opened for is a
+        # podcast. Empty until there is one, and then it is the whole point
+        # of the screen -- the sentence above it is for the first run only.
+        self._recent_heading = _label(t("home.recent"), "SectionHeading")
+        self._recent_heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        middle.addWidget(self._recent_heading)
+        middle.addSpacing(8)
+        self._recent = QHBoxLayout()
+        self._recent.setSpacing(10)
+        self._recent.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        middle.addLayout(self._recent)
+        middle.addSpacing(26)
+
         hint = _label(t("welcome.palette"), "WelcomeHint")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         middle.addWidget(hint)
+        middle.addSpacing(10)
+
+        # One tip, taken at random when the page is opened. Not a tour and
+        # not a dialog: a line somebody reads on the way past, about
+        # something they would otherwise have to be told.
+        self._tip = _label("", "HomeTip", wrap=True)
+        self._tip.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        middle.addWidget(self._tip)
 
         outer.addWidget(column, alignment=Qt.AlignmentFlag.AlignHCenter)
         outer.addStretch(2)
+
+        #: Set by whoever knows the library: what to put in the tiles.
+        self.shows_from = None
+        self._shown: list = []
+        self.freshen()
+
+    #: How many tips there are. They live in the catalogues as `home.tip.1`
+    #: and so on, so a translator sees them as sentences rather than as a
+    #: list to keep in order.
+    TIPS = 4
+    #: How many podcasts the row of tiles holds. A row, not a list: the
+    #: library is one click away and says all of them.
+    RECENT = 6
+
+    def showEvent(self, event):
+        """Asked for when it is opened, so a podcast made two screens ago is
+        on it when you come back."""
+        super().showEvent(event)
+        self.freshen()
+
+    def freshen(self) -> None:
+        """Draw the tiles, and take another tip."""
+        self._tip.setText(t(f"home.tip.{random.randint(1, self.TIPS)}"))
+        shows = []
+        if self.shows_from is not None:
+            try:
+                shows = list(self.shows_from())[:self.RECENT]
+            except Exception:                               # noqa: BLE001
+                # A home page that will not draw is worse than one with no
+                # tiles on it.
+                shows = []
+        # Said every time, because the first time is the one where the list
+        # has not changed and the heading is still showing over nothing.
+        self._recent_heading.setVisible(bool(shows))
+        if [entry.path for entry in shows] == [e.path for e in self._shown]:
+            return
+        self._shown = shows
+        _clear(self._recent)
+        for entry in shows:
+            self._recent.addWidget(self._tile(entry))
+
+    def _tile(self, entry) -> QPushButton:
+        """One podcast, as something to press."""
+        tile = QPushButton(entry.name)
+        tile.setObjectName("HomeTile")
+        tile.setCursor(Qt.CursorShape.PointingHandCursor)
+        tile.setToolTip(entry.path)
+        tile.setEnabled(entry.available)
+        icons.apply(tile, "microphone")
+        tile.clicked.connect(
+            lambda _checked=False, path=entry.path: self.show_chosen.emit(path))
+        return tile
 
     def offer_import(self, available: bool) -> None:
         """Whether a plugin can import a feed, now.

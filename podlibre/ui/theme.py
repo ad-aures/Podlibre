@@ -442,6 +442,15 @@ QPlainTextEdit {{ color: {c['text']}; }}
     selection-color: {c['text']};
 }}
 #Prompt:focus {{ border-color: {c['accent']}; }}
+#HomeTile {{
+    background: {c['surface']};
+    border: 1px solid {c['line']};
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-weight: bold;
+}}
+#HomeTile:hover {{ border-color: {c['accent']}; }}
+#HomeTip {{ color: {c['text_faint']}; font-size: 9pt; }}
 #SettingsSections {{
     background: {c['sunk']};
     border-right: 1px solid {c['line']};

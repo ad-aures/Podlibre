@@ -431,6 +431,21 @@ msgstr "Créer une émission"
 msgid "welcome.palette"
 msgstr "Tout le reste est à une touche — Ctrl+K"
 
+msgid "home.recent"
+msgstr "Vos podcasts"
+
+msgid "home.tip.1"
+msgstr "Astuce : appuyez sur Ctrl+K et tapez ce que vous voulez. Toutes les commandes y sont."
+
+msgid "home.tip.2"
+msgstr "Astuce : un podcast est un dossier. Copiez-le ailleurs et ses épisodes, signets et réglages suivent."
+
+msgid "home.tip.3"
+msgstr "Astuce : chaque fonction est une extension, y compris celles livrées avec Podlibre. Activez-les dans les Réglages."
+
+msgid "home.tip.4"
+msgstr "Astuce : le bandeau en haut, c'est le travail. Ses marques disent ce qui est fait, et cliquer une étape y mène."
+
 msgid "plugins.working"
 msgstr "En cours…"
 
