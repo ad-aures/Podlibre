@@ -1647,6 +1647,57 @@ class TestTheDrawerAtTheFoot(WindowTestCase):
     step. They are things to glance at while you are somewhere else.
     """
 
+    def order(self, window) -> list:
+        column = window.panel._column
+        return [column.itemAt(n).widget() for n in range(column.count())]
+
+    def test_the_ribbon_rides_on_top_of_the_drawer_when_it_is_open(self):
+        """A tab belongs above what it opens. Open, the row of tabs sat
+        under the panel it had opened, so the eye went down past a page of
+        tasks to find the word Tasks below it."""
+        window = self.window()
+        panel = window.panel
+        self.assertEqual(self.order(window), [panel.stack, panel.handle])
+        window.open_panel("tasks")
+        self.assertEqual(self.order(window), [panel.handle, panel.stack])
+
+    def test_and_goes_back_to_the_foot_when_it_shuts(self):
+        window = self.window()
+        panel = window.panel
+        window.open_panel("tasks")
+        window.close_panel()
+        self.assertEqual(self.order(window), [panel.stack, panel.handle])
+
+    def test_it_really_is_drawn_above_it(self):
+        """The layout is the claim; this is the claim kept."""
+        window = self.window()
+        window.resize(900, 600)
+        window.show()
+        self.addCleanup(window.hide)
+        window.open_panel("tasks")
+        QApplication.processEvents()
+        panel = window.panel
+        self.assertLess(panel.handle.y() + panel.handle.height(),
+                        panel.stack.y() + 1)
+
+    def test_the_line_it_carries_moves_with_it(self):
+        """Above when the strip is the foot of the window, below when it is
+        the lid of the drawer."""
+        window = self.window()
+        self.assertFalse(window.panel.handle.property("above"))
+        window.open_panel("tasks")
+        self.assertTrue(window.panel.handle.property("above"))
+        window.close_panel()
+        self.assertFalse(window.panel.handle.property("above"))
+
+    def test_and_the_theme_has_something_to_say_about_it(self):
+        from podlibre import paths as _paths
+        from podlibre.ui import theme as theming
+
+        for name, palette in theming.discover(_paths.THEMES).items():
+            self.assertIn('#StatusStrip[above="true"]',
+                          theming.stylesheet(palette), name)
+
     def test_it_starts_shut(self):
         window = self.window()
         self.assertEqual(window.panel.current(), "")

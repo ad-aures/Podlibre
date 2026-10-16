@@ -454,6 +454,13 @@ QPlainTextEdit {{ color: {c['text']}; }}
     background: {c['header']};
     border-top: 1px solid {c['line']};
 }}
+/* On top of the drawer when it is open, so the line goes under it instead:
+   a tab belongs above what it opens, and the strip is the lid rather than
+   the floor. */
+#StatusStrip[above="true"] {{
+    border-top: none;
+    border-bottom: 1px solid {c['line']};
+}}
 #StatusBar {{
     color: {c['text_dim']};
     font-size: 9pt;

@@ -291,6 +291,11 @@ they are read and changed, so they are pages of their own reached from the foot 
 Its handle is the status line: the words along the bottom, the progress of whatever is running,
 and a button per tab. Clicking a tab opens the drawer on it; clicking it again shuts it.
 
+**The handle rides on top of the drawer when it is open** and goes back to the foot of the
+window when it shuts. A tab belongs above what it opens: with the row left underneath, the eye
+went down past a page of tasks to find the word *Tasks* below it. The line the strip carries
+moves with it — above when it is the floor, below when it is the lid.
+
 **Tasks.** Everything slow is listed, with its progress and a Stop button. Each card says when
 the work started and how long it has been going — *Started 14:32:05 · 1:32 so far*, and *took
 1:32* once it is over, because a number that goes on growing after the work has finished is not

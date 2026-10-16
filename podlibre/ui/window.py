@@ -1052,11 +1052,31 @@ class BottomPanel(QWidget):
         self._along.addWidget(self.percent)
         self._sign()
 
-        column = QVBoxLayout(self)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(0)
-        column.addWidget(self.stack)
-        column.addWidget(self.handle)
+        self._column = QVBoxLayout(self)
+        self._column.setContentsMargins(0, 0, 0, 0)
+        self._column.setSpacing(0)
+        self._arrange()
+
+    def _arrange(self) -> None:
+        """Put the handle where it belongs: on top of the drawer when it is
+        open, at the foot of the window when it is shut.
+
+        A tab belongs above what it opens. Shut, the handle is the bottom of
+        the window and the tabs are a row along it; open, the same row left
+        underneath the panel it had opened, so the eye went down past a page
+        of tasks to find the word Tasks below it.
+
+        The line the strip carries moves with it: above when the strip is
+        the foot of the window, below when it is the lid of the drawer.
+        """
+        for widget in (self.stack, self.handle):
+            self._column.removeWidget(widget)
+        for widget in ((self.handle, self.stack) if self._open
+                       else (self.stack, self.handle)):
+            self._column.addWidget(widget)
+        self.handle.setProperty("above", bool(self._open))
+        self.handle.style().unpolish(self.handle)
+        self.handle.style().polish(self.handle)
 
     def _pull(self) -> None:
         """Open the drawer where it was last, or shut it."""
@@ -1111,6 +1131,7 @@ class BottomPanel(QWidget):
         self._open = self._last = key
         self.stack.setCurrentWidget(page)
         self.stack.show()
+        self._arrange()
         for name, button in self._tabs.items():
             button.setChecked(name == key)
         self._sign()
@@ -1121,6 +1142,7 @@ class BottomPanel(QWidget):
         """Shut the drawer, leaving the handle and its line."""
         self._open = ""
         self.stack.hide()
+        self._arrange()
         for button in self._tabs.values():
             button.setChecked(False)
         self._sign()
