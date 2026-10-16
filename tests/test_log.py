@@ -60,7 +60,7 @@ class TestFromSeveralThreads(unittest.TestCase):
     wherever the caller happens to be."""
 
     def test_nothing_is_lost_and_nothing_raises(self):
-        log = L.Log(keep=1000)
+        log = L.Log()                       # 200 lines, inside the 500 kept
 
         def shout(which):
             for n in range(50):
@@ -77,7 +77,7 @@ class TestFromSeveralThreads(unittest.TestCase):
 
     def test_reading_it_while_it_is_written_to_gives_a_whole_list(self):
         """The panel must not be walking a deque a worker is appending to."""
-        log = L.Log(keep=1000)
+        log = L.Log()
         stop = threading.Event()
 
         def shout():
@@ -88,11 +88,13 @@ class TestFromSeveralThreads(unittest.TestCase):
         worker.start()
         try:
             for _ in range(200):
-                self.assertTrue(all(isinstance(line, L.Line)
-                                    for line in log.lines()))
+                # Reading an unguarded deque while another thread appends to
+                # it raises RuntimeError. This has to hand back a list.
+                self.assertIsInstance(log.lines(), list)
         finally:
             stop.set()
             worker.join()
+        self.assertGreater(log.count, 0, "the worker said nothing")
 
 
 class TestWorkThatFailedReachesIt(unittest.TestCase):
@@ -105,7 +107,7 @@ class TestWorkThatFailedReachesIt(unittest.TestCase):
 
         self.mine = L.Log()
         self.was, L.LOG = L.LOG, self.mine
-        self.addCleanup(lambda: setattr(L, "LOG", self.was))
+        self.addCleanup(setattr, L, "LOG", self.was)
         self.tasks = TaskRegistry()
 
     def test_a_failure_is_kept_with_what_failed(self):

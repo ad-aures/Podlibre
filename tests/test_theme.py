@@ -41,6 +41,13 @@ class TestShippedThemes(unittest.TestCase):
             self.assertNotIn("{c[", qss, "an unformatted placeholder survived")
             self.assertIn(theme["accent"], qss)
 
+    def test_the_strip_has_a_rule_for_sitting_above_the_drawer(self):
+        """The handle moves above the panel when the drawer opens, and the
+        line it carries moves with it -- which only the sheet can say."""
+        for name, theme in self.themes.items():
+            self.assertIn('#StatusStrip[above="true"]', T.stylesheet(theme),
+                          name)
+
     def test_the_two_are_genuinely_different(self):
         """A dark theme is not the light one inverted; it is written."""
         light, dark = self.themes["light"], self.themes["dark"]

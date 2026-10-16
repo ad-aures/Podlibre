@@ -39,6 +39,7 @@ from podlibre.commands import Registry                        # noqa: E402
 from podlibre.library import Library                          # noqa: E402
 from podlibre.show import Show                                # noqa: E402
 from podlibre.tasks import TaskRegistry                       # noqa: E402
+from podlibre import log as L                                 # noqa: E402
 from podlibre import workflow as W
 import podlibre.__main__
 from unittest import mock
@@ -55,6 +56,12 @@ else:                                   # so the class bodies below still parse
         return function                     # noqa: E402
 
 LOCALES = os.path.join(ROOT, "locales")
+
+
+def widgets_in(layout) -> list:
+    """What a layout holds, in order. Two of these tests are about an
+    arrangement rather than about any one widget in it."""
+    return [layout.itemAt(n).widget() for n in range(layout.count())]
 
 
 class WindowTestCase(unittest.TestCase):
@@ -94,6 +101,15 @@ class WindowTestCase(unittest.TestCase):
         episode = show.add_episode("E")
         return W.phase_progress(show.workflow(), W.registry(),
                                 W.Context(show, episode.id), set())
+
+    def sidebar_labels(self, window) -> list:
+        """What the sidebar says, top to bottom."""
+        return [b.text() for b in window.sidebar.findChildren(QPushButton)]
+
+    def sidebar_entry(self, window, label: str):
+        """The row with that label, which is how a test clicks one."""
+        return [b for b in window.sidebar.findChildren(QPushButton)
+                if b.text() == label][0]
 
     def tearDown(self):
         i18n.set_language(LOCALES, "en")
@@ -563,7 +579,7 @@ class TestBookmarksInTheSidebar(WindowTestCase):
         return window
 
     def labels(self, window) -> list:
-        return [b.text() for b in window.sidebar.findChildren(QPushButton)]
+        return self.sidebar_labels(window)
 
     def test_they_are_listed(self):
         window = self.window_showing(self.show_with_bookmarks())
@@ -1014,7 +1030,6 @@ class TestTheLogIsInTheDrawer(WindowTestCase):
     """
 
     def panel(self, log=None):
-        from podlibre import log as L
         from podlibre.ui.screens import LogPanel
 
         panel = LogPanel(log if log is not None else L.Log())
@@ -1022,8 +1037,6 @@ class TestTheLogIsInTheDrawer(WindowTestCase):
         return panel
 
     def test_it_shows_what_has_been_said(self):
-        from podlibre import log as L
-
         log = L.Log()
         log.say("Opened Ondes Courtes")
         log.say("The server answered 404.", level=L.ERROR, source="rss_import")
@@ -1039,8 +1052,6 @@ class TestTheLogIsInTheDrawer(WindowTestCase):
     def test_it_catches_up_with_what_was_said_while_it_was_drawn(self):
         """A line can be said from a worker thread, which may not touch a
         widget -- so the panel draws rather than being pushed to."""
-        from podlibre import log as L
-
         log = L.Log()
         panel = self.panel(log)
         log.say("Importing audio")
@@ -1050,8 +1061,6 @@ class TestTheLogIsInTheDrawer(WindowTestCase):
     def test_and_does_not_redraw_when_nothing_has_been_said(self):
         """It catches up once a second while it is open; a log nobody has
         written to does not need drawing again."""
-        from podlibre import log as L
-
         log = L.Log()
         panel = self.panel(log)
         log.say("one")
@@ -1063,7 +1072,6 @@ class TestTheLogIsInTheDrawer(WindowTestCase):
     def test_copying_it_hands_over_the_build_as_well(self):
         """Which build, which Qt and which machine is half of what a
         maintainer asks for next."""
-        from podlibre import log as L
         from podlibre import __version__
 
         log = L.Log()
@@ -1088,13 +1096,17 @@ class TestTheLogIsInTheDrawer(WindowTestCase):
 
     def test_the_window_logs_what_it_says(self):
         """The line the user saw two minutes ago is usually the one they are
-        trying to report."""
-        from podlibre import log as L
+        trying to report.
 
-        window = self.window()
-        window.set_status("Published 3 episodes")
-        self.assertIn("Published 3 episodes",
-                      [line.said for line in L.LOG.lines()])
+        Into a log of its own: the window writes to the one the whole
+        process shares, and a test asserting about that is asserting about
+        whatever five hundred other tests have said into it.
+        """
+        mine = L.Log()
+        was, L.LOG = L.LOG, mine
+        self.addCleanup(setattr, L, "LOG", was)
+        self.window().set_status("Published 3 episodes")
+        self.assertEqual(mine.lines()[-1].said, "Published 3 episodes")
 
 
 class TestHandingOverWhatIsWrong(WindowTestCase):
@@ -1382,8 +1394,7 @@ class TestTheSidebarActuallyWorks(WindowTestCase):
         return window
 
     def entry(self, window, label):
-        return [b for b in window.sidebar.findChildren(QPushButton)
-                if b.text() == label][0]
+        return self.sidebar_entry(window, label)
 
     def test_clicking_one_asks_for_it_by_path(self):
         window = self.library_with("Ondes Courtes")
@@ -1648,8 +1659,7 @@ class TestTheDrawerAtTheFoot(WindowTestCase):
     """
 
     def order(self, window) -> list:
-        column = window.panel._column
-        return [column.itemAt(n).widget() for n in range(column.count())]
+        return widgets_in(window.panel._column)
 
     def test_the_ribbon_rides_on_top_of_the_drawer_when_it_is_open(self):
         """A tab belongs above what it opens. Open, the row of tabs sat
@@ -1677,8 +1687,8 @@ class TestTheDrawerAtTheFoot(WindowTestCase):
         window.open_panel("tasks")
         QApplication.processEvents()
         panel = window.panel
-        self.assertLess(panel.handle.y() + panel.handle.height(),
-                        panel.stack.y() + 1)
+        self.assertLessEqual(panel.handle.y() + panel.handle.height(),
+                             panel.stack.y())
 
     def test_the_line_it_carries_moves_with_it(self):
         """Above when the strip is the foot of the window, below when it is
@@ -1689,14 +1699,6 @@ class TestTheDrawerAtTheFoot(WindowTestCase):
         self.assertTrue(window.panel.handle.property("above"))
         window.close_panel()
         self.assertFalse(window.panel.handle.property("above"))
-
-    def test_and_the_theme_has_something_to_say_about_it(self):
-        from podlibre import paths as _paths
-        from podlibre.ui import theme as theming
-
-        for name, palette in theming.discover(_paths.THEMES).items():
-            self.assertIn('#StatusStrip[above="true"]',
-                          theming.stylesheet(palette), name)
 
     def test_it_starts_shut(self):
         window = self.window()
@@ -2477,12 +2479,9 @@ class TestWhatIsAtTheFootOfTheSidebar(WindowTestCase):
     button twice. As pages they belong here again.
     """
 
-    def labels(self, window):
-        return [b.text() for b in window.sidebar.findChildren(QPushButton)]
-
     def test_they_are_the_last_two_entries(self):
         window = self.window()
-        self.assertEqual(self.labels(window)[-2:],
+        self.assertEqual(self.sidebar_labels(window)[-2:],
                          [i18n.t("nav.plugins"), i18n.t("nav.preferences")])
 
     def test_each_one_goes_to_its_page(self):
@@ -2491,16 +2490,13 @@ class TestWhatIsAtTheFootOfTheSidebar(WindowTestCase):
         # the themes and the languages.
         window.mount_page("preferences", QLabel("Prefs"))
         for key in ("plugins", "preferences"):
-            entry, = [b for b in window.sidebar.findChildren(QPushButton)
-                      if b.text() == i18n.t(f"nav.{key}")]
-            entry.click()
+            self.sidebar_entry(window, i18n.t(f"nav.{key}")).click()
             self.assertEqual(window.current_page(), key, key)
 
     def test_and_is_marked_like_everything_else_in_there(self):
         window = self.window()
         for key, mark in (("plugins", "plugin"), ("preferences", "settings")):
-            entry, = [b for b in window.sidebar.findChildren(QPushButton)
-                      if b.text() == i18n.t(f"nav.{key}")]
+            entry = self.sidebar_entry(window, i18n.t(f"nav.{key}"))
             self.assertEqual(entry.property("mark"), mark)
 
     def test_the_page_highlights_its_entry(self):
@@ -3078,9 +3074,7 @@ class TestThePluginsScreen(WindowTestCase):
 
     def test_it_is_reachable_from_the_sidebar(self):
         window = self.window()
-        entry, = [b for b in window.sidebar.findChildren(QPushButton)
-                  if b.text() == i18n.t("nav.plugins")]
-        entry.click()
+        self.sidebar_entry(window, i18n.t("nav.plugins")).click()
         self.assertEqual(window.current_page(), "plugins")
 
     def test_it_follows_the_language(self):
@@ -4110,8 +4104,7 @@ class TestWhereTheStripsControlsSit(WindowTestCase):
         return window
 
     def order(self, window) -> list:
-        row = window.top_bar._outer
-        return [row.itemAt(n).widget() for n in range(row.count())]
+        return widgets_in(window.top_bar._outer)
 
     def test_up_sits_beside_the_phases(self):
         window = self.bar()
