@@ -339,9 +339,16 @@ Both halves are matched the same way: letters in order, anywhere, the way an edi
 `lsds` finds *Le son du silence*. Each group keeps a share of the list, because a shell with
 eight commands in it would otherwise push every episode out of sight.
 
-Asking a local model a question from the same field is what it is named for, and arrives with
-the models in Milestone 3. There is no model in this version, so the Prompt does not pretend to
-offer one: it says *"Type a command, or ask…"* and answers the first half.
+**Asking** is the other half of the name. Under whatever matched, the last row offers to ask what
+you typed — and when nothing can answer, that row says what would make it work: *install a plugin
+with a language model*. A feature nobody can find is a feature nobody enables, and a field that
+silently answers nothing is worse than one that says why.
+
+A plugin answers by implementing one hook, `podlibre_answer(question)`. The first plugin to
+return something wins, because the user asked once; returning nothing is how a plugin says *not
+mine*. It runs on a worker thread as a task with its own row in Tasks — a model on this machine
+takes seconds — and the answer appears under the field, where it was asked. Podlibre ships no
+model: they arrive with the milestone that funds them.
 
 The palette is not a shortcut for experts bolted onto a menu system. It is the primary way to
 reach anything, and the menus are a second view of the same registry.

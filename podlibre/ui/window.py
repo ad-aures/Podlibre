@@ -1475,6 +1475,8 @@ class CommandPalette(QFrame):
     episode_chosen = Signal(int)
     #: It has gone: nothing was chosen, or something was and is being done.
     closed = Signal()
+    #: What was typed is a question. Carries it.
+    asked = Signal(str)
 
     #: Carried on each row beside its payload, so navigation can tell a section
     #: heading from something that can actually be chosen.
@@ -1489,6 +1491,8 @@ class CommandPalette(QFrame):
 
     #: How many entries are shown before the list starts scrolling.
     VISIBLE_ENTRIES = 9
+    #: Room for an answer, which is sentences rather than a line.
+    ANSWER_HEIGHT = 90
     #: Of those, at most this many episodes, and never fewer than this many
     #: commands. Without a share each, a shell with eight commands in it pushes
     #: every episode below the fold, and the feature may as well not be there.
@@ -1502,6 +1506,9 @@ class CommandPalette(QFrame):
         self._scope = ANYWHERE
         #: Set by whoever opens a show. Takes the query, returns episodes.
         self.find_episodes = None
+        #: Whether anything can answer a question. Set by the window, which
+        #: is told by whoever loaded the plugins.
+        self.can_ask = False
         self.setFixedWidth(520)
 
         self.results = QListWidget()
@@ -1560,9 +1567,48 @@ class CommandPalette(QFrame):
             for episode in episodes:
                 self._row(episode.title, episode.id, "episode")
 
+        # Last, under whatever matched: the question is what to do with a
+        # line that is none of the things above it. Offered even when
+        # something did match -- "chapters" is a command and a fair
+        # question -- but never for an empty field, which is nothing to ask.
+        if query.strip():
+            self._offer_to_ask(query)
         self._select_first()
         self._fit()
         self.adjustSize()
+
+    def _offer_to_ask(self, query: str) -> None:
+        """A row for asking, or a word about what would make it work.
+
+        A feature nobody can find is a feature nobody enables: saying that
+        a plugin would answer this is how somebody learns there is one to
+        install. It cannot be chosen, so it is never in the way.
+        """
+        if self.can_ask:
+            self._row(t("prompt.ask", question=query), query, "question")
+            return
+        item = QListWidgetItem(t("prompt.nothing_answers"))
+        item.setData(self.PAYLOAD, None)
+        item.setFlags(Qt.ItemFlag.NoItemFlags)
+        item.setSizeHint(QSize(0, self.ENTRY_HEIGHT))
+        self.results.addItem(item)
+
+    def show_answer(self, said: str) -> None:
+        """Put an answer where the list was.
+
+        In the list rather than in a window of its own: it is the answer to
+        what is in the field, and the field is where it was asked.
+        """
+        self.results.clear()
+        item = QListWidgetItem(said)
+        item.setData(self.PAYLOAD, None)
+        item.setFlags(Qt.ItemFlag.NoItemFlags)
+        item.setSizeHint(QSize(0, max(self.ENTRY_HEIGHT,
+                                      self.ANSWER_HEIGHT)))
+        self.results.addItem(item)
+        self.show()
+        self.raise_()
+        self._fit()
 
     def _fit(self) -> None:
         """Make the list exactly as tall as what is in it.
@@ -1627,6 +1673,10 @@ class CommandPalette(QFrame):
         item = self.results.currentItem()
         if item is None or item.data(self.PAYLOAD) is None:
             self.close_up()
+            return
+        if item.data(self.KIND) == "question":
+            # Left open: the answer goes where this list is.
+            self.asked.emit(item.data(self.PAYLOAD))
             return
         self.close_up()
         if item.data(self.KIND) == "episode":
@@ -1734,6 +1784,10 @@ class MainWindow(QMainWindow):
         #: Set by whoever opens a show; returns its bookmarks. Left unset when
         #: no show is open, which is why the sidebar can draw before one is.
         self.find_bookmarks = None
+        #: Set by whoever loads the plugins: takes a question, gives an
+        #: answer, and may take its time. ``None`` when nothing can answer,
+        #: which is what the Prompt says rather than hiding the offer.
+        self.ask_the_assistant = None
         #: The episode on screen, or ``None``. Set by :meth:`show_episode`.
         self._current_episode: int | None = None
         #: The open podcast's name, and the open episode's: the first two
@@ -1860,6 +1914,7 @@ class MainWindow(QMainWindow):
         prompt.textEdited.connect(self._asked_for)
         prompt.stepped.connect(self.palette.step)
         prompt.accepted.connect(self.palette.accept)
+        self.palette.asked.connect(self.ask)
         prompt.gave_up.connect(self.close_palette)
         self.palette.closed.connect(prompt.clearFocus)
         self.workflow_tab.clicked.connect(self.toggle_workflow_bar)
@@ -2745,8 +2800,29 @@ class MainWindow(QMainWindow):
         if not self.palette.isVisible():
             self.palette.show()
             self.palette.raise_()
+        self.palette.can_ask = self.ask_the_assistant is not None
         self.palette.refresh(query)
         self._place_palette()
+
+    def ask(self, question: str) -> None:
+        """Put the question to whatever can answer it, off this thread.
+
+        As a task, because a model on this machine takes seconds and a
+        window that stops for them is a window that looks broken. The
+        answer comes back on the worker thread and is handed to the one
+        that draws -- Qt's rule, and breaking it does not raise, it
+        corrupts the heap.
+        """
+        if self.ask_the_assistant is None or self.tasks is None:
+            return
+        self.palette.show_answer(t("prompt.asking"))
+
+        def work():
+            said = self.ask_the_assistant(question)
+            self.when_drawing(
+                lambda: self.palette.show_answer(said or t("prompt.no_answer")))
+
+        self.tasks.run(t("prompt.asking"), work, owner="assistant")
 
     def _place_palette(self) -> None:
         """Under the field, lined up with its left edge.

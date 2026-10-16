@@ -21,6 +21,7 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -233,7 +234,9 @@ class TestThePalette(WindowTestCase):
         window = self.filled()
         window.open_palette()
         self.typed(window, "trans")
-        self.assertEqual(window.palette.results.count(), 1)
+        # The last row is what to do with a line that is none of these: ask
+        # it, or a word about what would make asking work.
+        self.assertEqual(window.palette.results.count(), 2)
         self.assertIn("Transcribe", window.palette.results.item(0).text())
 
     def test_accepting_runs_the_command_and_closes(self):
@@ -549,7 +552,9 @@ class TestEpisodesInThePalette(WindowTestCase):
         window = self.palette_with(self.show_with_episodes("Le son du silence"))
         self.typed(window, "silence")        # matches no command
         results = window.palette.results
-        self.assertEqual(results.count(), 1)
+        said = [results.item(n).text() for n in range(results.count())]
+        self.assertEqual(said, ["Le son du silence",
+                                i18n.t("prompt.nothing_answers")])
         self.assertIsNotNone(results.item(0).data(window.palette.PAYLOAD))
 
     def test_with_no_show_open_the_palette_still_works(self):
@@ -2910,6 +2915,80 @@ class TestTheHomePage(WindowTestCase):
         window.home_page.shows_from = angry
         window.show_page("home")            # must not raise
         self.assertTrue(window.home_page._tip.text())
+
+
+class TestAskingThePrompt(WindowTestCase):
+    """The field is a command line and a question box at once.
+
+    Podlibre ships nothing that can answer -- the models arrive with the
+    milestone that funds them -- so what matters here is that the offer is
+    honest: it is there when something can answer, and says what would make
+    it work when nothing can.
+    """
+
+    def rows(self, window) -> list:
+        results = window.palette.results
+        return [results.item(n).text() for n in range(results.count())]
+
+    def test_with_nothing_to_answer_it_says_what_would(self):
+        """A feature nobody can find is a feature nobody enables."""
+        window = self.window()
+        self.typed(window, "why is the audio quiet")
+        self.assertIn(i18n.t("prompt.nothing_answers"), self.rows(window))
+
+    def test_with_something_to_answer_it_offers_to_ask(self):
+        window = self.window()
+        window.ask_the_assistant = lambda question: "Because it is."
+        self.typed(window, "why is the audio quiet")
+        self.assertIn(i18n.t("prompt.ask", question="why is the audio quiet"),
+                      self.rows(window))
+
+    def test_an_empty_field_is_not_a_question(self):
+        window = self.window()
+        window.ask_the_assistant = lambda question: "Because it is."
+        window.open_palette()
+        self.assertNotIn(i18n.t("prompt.nothing_answers"), self.rows(window))
+        for row in self.rows(window):
+            self.assertFalse(row.startswith(i18n.t("prompt.ask", question="")))
+
+    def test_asking_puts_the_answer_under_the_field(self):
+        """On the thread that draws, whichever one it was answered on."""
+        window = self.window()
+        window.ask_the_assistant = lambda question: f"{question}: it depends."
+        self.typed(window, "how long")
+        QTest.keyClick(window.header.prompt, Qt.Key.Key_Down)
+        QTest.keyClick(window.header.prompt, Qt.Key.Key_Return)
+        for _ in range(200):
+            QApplication.processEvents()
+            if "how long: it depends." in self.rows(window):
+                break
+            time.sleep(0.01)
+        self.assertIn("how long: it depends.", self.rows(window))
+
+    def test_and_a_plugin_that_says_nothing_is_said_so(self):
+        window = self.window()
+        window.ask_the_assistant = lambda question: None
+        window.ask("how long")
+        for _ in range(200):
+            QApplication.processEvents()
+            if i18n.t("prompt.no_answer") in self.rows(window):
+                break
+            time.sleep(0.01)
+        self.assertIn(i18n.t("prompt.no_answer"), self.rows(window))
+
+    def test_asking_is_a_task_like_any_other_slow_thing(self):
+        """A model on this machine takes seconds; a window that stops for
+        them looks broken, and work that is not a task cannot be seen."""
+        window = self.window()
+        window.ask_the_assistant = lambda question: "soon"
+        window.ask("how long")
+        said = [task.title for task in self.tasks.all()]
+        self.assertIn(i18n.t("prompt.asking"), said)
+        for _ in range(200):
+            QApplication.processEvents()
+            if not self.tasks.running():
+                break
+            time.sleep(0.01)
 
 
 class TestTheWayThroughThePages(WindowTestCase):

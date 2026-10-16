@@ -70,6 +70,18 @@ msgstr "Geen programma geopend"
 msgid "prompt.placeholder"
 msgstr "Typ een opdracht of stel een vraag…"
 
+msgid "prompt.ask"
+msgstr "Vraag: {question}"
+
+msgid "prompt.asking"
+msgstr "Bezig met vragen…"
+
+msgid "prompt.no_answer"
+msgstr "Er kwam geen antwoord terug."
+
+msgid "prompt.nothing_answers"
+msgstr "Installeer een plug-in met een taalmodel om hier vragen te stellen."
+
 msgid "palette.commands"
 msgstr "OPDRACHTEN"
 

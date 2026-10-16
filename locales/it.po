@@ -70,6 +70,18 @@ msgstr "Nessun programma aperto"
 msgid "prompt.placeholder"
 msgstr "Scrivi un comando o chiedi…"
 
+msgid "prompt.ask"
+msgstr "Chiedi: {question}"
+
+msgid "prompt.asking"
+msgstr "Sto chiedendo…"
+
+msgid "prompt.no_answer"
+msgstr "Non è arrivata alcuna risposta."
+
+msgid "prompt.nothing_answers"
+msgstr "Installa un'estensione con un modello linguistico per fare domande qui."
+
 msgid "palette.commands"
 msgstr "COMANDI"
 

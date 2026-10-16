@@ -892,6 +892,13 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
         window.plugins_page.catch_up()
     # And in the drawer's Errors tab, where everything that is wrong is.
     window.errors_page.set_failures(window.plugins.failures)
+    # Whether anything can answer a question typed into the Prompt. Asked of
+    # the manager rather than remembered, so switching a plugin on or off is
+    # all it takes.
+    window.ask_the_assistant = (
+        (lambda question: window.plugins.manager.hook.podlibre_answer(
+            question=question))
+        if window.plugins.manager.hook.podlibre_answer.get_hookimpls() else None)
 
     if redraw and show is not None:
         # The workflow is drawn from what can serve it, so it has to be redrawn:

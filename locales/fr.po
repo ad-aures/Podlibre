@@ -70,6 +70,18 @@ msgstr "Aucune émission ouverte"
 msgid "prompt.placeholder"
 msgstr "Tapez une commande, ou demandez…"
 
+msgid "prompt.ask"
+msgstr "Demander : {question}"
+
+msgid "prompt.asking"
+msgstr "Question en cours…"
+
+msgid "prompt.no_answer"
+msgstr "Aucune réponse n'est revenue."
+
+msgid "prompt.nothing_answers"
+msgstr "Installez une extension avec un modèle de langue pour poser des questions ici."
+
 msgid "palette.commands"
 msgstr "COMMANDES"
 

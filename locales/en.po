@@ -70,6 +70,18 @@ msgstr "No show open"
 msgid "prompt.placeholder"
 msgstr "Type a command, or ask…"
 
+msgid "prompt.ask"
+msgstr "Ask: {question}"
+
+msgid "prompt.asking"
+msgstr "Asking…"
+
+msgid "prompt.no_answer"
+msgstr "No answer came back."
+
+msgid "prompt.nothing_answers"
+msgstr "Install a plugin with a language model to ask questions here."
+
 msgid "palette.commands"
 msgstr "COMMANDS"
 

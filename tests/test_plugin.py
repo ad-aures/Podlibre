@@ -757,6 +757,54 @@ class TestWhereAPluginKeepsThings(PluginTestCase):
         self.assertIsNone(plugin.settings)
 
 
+AN_ASSISTANT = '''
+    from podlibre.loader import hookimpl
+
+
+    class OraclePlugin:
+        """Answers anything, badly."""
+
+        @hookimpl
+        def podlibre_answer(self, question):
+            if question.endswith("?"):
+                return f"You asked: {question}"
+            return None
+'''
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestAPluginThatAnswers(PluginTestCase):
+    """The one hook with nothing declared behind it: the field in the header
+    is a command line and a question box at once, and this is what makes the
+    second half of that true."""
+
+    def setUp(self):
+        super().setUp()
+        import podlibre.__main__ as launcher
+
+        self.launcher = launcher
+        self.write("oracle_plugin", AN_ASSISTANT)
+        self.real = self.real_window()
+        launcher.load_plugins(self.real, self.show, extra=[self.root],
+                              state=os.path.join(self.tmp, "settings.json"))
+
+    def test_the_window_can_ask_once_one_is_installed(self):
+        self.assertIsNotNone(self.real.ask_the_assistant)
+
+    def test_and_the_answer_comes_back(self):
+        self.assertEqual(self.real.ask_the_assistant("how long?"),
+                         "You asked: how long?")
+
+    def test_a_question_it_will_not_take_answers_nothing(self):
+        """`None` is how a plugin says "not mine"."""
+        self.assertIsNone(self.real.ask_the_assistant("how long"))
+
+    def test_with_it_switched_off_nothing_can_answer(self):
+        self.launcher.switch_plugin(self.real, self.show, "oracle_plugin",
+                                    False)
+        self.assertIsNone(self.real.ask_the_assistant)
+
+
 @unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
 class TestTheScreenKeepsUpWithTheSwitch(PluginTestCase):
     """Switching one off while looking at the list must redraw the list.

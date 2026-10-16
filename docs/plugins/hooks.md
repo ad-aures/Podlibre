@@ -231,7 +231,37 @@ them raw can implement them itself with `@hookimpl` from `podlibre.loader` and i
 | `podlibre_fields()` | a list of `fields.FieldDef` — what `fields` becomes |
 | `podlibre_workflows()` | a list of `workflow.Workflow` — what `workflows` becomes |
 | `podlibre_uses()` | a list of words — what `uses` becomes |
+| `podlibre_answer(question)` | an answer, or `None` — see below |
 | `on_event(event_name, event_data)` | the data, so the next plugin sees your change |
+
+### Answering a question
+
+`podlibre_answer(question)` is the one hook with no attribute behind it, because it is not
+something you declare — it is something you do. The field in the header is a command line and a
+question box at once: what is typed is matched against the commands and the open show's episodes,
+and the row at the bottom of the list offers to **ask** it instead.
+
+```python
+from podlibre.loader import hookimpl
+
+
+class OraclePlugin:
+    @hookimpl
+    def podlibre_answer(self, question):
+        if not question.endswith("?"):
+            return None                 # not mine
+        return my_model.answer(question)
+```
+
+**The first answer wins**: the user asked once, so this is the only hook that stops at the first
+plugin to return something. Return `None` to say "not mine", which is what every plugin that is
+not an assistant does by not implementing it at all.
+
+**It is called on a worker thread**, as a task with its own row in Tasks, because a model on this
+machine takes seconds and the window must not stop. Answer with text; the shell puts it under the
+field. Podlibre ships nothing that answers — the models arrive with the milestone that funds them
+— so until a plugin implements this, the Prompt says what would make it work rather than
+pretending to offer it.
 
 Doing that means filling in `provides` and `owner` yourself, and matching event names by hand.
 There is no advantage unless you are doing something the base class does not allow.

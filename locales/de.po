@@ -70,6 +70,18 @@ msgstr "Keine Sendung geöffnet"
 msgid "prompt.placeholder"
 msgstr "Einen Befehl eingeben oder fragen…"
 
+msgid "prompt.ask"
+msgstr "Fragen: {question}"
+
+msgid "prompt.asking"
+msgstr "Wird gefragt…"
+
+msgid "prompt.no_answer"
+msgstr "Es kam keine Antwort zurück."
+
+msgid "prompt.nothing_answers"
+msgstr "Installieren Sie ein Plugin mit einem Sprachmodell, um hier zu fragen."
+
 msgid "palette.commands"
 msgstr "BEFEHLE"
 

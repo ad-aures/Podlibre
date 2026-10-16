@@ -108,6 +108,29 @@ class PodlibreHookSpecs:
         open show.
         """
 
+    @hookspec(firstresult=True)
+    def podlibre_answer(self, question):
+        """Answer a question typed into the Prompt, or return ``None``.
+
+        The field in the header is a command line and a question box at
+        once: what is typed is matched against the commands and the open
+        show's episodes, and anything that is none of those can be asked
+        instead. Podlibre ships nothing that answers -- the models arrive
+        with the milestone that funds them -- so until a plugin implements
+        this, the Prompt says what would make it work rather than
+        pretending to offer it.
+
+        **The first answer wins.** Several plugins may be able to answer and
+        the user asked once, so this is the one hook that stops at the first
+        plugin to return something. Returning ``None`` is how a plugin says
+        "not mine", which is what every plugin that is not an assistant
+        does by not implementing this at all.
+
+        **It runs on a worker thread**, as a task, because a local model
+        takes seconds and the window must not stop. Answer with text; the
+        shell puts it on screen.
+        """
+
     @hookspec(firstresult=False)
     def podlibre_fields(self):
         """Metadata fields this plugin adds to the model.
