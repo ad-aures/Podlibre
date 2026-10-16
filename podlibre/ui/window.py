@@ -389,11 +389,6 @@ class Sidebar(QWidget):
     MARKS = {"shows": "listing", "show": "microphone", "bookmark": "bookmark",
              "plugins": "plugin", "preferences": "settings"}
 
-    #: The entries at the foot, in order. Pages, not drawer tabs, which is
-    #: why they are here at all: `_sidebar_chosen` sends any entry whose kind
-    #: is a page key to that page.
-    FOOT = (("plugins", "nav.plugins"), ("preferences", "nav.preferences"))
-
     def _entry(self, text: str, kind: str, payload, into,
                removable: bool = False) -> QPushButton:
         button = _SidebarButton(text)
@@ -511,12 +506,14 @@ class Sidebar(QWidget):
         # without it the shows and bookmarks spread down the whole height.
         self._layout.addStretch(1)
         # Below it, the two screens that belong to the application rather
-        # than to a podcast. Tasks, the Log and what is wrong are not here:
-        # they are tabs on the drawer, whose handle is on screen at all
-        # times, and an entry here for one of those would be the same button
-        # twice, two corners apart.
-        for kind, key in self.FOOT:
-            self._entry(t(key), kind, None, self._layout)
+        # than to a podcast. Being pages is the whole of what makes them
+        # reachable from here: `_sidebar_chosen` sends an entry whose kind is
+        # a page key to that page. Tasks, the Log and what is wrong are not
+        # here -- they are tabs on the drawer, whose handle is on screen at
+        # all times, and an entry here for one of those would be the same
+        # button twice, two corners apart.
+        for kind in ("plugins", "preferences"):
+            self._entry(t(f"nav.{kind}"), kind, None, self._layout)
         # Rebuilding wipes the highlight, so put it back where it was.
         self.mark_current(getattr(self, "_current", ""))
 
@@ -1008,9 +1005,9 @@ class BottomPanel(QWidget):
 
     #: The mark on each tab. A tab is a word in a row of words along the foot
     #: of the window, and words in the same type are found by reading; the
-    #: mark is what is recognised. A tab this does not know about -- one put
+    #: mark is what is recognised. Anything else -- the Log, or a tab put
     #: there from outside -- gets the plain one.
-    MARKS = {"tasks": "running", "errors": "warning", "log": "file"}
+    MARKS = {"tasks": "running", "errors": "warning"}
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1055,6 +1052,7 @@ class BottomPanel(QWidget):
         self._column = QVBoxLayout(self)
         self._column.setContentsMargins(0, 0, 0, 0)
         self._column.setSpacing(0)
+        self._column.addWidget(self.stack)
         self._arrange()
 
     def _arrange(self) -> None:
@@ -1069,11 +1067,9 @@ class BottomPanel(QWidget):
         The line the strip carries moves with it: above when the strip is
         the foot of the window, below when it is the lid of the drawer.
         """
-        for widget in (self.stack, self.handle):
-            self._column.removeWidget(widget)
-        for widget in ((self.handle, self.stack) if self._open
-                       else (self.stack, self.handle)):
-            self._column.addWidget(widget)
+        # `insertWidget` takes the handle out of whichever slot it is in,
+        # so moving it is the whole of the rearrangement.
+        self._column.insertWidget(0 if self._open else 1, self.handle)
         self.handle.setProperty("above", bool(self._open))
         self.handle.style().unpolish(self.handle)
         self.handle.style().polish(self.handle)
