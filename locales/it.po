@@ -34,6 +34,9 @@ msgstr "Estensioni"
 msgid "nav.tasks"
 msgstr "Attività"
 
+msgid "nav.log"
+msgstr "Registro"
+
 msgid "nav.errors"
 msgstr "Errori"
 
@@ -171,6 +174,21 @@ msgstr "Nascondi il pannello"
 
 msgid "panel.show"
 msgstr "Mostra il pannello"
+
+msgid "log.title"
+msgstr "Registro"
+
+msgid "log.explanation"
+msgstr "Tutto ciò che Podlibre ha detto da quando è partito. Copialo in una segnalazione invece di riscrivere ciò che hai visto."
+
+msgid "log.nothing"
+msgstr "Ancora nulla da segnalare."
+
+msgid "panel.copy"
+msgstr "Copia"
+
+msgid "panel.copied"
+msgstr "Copiato negli appunti"
 
 msgid "status.nothing"
 msgstr "Nulla in corso"
@@ -629,6 +647,9 @@ msgstr "Vai alle Estensioni"
 
 msgid "command.tasks"
 msgstr "Vai alle Attività"
+
+msgid "command.log"
+msgstr "Vai al Registro"
 
 msgid "command.preferences"
 msgstr "Vai alle Preferenze"

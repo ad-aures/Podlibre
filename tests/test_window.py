@@ -998,6 +998,141 @@ class TestPublishingWaitsForWhatAFeedNeeds(WindowTestCase):
         self.assertEqual(window.status.text(), i18n.t("missing.ready"))
 
 
+class TestTheLogIsInTheDrawer(WindowTestCase):
+    """Somebody reporting a problem is asked for the log, and there was none.
+
+    The status line says one thing at a time and forgets it, the Errors
+    panel holds what is wrong now rather than what happened, and a windowed
+    build has no terminal behind it to go and read.
+    """
+
+    def panel(self, log=None):
+        from podlibre import log as L
+        from podlibre.ui.screens import LogPanel
+
+        panel = LogPanel(log if log is not None else L.Log())
+        self.addCleanup(panel.deleteLater)
+        return panel
+
+    def test_it_shows_what_has_been_said(self):
+        from podlibre import log as L
+
+        log = L.Log()
+        log.say("Opened Ondes Courtes")
+        log.say("The server answered 404.", level=L.ERROR, source="rss_import")
+        shown = self.panel(log).view.toPlainText()
+        self.assertIn("Opened Ondes Courtes", shown)
+        self.assertIn("rss_import", shown)
+        self.assertIn("ERROR", shown)
+
+    def test_with_nothing_said_it_says_so(self):
+        self.assertEqual(self.panel().view.toPlainText(),
+                         i18n.t("log.nothing"))
+
+    def test_it_catches_up_with_what_was_said_while_it_was_drawn(self):
+        """A line can be said from a worker thread, which may not touch a
+        widget -- so the panel draws rather than being pushed to."""
+        from podlibre import log as L
+
+        log = L.Log()
+        panel = self.panel(log)
+        log.say("Importing audio")
+        panel.refresh()
+        self.assertIn("Importing audio", panel.view.toPlainText())
+
+    def test_and_does_not_redraw_when_nothing_has_been_said(self):
+        """It catches up once a second while it is open; a log nobody has
+        written to does not need drawing again."""
+        from podlibre import log as L
+
+        log = L.Log()
+        panel = self.panel(log)
+        log.say("one")
+        panel.refresh()
+        panel.view.setPlainText("left alone")
+        panel.refresh()
+        self.assertEqual(panel.view.toPlainText(), "left alone")
+
+    def test_copying_it_hands_over_the_build_as_well(self):
+        """Which build, which Qt and which machine is half of what a
+        maintainer asks for next."""
+        from podlibre import log as L
+        from podlibre import __version__
+
+        log = L.Log()
+        log.say("Importing audio")
+        panel = self.panel(log)
+        panel.copy.click()
+        QApplication.processEvents()
+        copied = QApplication.clipboard().text()
+        self.assertIn(__version__, copied)
+        self.assertIn("Qt ", copied)
+        self.assertIn("Importing audio", copied)
+
+    def test_and_says_that_it_did(self):
+        window = self.window()
+        window.log_page.copy.click()
+        QApplication.processEvents()
+        self.assertEqual(window.status.text(), i18n.t("panel.copied"))
+
+    def test_the_drawer_has_a_tab_for_it(self):
+        window = self.window()
+        self.assertIn("log", window.panel.tabs())
+
+    def test_the_window_logs_what_it_says(self):
+        """The line the user saw two minutes ago is usually the one they are
+        trying to report."""
+        from podlibre import log as L
+
+        window = self.window()
+        window.set_status("Published 3 episodes")
+        self.assertIn("Published 3 episodes",
+                      [line.said for line in L.LOG.lines()])
+
+
+class TestHandingOverWhatIsWrong(WindowTestCase):
+    """A list you can read and cannot hand over is a list that gets retyped
+    by hand and arrives wrong."""
+
+    def filled(self):
+        window = self.window()
+        window.errors_page.set_missing([("description", "Description")])
+        window.errors_page.set_failures([("mood/main.py", "boom")])
+        task = self.tasks.start("Fetching the feed", owner="rss_import")
+        self.tasks.finish(task.id, error="The server answered 404.")
+        window.errors_page.refresh()
+        return window
+
+    def test_all_three_kinds_are_in_the_text(self):
+        said = self.filled().errors_page.text()
+        self.assertIn("Description", said)
+        self.assertIn("mood/main.py: boom", said)
+        self.assertIn("Fetching the feed: The server answered 404.", said)
+
+    def test_it_is_built_from_the_data_rather_than_the_labels(self):
+        """A panel that copied its own widgets would copy whatever was on
+        screen when the language last changed."""
+        window = self.filled()
+        i18n.set_language(LOCALES, "fr")
+        self.addCleanup(i18n.set_language, LOCALES, "en")
+        self.assertIn(i18n.t("errors.plugins"), window.errors_page.text())
+
+    def test_with_nothing_wrong_it_says_so(self):
+        window = self.window()
+        self.assertEqual(window.errors_page.text(), i18n.t("errors.nothing"))
+
+    def test_copying_puts_it_on_the_clipboard_under_the_build(self):
+        from podlibre import __version__
+
+        window = self.filled()
+        window.errors_page.copy.click()
+        QApplication.processEvents()
+        copied = QApplication.clipboard().text()
+        self.assertTrue(copied.startswith(f"Podlibre {__version__}"), copied)
+        self.assertIn("mood/main.py: boom", copied)
+        self.assertEqual(window.status.text(), i18n.t("panel.copied"))
+
+
 class TestTheErrorsTabHoldsMoreThanPublishing(WindowTestCase):
     """Three kinds of trouble, under one question -- why can I not get on?
 
@@ -2365,6 +2500,11 @@ class TestWhatTheMenuButtonHeld(WindowTestCase):
     def test_preferences_keeps_the_shortcut_the_menu_showed(self):
         _window, commands = self.commands()
         self.assertEqual(commands["preferences.open"].shortcut, "Ctrl+,")
+
+    def test_and_the_log_opens_the_drawer(self):
+        window, commands = self.commands()
+        commands["log.open"].run()
+        self.assertEqual(window.panel.current(), "log")
 
     def test_editing_the_workflow_says_so_with_no_episode_open(self):
         """It used to be a disabled menu entry; now it says why."""

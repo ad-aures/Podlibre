@@ -26,9 +26,10 @@ from . import icons
 from ..commands import ANYWHERE, Registry
 from ..tasks import RUNNING
 from .. import fields as F
+from .. import log as L
 from .fields_editor import FieldsEditor
-from .screens import (ErrorsPanel, PluginsScreen, PreferencesScreen,
-                      ShowScreen, ShowsScreen,
+from .screens import (ErrorsPanel, LogPanel, PluginsScreen,
+                      PreferencesScreen, ShowScreen, ShowsScreen,
                       TasksScreen, WelcomeScreen, _clear, _label)
 
 #: One row of the workflow. Fixed, because a list of steps that jitters as its
@@ -982,16 +983,16 @@ class BottomPanel(QWidget):
     opened = Signal(str)
 
     #: How tall the drawer is when it is open. A third of the window: enough
-    #: for a list of tasks or the preferences, not so much that the work
+    #: for a list of tasks or a page of the log, not so much that the work
     #: disappears behind it.
     HEIGHT = 300
 
     #: The mark on each tab. A tab is a word in a row of words along the foot
-    #: of the window, and four words in the same type are found by reading;
-    #: the mark is what is recognised. A tab this does not know about -- one
-    #: put there from outside, as Preferences is -- gets the plain one.
+    #: of the window, and words in the same type are found by reading; the
+    #: mark is what is recognised. A tab this does not know about -- one put
+    #: there from outside, as Preferences is -- gets the plain one.
     MARKS = {"tasks": "running", "plugins": "plugin", "errors": "warning",
-             "preferences": "settings"}
+             "preferences": "settings", "log": "file"}
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1514,6 +1515,12 @@ class MainWindow(QMainWindow):
         self.errors_page = ErrorsPanel(tasks)
         self.panel.add_tab("errors", t("nav.errors"), self.errors_page)
         self.errors_page.changed.connect(self._count_trouble)
+        # Everything the application has said, which is what somebody
+        # reporting a problem is asked for and had no way to give.
+        self.log_page = LogPanel()
+        self.panel.add_tab("log", t("nav.log"), self.log_page)
+        for panel in (self.errors_page, self.log_page):
+            panel.said.connect(self.set_status)
         # The metadata editors. Podlibre serves `show_metadata` and `metadata`
         # itself -- both are marked `shell=True` -- and before these existed it
         # served neither, so a step the workflow promised could never be done.
@@ -1639,7 +1646,8 @@ class MainWindow(QMainWindow):
         self.panel.retranslate({"tasks": t("nav.tasks"),
                                 "plugins": t("nav.plugins"),
                                 "errors": t("nav.errors"),
-                                "preferences": t("nav.preferences")})
+                                "preferences": t("nav.preferences"),
+                                "log": t("nav.log")})
         # The language just took the count off the Errors tab.
         self._count_trouble(self.errors_page.trouble())
 
@@ -2336,6 +2344,10 @@ class MainWindow(QMainWindow):
         self._place_workflow_tab()
 
     def set_status(self, text: str) -> None:
+        # Kept as well as shown. The status line says one thing at a time
+        # and forgets it, so what the user saw two minutes ago -- which is
+        # usually what they are trying to report -- was gone.
+        L.say(text)
         self.status_said.emit(text)
 
     def refresh_status(self) -> None:

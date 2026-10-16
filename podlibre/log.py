@@ -1,0 +1,128 @@
+"""Everything the application has said, kept so it can be handed over.
+
+Somebody reporting a problem is asked for *the log*, and there was none to
+give. The status line says one thing at a time and forgets it, the Errors
+panel holds what is wrong *now* rather than what happened, and anything a
+library printed went to a terminal that a windowed build does not have at
+all -- on Windows there is no console behind the window to go and read.
+
+So: one list, in memory, a line per thing said. Not a file, because this
+exists to be copied into an issue and a log nobody can find is a log nobody
+sends. In memory also means it goes when Podlibre goes, which is the right
+trade for something that holds whatever a user typed into a form.
+
+Nothing here imports Qt. The panel that draws it does; the list itself is
+written to from worker threads and from the `logging` module, neither of
+which may touch a widget.
+"""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from collections import deque
+from dataclasses import dataclass
+
+#: How many lines are kept. A session's worth of what was said, not a
+#: lifetime's: long enough that the cause of what just went wrong is still
+#: in it, short enough to paste into an issue without apology.
+KEEP = 500
+
+INFO = "info"
+ERROR = "error"
+
+
+@dataclass(frozen=True)
+class Line:
+    """One thing said: when, how loudly, by whom, and what."""
+
+    at: float
+    said: str
+    level: str = INFO
+    source: str = ""
+
+    def __str__(self) -> str:
+        """The shape it is copied out in.
+
+        The clock rather than the date: a log that is read in the minutes
+        after something went wrong is read by the minute it happened.
+        """
+        when = time.strftime("%H:%M:%S", time.localtime(self.at))
+        where = f"  {self.source}" if self.source else ""
+        return f"{when}  {self.level.upper():<5}{where}  {self.said}"
+
+
+class Log:
+    """The lines said, and how many have been said in all.
+
+    Written to from any thread -- a task fails on its own one, and the
+    `logging` module is called from wherever the caller happens to be -- so
+    the list is guarded. Reading gives a copy for the same reason: a panel
+    drawing the log must not be walking a deque that a worker is appending
+    to.
+
+    Nobody is told when a line arrives, deliberately. The one thing that
+    draws the log is a widget, and a worker thread may not touch a widget:
+    the panel reads this while it is on screen instead, which is the same
+    rule the Tasks list follows.
+    """
+
+    def __init__(self, keep: int = KEEP):
+        self._lines: deque[Line] = deque(maxlen=keep)
+        self._lock = threading.Lock()
+        #: How many lines have been said in all, including the ones dropped
+        #: off the front. What a panel compares against to know whether
+        #: anything has happened since it last drew.
+        self.count = 0
+
+    def say(self, said: str, *, level: str = INFO, source: str = "") -> Line:
+        line = Line(at=time.time(), said=str(said), level=level, source=source)
+        with self._lock:
+            self._lines.append(line)
+            self.count += 1
+        return line
+
+    def lines(self) -> list[Line]:
+        with self._lock:
+            return list(self._lines)
+
+    def text(self) -> str:
+        """The whole log as it is copied out."""
+        return "\n".join(str(line) for line in self.lines())
+
+    def handler(self) -> logging.Handler:
+        """A `logging` handler that writes here.
+
+        Podlibre itself does not use `logging`, but a plugin may, and so do
+        the libraries underneath it -- and on a windowed build their warnings
+        go nowhere at all. Installed on the root logger, this is how
+        everything that was going to be printed is kept instead.
+        """
+        return _Handler(self)
+
+
+class _Handler(logging.Handler):
+    def __init__(self, log: Log):
+        super().__init__()
+        self._log = log
+
+    def emit(self, record: logging.LogRecord) -> None:
+        # `format` and not `record.getMessage()`: an exception logged with
+        # `exc_info` carries its traceback in the formatting, and the
+        # traceback is the half of the report that is worth having.
+        self._log.say(self.format(record),
+                      level=ERROR if record.levelno >= logging.WARNING else INFO,
+                      source=record.name)
+
+
+#: The one every part of the application writes to. A module-level default,
+#: like the catalogue and the theme in force: the window, the panel that
+#: draws it and whatever a plugin logs all have to reach the same list, and
+#: handing one around through five constructors would be the same thing with
+#: more steps.
+LOG = Log()
+
+
+def say(said: str, *, level: str = INFO, source: str = "") -> Line:
+    """Put a line in the default log."""
+    return LOG.say(said, level=level, source=source)

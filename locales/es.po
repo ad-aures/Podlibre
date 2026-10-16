@@ -34,6 +34,9 @@ msgstr "Extensiones"
 msgid "nav.tasks"
 msgstr "Tareas"
 
+msgid "nav.log"
+msgstr "Registro"
+
 msgid "nav.errors"
 msgstr "Errores"
 
@@ -171,6 +174,21 @@ msgstr "Ocultar el panel"
 
 msgid "panel.show"
 msgstr "Mostrar el panel"
+
+msgid "log.title"
+msgstr "Registro"
+
+msgid "log.explanation"
+msgstr "Todo lo que Podlibre ha dicho desde que se inició. Cópialo en un informe de error en vez de volver a escribir lo que viste."
+
+msgid "log.nothing"
+msgstr "Todavía no se ha dicho nada."
+
+msgid "panel.copy"
+msgstr "Copiar"
+
+msgid "panel.copied"
+msgstr "Copiado al portapapeles"
 
 msgid "status.nothing"
 msgstr "Nada en marcha"
@@ -629,6 +647,9 @@ msgstr "Ir a Extensiones"
 
 msgid "command.tasks"
 msgstr "Ir a Tareas"
+
+msgid "command.log"
+msgstr "Ir al Registro"
 
 msgid "command.preferences"
 msgstr "Ir a Preferencias"

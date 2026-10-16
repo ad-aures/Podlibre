@@ -34,6 +34,9 @@ msgstr "Plugins"
 msgid "nav.tasks"
 msgstr "Tasks"
 
+msgid "nav.log"
+msgstr "Log"
+
 msgid "nav.errors"
 msgstr "Errors"
 
@@ -171,6 +174,21 @@ msgstr "Hide the panel"
 
 msgid "panel.show"
 msgstr "Show the panel"
+
+msgid "log.title"
+msgstr "Log"
+
+msgid "log.explanation"
+msgstr "Everything Podlibre has said since it started. Copy it into a bug report rather than retyping what you saw."
+
+msgid "log.nothing"
+msgstr "Nothing said yet."
+
+msgid "panel.copy"
+msgstr "Copy"
+
+msgid "panel.copied"
+msgstr "Copied to the clipboard"
 
 msgid "status.nothing"
 msgstr "Nothing running"
@@ -629,6 +647,9 @@ msgstr "Go to Plugins"
 
 msgid "command.tasks"
 msgstr "Go to Tasks"
+
+msgid "command.log"
+msgstr "Go to the Log"
 
 msgid "command.preferences"
 msgstr "Go to Preferences"

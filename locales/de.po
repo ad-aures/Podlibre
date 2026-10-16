@@ -34,6 +34,9 @@ msgstr "Erweiterungen"
 msgid "nav.tasks"
 msgstr "Aufgaben"
 
+msgid "nav.log"
+msgstr "Protokoll"
+
 msgid "nav.errors"
 msgstr "Fehler"
 
@@ -171,6 +174,21 @@ msgstr "Leiste ausblenden"
 
 msgid "panel.show"
 msgstr "Leiste einblenden"
+
+msgid "log.title"
+msgstr "Protokoll"
+
+msgid "log.explanation"
+msgstr "Alles, was Podlibre seit dem Start gesagt hat. Kopieren Sie es in einen Fehlerbericht, statt abzutippen, was Sie gesehen haben."
+
+msgid "log.nothing"
+msgstr "Noch nichts gesagt."
+
+msgid "panel.copy"
+msgstr "Kopieren"
+
+msgid "panel.copied"
+msgstr "In die Zwischenablage kopiert"
 
 msgid "status.nothing"
 msgstr "Nichts läuft"
@@ -629,6 +647,9 @@ msgstr "Zu den Plugins"
 
 msgid "command.tasks"
 msgstr "Zu den Aufgaben"
+
+msgid "command.log"
+msgstr "Zum Protokoll"
 
 msgid "command.preferences"
 msgstr "Zu den Einstellungen"

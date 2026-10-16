@@ -19,6 +19,8 @@ import threading
 import time
 from dataclasses import dataclass, field
 
+from . import log
+
 RUNNING = "running"
 DONE = "done"
 FAILED = "failed"
@@ -184,6 +186,12 @@ class TaskRegistry:
             # Inside the guard: finishing a finished task must not stretch
             # how long it took.
             task.ended_at = time.monotonic()
+            if task.state == FAILED:
+                # The Errors panel holds what is wrong *now*, and a failure
+                # drops off it as soon as the registry forgets the task. The
+                # log is what is left to hand to whoever is asked about it.
+                log.say(f"{task.title}: {error}", level=log.ERROR,
+                        source=task.owner or "task")
         task.error = error
         self._changed(task)
         self._forget_old()

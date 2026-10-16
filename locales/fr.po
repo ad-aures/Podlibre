@@ -34,6 +34,9 @@ msgstr "Extensions"
 msgid "nav.tasks"
 msgstr "Tâches"
 
+msgid "nav.log"
+msgstr "Journal"
+
 msgid "nav.errors"
 msgstr "Erreurs"
 
@@ -171,6 +174,21 @@ msgstr "Masquer le panneau"
 
 msgid "panel.show"
 msgstr "Afficher le panneau"
+
+msgid "log.title"
+msgstr "Journal"
+
+msgid "log.explanation"
+msgstr "Tout ce que Podlibre a dit depuis son démarrage. Copiez-le dans un rapport de bogue plutôt que de retaper ce que vous avez vu."
+
+msgid "log.nothing"
+msgstr "Rien à signaler pour l'instant."
+
+msgid "panel.copy"
+msgstr "Copier"
+
+msgid "panel.copied"
+msgstr "Copié dans le presse-papiers"
 
 msgid "status.nothing"
 msgstr "Rien en cours"
@@ -629,6 +647,9 @@ msgstr "Aller aux plugins"
 
 msgid "command.tasks"
 msgstr "Aller aux tâches"
+
+msgid "command.log"
+msgstr "Aller au Journal"
 
 msgid "command.preferences"
 msgstr "Aller aux préférences"

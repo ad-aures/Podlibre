@@ -34,6 +34,9 @@ msgstr "Extensies"
 msgid "nav.tasks"
 msgstr "Taken"
 
+msgid "nav.log"
+msgstr "Logboek"
+
 msgid "nav.errors"
 msgstr "Fouten"
 
@@ -171,6 +174,21 @@ msgstr "Paneel verbergen"
 
 msgid "panel.show"
 msgstr "Paneel tonen"
+
+msgid "log.title"
+msgstr "Logboek"
+
+msgid "log.explanation"
+msgstr "Alles wat Podlibre heeft gezegd sinds de start. Kopieer het naar een bugrapport in plaats van over te typen wat je zag."
+
+msgid "log.nothing"
+msgstr "Nog niets gezegd."
+
+msgid "panel.copy"
+msgstr "Kopiëren"
+
+msgid "panel.copied"
+msgstr "Gekopieerd naar het klembord"
 
 msgid "status.nothing"
 msgstr "Niets actief"
@@ -629,6 +647,9 @@ msgstr "Naar Extensies"
 
 msgid "command.tasks"
 msgstr "Naar Taken"
+
+msgid "command.log"
+msgstr "Naar het Logboek"
 
 msgid "command.preferences"
 msgstr "Naar Voorkeuren"

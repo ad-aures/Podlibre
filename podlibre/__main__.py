@@ -10,6 +10,7 @@ on a thread of its own.
 """
 from __future__ import annotations
 
+import logging
 import os
 import sys
 from collections import Counter
@@ -19,7 +20,7 @@ from PySide6.QtWidgets import QApplication
 
 from . import workflow as W
 from . import fields as F
-from . import i18n, paths
+from . import i18n, log, paths
 from .commands import Registry
 from . import hookspecs, loader, plugin
 from .settings import Settings
@@ -104,6 +105,8 @@ def build_registry(window: MainWindow) -> Registry:
              lambda: window.open_panel("plugins")),
             ("tasks.open", "command.tasks", "Tasks", "",
              lambda: window.open_panel("tasks")),
+            ("log.open", "command.log", "Tasks", "",
+             lambda: window.open_panel("log")),
             ("preferences.open", "command.preferences", "Preferences", "Ctrl+,",
              lambda: window.open_panel("preferences")),
             # A podcast has a workflow as well as an episode, so this needs
@@ -863,6 +866,11 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
         window.plugins_page.catch_up()
     # And in the drawer's Errors tab, where everything that is wrong is.
     window.errors_page.set_failures(window.plugins.failures)
+    for where, why in window.plugins.failures:
+        # In the log as well, because the Errors panel holds what is wrong
+        # now: a plugin switched off after it failed takes its own failure
+        # off that list, and the report is written afterwards.
+        log.say(f"{where}: {why}", level=log.ERROR, source="plugins")
 
     if redraw and show is not None:
         # The workflow is drawn from what can serve it, so it has to be redrawn:
@@ -1196,6 +1204,18 @@ def parse_arguments(argv: list[str]) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+
+    # Before anything else can have something to say. A windowed build has
+    # no terminal behind it, so a warning from a library underneath -- the
+    # audio stack, the toolkit -- went nowhere at all; now it is in the Log,
+    # where somebody reporting a problem can hand it over.
+    #
+    # Down to INFO, because a plugin writing `logger.info` is saying
+    # something about the work and deserves to be kept. Not DEBUG: that is
+    # the level libraries narrate themselves at, and five hundred lines of
+    # connection chatter would push out the one line that mattered.
+    logging.getLogger().addHandler(log.LOG.handler())
+    logging.getLogger().setLevel(logging.INFO)
 
     app = QApplication(sys.argv)
     app.setOrganizationName(ORGANISATION)

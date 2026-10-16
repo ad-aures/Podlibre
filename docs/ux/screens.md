@@ -311,6 +311,26 @@ publishing over a plugin that would not load is a lie. The tab says **how many**
 and a plugin that would not load sat in it unseen. The handle is on screen whatever you are
 doing, which makes a number on it the whole of the telling.
 
+**The Log** is everything Podlibre has said since it started, oldest first, each line stamped
+with the time and, where it has one, what said it. Whoever reports a problem is asked for the
+log, and there was none to give: the status line says one thing at a time and forgets it, the
+Errors panel holds what is wrong *now* rather than what happened, and a windowed build has no
+terminal behind it to go and read — on Windows there is no console at all. So everything the
+status line says is kept, every task that failed, every plugin that would not load, and anything
+the libraries underneath log for themselves.
+
+It is held in memory, not written to a file: it exists to be copied into an issue, and a log
+nobody can find is a log nobody sends. It also means it goes when Podlibre goes, which is the
+right trade for a list that holds whatever was typed into a form. The last five hundred lines
+are kept — long enough that what caused the trouble is still in it, short enough to paste
+without apology.
+
+**A Copy button** sits under the Log and under Errors. It puts the panel's contents on the
+clipboard under three lines saying which build, which Qt and which machine — the half of a bug
+report that a user would otherwise have to go and find, and usually does not. What Errors copies
+is built from the data rather than read off the labels, so it is the three groups as they are,
+not whatever was on screen when the language last changed.
+
 ## Before you publish
 
 A directory refuses a feed that has no description, no language, no artwork or no category, and

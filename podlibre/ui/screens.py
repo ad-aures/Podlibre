@@ -9,20 +9,23 @@ something changed.
 from __future__ import annotations
 
 import os
+import platform
 import time
 
 from PySide6.QtCore import (QPointF, QRectF, QSize, Qt, QTimer, QUrl,
-                            Signal)
-from PySide6.QtGui import (QColor, QDesktopServices, QFont, QPainter, QPen)
+                            Signal, qVersion)
+from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontDatabase,
+                           QGuiApplication, QPainter, QPen)
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox,
                                QFileDialog, QFrame, QHBoxLayout, QInputDialog,
                                QLayout,
                                QLabel, QListWidget, QListWidgetItem,
-                               QMessageBox, QProgressBar, QPushButton,
-                               QSizePolicy,
+                               QMessageBox, QPlainTextEdit, QProgressBar,
+                               QPushButton, QSizePolicy,
                                QScrollArea, QVBoxLayout, QWidget)
 
 from .. import fields as F
+from .. import log as L
 from .. import workflow as W
 from ..i18n import t
 from . import icons
@@ -815,6 +818,130 @@ class WelcomeScreen(QWidget):
         icons.apply(self._create, "plus")
 
 
+def report_header() -> str:
+    """The few facts an issue needs before the log itself.
+
+    Half of what a maintainer asks for after "what happened?" is which
+    build, which Qt and which machine -- and a user who has to go and find
+    those out is a user who does not report the problem at all.
+    """
+    from .. import __version__
+
+    return "\n".join((
+        f"Podlibre {__version__}",
+        f"Qt {qVersion()} · Python {platform.python_version()}",
+        f"{platform.system()} {platform.release()} ({platform.machine()})",
+        ""))
+
+
+def copy_button(what, said) -> QPushButton:
+    """A button that puts *what()* on the clipboard and says so through *said*.
+
+    Shared because both panels that hold something worth reporting -- what
+    is wrong, and everything that was said -- need the same button, and the
+    clipboard call written twice is the one that gets fixed once.
+    """
+    button = QPushButton(t("panel.copy"))
+    button.setProperty("copies", True)
+    icons.apply(button, "duplicate")
+
+    def copy() -> None:
+        QGuiApplication.clipboard().setText(report_header() + what())
+        said.emit(t("panel.copied"))
+
+    button.clicked.connect(copy)
+    return button
+
+
+class LogPanel(QWidget):
+    """Everything Podlibre has said this session, and a button to copy it.
+
+    The status line says one thing at a time and forgets it; the Errors
+    panel holds what is wrong now rather than what happened. Neither of
+    them is what somebody is asked for when they report a problem, and a
+    windowed build has no terminal behind it to go and read.
+
+    Drawn rather than pushed to: a line can be said from a worker thread,
+    and only the thread that draws may touch a widget. So the view catches
+    up while it is on screen, and does nothing at all while it is not.
+    """
+
+    #: Something to put in the status line. The panel has no way to reach
+    #: it itself, and "Copied" belongs where every other confirmation goes.
+    said = Signal(str)
+
+    #: How often it catches up while it is open. A log is read after
+    #: something went wrong, so it has to show what just happened without
+    #: being closed and opened again.
+    TICK = 1000
+
+    def __init__(self, log=None, parent=None):
+        super().__init__(parent)
+        self.log = log if log is not None else L.LOG
+        #: What `log.count` was when this was last drawn. A log that nobody
+        #: has written to does not need drawing again.
+        self._drawn = -1
+
+        page, outer, self._headings = _screen(t("log.title"),
+                                              t("log.explanation"))
+        self.view = QPlainTextEdit()
+        self.view.setObjectName("LogView")
+        self.view.setReadOnly(True)
+        # The lines are columns -- clock, level, source -- and a proportional
+        # font turns a column into a ragged edge. The machine's own fixed
+        # font rather than a family named here, which is a family some
+        # machine has not got.
+        self.view.setFont(QFontDatabase.systemFont(
+            QFontDatabase.SystemFont.FixedFont))
+        self.view.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        outer.addWidget(self.view, 1)
+
+        self.copy = copy_button(self.log.text, self.said)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 8, 0, 0)
+        row.addWidget(self.copy)
+        row.addStretch(1)
+        outer.addLayout(row)
+
+        holder = QVBoxLayout(self)
+        holder.setContentsMargins(0, 0, 0, 0)
+        holder.addWidget(page)
+
+        self._clock = QTimer(self)
+        self._clock.setInterval(self.TICK)
+        self._clock.timeout.connect(self.refresh)
+        self.refresh()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh()
+        self._clock.start()
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        self._clock.stop()
+
+    def refresh(self) -> None:
+        """Draw the log, if anything has been said since it was last drawn."""
+        if self.log.count == self._drawn:
+            return
+        self._drawn = self.log.count
+        lines = self.log.lines()
+        self.view.setPlainText("\n".join(str(line) for line in lines)
+                               if lines else t("log.nothing"))
+        # At the end, which is where what just happened is.
+        self.view.verticalScrollBar().setValue(
+            self.view.verticalScrollBar().maximum())
+
+    def retranslate(self) -> None:
+        self._headings[0].setText(t("log.title"))
+        self._headings[1].setText(t("log.explanation"))
+        self.copy.setText(t("panel.copy"))
+        # The empty message is the only translated thing in the view.
+        self._drawn = -1
+        self.refresh()
+
+
 class ErrorsPanel(QWidget):
     """What is wrong right now, in the drawer at the foot of the window.
 
@@ -848,6 +975,8 @@ class ErrorsPanel(QWidget):
     #: but a refused publish ever opens this tab: a plugin that would not
     #: load and a task that failed sat in here unseen.
     changed = Signal(int)
+    #: Something for the status line -- "Copied", and nothing else so far.
+    said = Signal(str)
 
     def __init__(self, tasks=None, parent=None):
         super().__init__(parent)
@@ -866,6 +995,16 @@ class ErrorsPanel(QWidget):
         self._rows.setSpacing(6)
         scroll.setWidget(self._body)
         outer.addWidget(scroll, 1)
+
+        # What is wrong, as text somebody can put in an issue. A list you
+        # can read and cannot hand over is a list that gets retyped by hand
+        # and arrives wrong.
+        self.copy = copy_button(self.text, self.said)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 8, 0, 0)
+        row.addWidget(self.copy)
+        row.addStretch(1)
+        outer.addLayout(row)
 
         holder = QVBoxLayout(self)
         holder.setContentsMargins(0, 0, 0, 0)
@@ -908,6 +1047,30 @@ class ErrorsPanel(QWidget):
         """How many things are wrong, all three kinds counted."""
         return (len(self._missing) + len(self._failures)
                 + len(self.failed_tasks()))
+
+    def text(self) -> str:
+        """The same three groups the panel draws, as text to paste.
+
+        Built from the data rather than read off the widgets: a panel that
+        copied its own labels would copy whatever was on screen when the
+        language last changed.
+        """
+        groups = ((t("missing.title"),
+                   [label for _token, label in self._missing]),
+                  (t("errors.plugins"),
+                   [f"{where}: {why}" for where, why in self._failures]),
+                  (t("errors.tasks"),
+                   [f"{task.title}: {task.error}"
+                    for task in self.failed_tasks()]))
+        lines: list[str] = []
+        for heading, rows in groups:
+            if not rows:
+                continue
+            if lines:
+                lines.append("")
+            lines.append(heading)
+            lines.extend(f"- {row}" for row in rows)
+        return "\n".join(lines) if lines else t("errors.nothing")
 
     def heading(self, key: str) -> None:
         """A heading over a group, with air above it unless it is the first.
@@ -955,6 +1118,7 @@ class ErrorsPanel(QWidget):
     def retranslate(self) -> None:
         self._headings[0].setText(t("errors.title"))
         self._headings[1].setText(t("errors.explanation"))
+        self.copy.setText(t("panel.copy"))
         self.refresh()
 
 
