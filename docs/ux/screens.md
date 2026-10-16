@@ -12,8 +12,8 @@ below are the result.
 A browser's shape, because it is the one every reader of this screen already knows. On the
 **left, the ways through the work**: the sidebar toggle, back, forward, home, and the pages you
 have been on. In the **middle, where you are**. On the **right, what belongs to the application
-rather than to any podcast**: the command palette, the bookmark star, the Preferences cog, and
-the hamburger.
+rather than to any podcast**: the bookmarks, the Preferences cog, and the hamburger. The
+middle is the **Prompt**, which is both of the first two things at once.
 
 The **hamburger is back**. It was taken away once, and the two things that lived only on it —
 About, and editing the workflow — went with it. They are commands now, so the menu is built from
@@ -288,18 +288,28 @@ A plugin that will not load is listed here with the file and the reason, rather 
 one that fails is skipped so that Podlibre still starts, which means it fails quietly, and this is
 the only place to find out. A plugin that gives a homepage gets a link to it.
 
-## The command palette
+## The Prompt
+
+**One field, where a browser keeps its address bar**, and it does the same two jobs: it says
+where you are until you type in it, and what you type is how you get somewhere else. The trail
+is its text — *Ondes Courtes › Episodes ‹ Le son du silence › Metadata* — and the star at its
+right edge bookmarks what it is showing. `Ctrl K` from anywhere puts the cursor in it;
+`Escape`, or clicking away, puts the trail back.
+
+The trail used to be a row of buttons, each one a way back up. Back, up and the sidebar are all
+within reach of the same hand, so the field has one job here instead of two.
 
 `Ctrl K` from anywhere. It searches the commands — every action in Podlibre is one — then the
 open show's episodes by title, ranked with recency, so yesterday's episode comes before last
-year's. Typing nothing lists what you were last working on.
+year's. Typing nothing lists what you were last working on, under the field.
 
 Both halves are matched the same way: letters in order, anywhere, the way an editor does it, so
 `lsds` finds *Le son du silence*. Each group keeps a share of the list, because a shell with
 eight commands in it would otherwise push every episode out of sight.
 
-Asking a local model a question from the same box is intended, and arrives with the models in
-Milestone 3. There is no model in this version, so the palette does not pretend to offer one.
+Asking a local model a question from the same field is what it is named for, and arrives with
+the models in Milestone 3. There is no model in this version, so the Prompt does not pretend to
+offer one: it says *"Type a command, or ask…"* and answers the first half.
 
 The palette is not a shortcut for experts bolted onto a menu system. It is the primary way to
 reach anything, and the menus are a second view of the same registry.
@@ -311,12 +321,12 @@ the palette for the things they do constantly.
 
 | Key | Does |
 |---|---|
-| `Ctrl+K` | Open the command palette. `Ctrl+Shift+P` does the same |
+| `Ctrl+K` | Put the cursor in the Prompt. `Ctrl+Shift+P` does the same |
 | `Ctrl+B` | Show or hide the sidebar |
 | `Ctrl+D` | Bookmark the episode on screen |
 | `Ctrl+Q` | Quit |
 
-`Ctrl+P` is deliberately not the palette: it stays Print, which is what it is everywhere else.
+`Ctrl+P` is deliberately not the Prompt: it stays Print, which is what it is everywhere else.
 
 ## The drawer, and what is in it
 

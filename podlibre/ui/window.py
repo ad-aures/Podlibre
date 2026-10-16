@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 from PySide6.QtCore import (QEasingCurve, QPoint, QPropertyAnimation,
                            QSettings, QSize, Qt, Signal)
-from PySide6.QtGui import QColor, QFont, QKeySequence, QShortcut
+from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit,
                               QListWidget, QListWidgetItem, QMainWindow,
                               QMenu, QProgressBar, QPushButton, QScrollArea,
@@ -138,6 +138,68 @@ def _row(*widgets, spacing: int = 8, margins=(0, 0, 0, 0)) -> QWidget:
     return holder
 
 
+class Prompt(QLineEdit):
+    """The one field: where you are, and what you want next.
+
+    A browser's address bar does both of those jobs with one control, and
+    the shape is worth borrowing whole. It says where you are until you type
+    in it; what you type is a command, an episode, or -- once something can
+    answer -- a question.
+
+    It keeps what it was saying so that leaving it puts that back. A field
+    left empty after an idle click would have thrown away the one thing the
+    middle of the header is for.
+    """
+
+    #: Escape, or anything else that means "never mind".
+    gave_up = Signal()
+    #: An arrow key, for walking the list under it: +1 down, -1 up.
+    stepped = Signal(int)
+    #: Return.
+    accepted = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("Prompt")
+        self.setPlaceholderText(t("prompt.placeholder"))
+        self.setClearButtonEnabled(False)
+        #: What it says when nobody is typing: the trail, as one line.
+        self._where = ""
+
+    def say_where(self, where: str) -> None:
+        """Where you are. Shown unless somebody is typing over it."""
+        self._where = where
+        self.setToolTip(where)
+        if not self.hasFocus():
+            self.setText(where)
+
+    def restore(self) -> None:
+        """Put back what it was saying, wherever the focus is."""
+        self.setText(self._where)
+
+    def focusInEvent(self, event):
+        """Selected, not cleared: the first keystroke replaces the trail,
+        and a click that was a mistake leaves it readable."""
+        super().focusInEvent(event)
+        self.selectAll()
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        self.restore()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape:
+            self.gave_up.emit()
+            return
+        if event.key() in (Qt.Key.Key_Down, Qt.Key.Key_Up):
+            self.stepped.emit(1 if event.key() == Qt.Key.Key_Down else -1)
+            return
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.accepted.emit()
+            return
+        super().keyPressEvent(event)
+
+
 class HeaderBar(QWidget):
     """Where you are, how you got here, and what the window itself offers.
 
@@ -148,7 +210,6 @@ class HeaderBar(QWidget):
     podcast on the right.
     """
 
-    palette_requested = Signal()
     sidebar_toggled = Signal()
     back_requested = Signal()
     forward_requested = Signal()
@@ -193,26 +254,17 @@ class HeaderBar(QWidget):
         self.history_button = self._tool("history", t("header.history"),
                                          self.history_requested, enabled=False)
 
-        # Beside the back button rather than centred: a trail says where you
-        # are *and* what you are inside, and the back button is the other half
-        # of that question. Centred text could only ever say the last part.
-        self.subtitle = _label("", "HeaderSubtitle")
-        self.crumbs = Breadcrumb()
-        titles = QWidget()
-        column = QVBoxLayout(titles)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(0)
-        column.addStretch(1)
-        column.addWidget(self.crumbs)
-        column.addWidget(self.subtitle)
-        column.addStretch(1)
-        self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        #: The trail, as it was last set, so `trail()` can answer with it.
+        self._parts: list = []
+        self.prompt = Prompt()
+        # The star inside the field, where both browsers put it: it acts on
+        # what the field is showing, which is the page you are on.
+        self.bookmark_action = self.prompt.addAction(
+            QIcon(), QLineEdit.ActionPosition.TrailingPosition)
+        self.bookmark_action.setToolTip(f"{t('header.bookmark')}  (Ctrl+D)")
+        self.bookmark_action.setEnabled(False)
+        self.bookmark_action.triggered.connect(self.bookmark_requested)
 
-        self.search_button = self._tool(
-            "search", f"{t('header.find')}  (Ctrl+K)", self.palette_requested)
-        self.bookmark_button = self._tool(
-            "bookmark", f"{t('header.bookmark')}  (Ctrl+D)",
-            self.bookmark_requested, enabled=False)
         self.bookmarks_button = self._tool("bookmarks", t("nav.bookmarks"),
                                            self.bookmarks_requested)
         self.settings_button = self._tool(
@@ -228,9 +280,8 @@ class HeaderBar(QWidget):
                        self.forward_button, self.home_button,
                        self.history_button):
             layout.addWidget(button)
-        layout.addWidget(titles, 1)
-        for button in (self.search_button, self.bookmark_button,
-                       self.bookmarks_button, self.settings_button,
+        layout.addWidget(self.prompt, 1)
+        for button in (self.bookmarks_button, self.settings_button,
                        self.menu_button):
             layout.addWidget(button)
         self.repaint_icons()
@@ -264,6 +315,9 @@ class HeaderBar(QWidget):
         """
         for button, name in self._buttons:
             icons.apply(button, name)
+        # The star is an action inside the field rather than a button beside
+        # it, so it is drawn here by hand rather than by `apply`.
+        self.bookmark_action.setIcon(icons.icon("bookmark", icons.ink()))
 
     def _switch(self, yes: bool, *buttons: QPushButton) -> None:
         """Switch buttons on or off.
@@ -285,16 +339,32 @@ class HeaderBar(QWidget):
 
     def allow_bookmark(self, yes: bool) -> None:
         """There is something to bookmark, or there is not."""
-        self._switch(yes, self.bookmark_button)
+        self.bookmark_action.setEnabled(yes)
 
     def set_titles(self, title: str, subtitle: str = "") -> None:
-        """One crumb and a line under it, for a page that is not inside a show."""
-        self.set_trail([(title, None)] if title else [], subtitle)
+        """One name, for a page that is not inside a show."""
+        self.set_trail([title] if title else [], subtitle)
 
     def set_trail(self, parts, subtitle: str = "") -> None:
-        """*parts* is ``[(label, go_there_or_None), …]``, outermost first."""
-        self.crumbs.set_trail(parts)
-        self.subtitle.setText(subtitle)
+        """*parts* is the labels of the trail, outermost first.
+
+        The whole path, in the field: *Ondes Courtes › Episodes › Le son du
+        silence › Metadata*. It was a row of buttons, each one a way back up
+        -- but back, up and the sidebar are all within reach of the same
+        hand, and the field has one job to do here, which is to say where
+        you are until you ask for something else.
+
+        *subtitle* is what the page is in the middle of -- "1 of 13 steps
+        done" -- which the page itself says under its own title. It is taken
+        and dropped rather than refused, so that callers do not have to know
+        which of the two places says it.
+        """
+        self._parts = list(parts)
+        self.prompt.say_where(" \u203a ".join(self._parts))
+
+    def trail(self) -> list:
+        """What the field is saying, as the labels it was built from."""
+        return list(self._parts)
 
 
 class _SidebarButton(QPushButton):
@@ -680,54 +750,6 @@ class WorkflowPage(QWidget):
                         item.data(Qt.ItemDataRole.UserRole)))
             self._phases.addWidget(listing)
         self._phases.addStretch(1)
-
-
-class Breadcrumb(QWidget):
-    """Where you are, as a trail: the podcast, the episode, then the step.
-
-    A centred title could say only the last of those, so the window said
-    "Import audio" with no way to tell which episode of which podcast it
-    belonged to. Each crumb before the last is a way back to that level.
-
-    One crumb per level, and nothing else. It is not a history: see
-    :meth:`MainWindow._draw_trail`.
-    """
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._row = QHBoxLayout(self)
-        self._row.setContentsMargins(0, 0, 0, 0)
-        self._row.setSpacing(4)
-        self._row.addStretch(1)
-        self._parts: list = []
-
-    def set_trail(self, parts) -> None:
-        self._parts = list(parts)
-        _clear(self._row)
-
-        # Stretch on both sides, so the trail is centred rather than pushed
-        # against whatever is to its left.
-        self._row.addStretch(1)
-        for index, (label, go) in enumerate(self._parts):
-            if index:
-                self._row.addWidget(_label("›", "CrumbSeparator"))
-            last = index == len(self._parts) - 1
-            if go is None or last:
-                # The page you are on is not a link to itself.
-                self._row.addWidget(_label(label, "HeaderTitle" if last
-                                           else "Crumb"))
-                continue
-            step = QPushButton(label)
-            step.setProperty("variant", "flat")
-            step.setObjectName("Crumb")
-            step.setCursor(Qt.CursorShape.PointingHandCursor)
-            step.clicked.connect(lambda _checked=False, run=go: run())
-            self._row.addWidget(step)
-        self._row.addStretch(1)
-
-    def trail(self) -> list:
-        """What it is showing, by label. For tests and for the title bar."""
-        return [label for label, _go in self._parts]
 
 
 class WorkflowTab(QToolButton):
@@ -1343,10 +1365,12 @@ class BookmarkList(QFrame):
 
 
 class CommandPalette(QFrame):
-    """Ctrl+K. The primary way to reach anything.
+    """What the Prompt finds: commands, then episodes, under the field.
 
-    Searches commands, then episodes by title. It is drawn over the content
-    rather than as a dialog so it feels like part of the window.
+    It had a field of its own and opened over the middle of the window. The
+    header has one field now, which is where somebody types, so this is the
+    list alone -- shown under the Prompt, filled from what is typed there,
+    and walked with the arrow keys from the same place.
 
     It knows nothing about shows: episodes arrive through ``find_episodes``, a
     callable the launcher sets when a show is open and leaves unset when one is
@@ -1354,6 +1378,8 @@ class CommandPalette(QFrame):
     """
 
     episode_chosen = Signal(int)
+    #: It has gone: nothing was chosen, or something was and is being done.
+    closed = Signal()
 
     #: Carried on each row beside its payload, so navigation can tell a section
     #: heading from something that can actually be chosen.
@@ -1383,12 +1409,6 @@ class CommandPalette(QFrame):
         self.find_episodes = None
         self.setFixedWidth(520)
 
-        self.input = QLineEdit()
-        self.input.setObjectName("PaletteInput")
-        self.input.setPlaceholderText(t("palette.placeholder"))
-        self.input.textChanged.connect(self.refresh)
-        self.input.returnPressed.connect(self.accept)
-
         self.results = QListWidget()
         self.results.setFrameShape(QFrame.Shape.NoFrame)
         self.results.itemActivated.connect(lambda _: self.accept())
@@ -1396,17 +1416,24 @@ class CommandPalette(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(6)
-        layout.addWidget(self.input)
         layout.addWidget(self.results)
         self.hide()
 
     def open(self, scope: str = ANYWHERE) -> None:
+        """Show the list, with everything in it. The field has the focus."""
         self._scope = scope
-        self.input.clear()
         self.refresh("")
         self.show()
         self.raise_()
-        self.input.setFocus()
+
+    def step(self, delta: int) -> None:
+        """Walk it from outside, which is where the keystrokes arrive."""
+        self._step(delta)
+
+    def close_up(self) -> None:
+        """Put it away. Said once here so every way out does the same."""
+        self.hide()
+        self.closed.emit()
 
     def refresh(self, query: str = "") -> None:
         self.results.clear()
@@ -1504,17 +1531,19 @@ class CommandPalette(QFrame):
     def accept(self) -> None:
         item = self.results.currentItem()
         if item is None or item.data(self.PAYLOAD) is None:
-            self.hide()
+            self.close_up()
             return
-        self.hide()
+        self.close_up()
         if item.data(self.KIND) == "episode":
             self.episode_chosen.emit(item.data(self.PAYLOAD))
         else:
             self.registry.run(item.data(self.PAYLOAD))
 
     def keyPressEvent(self, event):
+        """Only for a click that put the focus in the list itself: the
+        keystrokes that matter arrive at the field and are sent here."""
         if event.key() == Qt.Key.Key_Escape:
-            self.hide()
+            self.close_up()
             return
         if event.key() in (Qt.Key.Key_Down, Qt.Key.Key_Up):
             self._step(1 if event.key() == Qt.Key.Key_Down else -1)
@@ -1717,7 +1746,14 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(centre)
 
         self.header.sidebar_toggled.connect(self.toggle_sidebar)
-        self.header.palette_requested.connect(self.open_palette)
+        prompt = self.header.prompt
+        # Edited, not changed: putting the trail back into the field is not
+        # somebody asking for anything.
+        prompt.textEdited.connect(self._asked_for)
+        prompt.stepped.connect(self.palette.step)
+        prompt.accepted.connect(self.palette.accept)
+        prompt.gave_up.connect(self.close_palette)
+        self.palette.closed.connect(prompt.clearFocus)
         self.workflow_tab.clicked.connect(self.toggle_workflow_bar)
         self.top_bar.edit_requested.connect(self.open_workflow_editor)
         self.top_bar.step_chosen.connect(self.open_activity)
@@ -1788,7 +1824,7 @@ class MainWindow(QMainWindow):
         Cheaper and less startling than rebuilding the window, which would lose
         where the user was.
         """
-        self.palette.input.setPlaceholderText(t("palette.placeholder"))
+        self.header.prompt.setPlaceholderText(t("prompt.placeholder"))
         self.status.setText(t("status.nothing"))
         self.refresh_sidebar()
         self.top_bar.retranslate()
@@ -2178,7 +2214,7 @@ class MainWindow(QMainWindow):
     THE_EPISODES = "episodes"
 
     def _crumbs(self, page_key: str, step: str | None) -> list:
-        """The trail, as ``[(label, go_there_or_None), …]``.
+        """The trail, as the labels it is made of, outermost first.
 
         The whole path down to the page, which is the podcast, the step of
         the podcast's workflow you are in, the episode when that step is its
@@ -2197,24 +2233,21 @@ class MainWindow(QMainWindow):
         Where you have been is the history button's, next door.
         """
         activity = self._activity(step)
-        parts = [(self._show_name, self.go_up)]
+        parts = [self._show_name]
         if activity is not None and activity.scope == W.SCOPE_SHOW:
-            parts.append((self._activity_title(step), None))
+            parts.append(self._activity_title(step))
             return parts
 
         if self._episode_title:
-            # The way into an episode is the podcast's `episodes` step, and
-            # its page is the podcast's own: both crumbs go the same way,
-            # which is what going up out of an episode means.
-            parts.append((self._activity_title(self.THE_EPISODES), self.go_up))
-            parts.append((self._episode_title,
-                          lambda: self.show_page("workflow")))
+            # The way into an episode is the podcast's `episodes` step.
+            parts.append(self._activity_title(self.THE_EPISODES))
+            parts.append(self._episode_title)
         if step is not None:
-            parts.append((self._activity_title(step), None))
+            parts.append(self._activity_title(step))
         return parts
 
     def _draw_trail(self, page_key: str, step: str | None) -> None:
-        """Draw the breadcrumb for a page, and the line under it.
+        """Say where this page is, in the field.
 
         The window's own title bar already says Podlibre, so a page that is
         not inside a podcast -- the library, the plugins, the preferences --
@@ -2229,8 +2262,7 @@ class MainWindow(QMainWindow):
         # The progress line belongs to the episode, so it travels with the
         # episode's crumb: under a step of the podcast's own it would be
         # reporting an episode's work beneath the podcast's.
-        note = self._episode_note if any(
-            label == self._episode_title for label, _go in parts) else ""
+        note = self._episode_note if self._episode_title in parts else ""
         self.header.set_trail(parts, note)
 
     def where_you_are(self, episode: str = "") -> str:
@@ -2252,7 +2284,7 @@ class MainWindow(QMainWindow):
         page = self.current_page()
         parts = [episode if label and label == self._episode_title and episode
                  else label
-                 for label, _go in self._crumbs(page, self._step_on(page)
+                 for label in self._crumbs(page, self._step_on(page)
                                                 if page else None)]
         named = episode or self._episode_title
         if named and named not in parts:
@@ -2475,7 +2507,7 @@ class MainWindow(QMainWindow):
         is a list of six identical rows: which podcast, which episode and
         which step is what tells them apart.
         """
-        said = self.header.crumbs.trail()
+        said = self.header.trail()
         if said:
             return " › ".join(said)
         page = self.current_page()
@@ -2526,11 +2558,44 @@ class MainWindow(QMainWindow):
             self.show_page(kind)
 
     def open_palette(self) -> None:
-        self.palette.open()
-        self._centre_palette()
+        """Ctrl+K, and the click that lands in the field.
 
-    def _centre_palette(self) -> None:
-        self.palette.move(max(0, (self.width() - self.palette.width()) // 2), 70)
+        The list opens with it, because a field that answers only once you
+        have typed something gives no sign that it answers at all.
+        """
+        self.header.prompt.setFocus()
+        self.palette.open()
+        self._place_palette()
+
+    def close_palette(self) -> None:
+        """Escape: the list goes, and the field says where you are again.
+
+        Said here rather than left to the focus leaving the field, because
+        Escape is also how somebody says "I have changed my mind" without
+        going anywhere else.
+        """
+        self.palette.close_up()
+        self.header.prompt.restore()
+
+    def _asked_for(self, query: str) -> None:
+        """Somebody typed. Show what there is, and keep it under the field."""
+        if not self.palette.isVisible():
+            self.palette.show()
+            self.palette.raise_()
+        self.palette.refresh(query)
+        self._place_palette()
+
+    def _place_palette(self) -> None:
+        """Under the field, lined up with its left edge.
+
+        It used to open in the middle of the window, which is where a
+        dialog goes. This is a list of what the field has found, so it
+        hangs from the field.
+        """
+        field = self.header.prompt
+        corner = field.mapTo(self, QPoint(0, field.height() + 4))
+        self.palette.setFixedWidth(max(field.width(), 320))
+        self.palette.move(corner)
 
     def _place_workflow_tab(self) -> None:
         """Put the tab back on the right edge, and the strip out from under it.
@@ -2546,7 +2611,7 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self.palette.isVisible():
-            self._centre_palette()
+            self._place_palette()
         # It is placed by hand rather than by a layout, so it has to be put
         # back on the right edge whenever the window changes width.
         self._place_workflow_tab()

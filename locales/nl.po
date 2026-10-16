@@ -58,8 +58,8 @@ msgstr "Hoofdmenu"
 msgid "header.no_show"
 msgstr "Geen programma geopend"
 
-msgid "palette.placeholder"
-msgstr "Typ een opdracht, of een aflevering…"
+msgid "prompt.placeholder"
+msgstr "Typ een opdracht of stel een vraag…"
 
 msgid "palette.commands"
 msgstr "OPDRACHTEN"

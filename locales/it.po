@@ -58,8 +58,8 @@ msgstr "Menu principale"
 msgid "header.no_show"
 msgstr "Nessun programma aperto"
 
-msgid "palette.placeholder"
-msgstr "Digita un comando, o un episodio…"
+msgid "prompt.placeholder"
+msgstr "Scrivi un comando o chiedi…"
 
 msgid "palette.commands"
 msgstr "COMANDI"

@@ -58,8 +58,8 @@ msgstr "Menu principal"
 msgid "header.no_show"
 msgstr "Aucune émission ouverte"
 
-msgid "palette.placeholder"
-msgstr "Tapez une commande, ou un épisode…"
+msgid "prompt.placeholder"
+msgstr "Tapez une commande, ou demandez…"
 
 msgid "palette.commands"
 msgstr "COMMANDES"

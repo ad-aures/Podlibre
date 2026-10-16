@@ -58,8 +58,8 @@ msgstr "Main menu"
 msgid "header.no_show"
 msgstr "No show open"
 
-msgid "palette.placeholder"
-msgstr "Type a command, or an episode…"
+msgid "prompt.placeholder"
+msgstr "Type a command, or ask…"
 
 msgid "palette.commands"
 msgstr "COMMANDS"

@@ -27,7 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QSettings, Qt                      # noqa: E402
+from PySide6.QtCore import QPoint, QSettings, Qt              # noqa: E402
 from PySide6.QtGui import QShortcut                           # noqa: E402
 from PySide6.QtTest import QTest                              # noqa: E402
 from PySide6.QtWidgets import (QLabel, QMenu, QApplication,       # noqa: E402
@@ -105,6 +105,17 @@ class WindowTestCase(unittest.TestCase):
     def sidebar_labels(self, window) -> list:
         """What the sidebar says, top to bottom."""
         return [b.text() for b in window.sidebar.findChildren(QPushButton)]
+
+    def typed(self, window, text: str) -> None:
+        """Type into the Prompt, as a user does.
+
+        `setText` is not typing: the field tells the list what to find
+        through `textEdited`, which Qt emits for a person and not for a
+        program, and a test that set the text silently tested nothing.
+        """
+        window.open_palette()
+        window.header.prompt.clear()
+        QTest.keyClicks(window.header.prompt, text)
 
     def sidebar_entry(self, window, label: str):
         """The row with that label, which is how a test clicks one."""
@@ -217,7 +228,7 @@ class TestThePalette(WindowTestCase):
     def test_typing_narrows_it(self):
         window = self.filled()
         window.open_palette()
-        window.palette.input.setText("trans")
+        self.typed(window, "trans")
         self.assertEqual(window.palette.results.count(), 1)
         self.assertIn("Transcribe", window.palette.results.item(0).text())
 
@@ -233,7 +244,7 @@ class TestThePalette(WindowTestCase):
     def test_nothing_matching_runs_nothing(self):
         window = self.filled()
         window.open_palette()
-        window.palette.input.setText("zzzz")
+        self.typed(window, "zzzz")
         window.palette.accept()        # must not raise on an empty list
 
 
@@ -259,7 +270,7 @@ class TestTheWorkflowScreen(WindowTestCase):
         window.show_episode("Pilot", "0 of 13", self.rows(), show_name="Show")
         # Podcast, the step the episode is reached through, the episode,
         # then the step opening an episode lands on.
-        self.assertEqual(window.header.crumbs.trail()[:3],
+        self.assertEqual(window.header.trail()[:3],
                          ["Show", i18n.t("activity.episodes.title"), "Pilot"])
         self.assertEqual(window.workflow_page.title.text(), "Pilot")
 
@@ -486,12 +497,12 @@ class TestEpisodesInThePalette(WindowTestCase):
     def test_an_episode_is_offered_by_title(self):
         window = self.palette_with(
             self.show_with_episodes("Le son du silence", "Micros de poche"))
-        window.palette.input.setText("micros")
+        self.typed(window, "micros")
         self.assertIn("Micros de poche", self.rows(window))
 
     def test_commands_are_still_offered(self):
         window = self.palette_with(self.show_with_episodes("Pilot"))
-        window.palette.input.setText("tasks")
+        self.typed(window, "tasks")
         self.assertIn("Go to Tasks", self.rows(window))
 
     def test_choosing_an_episode_reports_which_one(self):
@@ -500,7 +511,7 @@ class TestEpisodesInThePalette(WindowTestCase):
         chosen = []
         window.palette.episode_chosen.connect(chosen.append)
 
-        window.palette.input.setText("micros")
+        self.typed(window, "micros")
         window.palette.accept()
 
         wanted = [e.id for e in show.episodes() if e.title == "Micros de poche"]
@@ -513,7 +524,7 @@ class TestEpisodesInThePalette(WindowTestCase):
         from PySide6.QtCore import QEvent
 
         window = self.palette_with(self.show_with_episodes("Pilot", "Second"))
-        window.palette.input.setText("")
+        self.typed(window, "")
         results = window.palette.results
         headings = [n for n in range(results.count())
                     if results.item(n).data(window.palette.PAYLOAD) is None]
@@ -532,7 +543,7 @@ class TestEpisodesInThePalette(WindowTestCase):
     def test_one_group_alone_gets_no_heading(self):
         """A heading over the only group is noise."""
         window = self.palette_with(self.show_with_episodes("Le son du silence"))
-        window.palette.input.setText("silence")        # matches no command
+        self.typed(window, "silence")        # matches no command
         results = window.palette.results
         self.assertEqual(results.count(), 1)
         self.assertIsNotNone(results.item(0).data(window.palette.PAYLOAD))
@@ -1458,20 +1469,20 @@ class TestTheHeaderDoesNotRepeatTheApplicationName(WindowTestCase):
     def test_each_page_names_itself(self):
         window = self.window()
         window.show_page("shows")
-        self.assertEqual(window.header.crumbs.trail(),
+        self.assertEqual(window.header.trail(),
                          [i18n.t("nav.shows")])
 
     def test_no_page_says_podlibre(self):
         window = self.window()
         for key in window.pages:
             window.show_page(key)
-            self.assertNotIn("Podlibre", window.header.crumbs.trail(), key)
+            self.assertNotIn("Podlibre", window.header.trail(), key)
 
     def test_the_welcome_page_says_nothing(self):
         """It carries its own heading, and the title bar is right above it."""
         window = self.window()
         window.show_page("welcome")
-        self.assertEqual(window.header.crumbs.trail(), [])
+        self.assertEqual(window.header.trail(), [])
 
     def test_the_workflow_page_says_the_show_and_the_episode(self):
         show = Show.create(os.path.join(self.tmp, "Show"), "Show")
@@ -1486,7 +1497,7 @@ class TestTheHeaderDoesNotRepeatTheApplicationName(WindowTestCase):
         # The whole way down, as a trail: a centred title could say only the
         # last part, so the window named a step with no way to tell which
         # episode of which podcast it belonged to.
-        self.assertEqual(window.header.crumbs.trail()[:3],
+        self.assertEqual(window.header.trail()[:3],
                          ["Show", i18n.t("activity.episodes.title"), "Pilot"])
 
 
@@ -1933,16 +1944,13 @@ class TestAShowHasItsOwnScreen(WindowTestCase):
         open_the_show(window, show)
         self.assertEqual(window.current_page(), "show_details")
 
-    def test_the_podcasts_own_page_is_drawn_and_is_the_way_back(self):
-        """It is the `episodes` step of the podcast's workflow, and the first
-        crumb goes back to it."""
-        from PySide6.QtWidgets import QPushButton
+    def test_the_podcasts_own_page_is_the_episodes_step(self):
+        """So the arrow on the strip and the podcast's name in the field
+        both mean the same place: this page, with its episodes on it."""
         from podlibre.__main__ import open_the_show
         show, window = self.a_show("First", "Second")
         open_the_show(window, show)
-        back = {b.text(): b for b in window.header.crumbs.findChildren(QPushButton)}
-        self.assertIn("Ondes Courtes", back, "no way back to the podcast")
-        back["Ondes Courtes"].click()
+        window.go_up()
         self.assertEqual(window.current_page(), "show")
         self.assertEqual(self.rows(window), ["First", "Second"])
 
@@ -1999,7 +2007,7 @@ class TestAShowHasItsOwnScreen(WindowTestCase):
         from podlibre.__main__ import open_the_show
         show, window = self.a_show("First")
         open_the_show(window, show)
-        self.assertEqual(window.header.crumbs.trail()[0], "Ondes Courtes")
+        self.assertEqual(window.header.trail()[0], "Ondes Courtes")
 
 
 class TestTheWelcomeScreensButtons(WindowTestCase):
@@ -2157,7 +2165,7 @@ class TestTheHeaderButtons(WindowTestCase):
 
     def test_bookmark_is_dead_until_an_episode_is_open(self):
         window = self.window()
-        self.assertFalse(window.header.bookmark_button.isEnabled())
+        self.assertFalse(window.header.bookmark_action.isEnabled())
 
     def test_it_wakes_up_on_an_episode(self):
         show = Show.create(os.path.join(self.tmp, "Show"), "Show")
@@ -2169,7 +2177,7 @@ class TestTheHeaderButtons(WindowTestCase):
         window = self.window()
         window.show_episode("Pilot", "0 of 13", rows, show_name="Show",
                             episode_id=episode.id)
-        self.assertTrue(window.header.bookmark_button.isEnabled())
+        self.assertTrue(window.header.bookmark_action.isEnabled())
 
     def test_it_sleeps_again_on_the_show(self):
         from podlibre.__main__ import open_the_show
@@ -2183,7 +2191,7 @@ class TestTheHeaderButtons(WindowTestCase):
         window.show_episode("Pilot", "0 of 13", rows, show_name="Show",
                             episode_id=episode.id)
         open_the_show(window, show)
-        self.assertFalse(window.header.bookmark_button.isEnabled())
+        self.assertFalse(window.header.bookmark_action.isEnabled())
 
     def test_pressing_it_asks_for_a_bookmark(self):
         window = self.window()
@@ -2634,6 +2642,117 @@ class TestWhatIsAtTheFootOfTheSidebar(WindowTestCase):
         window.show_page("plugins")
         self.assertEqual([b.text() for b in window.sidebar._buttons
                           if b.isChecked()], [i18n.t("nav.plugins")])
+
+
+class TestThePrompt(WindowTestCase):
+    """One field for where you are and for what you want next.
+
+    A browser's address bar does both jobs with one control. It said where
+    you are in a row of buttons and asked for things in a box that opened
+    over the middle of the window; this is the two of them, in the place a
+    reader of this screen already looks.
+    """
+
+    def test_it_says_where_you_are(self):
+        window = self.window()
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(),
+                            show_name="Ondes")
+        self.assertEqual(window.header.prompt.text(),
+                         " \u203a ".join(window.header.trail()))
+
+    def on_screen(self):
+        """A window that is actually shown. Focus and visibility are not
+        answered for the children of a hidden window."""
+        window = self.window()
+        window.resize(1100, 600)
+        window.show()
+        window.activateWindow()
+        QApplication.processEvents()
+        self.addCleanup(window.hide)
+        return window
+
+    def test_typing_in_it_opens_the_list(self):
+        window = self.on_screen()
+        self.assertFalse(window.palette.isVisible())
+        self.typed(window, "tas")
+        self.assertTrue(window.palette.isVisible())
+
+    def test_and_what_is_typed_is_what_it_searches(self):
+        window = self.window()
+        import podlibre.__main__ as launcher
+
+        launcher.build_registry(window)
+        self.typed(window, "tasks")
+        said = [window.palette.results.item(n).text()
+                for n in range(window.palette.results.count())]
+        self.assertTrue(any(i18n.t("command.tasks") in row for row in said),
+                        said)
+
+    def test_escape_puts_back_where_you_are(self):
+        window = self.on_screen()
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(),
+                            show_name="Ondes")
+        was = window.header.prompt.text()
+        self.typed(window, "zzz")
+        QTest.keyClick(window.header.prompt, Qt.Key.Key_Escape)
+        self.assertFalse(window.palette.isVisible())
+        self.assertEqual(window.header.prompt.text(), was)
+
+    def test_and_so_does_leaving_it(self):
+        """A click elsewhere is not a thing you should have to undo."""
+        window = self.on_screen()
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(),
+                            show_name="Ondes")
+        was = window.header.prompt.text()
+        self.typed(window, "zzz")
+        window.header.prompt.clearFocus()
+        self.assertEqual(window.header.prompt.text(), was)
+
+    def test_return_runs_what_is_picked(self):
+        window = self.on_screen()
+        ran = []
+        window.registry.register("mine.thing", "A thing of mine",
+                                 lambda: ran.append(True))
+        self.typed(window, "a thing of mine")
+        QTest.keyClick(window.header.prompt, Qt.Key.Key_Return)
+        self.assertEqual(ran, [True])
+        self.assertFalse(window.palette.isVisible())
+
+    def test_the_arrows_walk_the_list_from_the_field(self):
+        window = self.window()
+        for n in range(3):
+            window.registry.register(f"mine.{n}", f"Thing {n}", lambda: None)
+        self.typed(window, "thing")
+        first = window.palette.results.currentRow()
+        QTest.keyClick(window.header.prompt, Qt.Key.Key_Down)
+        self.assertGreater(window.palette.results.currentRow(), first)
+
+    def test_the_keystroke_puts_the_cursor_in_it(self):
+        window = self.on_screen()
+        window.open_palette()
+        self.assertTrue(window.header.prompt.hasFocus())
+
+    def test_the_list_hangs_under_the_field(self):
+        window = self.on_screen()
+        window.open_palette()
+        QApplication.processEvents()
+        field = window.header.prompt
+        self.assertGreaterEqual(window.palette.y(),
+                                field.mapTo(window, QPoint(0, 0)).y())
+        self.assertEqual(window.palette.x(),
+                         field.mapTo(window, QPoint(0, 0)).x())
+
+    def test_the_star_lives_in_the_field(self):
+        """Where both browsers put it: it acts on what the field shows."""
+        window = self.window()
+        self.assertIn(window.header.bookmark_action,
+                      window.header.prompt.actions())
+
+    def test_and_is_dead_until_an_episode_is_open(self):
+        window = self.window()
+        self.assertFalse(window.header.bookmark_action.isEnabled())
+        window.set_open_episode(3, "Pilot")
+        self.assertTrue(window.header.bookmark_action.isEnabled())
 
 
 class TestTheWayThroughThePages(WindowTestCase):
@@ -3592,12 +3711,12 @@ class TestTheBreadcrumb(WindowTestCase):
     def test_a_plain_page_is_one_crumb(self):
         window = self.window()
         window.show_page("shows")
-        self.assertEqual(len(window.header.crumbs.trail()), 1)
+        self.assertEqual(len(window.header.trail()), 1)
 
     def test_an_episode_is_the_podcast_then_the_episode(self):
         window = self.window()
         window.show_episode("Pilot", "0 of 13", self.workflow_rows(), show_name="Ondes")
-        self.assertEqual(window.header.crumbs.trail()[:3],
+        self.assertEqual(window.header.trail()[:3],
                          ["Ondes", i18n.t("activity.episodes.title"), "Pilot"])
 
     def test_opening_a_step_puts_it_on_the_end(self):
@@ -3609,9 +3728,9 @@ class TestTheBreadcrumb(WindowTestCase):
             [W.Activity("import_audio", W.SCOPE_EPISODE, "prepare",
                         provides=("mine",), title="Import audio")])
         window.open_activity("import_audio")
-        self.assertEqual(window.header.crumbs.trail()[:3],
+        self.assertEqual(window.header.trail()[:3],
                          ["Ondes", i18n.t("activity.episodes.title"), "Pilot"])
-        self.assertEqual(window.header.crumbs.trail()[-1], "Import audio")
+        self.assertEqual(window.header.trail()[-1], "Import audio")
 
     def test_a_step_podlibre_serves_itself_is_named_as_the_page_names_it(self):
         """The trail read "Show metadata" beside a page headed "Describe the
@@ -3619,7 +3738,7 @@ class TestTheBreadcrumb(WindowTestCase):
         through to the id with its underscores taken out for its own."""
         window = self.podcast()
         window.open_activity("show_metadata")
-        self.assertEqual(window.header.crumbs.trail(),
+        self.assertEqual(window.header.trail(),
                          ["Named", i18n.t("activity.show_metadata.title")])
 
     def podcast(self) -> MainWindow:
@@ -3649,7 +3768,7 @@ class TestTheBreadcrumb(WindowTestCase):
                         provides=("mine",), title="Chapters")])
         window.open_activity("import_audio")
         window.open_activity("chapters")
-        self.assertEqual(window.header.crumbs.trail(),
+        self.assertEqual(window.header.trail(),
                          ["Ondes", i18n.t("activity.episodes.title"),
                           "Pilot", "Chapters"])
 
@@ -3661,33 +3780,19 @@ class TestTheBreadcrumb(WindowTestCase):
         window.show_episode("Pilot", "0 of 13", self.workflow_rows(),
                             show_name="Ondes", episode_id=1)
         window.open_activity("show_metadata")
-        self.assertEqual(window.header.crumbs.trail(),
+        self.assertEqual(window.header.trail(),
                          ["Ondes", i18n.t("activity.show_metadata.title")])
 
-    def test_the_podcast_crumb_goes_back_to_the_show(self):
+    def test_it_is_said_in_one_line_with_chevrons_between(self):
+        """What the field shows: the whole path, in the order you came down
+        it. The parts were buttons, each a way back up -- but back, up and
+        the sidebar are all within reach of the same hand, and the field has
+        one job here, which is to say where you are."""
         window = self.window()
-        window.show_episode("Pilot", "0 of 13", self.workflow_rows(), show_name="Ondes")
-        crumbs = window.header.crumbs.findChildren(QPushButton)
-        self.assertTrue(crumbs, "nothing in the trail is a way back")
-        crumbs[0].click()
-        self.assertEqual(window.current_page(), "show")
-
-    def test_and_that_step_goes_back_to_the_workflow(self):
-        """The crumbs carry where each one goes back to, so the trail a step
-        is added to is the trail that takes you out of it."""
-        window = self.window()
-        window.mount_page("mine", QLabel("Mine"))
-        window.show_episode("Pilot", "0 of 13", self.workflow_rows(), show_name="Ondes")
-        window.remember_activities(
-            {"import_audio": "mine"},
-            [W.Activity("import_audio", W.SCOPE_EPISODE, "prepare",
-                        provides=("mine",), title="Import audio")])
-        window.open_activity("import_audio")
-
-        back = {b.text(): b for b in window.header.crumbs.findChildren(QPushButton)}
-        self.assertIn("Pilot", back, "the episode is not a way back")
-        back["Pilot"].click()
-        self.assertEqual(window.current_page(), "workflow")
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(),
+                            show_name="Ondes")
+        self.assertEqual(window.header.prompt.text(),
+                         " \u203a ".join(window.header.trail()))
 
     def test_what_a_bookmark_is_called(self):
         """The place, as one line: a list of episode titles said neither
@@ -3727,12 +3832,6 @@ class TestTheBreadcrumb(WindowTestCase):
             window.where_you_are("Episode 3"),
             f"Ondes / {i18n.t('activity.episodes.title')} / Episode 3",
             "a bookmark points at an episode, whatever page it was made on")
-
-    def test_the_page_you_are_on_is_not_a_link_to_itself(self):
-        window = self.window()
-        window.show_episode("Pilot", "0 of 13", self.workflow_rows(), show_name="Ondes")
-        labels = [b.text() for b in window.header.crumbs.findChildren(QPushButton)]
-        self.assertNotIn(window.header.crumbs.trail()[-1], labels)
 
 
 class TestTheWayUp(WindowTestCase):
@@ -3786,18 +3885,6 @@ class TestTheWayUp(WindowTestCase):
         window.emit_event = lambda name, data=None, **kw: heard.append(name)
         self.click(window.top_bar._up)
         self.assertIn("episode_closed", heard)
-
-    def test_the_podcast_crumb_goes_the_same_way(self):
-        """One way up, reached from two places: the crumb used to go to the
-        podcast's page and leave the episode open behind it."""
-        window = self.episode()
-        asked = []
-        window.up_requested.connect(lambda: asked.append(True))
-        crumb, = [b for b in window.header.crumbs.findChildren(QPushButton)
-                  if b.text() == "Ondes"]
-        self.click(crumb)
-        self.assertEqual(asked, [True])
-        self.assertIsNone(window.current_episode)
 
 
 class TestTheHistory(WindowTestCase):
@@ -4137,7 +4224,7 @@ class TestTheRibbonsButtons(WindowTestCase):
         window = self.episode()
         self.tagger(window)
         self.click(self.chip_named(window, "Chapters"))
-        self.assertEqual(window.header.crumbs.trail()[-1], "Chapters")
+        self.assertEqual(window.header.trail()[-1], "Chapters")
 
     def test_a_step_nothing_can_serve_yet_says_so(self):
         """Rather than going quiet, which is how these came to look dead."""

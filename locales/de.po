@@ -58,8 +58,8 @@ msgstr "Hauptmenü"
 msgid "header.no_show"
 msgstr "Keine Sendung geöffnet"
 
-msgid "palette.placeholder"
-msgstr "Befehl oder Episode eingeben…"
+msgid "prompt.placeholder"
+msgstr "Einen Befehl eingeben oder fragen…"
 
 msgid "palette.commands"
 msgstr "BEFEHLE"

@@ -396,7 +396,6 @@ QSpinBox:focus, QDateEdit:focus {{ border-color: {c['accent']}; }}
 /* A text box left unstyled keeps the platform's own white, which in the dark
    theme is a white panel with grey-on-white text in it. */
 QPlainTextEdit {{ color: {c['text']}; }}
-#PaletteInput {{ font-size: 13pt; border: none; background: transparent; }}
 /* The mark on a field a feed is not valid without. Red from the palette
    rather than a literal, so a theme chooses its own red -- and bold, because
    an asterisk at label size is three pixels of colour otherwise. */
@@ -433,6 +432,16 @@ QPlainTextEdit {{ color: {c['text']}; }}
    colour, because colour alone does not say "done" to every reader -- each
    state has a mark of its own, painted by `icons` in the colour
    `window.PILL` names, which is why no colour for it is written here. */
+#Prompt {{
+    background: {c['surface']};
+    border: 1px solid {c['line']};
+    border-radius: 15px;
+    padding: 4px 12px;
+    color: {c['text']};
+    selection-background-color: {c['accent_soft']};
+    selection-color: {c['text']};
+}}
+#Prompt:focus {{ border-color: {c['accent']}; }}
 #BookmarkList {{
     background: {c['surface']};
     border: 1px solid {c['line']};
