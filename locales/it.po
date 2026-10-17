@@ -924,6 +924,15 @@ msgstr "Non impostato"
 msgid "fields.list_hint"
 msgstr "Separane più d'uno con virgole"
 
+msgid "fields.tag_hint"
+msgstr "Scrivi per trovare una categoria"
+
+msgid "fields.tag_full"
+msgstr "{count} è quanto legge una directory"
+
+msgid "fields.tag_remove"
+msgstr "Rimuovi"
+
 msgid "fields.browse"
 msgstr "Sfoglia…"
 

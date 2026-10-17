@@ -404,6 +404,17 @@ QPlainTextEdit {{ color: {c['text']}; }}
    rather than a literal, so a theme chooses its own red -- and bold, because
    an asterisk at label size is three pixels of colour otherwise. */
 #RequiredMark {{ color: {c['crit']}; font-weight: bold; }}
+/* A tag: one of a fixed vocabulary, picked and sitting in the field it was
+   picked in. The accent's soft ground, because a tag is something you chose
+   rather than something that happened. */
+#Tag {{
+    background: {c['accent_soft']};
+    border: 1px solid {c['accent']};
+    border-radius: 10px;
+}}
+#TagWord {{ color: {c['accent']}; font-size: 9pt; background: transparent; }}
+#TagRemove {{ background: transparent; border: none; padding: 0; }}
+#TagRemove:hover {{ background: {c['surface']}; border-radius: 6px; }}
 
 /* --- pills ---
    A word on a quiet ground: what a task is doing, what became of a plugin.

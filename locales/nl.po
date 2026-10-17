@@ -924,6 +924,15 @@ msgstr "Niet ingesteld"
 msgid "fields.list_hint"
 msgstr "Scheid er meerdere met komma's"
 
+msgid "fields.tag_hint"
+msgstr "Typ om een categorie te vinden"
+
+msgid "fields.tag_full"
+msgstr "{count} is wat een directory leest"
+
+msgid "fields.tag_remove"
+msgstr "Verwijderen"
+
 msgid "fields.browse"
 msgstr "Bladeren…"
 

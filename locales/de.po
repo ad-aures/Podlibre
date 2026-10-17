@@ -924,6 +924,15 @@ msgstr "Nicht gesetzt"
 msgid "fields.list_hint"
 msgstr "Mehrere durch Kommas trennen"
 
+msgid "fields.tag_hint"
+msgstr "Tippen, um eine Kategorie zu finden"
+
+msgid "fields.tag_full"
+msgstr "{count} ist so viel, wie ein Verzeichnis liest"
+
+msgid "fields.tag_remove"
+msgstr "Entfernen"
+
 msgid "fields.browse"
 msgstr "Durchsuchen…"
 

@@ -924,6 +924,15 @@ msgstr "Sin definir"
 msgid "fields.list_hint"
 msgstr "Separe varios con comas"
 
+msgid "fields.tag_hint"
+msgstr "Escribe para encontrar una categoría"
+
+msgid "fields.tag_full"
+msgstr "{count} es cuanto lee un directorio"
+
+msgid "fields.tag_remove"
+msgstr "Quitar"
+
 msgid "fields.browse"
 msgstr "Examinar…"
 

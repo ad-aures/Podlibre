@@ -21,9 +21,11 @@ import os
 
 from PySide6.QtCore import QDate, Qt, Signal
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QComboBox, QDateEdit, QFileDialog, QHBoxLayout,
+from PySide6.QtWidgets import (QButtonGroup, QComboBox, QCompleter,
+                               QDateEdit, QFileDialog, QHBoxLayout,
                                QLabel, QLayout, QLineEdit, QPlainTextEdit,
-                               QPushButton, QScrollArea, QSizePolicy, QSpinBox,
+                               QPushButton, QRadioButton, QScrollArea,
+                               QSizePolicy, QSpinBox, QToolButton,
                                QVBoxLayout, QWidget)
 
 from .. import fields as F
@@ -169,57 +171,196 @@ class FileRow(QWidget):
             self.chosen.emit(picked)
 
 
-class ChoicePicker(QWidget):
-    """A few of a fixed vocabulary, picked rather than typed.
+class Choices(QWidget):
+    """A few fixed values, as a row of radio buttons.
 
-    What a category is: Apple publishes the list, reads the first three, and
-    matches nothing that is spelled any other way -- so a line to type into
-    was a line to get wrong. One box per place Apple reads, each holding the
-    whole list, so what is on offer is visible and what is chosen is valid.
+    A drop-down hides every option but the chosen one and takes two clicks
+    to change it. With three of them there is nothing worth hiding, and the
+    whole point of these fields -- that the values are fixed and few -- is
+    said by the control itself.
 
-    A value already in the show that is not on the list is kept and shown in
-    the box it came from: a show imported from a feed somebody else wrote is
-    not a show to quietly edit.
+    Beyond a handful the row is wider than the form, and the editor keeps
+    the drop-down for those.
+    """
+
+    changed = Signal(str)
+
+    def __init__(self, choices, parent=None):
+        super().__init__(parent)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 2, 0, 0)
+        row.setSpacing(14)
+        self._buttons: dict = {}
+        # One group, so choosing one lets the last one go. Qt groups radio
+        # buttons by their parent otherwise, and a form has several rows of
+        # them under one parent.
+        self._group = QButtonGroup(self)
+        # "Not set" first: every one of these fields is optional, and a form
+        # that cannot be put back to empty decides for you.
+        for value, said in [("", t("fields.unset"))] + [(c, c) for c in choices]:
+            button = QRadioButton(said)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            self._group.addButton(button)
+            self._buttons[value] = button
+            button.toggled.connect(
+                lambda on, which=value: on and self.changed.emit(which))
+            row.addWidget(button)
+        row.addStretch(1)
+        self._buttons[""].setChecked(True)
+
+    def value(self) -> str:
+        """What is chosen, or the empty string."""
+        for value, button in self._buttons.items():
+            if button.isChecked():
+                return value
+        return ""
+
+    def set_value(self, value) -> None:
+        """Fill it in from the show file, without reporting it back as an
+        edit: being told what a field holds is not somebody changing it."""
+        wanted = "" if value is None else str(value)
+        button = self._buttons.get(wanted, self._buttons[""])
+        was = button.blockSignals(True)
+        button.setChecked(True)
+        button.blockSignals(was)
+
+
+class _TagLine(QLineEdit):
+    """The line you type a tag into. Backspace in an empty one takes the
+    last tag back, which is what every field of this shape does."""
+
+    backed_out = Signal()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Backspace and not self.text():
+            self.backed_out.emit()
+            return
+        super().keyPressEvent(event)
+
+
+class TagField(QWidget):
+    """A few of a fixed vocabulary, as tags on one line.
+
+    What a category is: Apple publishes the list, reads the first few, and
+    matches nothing spelled any other way -- so a line to type into was a
+    line to get wrong, and three drop-downs side by side said that badly:
+    an empty slot looks like a thing that has to be filled in.
+
+    So: one field, with the list behind it. The names complete as they are
+    typed, Return makes a tag, and the tags sit in the line like the
+    addresses in a mail client's To field. A value already in the show that
+    is not on the list is kept as a tag of its own -- a show imported from
+    somebody else's feed is not a show to quietly edit.
     """
 
     changed = Signal()
 
-    def __init__(self, choices, slots: int = 3, parent=None):
+    def __init__(self, choices, limit: int = 3, parent=None):
         super().__init__(parent)
         self._choices = tuple(choices)
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(8)
-        self.boxes = []
-        for _slot in range(slots):
-            box = QComboBox()
-            box.addItem(t("fields.unset"), "")
-            for choice in self._choices:
-                box.addItem(choice, choice)
-            box.currentIndexChanged.connect(lambda _index: self.changed.emit())
-            row.addWidget(box, 1)
-            self.boxes.append(box)
+        self._limit = limit
+        self._tags: list = []
+
+        self._line = _TagLine()
+        self._line.setObjectName("TagLine")
+        self._line.setPlaceholderText(t("fields.tag_hint"))
+        self._line.returnPressed.connect(self._accept)
+        self._line.backed_out.connect(self._take_the_last_one_back)
+        completer = QCompleter(sorted(self._choices), self)
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        completer.setCompletionMode(
+            QCompleter.CompletionMode.PopupCompletion)
+        completer.activated.connect(self._add)
+        self._line.setCompleter(completer)
+
+        self._row = QHBoxLayout(self)
+        self._row.setContentsMargins(0, 0, 0, 0)
+        self._row.setSpacing(6)
+        self._row.addWidget(self._line, 1)
+        self._draw()
+
+    # -- what is in it -----------------------------------------------------
+    def values(self) -> list:
+        """The tags, in the order they were made."""
+        return list(self._tags)
 
     def set_values(self, values) -> None:
-        """Fill the boxes from *values*, in order."""
-        chosen = [str(value) for value in values if str(value).strip()]
-        for box, value in zip(self.boxes, chosen + [""] * len(self.boxes)):
-            at = box.findData(value)
-            if at < 0 and value:
-                # Something this build has never heard of. Added rather than
-                # dropped: filling in a form must not delete what is in it.
-                box.addItem(value, value)
-                at = box.count() - 1
-            box.setCurrentIndex(max(0, at))
+        """Fill it from the show file."""
+        self._tags = [str(one) for one in values if str(one).strip()]
+        del self._tags[self._limit:]
+        self._draw()
 
-    def values(self) -> list:
-        """What is chosen, in order, without the empties or the repeats."""
-        picked = []
-        for box in self.boxes:
-            value = box.currentData()
-            if value and value not in picked:
-                picked.append(value)
-        return picked
+    def _add(self, said: str) -> None:
+        """One more tag, if there is room and it is not there already."""
+        said = said.strip()
+        if not said or said in self._tags or len(self._tags) >= self._limit:
+            return
+        self._tags.append(said)
+        self._line.clear()
+        self._draw()
+        self.changed.emit()
+
+    def _accept(self) -> None:
+        """Return: the name itself if it is one, the one completion if the
+        text names only one, and otherwise nothing -- the list is on screen
+        under the field, which says more than an error would."""
+        said = self._line.text().strip()
+        if not said:
+            return
+        lowered = said.lower()
+        exact = [one for one in self._choices if one.lower() == lowered]
+        near = [one for one in self._choices if lowered in one.lower()]
+        if exact:
+            self._add(exact[0])
+        elif len(near) == 1:
+            self._add(near[0])
+
+    def _take_the_last_one_back(self) -> None:
+        if not self._tags:
+            return
+        self._line.setText(self._tags.pop())
+        self._draw()
+        self.changed.emit()
+
+    def _remove(self, said: str) -> None:
+        self._tags = [one for one in self._tags if one != said]
+        self._draw()
+        self.changed.emit()
+
+    # -- how it looks ------------------------------------------------------
+    def _draw(self) -> None:
+        """The tags, then the line, then whatever room is left."""
+        while self._row.count() > 1:
+            item = self._row.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+        for at, said in enumerate(self._tags):
+            self._row.insertWidget(at, self._tag(said))
+        full = len(self._tags) >= self._limit
+        self._line.setEnabled(not full)
+        self._line.setToolTip(t("fields.tag_full", count=self._limit)
+                              if full else "")
+
+    def _tag(self, said: str) -> QWidget:
+        tag = QWidget()
+        tag.setObjectName("Tag")
+        tag.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        row = QHBoxLayout(tag)
+        row.setContentsMargins(9, 2, 4, 2)
+        row.setSpacing(4)
+        row.addWidget(_label(said, "TagWord"))
+        drop = QToolButton()
+        drop.setObjectName("TagRemove")
+        drop.setCursor(Qt.CursorShape.PointingHandCursor)
+        drop.setToolTip(t("fields.tag_remove"))
+        icons.apply(drop, "remove", "accent")
+        drop.clicked.connect(lambda _checked=False, which=said:
+                             self._remove(which))
+        row.addWidget(drop)
+        return tag
 
 
 def in_declared_order(definitions):
@@ -277,6 +418,12 @@ class FieldsEditor(QWidget):
 
     #: ``(key, value)`` — one field was edited and should be saved.
     edited = Signal(str, object)
+
+    #: Up to this many fixed values are offered as radio buttons, and more
+    #: than this as a drop-down. Four fits the width of a form; the only
+    #: field with more is `medium`, whose seven would be a row wider than
+    #: the page.
+    RADIOS = 4
 
     def __init__(self, title_key: str, subtitle_key: str, parent=None):
         super().__init__(parent)
@@ -423,6 +570,11 @@ class FieldsEditor(QWidget):
                               QSizePolicy.Policy.Fixed)
             box.toggled.connect(lambda on, d=definition: self._report(d, on))
             return box
+        if kind == "choice" and len(definition.choices) <= self.RADIOS:
+            box = Choices(definition.choices)
+            box.changed.connect(
+                lambda which, d=definition: self._report(d, which))
+            return box
         if kind == "choice":
             box = QComboBox()
             box.addItem(t("fields.unset"), "")
@@ -455,8 +607,9 @@ class FieldsEditor(QWidget):
                 lambda d=definition, b=box: self._report(d, b.line.text().strip()))
             return box
         if kind == "list" and definition.choices:
-            # A list out of a fixed vocabulary is picked, not typed.
-            box = ChoicePicker(definition.choices, F.CATEGORY_LIMIT)
+            # A list out of a fixed vocabulary is completed, not typed from
+            # memory: the names are exact and a near miss matches nothing.
+            box = TagField(definition.choices, F.CATEGORY_LIMIT)
             box.changed.connect(
                 lambda d=definition, b=box: self._report(d, b.values()))
             return box
@@ -486,8 +639,11 @@ class FieldsEditor(QWidget):
         elif kind == "bool":
             control.setChecked(bool(value))
         elif kind == "choice":
-            at = control.findData("" if value is None else str(value))
-            control.setCurrentIndex(max(0, at))
+            if isinstance(control, Choices):
+                control.set_value(value)
+            else:
+                at = control.findData("" if value is None else str(value))
+                control.setCurrentIndex(max(0, at))
         elif kind == "number":
             control.setValue(int(value) if value not in (None, "") else 0)
         elif kind == "date":
@@ -498,7 +654,7 @@ class FieldsEditor(QWidget):
         elif kind == "list":
             values = (value if isinstance(value, (list, tuple))
                       else ([] if value in (None, "") else [value]))
-            if isinstance(control, ChoicePicker):
+            if isinstance(control, TagField):
                 control.set_values(values)
             else:
                 control.setText(", ".join(str(one) for one in values))

@@ -500,9 +500,32 @@ Podlibre goes back to the step it refused. An unticked checkbox is never on the 
 *explicit* is written either way, so asking somebody to fill it in would be asking them to agree
 with it.
 
-Categories are picked from Apple's own list rather than typed, in three boxes because that is
-how many Apple reads. A category spelled any other way matches nothing, and a subcategory is
-written into the feed nested inside its parent, which is the only shape a directory reads.
+Categories are **tags in one field**, completed from Apple's own list rather than typed from
+memory: the names are exact and long, a category spelled any other way matches nothing, and a
+subcategory is written into the feed nested inside its parent, which is the only shape a
+directory reads. Typing finds the names, Return makes a tag, backspace in the empty field takes
+the last one back, and the field stops accepting them at three, which is how many a directory
+reads. It was three drop-downs side by side, which said it badly: an empty slot looks like a
+thing that has to be filled in.
+
+A field with a **handful of fixed values** — a show is *episodic* or *serial*, an episode is
+*full*, a *trailer* or a *bonus* — is a row of **radio buttons**, with *Not set* first because
+every one of them is optional and a form that cannot be put back to empty decides for you. A
+drop-down hides every option but the chosen one and takes two clicks to change it; with three
+options there is nothing worth hiding. Beyond four there is: a row wider than the form is worse
+than the drop-down it replaced, so `medium`'s seven stay in one.
+
+## Where Podlibre opens
+
+The **home page**, which is the page that says what to do next — or **where you left off**, for
+somebody who works on one podcast for a week and wants it in front of them. The choice is in
+Settings, beside the theme and the language.
+
+Where you left off means the podcast or the episode you last opened, and the page you were on
+inside it. Anything that has gone since — a folder deleted, a drive not plugged in this morning,
+a page this build no longer has — is a home page, which is where Podlibre opens by default
+anyway. A podcast named on the command line wins over both: asking for one by name is asking for
+that one.
 
 ## Themes and language
 

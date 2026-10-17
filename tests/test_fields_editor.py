@@ -24,9 +24,9 @@ from PySide6.QtWidgets import QApplication                    # noqa: E402
 
 from podlibre import fields as F, i18n                        # noqa: E402
 from podlibre.show import Show                                # noqa: E402
-from podlibre.ui.fields_editor import (ChoicePicker,          # noqa: E402
-                                       FieldsEditor,
-                                       in_declared_order, label_for)
+from podlibre.ui.fields_editor import (Choices, FieldsEditor,  # noqa: E402
+                                       TagField, in_declared_order,
+                                       label_for)
 
 
 class EditorTestCase(unittest.TestCase):
@@ -64,7 +64,7 @@ class TestWhatItDraws(EditorTestCase):
         page = self.editor()
         page.show_fields(self.show.catalogue.for_target(F.SHOW), {})
         self.assertIn("mood", page._controls)
-        self.assertIsInstance(page._controls["mood"], QComboBox)
+        self.assertIsInstance(page._controls["mood"], Choices)
 
     def test_a_plugins_fields_are_grouped_under_its_own_name(self):
         self.show.register_fields([F.FieldDef(key="mood", target=F.SHOW,
@@ -93,7 +93,7 @@ class TestWhatItDraws(EditorTestCase):
 class TestAControlPerType(EditorTestCase):
     WANTED = {"text": QLineEdit, "url": QLineEdit, "email": QLineEdit,
               "duration": QLineEdit, "longtext": QPlainTextEdit,
-              "html": QPlainTextEdit, "bool": QCheckBox, "choice": QComboBox,
+              "html": QPlainTextEdit, "bool": QCheckBox, "choice": Choices,
               "number": QSpinBox, "date": QDateEdit, "list": QLineEdit}
 
     def test_each_type_gets_a_control_that_suits_it(self):
@@ -104,13 +104,58 @@ class TestAControlPerType(EditorTestCase):
                 choices=("one", "two") if kind == "choice" else ())
             self.assertIsInstance(page._control(definition), widget, kind)
 
-    def test_a_list_out_of_a_vocabulary_is_picked_rather_than_typed(self):
+    def test_a_few_fixed_values_are_radio_buttons(self):
+        """A drop-down hides every option but one and takes two clicks to
+        change it; three of them have nothing worth hiding."""
+        from PySide6.QtWidgets import QRadioButton
+
+        page = self.editor()
+        definition = F.FieldDef(key="a_choice", target=F.SHOW, type="choice",
+                                choices=("full", "trailer", "bonus"))
+        control = page._control(definition)
+        self.assertIsInstance(control, Choices)
+        said = [button.text() for button in control.findChildren(QRadioButton)]
+        self.assertEqual(said, [i18n.t("fields.unset"), "full", "trailer",
+                                "bonus"],
+                         "a field nobody has filled in must have an option")
+
+    def test_but_a_long_list_of_them_is_still_a_drop_down(self):
+        """A row of radio buttons wider than the form is worse than the
+        drop-down it replaced."""
+        page = self.editor()
+        definition = F.FieldDef(
+            key="many", target=F.SHOW, type="choice",
+            choices=tuple(f"choice {n}" for n in range(FieldsEditor.RADIOS + 1)))
+        self.assertIsInstance(page._control(definition), QComboBox)
+
+    def test_choosing_a_radio_button_reports_the_value(self):
+        page = self.editor()
+        page.show_fields(self.show.catalogue.for_target(F.EPISODE), {})
+        control = page._controls["episode_type"]
+        said = []
+        page.edited.connect(lambda key, value: said.append((key, value)))
+        control._buttons["trailer"].setChecked(True)
+        self.assertEqual(said, [("episode_type", "trailer")])
+        self.assertEqual(control.value(), "trailer")
+
+    def test_and_filling_the_form_in_does_not_report_one(self):
+        """Being told what a field holds is not somebody changing it."""
+        page = self.editor()
+        said = []
+        page.edited.connect(lambda key, value: said.append((key, value)))
+        page.show_fields(self.show.catalogue.for_target(F.EPISODE),
+                         {"episode_type": "bonus"})
+        self.assertEqual(said, [])
+        self.assertEqual(page._controls["episode_type"].value(), "bonus")
+
+    def test_a_list_out_of_a_vocabulary_is_completed_rather_than_typed(self):
         """A category spelled anything but Apple's way matches nothing, so
-        the form offers Apple's list instead of a line to type into."""
+        the form completes from Apple's list rather than leaving a line to
+        get wrong."""
         page = self.editor()
         definition = F.FieldDef(key="picked", target=F.SHOW, type="list",
                                 choices=("one", "two"))
-        self.assertIsInstance(page._control(definition), ChoicePicker)
+        self.assertIsInstance(page._control(definition), TagField)
 
     def test_every_type_in_the_vocabulary_is_handled(self):
         """A new type with no control would silently become a text box."""
@@ -295,29 +340,95 @@ class TestReadingAndWriting(EditorTestCase):
     def test_the_categories_are_apples_own(self):
         page = self.editor()
         page.show_fields(self.show.catalogue.for_target(F.SHOW), {})
-        picker = page._controls["category"]
-        offered = [picker.boxes[0].itemData(at)
-                   for at in range(picker.boxes[0].count())]
-        self.assertEqual(offered[0], "", "nothing chosen must be an option")
-        self.assertEqual(offered[1:], list(F.APPLE_CATEGORIES))
-        self.assertIn("Arts > Books", offered)
-        self.assertEqual(len(picker.boxes), F.CATEGORY_LIMIT,
-                         "Apple reads three")
+        field = page._controls["category"]
+        offered = field._line.completer().model()
+        said = [offered.data(offered.index(at, 0))
+                for at in range(offered.rowCount())]
+        self.assertEqual(sorted(F.APPLE_CATEGORIES), said)
+        self.assertIn("Arts > Books", said)
 
-    def test_the_categories_a_show_has_are_shown_and_reported_back(self):
+    def test_the_categories_a_show_has_are_shown_as_tags(self):
         page = self.editor()
         page.show_fields(self.show.catalogue.for_target(F.SHOW),
                          {"category": ["Technology", "Arts > Books"]})
-        picker = page._controls["category"]
-        self.assertEqual(picker.values(), ["Technology", "Arts > Books"])
+        field = page._controls["category"]
+        self.assertEqual(field.values(), ["Technology", "Arts > Books"])
+        self.assertEqual(self.tags(field), ["Technology", "Arts > Books"])
 
+    def tags(self, field) -> list:
+        """What the tags in the field say, in order."""
+        from PySide6.QtWidgets import QLabel
+
+        return [label.text() for label in field.findChildren(QLabel)
+                if label.objectName() == "TagWord"]
+
+    def test_typing_one_and_pressing_return_makes_a_tag(self):
+        page = self.editor()
+        page.show_fields(self.show.catalogue.for_target(F.SHOW),
+                         {"category": ["Technology"]})
+        field = page._controls["category"]
         said = []
         page.edited.connect(lambda key, value: said.append((key, value)))
-        picker.boxes[2].setCurrentIndex(
-            picker.boxes[2].findData("Society & Culture"))
-        self.assertEqual(
-            said, [("category",
-                    ["Technology", "Arts > Books", "Society & Culture"])])
+        field._line.setText("Arts > Books")
+        field._line.returnPressed.emit()
+        self.assertEqual(self.tags(field), ["Technology", "Arts > Books"])
+        self.assertEqual(said, [("category", ["Technology", "Arts > Books"])])
+
+    def test_half_a_name_is_enough_when_it_names_only_one(self):
+        """What a completer is for: the names are long and exact, and
+        typing them out is how they get misspelled."""
+        page = self.editor()
+        page.show_fields(self.show.catalogue.for_target(F.SHOW), {})
+        field = page._controls["category"]
+        field._line.setText("arts > books")
+        field._line.returnPressed.emit()
+        self.assertEqual(self.tags(field), ["Arts > Books"])
+
+    def test_and_a_name_that_matches_nothing_makes_nothing(self):
+        """The list is on screen under the field, which says more than an
+        error would."""
+        page = self.editor()
+        page.show_fields(self.show.catalogue.for_target(F.SHOW), {})
+        field = page._controls["category"]
+        field._line.setText("Shortwave")
+        field._line.returnPressed.emit()
+        self.assertEqual(self.tags(field), [])
+
+    def test_a_tag_can_be_taken_back(self):
+        from PySide6.QtWidgets import QToolButton
+
+        page = self.editor()
+        page.show_fields(self.show.catalogue.for_target(F.SHOW),
+                         {"category": ["Technology", "Arts > Books"]})
+        field = page._controls["category"]
+        said = []
+        page.edited.connect(lambda key, value: said.append((key, value)))
+        crosses = [button for button in field.findChildren(QToolButton)
+                   if button.objectName() == "TagRemove"]
+        crosses[0].click()
+        self.assertEqual(self.tags(field), ["Arts > Books"])
+        self.assertEqual(said, [("category", ["Arts > Books"])])
+
+    def test_backspace_in_an_empty_line_takes_the_last_one_back(self):
+        page = self.editor()
+        page.show_fields(self.show.catalogue.for_target(F.SHOW),
+                         {"category": ["Technology", "Arts > Books"]})
+        field = page._controls["category"]
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+
+        QTest.keyClick(field._line, Qt.Key.Key_Backspace)
+        self.assertEqual(self.tags(field), ["Technology"])
+        self.assertEqual(field._line.text(), "Arts > Books")
+
+    def test_only_as_many_as_a_directory_reads(self):
+        page = self.editor()
+        page.show_fields(self.show.catalogue.for_target(F.SHOW), {
+            "category": ["Technology", "Arts > Books", "Comedy", "Music"]})
+        field = page._controls["category"]
+        self.assertEqual(len(field.values()), F.CATEGORY_LIMIT)
+        self.assertFalse(field._line.isEnabled(),
+                         "there is no room for another")
 
     def test_a_category_nobody_ships_is_kept_rather_than_dropped(self):
         """A show imported from somebody else's feed is not a show to edit

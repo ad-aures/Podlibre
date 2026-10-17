@@ -924,6 +924,15 @@ msgstr "Not set"
 msgid "fields.list_hint"
 msgstr "Separate several with commas"
 
+msgid "fields.tag_hint"
+msgstr "Type to find a category"
+
+msgid "fields.tag_full"
+msgstr "{count} is as many as a directory reads"
+
+msgid "fields.tag_remove"
+msgstr "Remove"
+
 msgid "fields.browse"
 msgstr "Browse…"
 

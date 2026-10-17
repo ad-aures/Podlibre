@@ -924,6 +924,15 @@ msgstr "Non défini"
 msgid "fields.list_hint"
 msgstr "Séparez-en plusieurs par des virgules"
 
+msgid "fields.tag_hint"
+msgstr "Tapez pour trouver une catégorie"
+
+msgid "fields.tag_full"
+msgstr "{count}, c'est tout ce qu'un annuaire lit"
+
+msgid "fields.tag_remove"
+msgstr "Retirer"
+
 msgid "fields.browse"
 msgstr "Parcourir…"
 
