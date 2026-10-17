@@ -3717,6 +3717,58 @@ class TestTheHomePageKeepsUp(WindowTestCase):
         self.assertEqual(said[0], "First")
 
 
+class TestTheCogGoesBothWays(WindowTestCase):
+    """The cog is the way into Settings, so it is the way out.
+
+    Changing a theme and then having to find the episode you were halfway
+    through is the kind of small thing that makes a window feel like
+    somewhere you can be lost.
+    """
+
+    def cog(self, window):
+        return window.header.settings_button
+
+    def test_pressing_it_opens_settings(self):
+        window = self.window()
+        window.show_page("shows")
+        self.cog(window).click()
+        self.assertEqual(window.current_page(), "settings")
+
+    def test_and_pressing_it_again_goes_back_where_you_were(self):
+        window = self.window()
+        window.show_page("shows")
+        self.cog(window).click()
+        self.cog(window).click()
+        self.assertEqual(window.current_page(), "shows")
+
+    def test_a_third_press_opens_it_again(self):
+        """It is a way in and a way out, not a one-time trick."""
+        window = self.window()
+        window.show_page("shows")
+        for _ in range(3):
+            self.cog(window).click()
+        self.assertEqual(window.current_page(), "settings")
+
+    def test_with_nowhere_to_go_back_to_it_goes_home(self):
+        """A cog that does nothing on the second press reads as a cog that
+        is broken."""
+        window = self.window()
+        window.open_settings()
+        window._history.clear()
+        self.cog(window).click()
+        self.assertEqual(window.current_page(), "home")
+
+    def test_the_home_page_buttons_go_in_as_well(self):
+        """They are on the home page, so they are never the way out: by
+        the time Settings is open they are not on screen."""
+        window = self.window()
+        window.show_page("home")
+        button, = [one for one in window.home_page.findChildren(QPushButton)
+                   if one.text() == i18n.t("nav.plugins")]
+        button.click()
+        self.assertEqual(window.current_page(), "settings")
+
+
 class TestWherePodlibreOpens(WindowTestCase):
     """The home page, or whatever was open when it was last closed.
 

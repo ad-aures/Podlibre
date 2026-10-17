@@ -407,6 +407,12 @@ columns of choices down the left of one window is one column too many.
 The window builds the page with Plugins in it, and whoever knows the themes on disk adds the
 appearance pane: that way the cog always opens something.
 
+**The cog is the way out as well as the way in.** Pressing it while Settings is open goes back to
+the page you came from — changing a theme and then having to find the episode you were halfway
+through is the kind of small thing that makes a window feel like somewhere you can be lost. With
+nowhere to go back to it goes to the home page, because a cog that does nothing on the second
+press reads as a cog that is broken.
+
 ### Plugins
 
 One card per plugin found — switched on or off, loaded or not. Each says what it is, who wrote it,

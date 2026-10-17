@@ -2801,10 +2801,31 @@ class MainWindow(QMainWindow):
         The window builds the page, with the plugins in it; whoever knows
         the themes and the catalogues adds the appearance pane to it. That
         way the cog always opens something.
+
+        Pressing it again while Settings is open goes back where you were.
+        The cog is the way in, so it should be the way out: changing a
+        theme and then having to find the episode you were halfway through
+        is the kind of small thing that makes a window feel like somewhere
+        you can be lost.
         """
+        if self.current_page() == "settings":
+            self.leave_settings()
+            return
         if section:
             self.settings_page.show_section(section)
         self.show_page("settings")
+
+    def leave_settings(self) -> None:
+        """Back where you were before Settings, or home.
+
+        Home when there is nowhere to go back to, which is what Settings
+        opened straight from a fresh window looks like: a cog that does
+        nothing on the second press reads as a cog that is broken.
+        """
+        if any(key in self.pages for key, _said in self._history):
+            self.go_back()
+        else:
+            self.show_page("home")
 
     def menu(self) -> QMenu:
         """The hamburger's menu: what the application can do that has no
