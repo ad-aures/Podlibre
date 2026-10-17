@@ -263,6 +263,9 @@ def open_episode(window: MainWindow, show, episode_id: int,
     if draw_the_episode(window, show, episode_id, announce):
         if window.recents is not None:
             window.recents.opened(show.directory, episode_id)
+            # The episode just moved to the front of the home page's second
+            # wall, and that page is not the one being opened.
+            window.note_library_change()
         window.open_first_step()
 
 
@@ -705,6 +708,10 @@ def new_episode(window: MainWindow, show) -> None:
     """
     episode = show.add_episode(
         i18n.t("episode.numbered", number=len(show.episodes()) + 1))
+    # The library has not changed -- the podcast was already in it -- but
+    # what the home page says about it has: it now has an episode more, and
+    # a new episode is the one thing somebody will certainly look for there.
+    window.note_library_change()
     window.set_status(i18n.t("episode.added", title=episode.title))
     open_episode(window, show, episode.id)
 

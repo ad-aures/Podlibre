@@ -3638,6 +3638,85 @@ class TestTheEpisodesOnTheHomePage(WindowTestCase):
             window.home_page))
 
 
+class TestTheHomePageKeepsUp(WindowTestCase):
+    """What happened while another page was on screen is there when the
+    home page is looked at again.
+
+    Making an episode does not touch the library, so nothing used to tell
+    the page about it: the episode appeared the next time Podlibre was
+    started and not before.
+    """
+
+    def launcher(self):
+        import podlibre.__main__ as launcher
+
+        return launcher
+
+    def a_show(self, name: str = "Ondes"):
+        path = os.path.join(self.tmp, name)
+        show = Show.create(path, name)
+        self.addCleanup(show.close)
+        self.library.add(path, name)
+        return show
+
+    def wired(self):
+        """A window with the home page's hooks on it, as the launcher wires
+        them: the page reads the show files through the launcher's own one
+        pass over them."""
+        from podlibre.ui.recents import Recents
+
+        window = self.window()
+        window.recents = Recents()
+        window.home_page.shows_from = lambda: window.recents.choose(
+            self.library.all(), lambda entry: entry.path, 6)
+        window.home_page.contents_from = (
+            lambda entries: self.launcher().home_contents(window, entries))
+        return window
+
+    def episode_cards(self, window) -> list:
+        return widgets_in(window.home_page._episodes)
+
+    def said_on_the_episodes(self, window) -> list:
+        return [text for card in self.episode_cards(window)
+                for text in self.lines(card)]
+
+    def test_an_episode_made_on_another_page_is_on_it_when_it_is_opened(self):
+        show = self.a_show()
+        window = self.wired()
+        window.show_page("home")
+        self.assertEqual(self.episode_cards(window), [])
+
+        self.launcher().new_episode(window, show)
+        self.addCleanup(lambda: window.current_show
+                        and window.current_show.close())
+        window.show_page("home")
+        self.assertIn(i18n.t("episode.numbered", number=1),
+                      self.said_on_the_episodes(window))
+
+    def test_and_one_made_while_it_is_on_screen_appears_at_once(self):
+        """Nothing navigates away here: the page is the one being looked
+        at, so it is drawn rather than only noted."""
+        show = self.a_show()
+        window = self.wired()
+        window.show_page("home")
+        show.add_episode("Le son du silence")
+        window.note_library_change()
+        self.assertIn("Le son du silence", self.said_on_the_episodes(window))
+
+    def test_opening_an_episode_moves_it_to_the_front(self):
+        """The order the page draws in is the order things were opened in,
+        and opening one is a change to that order like any other."""
+        show = self.a_show()
+        first = show.add_episode("First")
+        show.add_episode("Second")
+        window = self.wired()
+        window.show_page("home")
+        self.launcher().open_episode(window, show, first.id)
+        window.show_page("home")
+        said = [self.lines(card)[0] for card in self.episode_cards(window)]
+        self.assertEqual(said[0], "First")
+
+
 class TestWherePodlibreOpens(WindowTestCase):
     """The home page, or whatever was open when it was last closed.
 

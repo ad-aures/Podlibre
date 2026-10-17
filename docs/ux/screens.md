@@ -214,7 +214,9 @@ copying a podcast folder to another machine should not carry somebody else's hom
 
 The cards are asked for when the page is opened, so a podcast made two screens ago is on it when
 you come back — and what is on them counts as well as which podcasts they are, so describing a
-show or finishing a step redraws its card. **The page scrolls**, because a library is as long as
+show or finishing a step redraws its card. **An episode made or opened counts too**, although
+neither touches the library: a new episode is the one thing somebody will certainly come looking
+for here, and it used to appear only the next time Podlibre was started. **The page scrolls**, because a library is as long as
 it is and a window is whatever size it was dragged to; the mark at the top of it used to be the
 first thing a short window clipped.
 
