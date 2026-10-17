@@ -549,6 +549,15 @@ QPlainTextEdit {{ color: {c['text']}; }}
     border-radius: 10px;
 }}
 #HomeNoticeWord {{ color: {c['text_dim']}; font-size: 9pt; }}
+/* A step's mark on a card. A button, because pressing one opens that step,
+   and nothing about it should say "button": it is a mark in a row of marks
+   and a frame round each would be a row of boxes. */
+#CardStep {{
+    background: transparent;
+    border: none;
+    padding: 0;
+}}
+#CardStep:hover {{ background: {c['accent_soft']}; border-radius: 4px; }}
 /* The sections of Settings, which are drawn in the sidebar while that
    page is open: the sidebar's own ground and edge, not a card's. Without
    the first two lines it keeps the border and the rounded corners every

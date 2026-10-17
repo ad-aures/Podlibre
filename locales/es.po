@@ -487,17 +487,9 @@ msgstr "{count} episodios"
 msgid "home.one_episode"
 msgstr "1 episodio"
 
-msgid "home.more_steps"
-msgstr "+{count}"
 
-msgid "home.next"
-msgstr "Siguiente: {step}"
 
-msgid "home.all_done"
-msgstr "Todos los pasos están hechos"
 
-msgid "home.nothing_next"
-msgstr "Nada que iniciar por ahora"
 
 msgid "home.tip.1"
 msgstr "Consejo: pulsa Ctrl+K y escribe lo que quieras. Todos los comandos están ahí."

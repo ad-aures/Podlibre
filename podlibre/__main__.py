@@ -32,7 +32,7 @@ from .show import Show
 from .ui import icons, theme as theming
 from .ui.recents import (LAST_PAGE, OPEN_ON, Recents,
                          key as recents_key)
-from .ui.screens import HomeCard, HomeEpisode, HomeScreen
+from .ui.screens import HomeCard, HomeEpisode, HomeScreen, Step
 from .ui.fields_editor import in_declared_order, label_for
 from .ui.window import MainWindow
 
@@ -1041,7 +1041,8 @@ def wire_the_home_page(window: MainWindow) -> None:
 
 def read_steps(window: MainWindow, show, known: dict, installed,
                episode_id: int) -> tuple:
-    """``((state, step name), …)`` for one episode, in the workflow's order.
+    """``((state, step name, icon), …)`` for one episode, in the workflow's
+    order.
 
     The same traversal the strip across the top is drawn from, so a card
     and the window agree about what is done. The registry and the installed
@@ -1051,7 +1052,11 @@ def read_steps(window: MainWindow, show, known: dict, installed,
     rows = W.progress(show.workflow(offered=window.plugin_workflows()), known,
                       W.Context(show, episode_id, running=window.running_plugins),
                       installed)
-    return tuple((state, activity.display_title(i18n.t))
+    # The icon and the activity as well as the name: a card draws the whole
+    # workflow as a row of marks, a step's own icon says which step it is,
+    # and pressing one opens it.
+    return tuple(Step(state, activity.display_title(i18n.t),
+                      activity.display_icon, activity.id)
                  for activity, state in rows)
 
 
@@ -1065,6 +1070,25 @@ def open_show_at(window: MainWindow, path: str, episode_id: int) -> None:
     open_show(window, path)
     if window.current_show is not None:
         open_episode(window, window.current_show, episode_id)
+
+
+def open_show_at_step(window: MainWindow, path: str, activity: str) -> None:
+    """Open a podcast and go straight to one of its steps.
+
+    What a mark on a home page card does. The marks say where the work has
+    got to, so the thing to do with one is the work it stands for.
+    """
+    open_show(window, path)
+    if window.current_show is not None:
+        window.open_activity(activity)
+
+
+def open_episode_at_step(window: MainWindow, path: str, episode_id: int,
+                         activity: str) -> None:
+    """The same, for a mark on an episode's card."""
+    open_show_at(window, path, episode_id)
+    if window.current_show is not None:
+        window.open_activity(activity)
 
 
 def new_episode_in(window: MainWindow, path: str) -> None:
@@ -1604,6 +1628,11 @@ def main(argv: list[str] | None = None) -> int:
         lambda path, which: open_show_at(window, path, which))
     window.home_page.episode_wanted.connect(
         lambda path: new_episode_in(window, path))
+    window.home_page.show_step_chosen.connect(
+        lambda path, which: open_show_at_step(window, path, which))
+    window.home_page.episode_step_chosen.connect(
+        lambda path, episode, which: open_episode_at_step(
+            window, path, episode, which))
     wire_the_home_page(window)
     window.home_page.create_requested.connect(window.shows_page.create)
     window.home_page.show_chosen.connect(lambda path: open_show(window, path))

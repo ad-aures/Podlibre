@@ -487,17 +487,9 @@ msgstr "{count} afleveringen"
 msgid "home.one_episode"
 msgstr "1 aflevering"
 
-msgid "home.more_steps"
-msgstr "+{count}"
 
-msgid "home.next"
-msgstr "Volgende: {step}"
 
-msgid "home.all_done"
-msgstr "Alle stappen zijn klaar"
 
-msgid "home.nothing_next"
-msgstr "Nog niets te starten"
 
 msgid "home.tip.1"
 msgstr "Tip: druk op Ctrl+K en typ wat je wilt. Elke opdracht staat erin."

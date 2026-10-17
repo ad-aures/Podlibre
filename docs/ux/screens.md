@@ -123,9 +123,21 @@ window:
   to, cropped square from the middle and taken in at the corners;
 - its **name**, and the **description** it carries in its own metadata, cut to two lines;
 - **how many episodes** it has and **which was the last of them**;
-- a **mark for every step** of that episode's workflow — the same marks the strip across the top
-  of the window uses — and, under them, **what there is to do next**: *Next: Reduce noise*, or
-  that every step is done, or that nothing can be started yet.
+- a **mark for every step** of that episode's workflow, in order, across the foot of the card:
+  **the step's own icon in the colour of the state it is in** — green for done, the accent for
+  what can be started now, faint for what cannot start yet. Which step a mark stands for, and how
+  it is going, is on its tooltip.
+
+**Pressing a mark opens that step** — that podcast, or that episode, at the work the mark stands
+for. The marks say where the work has got to, so the thing to do with one is the work it stands
+for, and reading a row of them and then hunting for the step in the strip was two jobs for one
+thought. A card built without the launcher has no step to open and draws them as a picture.
+
+It was the first seven marks, a *+4*, and a line reading *Next: Reduce noise* underneath. Seven
+of eleven is a card that makes you open the podcast to find out what is left, and the state's own
+glyph drawn eleven times says how far the work has got and nothing about what the work **is**.
+The marks run under the cover and the words rather than beside them, because that is where there
+is room for all of them.
 
 A home page that lists names tells you what you already knew, which is which podcasts are yours.
 This one says what has happened in each of them since you were last there.
@@ -144,8 +156,8 @@ An older one shows everything but its steps until something opens it properly.
 
 A podcast is where the work lives; an episode is where it is done, so the page offers both. Under
 the podcasts are **the episodes worked on most recently, across the whole library**, newest
-first: the podcast's cover, the episode's title, which podcast it belongs to, and the same marks
-and *next* line a podcast's card carries — for that episode rather than for the podcast's latest.
+first: the podcast's cover, the episode's title, which podcast it belongs to, and the same row of
+marks a podcast's card carries — for that episode rather than for the podcast's latest.
 Pressing one opens the podcast **at that episode**, not at whichever step of whichever episode
 came first.
 

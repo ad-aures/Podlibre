@@ -487,17 +487,9 @@ msgstr "{count} episodi"
 msgid "home.one_episode"
 msgstr "1 episodio"
 
-msgid "home.more_steps"
-msgstr "+{count}"
 
-msgid "home.next"
-msgstr "Prossimo: {step}"
 
-msgid "home.all_done"
-msgstr "Tutti i passaggi sono completati"
 
-msgid "home.nothing_next"
-msgstr "Niente da avviare per ora"
 
 msgid "home.tip.1"
 msgstr "Suggerimento: premi Ctrl+K e scrivi quello che vuoi. Ci sono tutti i comandi."

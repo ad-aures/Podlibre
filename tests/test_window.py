@@ -45,7 +45,7 @@ from podlibre import workflow as W
 import podlibre.__main__
 from unittest import mock
 from podlibre.ui import icons
-from podlibre.ui.screens import WorkflowEditor
+from podlibre.ui.screens import Step, WorkflowEditor
 from PySide6.QtWidgets import QInputDialog
 from podlibre.ui.window import MainWindow
 
@@ -167,10 +167,21 @@ class WindowTestCase(unittest.TestCase):
         pin, cross = self.tools(card)[-2:]
         return pin, cross
 
+    def glyph(self, mark):
+        """What one mark is actually drawing, as an image to compare."""
+        from PySide6.QtCore import QSize
+
+        return mark.icon().pixmap(QSize(32, 32)).toImage()
+
     def marks(self, card) -> list:
-        """The state marks on a card, one per step."""
-        return [label for label in card.findChildren(QLabel)
-                if label.objectName() == "StateMark"]
+        """A card's step marks, in the workflow's order.
+
+        Buttons rather than labels: pressing one opens that step.
+        """
+        from PySide6.QtWidgets import QToolButton
+
+        return [button for button in card.findChildren(QToolButton)
+                if button.objectName() == "CardStep"]
 
     def tearDown(self):
         i18n.set_language(LOCALES, "en")
@@ -3145,33 +3156,91 @@ class TestTheHomePage(WindowTestCase):
         self.assertIn(i18n.t("workflow.no_episodes"),
                       self.lines(self.card_named(window, "Ondes Courtes")))
 
+    #: A workflow longer than the seven marks a card used to show.
+    A_WORKFLOW = (Step("done", "Import audio", "upload", "import_audio"),
+                  Step("done", "Reduce noise", "wave", "reduce_noise"),
+                  Step("done", "Normalise", "meter", "normalise_loudness"),
+                  Step("ongoing", "Transcribe", "text", "transcribe"),
+                  Step("ready", "Metadata", "tag", "describe_episode"),
+                  Step("not_ready", "Chapters", "listing", "add_chapters"),
+                  Step("not_ready", "Show notes", "pencil", "write_notes"),
+                  Step("not_ready", "Export", "save", "export_episode"),
+                  Step("not_ready", "Publish", "rss", "publish_show"))
+
     def test_a_card_carries_a_mark_for_every_step(self):
-        """Where the podcast has got to, in the same marks the strip across
-        the top of the window uses."""
+        """Every one of them. It was the first seven and then "+4", which
+        is a card that makes you open the podcast to find out what is
+        left."""
         window = self.window(with_show=True)
         window.show_page("home")
-        steps = (("done", "Import audio"), ("ready", "Reduce noise"),
-                 ("not_ready", "Publish"))
-        self.drawn(window, steps=steps)
+        self.drawn(window, steps=self.A_WORKFLOW)
         marks = self.marks(self.card_named(window, "Ondes Courtes"))
-        self.assertEqual(len(marks), 3)
+        self.assertEqual(len(marks), len(self.A_WORKFLOW))
         self.assertIn("Reduce noise", marks[1].toolTip())
 
-    def test_and_says_which_step_is_next(self):
+    def test_and_each_mark_is_that_step_s_own_icon(self):
+        """A row of eleven copies of one glyph says how far the work has
+        got and nothing about what the work is."""
         window = self.window(with_show=True)
         window.show_page("home")
-        self.drawn(window, steps=(("done", "Import audio"),
-                                  ("ready", "Reduce noise")))
-        self.assertIn(i18n.t("home.next", step="Reduce noise"),
-                      self.lines(self.card_named(window, "Ondes Courtes")))
+        self.drawn(window, steps=self.A_WORKFLOW)
+        marks = self.marks(self.card_named(window, "Ondes Courtes"))
+        drawn = [self.glyph(one) for one in marks]
+        self.assertNotEqual(drawn[0], drawn[4], "two steps, one glyph")
 
-    def test_and_when_there_is_nothing_to_start_it_says_that(self):
+    def test_and_its_colour_is_the_state_it_is_in(self):
+        """Which is what the row is for: the done ones, the one being
+        worked on, and the ones that cannot start yet, in order."""
         window = self.window(with_show=True)
         window.show_page("home")
-        self.drawn(window, steps=(("done", "Import audio"),
-                                  ("done", "Publish")))
-        self.assertIn(i18n.t("home.all_done"),
-                      self.lines(self.card_named(window, "Ondes Courtes")))
+        self.drawn(window, steps=(Step("done", "Import audio", "upload", "a"),
+                                  Step("not_ready", "Import audio",
+                                       "upload", "a")))
+        done, waiting = self.marks(self.card_named(window, "Ondes Courtes"))
+        self.assertNotEqual(self.glyph(done), self.glyph(waiting),
+                            "one glyph in two states, drawn the same")
+
+    def test_pressing_a_mark_asks_for_that_step(self):
+        """The marks say where the work has got to, so the thing to do with
+        one is the work it stands for."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, steps=self.A_WORKFLOW)
+        asked = []
+        window.home_page.show_step_chosen.connect(
+            lambda path, which: asked.append((path, which)))
+        self.marks(self.card_named(window, "Ondes Courtes"))[4].click()
+        self.assertEqual(asked, [(os.path.join(self.tmp, "Ondes Courtes"),
+                                  "describe_episode")])
+
+    def test_and_pressing_one_does_not_also_open_the_podcast(self):
+        """The mark is inside the card, and the card is a button too."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, steps=self.A_WORKFLOW)
+        opened = []
+        window.home_page.show_chosen.connect(opened.append)
+        self.marks(self.card_named(window, "Ondes Courtes"))[0].click()
+        self.assertEqual(opened, [])
+
+    def test_a_mark_with_no_step_behind_it_is_not_a_control(self):
+        """A window built without the launcher draws the marks and they are
+        a drawing: a button that does nothing is worse than a picture."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, steps=(Step("done", "Import audio", "upload"),))
+        mark, = self.marks(self.card_named(window, "Ondes Courtes"))
+        self.assertFalse(mark.isEnabled())
+
+    def test_and_the_tooltip_says_which_step_and_how_it_is_going(self):
+        """The words are on the tooltip, because nine of them under nine
+        marks is a card nobody reads."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, steps=self.A_WORKFLOW)
+        marks = self.marks(self.card_named(window, "Ondes Courtes"))
+        self.assertIn("Transcribe", marks[3].toolTip())
+        self.assertIn(i18n.t("workflow.ongoing"), marks[3].toolTip())
 
     def test_the_cards_fill_the_width_they_are_given(self):
         """Three to a row at most, and fewer in a narrow window: a grid
@@ -3586,11 +3655,25 @@ class TestTheEpisodesOnTheHomePage(WindowTestCase):
         window = self.window(with_show=True)
         window.show_page("home")
         self.drawn(window, self.an_episode(
-            steps=(("done", "Import audio"), ("ready", "Reduce noise"))))
+            steps=(Step("done", "Import audio", "upload", "import_audio"),
+                   Step("ready", "Reduce noise", "wave", "reduce_noise"))))
         card, = self.episodes(window)
-        self.assertEqual(len(self.marks(card)), 2)
-        self.assertIn(i18n.t("home.next", step="Reduce noise"),
-                      self.lines(card))
+        marks = self.marks(card)
+        self.assertEqual(len(marks), 2)
+        self.assertIn("Reduce noise", marks[1].toolTip())
+
+    def test_pressing_a_mark_asks_for_that_episode_at_that_step(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, self.an_episode(
+            episode_id=7,
+            steps=(Step("ready", "Metadata", "tag", "describe_episode"),)))
+        asked = []
+        window.home_page.episode_step_chosen.connect(
+            lambda path, episode, which: asked.append((episode, which)))
+        card, = self.episodes(window)
+        self.marks(card)[0].click()
+        self.assertEqual(asked, [(7, "describe_episode")])
 
     def test_pressing_one_asks_for_that_episode(self):
         window = self.window(with_show=True)

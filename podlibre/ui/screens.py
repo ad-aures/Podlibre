@@ -186,18 +186,22 @@ PILL = {
 }
 
 
-def _state_mark(state: str) -> QLabel:
+def _state_mark(state: str, mark: str | None = None) -> QLabel:
     """The mark for a state, in the state's own colour.
 
     The one coloured thing about a step. Every step carries one, wherever it
     is drawn: on the strip, on the page, and in whatever a plugin builds
     that shows a step at all.
+
+    *mark* names a glyph to draw instead of the state's own -- the step's
+    own icon, on a home page card, where a whole workflow is a row of them
+    and eleven copies of one glyph say nothing about what the work is.
     """
     look = PILL[state]
-    mark = _label("", "StateMark")
-    mark.setFixedWidth(icons.SIZE)
-    icons.apply(mark, look.mark, look.ink)
-    return mark
+    drawn = _label("", "StateMark")
+    drawn.setFixedWidth(icons.SIZE)
+    icons.apply(drawn, mark or look.mark, look.ink)
+    return drawn
 
 def _icon_button(name: str, mark: str, tip: str,
                  token: str = "text_dim") -> QToolButton:
@@ -1056,6 +1060,20 @@ class _Card(QPushButton):
         self._settle(False)
 
 
+class Step(NamedTuple):
+    """One step of a workflow, as a card draws it.
+
+    Four things rather than a tuple of two that grew: how it is going, what
+    it is called, the glyph it is drawn with, and which activity it is --
+    the last so that pressing its mark can open it.
+    """
+
+    state: str
+    name: str
+    icon: str = ""
+    activity: str = ""
+
+
 @dataclass(frozen=True)
 class HomeCard:
     """What the home page says about one podcast.
@@ -1142,6 +1160,11 @@ class HomeScreen(QWidget):
     episode_forgotten = Signal(str, int)
     #: A plus was pressed on a podcast's card: start an episode in it.
     episode_wanted = Signal(str)
+    #: A step's mark was pressed: open that podcast, or that episode, at
+    #: that step. The path, the episode where there is one, and the
+    #: activity's id.
+    show_step_chosen = Signal(str, str)
+    episode_step_chosen = Signal(str, int, str)
 
     #: How many tips there are. They live in the catalogues as `home.tip.1`
     #: and so on, so a translator sees them as sentences rather than as a
@@ -1169,10 +1192,6 @@ class HomeScreen(QWidget):
     CORNER = 8
     #: How many lines of what the podcast says about itself a card shows.
     LINES = 2
-    #: How many step marks a card carries before the rest are worth a
-    #: number instead. Seven is what fits beside a cover without the row
-    #: running into the corner the buttons are in.
-    MARKS = 7
     #: The tip's box: the padding round it, and the gap after the bulb.
     #: What they come to is what the words have less of than the column,
     #: for the one moment before the label has a width of its own.
@@ -1693,7 +1712,9 @@ class HomeScreen(QWidget):
             open_it=lambda: self.show_chosen.emit(entry.path),
             pin_it=lambda on: self.show_pinned.emit(entry.path, on),
             forget_it=lambda: self.show_forgotten.emit(entry.path),
-            add_it=lambda: self.episode_wanted.emit(entry.path))
+            add_it=lambda: self.episode_wanted.emit(entry.path),
+            step_it=lambda which: self.show_step_chosen.emit(entry.path,
+                                                             which))
 
     def _episode(self, said: HomeEpisode) -> QPushButton:
         """One episode: its podcast's cover, its title, and where it is up to.
@@ -1717,11 +1738,13 @@ class HomeScreen(QWidget):
             pin_it=lambda on: self.episode_pinned.emit(said.path,
                                                        said.episode_id, on),
             forget_it=lambda: self.episode_forgotten.emit(said.path,
-                                                          said.episode_id))
+                                                          said.episode_id),
+            step_it=lambda which: self.episode_step_chosen.emit(
+                said.path, said.episode_id, which))
 
     def _tile(self, *, cover: str, tooltip: str, available: bool,
               pinned: bool, steps, lines, open_it, pin_it,
-              forget_it, add_it=None) -> QPushButton:
+              forget_it, add_it=None, step_it=None) -> QPushButton:
         """The shape every card on this page has.
 
         A podcast and an episode differ in what their lines say and in what
@@ -1743,8 +1766,17 @@ class HomeScreen(QWidget):
         tile.setToolTip(tooltip)
         tile.clicked.connect(lambda _checked=False: open_it())
 
-        row = QHBoxLayout(tile)
-        row.setContentsMargins(12, 12, 12, 12)
+        # The marks run under the cover and the words rather than beside
+        # them: a whole workflow is eleven of them, and the column next to
+        # an 88px cover has room for eight. Across the card they fit with
+        # room to spare, and they read as what they are -- the work, in
+        # order, from the start of it to the end.
+        stack = QVBoxLayout(tile)
+        stack.setContentsMargins(12, 12, 12, 12)
+        stack.setSpacing(6)
+
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(self.GAP)
         picture = QLabel()
         picture.setFixedSize(self.COVER, self.COVER)
@@ -1756,20 +1788,21 @@ class HomeScreen(QWidget):
         column.setSpacing(1)
         for text, name, over in lines:
             column.addWidget(_Lines(text, name, over))
-        marks = self._steps(steps)
-        if marks is not None:
-            column.addLayout(marks)
-            column.addWidget(_Lines(self._next(steps), "HomeCardQuiet"))
         column.addStretch(1)
         row.addLayout(column, 1)
         row.addWidget(tile.tools(pinned, pin_it, forget_it, add_it), 0,
                       Qt.AlignmentFlag.AlignTop)
+        stack.addLayout(row)
+
+        marks = self._steps(steps, step_it)
+        if marks is not None:
+            stack.addLayout(marks)
         # A push button works out how tall it is from the word on it, and
         # there is no word on this one: without being told, a card was the
         # height of an empty button and everything on it was squeezed into
-        # thirty pixels. The cover sets the floor; the lines beside it set
+        # thirty pixels. The cover sets the floor; what is on the card sets
         # the rest.
-        tile.setFixedHeight(max(self.COVER + 24, row.sizeHint().height()))
+        tile.setFixedHeight(max(self.COVER + 24, stack.sizeHint().height()))
         return tile
 
     def _count(self, card: HomeCard | None) -> str:
@@ -1782,43 +1815,41 @@ class HomeScreen(QWidget):
                 else t("home.episodes", count=card.episodes))
         return f"{said} \u00b7 {card.latest}" if card.latest else said
 
-    def _steps(self, steps):
-        """A mark per step of the episode, in the workflow's own order.
+    def _steps(self, steps, step_it=None):
+        """Every step of the workflow, a mark apiece, in the workflow's
+        order.
 
-        The marks and no words: a card has room for seven of them, and what
-        each one is is on its tooltip and on the strip at the top of the
-        window the moment the podcast is opened.
+        All of them, and each in its own icon: it was the first seven and
+        then "+4", under a line naming whichever one came next. Seven marks
+        and a number is a card that says how far the work has got and makes
+        you open the podcast to find out what is left, and the step's own
+        icon says what the work *is* where the state's glyph said it four
+        times over.
+
+        The colour is still the state's, which is what the row is for: the
+        done ones, the one being worked on and the ones that cannot start
+        yet, read across in the workflow's own order. Which step each mark
+        stands for, and how it is going, is on its tooltip.
         """
         if not steps:
             return None
         row = QHBoxLayout()
-        row.setContentsMargins(0, 4, 0, 0)
-        row.setSpacing(2)
-        for state, name in steps[:self.MARKS]:
-            mark = _state_mark(state)
-            mark.setToolTip(f"{name} \u2014 {t(PILL[state].key)}")
-            row.addWidget(mark)
-        left = len(steps) - self.MARKS
-        if left > 0:
-            row.addWidget(_label(t("home.more_steps", count=left),
-                                 "HomeCardQuiet"))
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(3)
+        for step in steps:
+            look = PILL[step.state]
+            drawn = _icon_button("CardStep", step.icon or look.mark,
+                                 f"{step.name} \u2014 {t(look.key)}", look.ink)
+            if step_it is not None and step.activity:
+                drawn.clicked.connect(
+                    lambda _checked=False, which=step.activity: step_it(which))
+            else:
+                # Nothing to open: a card built without the launcher draws
+                # the marks and they are a drawing, not a control.
+                drawn.setEnabled(False)
+            row.addWidget(drawn)
         row.addStretch(1)
         return row
-
-    def _next(self, steps) -> str:
-        """The first step that can be started, named -- or why none can be.
-
-        "Nothing to start yet" and "every step is done" look the same in a
-        row of marks and mean opposite things, which is the one thing a
-        line of words under them is worth saying.
-        """
-        step = next((name for state, name in steps
-                     if state == W.STATE_READY), "")
-        if step:
-            return t("home.next", step=step)
-        if all(state == W.STATE_DONE for state, _name in steps):
-            return t("home.all_done")
-        return t("home.nothing_next")
 
     def _cover(self, said: str) -> QPixmap:
         """The picture at *said* at the size a card wants it, or the stand-in.
