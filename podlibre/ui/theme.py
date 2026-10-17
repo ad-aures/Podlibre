@@ -160,7 +160,23 @@ def in_force() -> Theme:
     return shipped.get("light") or next(iter(shipped.values()))
 
 
+#: What `palette` has already worked out, by the colours it worked from.
+#: Every mark on screen is painted in a colour this hands back -- a home
+#: page full of cards asks a hundred times for one drawing of it -- and the
+#: answer is six blends over a copied dictionary every time.
+_PALETTES: dict = {}
+
+
 def palette(theme: Theme) -> dict:
+    """The theme's own colours and the ones derived from them, worked out
+    once per set of colours."""
+    asked = tuple(sorted(theme.colours.items()))
+    if asked not in _PALETTES:
+        _PALETTES[asked] = _palette(theme)
+    return _PALETTES[asked]
+
+
+def _palette(theme: Theme) -> dict:
     """A theme's colours, and the ones worked out from them.
 
     Derived rather than named, so a theme file stays fourteen lines: a quiet
@@ -187,7 +203,9 @@ def palette(theme: Theme) -> dict:
 
 def stylesheet(theme: Theme) -> str:
     """The whole of Podlibre's appearance, from a dozen colours."""
-    c = palette(theme)
+    # A copy: `palette` hands back the one it keeps, and the font is this
+    # function's own business rather than part of the theme.
+    c = dict(palette(theme))
     c["font"] = FONT_STACK
     return f"""
 /* Generated from the {theme.name} palette. */
@@ -521,6 +539,16 @@ QPlainTextEdit {{ color: {c['text']}; }}
 }}
 #HomeTipWord {{ color: {c['text']}; font-size: 9pt; }}
 #HomeTipMark {{ background: transparent; }}
+/* What the project has to say about this build. Quiet: a yellow border
+   and a warning sign made "come and write a plugin" look like an error
+   somebody was supposed to do something about. It is a note at the top of
+   a page, so it is drawn as one. */
+#HomeNotice {{
+    background: {c['sunk']};
+    border: 1px solid {c['hairline']};
+    border-radius: 10px;
+}}
+#HomeNoticeWord {{ color: {c['text_dim']}; font-size: 9pt; }}
 /* The sections of Settings, which are drawn in the sidebar while that
    page is open: the sidebar's own ground and edge, not a card's. Without
    the first two lines it keeps the border and the rounded corners every

@@ -43,6 +43,9 @@ msgstr "Fouten"
 msgid "nav.settings"
 msgstr "Instellingen"
 
+msgid "nav.docs"
+msgstr "Documentatie"
+
 msgid "nav.no_shows"
 msgstr "Nog geen programma"
 
@@ -449,11 +452,7 @@ msgstr "Volledig scherm"
 msgid "command.panel"
 msgstr "Paneel tonen of verbergen"
 
-msgid "welcome.title"
-msgstr "Maak een podcast, stap voor stap"
 
-msgid "welcome.lede"
-msgstr "Podlibre volgt een werkwijze: importeren, opschonen, transcriberen, monteren, publiceren. Begin met een programma dat u al publiceert, of maak een nieuw."
 
 msgid "welcome.import"
 msgstr "Importeren uit een RSS-feed"

@@ -29,6 +29,7 @@ from ..tasks import RUNNING
 from .. import fields as F
 from .. import log as L
 from .fields_editor import FieldsEditor
+from .recents import LAST_PAGE
 from .screens import (ErrorsPanel, HomeScreen, LogPanel, PILL,
                       PluginsScreen, SettingsScreen, ShowScreen, ShowsScreen,
                       TasksScreen, _clear, _label, _state_mark)
@@ -1815,6 +1816,10 @@ class MainWindow(QMainWindow):
         self._workflows: list = []
         #: Which language the window is in, for the plugins that are told.
         self.language = "en"
+        #: Set by the launcher: what the project has to say about
+        #: this build, and the thread that goes and asks. Held here
+        #: so it outlives the call that made it.
+        self.notice = None
         #: The pluggy manager, set by the launcher once plugins are loaded.
         #: Plugins do not import one another; this is how they hear each other.
         self.plugin_manager = None
@@ -1998,6 +2003,14 @@ class MainWindow(QMainWindow):
         self.header.home_requested.connect(self.go_home)
         self.header.settings_requested.connect(
             lambda: self.open_settings())
+        # The home page's two shortcuts. Each lands on the section it is
+        # named after, rather than on whichever one was left open: two
+        # buttons with different words that open the same thing read as a
+        # mistake.
+        self.home_page.settings_requested.connect(
+            lambda: self.open_settings("prefs.title"))
+        self.home_page.plugins_requested.connect(
+            lambda: self.open_settings("nav.plugins"))
         self.header.menu_requested.connect(self.open_menu)
         self.header.bookmarks_requested.connect(self.open_bookmarks)
         self.bookmarks = BookmarkList(self)
@@ -2086,6 +2099,13 @@ class MainWindow(QMainWindow):
         self.panel.retranslate({"tasks": t("nav.tasks"),
                                 "errors": t("nav.errors"),
                                 "log": t("nav.log")})
+        # The project's own message is a sentence like any other: the file
+        # it is read from carries a copy per language. Said here rather
+        # than by the home page, which is handed the words and does not
+        # know where they came from.
+        if self.notice is not None:
+            self.notice.language = self.language
+            self.home_page.show_notice(self.notice.now())
         # The language just took the count off the Errors tab.
         self._count_trouble(self.errors_page.trouble())
 
@@ -2095,7 +2115,23 @@ class MainWindow(QMainWindow):
         self.sidebar.rebuild(shows)
         # The home page lists them too, and a podcast made or forgotten is
         # exactly when both are wrong.
-        self.home_page.freshen()
+        self.note_library_change()
+
+    def note_library_change(self) -> None:
+        """What the home page draws has changed under it.
+
+        Said on its own as well as by `refresh_sidebar`, because not every
+        change to what that page says is a change to the sidebar: making an
+        episode or opening one moves the second wall of cards and leaves the
+        list of podcasts exactly as it was.
+
+        Told rather than drawn: this is nearly always called on the way to
+        another page -- opening an episode is the clearest case -- so the
+        page catches up when it is opened, or now if it is the one on screen.
+        """
+        self.home_page.note_change()
+        if self.current_page() == "home":
+            self.home_page.catch_up()
 
     def _bookmarks(self) -> list:
         """Whatever the open show has, or nothing when none is open."""
@@ -2336,7 +2372,8 @@ class MainWindow(QMainWindow):
         self._slide_sidebar(self.SIDEBAR_WIDTH if opening else 0)
         self.header.sidebar_button.setChecked(opening)
         if remember:
-            QSettings().setValue("ui/sidebar", "open" if opening else "closed")
+            self._settings.setValue("ui/sidebar",
+                                    "open" if opening else "closed")
 
     def _slide_sidebar(self, target: int) -> None:
         self._sidebar_animation = QPropertyAnimation(self.sidebars,
@@ -2349,7 +2386,7 @@ class MainWindow(QMainWindow):
 
     def _restore_sidebar(self) -> None:
         """However it was left last time. Closed stays closed across restarts."""
-        closed = QSettings().value("ui/sidebar", "open") == "closed"
+        closed = self._settings.value("ui/sidebar", "open") == "closed"
         self.sidebars.setMaximumWidth(0 if closed else self.SIDEBAR_WIDTH)
         self.header.sidebar_button.setChecked(not closed)
 
@@ -2415,11 +2452,15 @@ class MainWindow(QMainWindow):
             # through, and this is not one of them any more.
             self._forward.clear()
         self.stack.setCurrentWidget(self.pages[key])
+        if key == "home":
+            # Whatever happened to the library while something else was on
+            # screen. Nothing at all, most times it is asked.
+            self.home_page.catch_up()
         # Where you were, for the next time Podlibre is started -- which it
         # offers to open on. Written on every move because there is no
         # moment to write it at: a window can be closed by the system, and
         # a setting is a line in a file.
-        self._settings.setValue("ui/last_page", key)
+        self._settings.setValue(LAST_PAGE, key)
         self._say_where_you_can_go()
         step = step or self._step_on(key)
         # Kept, because the workflow is drawn from the show file and the show

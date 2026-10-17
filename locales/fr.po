@@ -43,6 +43,9 @@ msgstr "Erreurs"
 msgid "nav.settings"
 msgstr "Réglages"
 
+msgid "nav.docs"
+msgstr "Documentation"
+
 msgid "nav.no_shows"
 msgstr "Aucune émission"
 
@@ -449,11 +452,7 @@ msgstr "Plein écran"
 msgid "command.panel"
 msgstr "Afficher ou masquer le panneau"
 
-msgid "welcome.title"
-msgstr "Créez un podcast, étape par étape"
 
-msgid "welcome.lede"
-msgstr "Podlibre suit un flux de travail : importer, nettoyer, transcrire, monter, publier. Commencez avec une émission déjà publiée, ou créez-en une."
 
 msgid "welcome.import"
 msgstr "Importer depuis un flux RSS"

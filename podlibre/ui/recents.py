@@ -30,6 +30,12 @@ from PySide6.QtCore import QSettings
 #: half-written set of them is a home page that contradicts itself.
 SETTING = "home/recents"
 
+#: The other two things a window remembers between runs, named here beside
+#: this one because they are the same kind of thing and because a settings
+#: key spelled out in two modules is a key that can be renamed in one.
+LAST_PAGE = "ui/last_page"
+OPEN_ON = "ui/open_on"
+
 #: How many openings are remembered. Longer than any home page is, so that
 #: pinning something a fortnight old still finds it in the order; short
 #: enough that the setting stays a line rather than a log.

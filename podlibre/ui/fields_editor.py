@@ -32,7 +32,8 @@ from .. import fields as F
 from .. import workflow as W
 from ..i18n import t
 from . import icons
-from .screens import CheckBox, _card_frame, _clear, _label, _screen
+from .screens import (CheckBox, _card_frame, _clear, _icon_button,
+                      _label, _screen)
 
 #: Which group a field belongs to, in the order the groups are shown. The
 #: iTunes layer first because it is what every directory reads.
@@ -274,9 +275,16 @@ class TagField(QWidget):
         completer.activated.connect(self._add)
         self._line.setCompleter(completer)
 
+        # The tags in a row of their own, so emptying them is `_clear` --
+        # which is where the "unparent before deleting or the old widgets
+        # go on painting" rule is written down once.
+        self._tagged = QHBoxLayout()
+        self._tagged.setContentsMargins(0, 0, 0, 0)
+        self._tagged.setSpacing(6)
         self._row = QHBoxLayout(self)
         self._row.setContentsMargins(0, 0, 0, 0)
         self._row.setSpacing(6)
+        self._row.addLayout(self._tagged)
         self._row.addWidget(self._line, 1)
         self._draw()
 
@@ -331,14 +339,9 @@ class TagField(QWidget):
     # -- how it looks ------------------------------------------------------
     def _draw(self) -> None:
         """The tags, then the line, then whatever room is left."""
-        while self._row.count() > 1:
-            item = self._row.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.setParent(None)
-                widget.deleteLater()
-        for at, said in enumerate(self._tags):
-            self._row.insertWidget(at, self._tag(said))
+        _clear(self._tagged)
+        for said in self._tags:
+            self._tagged.addWidget(self._tag(said))
         full = len(self._tags) >= self._limit
         self._line.setEnabled(not full)
         self._line.setToolTip(t("fields.tag_full", count=self._limit)
@@ -352,11 +355,8 @@ class TagField(QWidget):
         row.setContentsMargins(9, 2, 4, 2)
         row.setSpacing(4)
         row.addWidget(_label(said, "TagWord"))
-        drop = QToolButton()
-        drop.setObjectName("TagRemove")
-        drop.setCursor(Qt.CursorShape.PointingHandCursor)
-        drop.setToolTip(t("fields.tag_remove"))
-        icons.apply(drop, "remove", "accent")
+        drop = _icon_button("TagRemove", "remove", t("fields.tag_remove"),
+                            "accent")
         drop.clicked.connect(lambda _checked=False, which=said:
                              self._remove(which))
         row.addWidget(drop)

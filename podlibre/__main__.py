@@ -22,7 +22,7 @@ from PySide6.QtWidgets import QApplication
 
 from . import workflow as W
 from . import fields as F
-from . import i18n, log, paths
+from . import i18n, log, notice, paths
 from .commands import Registry
 from . import hookspecs, loader, plugin
 from .settings import Settings
@@ -30,7 +30,8 @@ from .library import Library
 from .tasks import TaskRegistry
 from .show import Show
 from .ui import icons, theme as theming
-from .ui.recents import Recents, key as recents_key
+from .ui.recents import (LAST_PAGE, OPEN_ON, Recents,
+                         key as recents_key)
 from .ui.screens import HomeCard, HomeEpisode, HomeScreen
 from .ui.fields_editor import in_declared_order, label_for
 from .ui.window import MainWindow
@@ -407,6 +408,20 @@ def add_workflow_editor(window: MainWindow, open_show) -> None:
         lambda key: fill() if key == "workflow_editor" else None)
 
 
+def add_notice(window: MainWindow, language: str) -> None:
+    """Put the project's own message on the home page, and go and get it.
+
+    What shipped, or what was fetched last time, is drawn at once; the
+    repository is asked on a thread of its own and replaces it when it
+    answers. Kept on the window so the fetcher outlives this function --
+    a QObject nobody holds is collected, and its signal with it.
+    """
+    window.notice = notice.Notice(QSettings(), language, window)
+    window.notice.arrived.connect(window.home_page.show_notice)
+    window.home_page.show_notice(window.notice.now())
+    window.notice.begin()
+
+
 def add_about(window: MainWindow) -> None:
     """What the About command opens. It reached nothing at all before."""
     from .ui.screens import AboutWindow
@@ -445,7 +460,7 @@ def resume(window: MainWindow) -> None:
     # Read before anything is opened: opening a podcast goes to its first
     # step, and that is a page like any other -- it would overwrite the one
     # being restored a moment before it was asked for.
-    page = QSettings().value("ui/last_page", "")
+    page = QSettings().value(LAST_PAGE, "")
     if episode_id is None:
         open_show(window, path)
     else:
@@ -882,10 +897,11 @@ def save_detail(window: MainWindow, show, target: str, target_id, key, value) ->
 
 
 @contextmanager
-def show_for_reading(window: MainWindow, path: str, glance):
+def show_for_reading(window: MainWindow, path: str, current: bool):
     """The show at *path*, open, for something a glance cannot answer.
 
-    Gives back ``None`` rather than opening a file an older Podlibre wrote:
+    Gives back ``None`` rather than opening a file an older Podlibre wrote
+    -- *current* is the glance's word for whether this is one of those:
     opening migrates, and a page that lists podcasts must not rewrite them
     as a side effect of drawing itself.
 
@@ -893,7 +909,7 @@ def show_for_reading(window: MainWindow, path: str, glance):
     connection to a file this process is writing to is a lock waiting to
     happen, and the open podcast is the likeliest card on the page.
     """
-    if not glance.current:
+    if not current:
         yield None
         return
     here = window.current_show
@@ -907,31 +923,69 @@ def show_for_reading(window: MainWindow, path: str, glance):
         show.close()
 
 
-def home_card(window: MainWindow, path: str) -> HomeCard | None:
-    """What the home page shows about one podcast.
+def home_contents(window: MainWindow, entries) -> tuple:
+    """Everything the home page draws, from one walk of the show files.
 
-    Read from the show file, which the window cannot do for itself: the UI
-    is kept clear of the model, and this is where the two are introduced.
+    Gives back ``([a card per entry], (the episodes, newest first))``. The
+    window cannot read a show file for itself -- the UI is kept clear of
+    the model -- and this is where the two are introduced.
 
-    `Show.glance` is a read-only look that migrates nothing, so listing the
-    library never rewrites it. The steps need more than a look -- the
-    workflow, the plugins' activities, the files on disk -- so the show is
-    opened for them. A podcast written by an older Podlibre shows
-    everything but its steps until something opens it properly.
+    One pass, because there used to be two: the cards asked for a podcast
+    at a time and the episodes asked again, so every show was glanced
+    twice, opened twice and traversed twice to draw one page. Which
+    episodes make the wall is settled first, from the glances alone, so
+    each show is opened once -- for its own card and for whichever of its
+    episodes are on it.
     """
-    glance = Show.glance(path)
-    if glance is None:
-        return None
-    steps: tuple = ()
-    if glance.latest_id is not None:
-        with show_for_reading(window, path, glance) as show:
-            if show is not None:
-                steps = read_steps(window, show, glance.latest_id)
-    return HomeCard(description=glance.description, cover=glance.image,
-                    episodes=glance.episodes, latest=glance.latest,
-                    steps=steps,
-                    pinned=window.recents is not None
-                    and window.recents.is_pinned(path))
+    entries = list(entries)
+    glances = {entry.path: Show.glance(entry.path) for entry in entries}
+
+    found = [(when, entry.path, episode_id, title)
+             for entry in entries if glances[entry.path] is not None
+             for episode_id, title, when in glances[entry.path].recent]
+    # Newest first is the order they arrive in; what is pinned, and what
+    # has been taken off the page, is the order they are shown in.
+    found.sort(reverse=True)
+    recents = window.recents
+    chosen = (found[:HomeScreen.RECENT] if recents is None else
+              recents.choose(found,
+                             lambda one: recents_key(one[1], one[2]),
+                             HomeScreen.RECENT))
+    wanted: dict[str, list] = {}
+    for _when, path, episode_id, title in chosen:
+        wanted.setdefault(path, []).append((episode_id, title))
+
+    # Built once for the whole page rather than once per card: it is the
+    # same registry every time -- eighteen activities and a copy of
+    # whatever the plugins declare.
+    known = W.registry(window.plugin_activities())
+    installed = window.installed_plugins()
+    cards, episodes = [], {}
+    for entry in entries:
+        glance = glances[entry.path]
+        if glance is None:
+            cards.append(None)
+            continue
+        with show_for_reading(window, entry.path, glance.current) as show:
+            def steps_of(episode_id, show=show):
+                return (read_steps(window, show, known, installed, episode_id)
+                        if show is not None and episode_id is not None else ())
+
+            cards.append(HomeCard(
+                description=glance.description, cover=glance.image,
+                episodes=glance.episodes, latest=glance.latest,
+                steps=steps_of(glance.latest_id),
+                pinned=recents is not None and recents.is_pinned(entry.path)))
+            for episode_id, title in wanted.get(entry.path, ()):
+                episodes[(entry.path, episode_id)] = HomeEpisode(
+                    title=title, show=glance.title or entry.name,
+                    path=entry.path, cover=glance.image,
+                    episode_id=episode_id, steps=steps_of(episode_id),
+                    pinned=recents is not None
+                    and recents.is_pinned(entry.path, episode_id))
+    return cards, tuple(episodes[(path, episode_id)]
+                        for _when, path, episode_id, _title in chosen
+                        if (path, episode_id) in episodes)
 
 
 def wire_the_home_page(window: MainWindow) -> None:
@@ -940,25 +994,23 @@ def wire_the_home_page(window: MainWindow) -> None:
     Each of them changes what the page should draw, so each of them draws
     it again: the page asks for its own contents and does not keep them.
     """
-    recents = window.recents
-
     def again() -> None:
         window.home_page.freshen()
 
     def pin_show(path: str, pinned: bool) -> None:
-        recents.pin(path, pinned=pinned)
+        window.recents.pin(path, pinned=pinned)
         again()
 
     def pin_episode(path: str, episode_id: int, pinned: bool) -> None:
-        recents.pin(path, episode_id, pinned=pinned)
+        window.recents.pin(path, episode_id, pinned=pinned)
         again()
 
     def forget_the_show(path: str) -> None:
-        recents.forget(path)
+        window.recents.forget(path)
         again()
 
     def forget_the_episode(path: str, episode_id: int) -> None:
-        recents.forget(path, episode_id)
+        window.recents.forget(path, episode_id)
         again()
 
     window.home_page.show_pinned.connect(pin_show)
@@ -967,67 +1019,18 @@ def wire_the_home_page(window: MainWindow) -> None:
     window.home_page.episode_forgotten.connect(forget_the_episode)
 
 
-def home_episodes(window: MainWindow) -> list:
-    """The episodes worked on most recently, across the whole library.
-
-    Newest first, from the podcasts the home page is showing. It is the one
-    list neither the sidebar nor a podcast's own page can give: each of
-    those knows about one podcast at a time, and a morning's work is
-    usually in the episode you had open yesterday.
-
-    Each show is opened once, however many of its episodes are on the page.
-    """
-    found = []
-    for entry in window.library.all()[:HomeScreen.RECENT]:
-        glance = Show.glance(entry.path)
-        if glance is None:
-            continue
-        for episode_id, title, when in glance.recent:
-            found.append((when, entry, glance, episode_id, title))
-    found.sort(key=lambda one: one[0], reverse=True)
-    # Newest first is the order they arrive in; what is pinned, and what has
-    # been taken off the page, is the order they are shown in.
-    recents = window.recents
-    chosen = (found[:HomeScreen.RECENT] if recents is None else
-              recents.choose(found,
-                             lambda one: recents_key(one[1].path, one[3]),
-                             HomeScreen.RECENT))
-
-    wanted: dict[str, list] = {}
-    for when, entry, glance, episode_id, title in chosen:
-        wanted.setdefault(entry.path, []).append((entry, glance, episode_id,
-                                                  title))
-    cards = []
-    for path, episodes in wanted.items():
-        _entry, glance, _id, _title = episodes[0]
-        with show_for_reading(window, path, glance) as show:
-            for entry, glance, episode_id, title in episodes:
-                cards.append(HomeEpisode(
-                    title=title, show=glance.title or entry.name, path=path,
-                    cover=glance.image, episode_id=episode_id,
-                    steps=(read_steps(window, show, episode_id)
-                           if show is not None else ()),
-                    pinned=recents is not None
-                    and recents.is_pinned(path, episode_id)))
-    # Grouped by podcast to open each one once, and put back in the order
-    # they were chosen in: what is newest is what belongs first. By podcast
-    # and episode both, because an episode's id is only its own inside its
-    # own show and every show has an episode 1.
-    order = [(one[1].path, one[3]) for one in chosen]
-    return sorted(cards,
-                  key=lambda card: order.index((card.path, card.episode_id)))
-
-
-def read_steps(window: MainWindow, show, episode_id: int) -> tuple:
+def read_steps(window: MainWindow, show, known: dict, installed,
+               episode_id: int) -> tuple:
     """``((state, step name), …)`` for one episode, in the workflow's order.
 
     The same traversal the strip across the top is drawn from, so a card
-    and the window agree about what is done.
+    and the window agree about what is done. The registry and the installed
+    plugins are handed in: they are the same for every card on a page, and
+    building them per card built them a dozen times over.
     """
-    known = W.registry(window.plugin_activities())
     rows = W.progress(show.workflow(offered=window.plugin_workflows()), known,
                       W.Context(show, episode_id, running=window.running_plugins),
-                      window.installed_plugins())
+                      installed)
     return tuple((state, activity.display_title(i18n.t))
                  for activity, state in rows)
 
@@ -1042,6 +1045,19 @@ def open_show_at(window: MainWindow, path: str, episode_id: int) -> None:
     open_show(window, path)
     if window.current_show is not None:
         open_episode(window, window.current_show, episode_id)
+
+
+def new_episode_in(window: MainWindow, path: str) -> None:
+    """Start an episode in a podcast that is not open yet.
+
+    What the plus on a home page card does. The podcast is opened the way
+    it always is -- the sidebar, the strip and the plugins all have to be
+    told -- and then the episode is made in it, because `new_episode` works
+    on the podcast that is open and from the home page none is.
+    """
+    open_show(window, path)
+    if window.current_show is not None:
+        new_episode(window, window.current_show)
 
 
 def open_show(window: MainWindow, path: str) -> None:
@@ -1562,10 +1578,12 @@ def main(argv: list[str] | None = None) -> int:
     # The window draws the cards from the library; what the library does not
     # know is what is in each show -- its picture, what it says it is, and
     # how far its latest episode has got -- all of which is in the show file.
-    window.home_page.card_from = lambda path: home_card(window, path)
-    window.home_page.episodes_from = lambda: home_episodes(window)
+    window.home_page.contents_from = (
+        lambda entries: home_contents(window, entries))
     window.home_page.episode_chosen.connect(
         lambda path, which: open_show_at(window, path, which))
+    window.home_page.episode_wanted.connect(
+        lambda path: new_episode_in(window, path))
     wire_the_home_page(window)
     window.home_page.create_requested.connect(window.shows_page.create)
     window.home_page.show_chosen.connect(lambda path: open_show(window, path))
@@ -1574,6 +1592,7 @@ def main(argv: list[str] | None = None) -> int:
     window.home_page.import_requested.connect(
         lambda: window.open_activity("import_show"))
     add_settings(app, window, themes, chosen.id)
+    add_notice(window, window.language)
     add_workflow_editor(window, lambda: window.current_show)
     add_about(window)
     load_plugins(window, show, extra=options["plugin_dirs"])

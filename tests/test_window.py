@@ -31,8 +31,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QPoint, QSettings, Qt              # noqa: E402
 from PySide6.QtGui import QShortcut                           # noqa: E402
 from PySide6.QtTest import QTest                              # noqa: E402
-from PySide6.QtWidgets import (QLabel, QMenu, QApplication,       # noqa: E402
-                               QPushButton, QWidget)
+from PySide6.QtWidgets import (QFrame, QLabel, QMenu,             # noqa: E402
+                               QApplication, QPushButton, QWidget)
 
 from podlibre import fields as F                              # noqa: E402
 from podlibre import i18n, workflow as W                      # noqa: E402
@@ -122,6 +122,55 @@ class WindowTestCase(unittest.TestCase):
         """The row with that label, which is how a test clicks one."""
         return [b for b in window.sidebar.findChildren(QPushButton)
                 if b.text() == label][0]
+
+    # -- the home page, which four classes below read ---------------------
+    def cards(self, window) -> list:
+        """The podcast cards. A card is a button with a layout inside it,
+        so what it says is in labels rather than in the button's own
+        text."""
+        return [button
+                for button in window.home_page.findChildren(QPushButton)
+                if button.objectName() == "HomeCard"]
+
+    def lines(self, card) -> list:
+        """What one card says, top to bottom."""
+        return [label.text() for label in card.findChildren(QLabel)
+                if label.text()]
+
+    def card_named(self, window, name: str):
+        """The one card with that name on it."""
+        card, = [one for one in self.cards(window)
+                 if name in self.lines(one)]
+        return card
+
+    def cover(self, card):
+        """The picture on a card: the one label with no words on it."""
+        label, = [one for one in card.findChildren(QLabel)
+                  if not one.text() and one.pixmap() is not None
+                  and not one.pixmap().isNull()]
+        return label.pixmap()
+
+    def tools(self, card) -> list:
+        """The small buttons in a card's corner, left to right.
+
+        A podcast's card carries three -- a plus, the pin and the cross --
+        and an episode's two, since an episode has no episodes of its own.
+        """
+        from PySide6.QtWidgets import QToolButton
+
+        return [button for button in card.findChildren(QToolButton)
+                if button.objectName() == "CardTool"]
+
+    def pin_and_cross(self, card):
+        """The two every card has, which are the last two in the corner
+        whatever else is beside them."""
+        pin, cross = self.tools(card)[-2:]
+        return pin, cross
+
+    def marks(self, card) -> list:
+        """The state marks on a card, one per step."""
+        return [label for label in card.findChildren(QLabel)
+                if label.objectName() == "StateMark"]
 
     def tearDown(self):
         i18n.set_language(LOCALES, "en")
@@ -2997,35 +3046,6 @@ class TestTheHomePage(WindowTestCase):
     absent and what is left is where to start.
     """
 
-    def cards(self, window) -> list:
-        """The podcast cards. A card is a button with a layout inside it,
-        so what it says is in labels rather than in the button's own
-        text."""
-        return [button
-                for button in window.home_page.findChildren(QPushButton)
-                if button.objectName() == "HomeCard"]
-
-    def lines(self, card) -> list:
-        """What one card says, top to bottom."""
-        from PySide6.QtWidgets import QLabel
-
-        return [label.text() for label in card.findChildren(QLabel)
-                if label.text()]
-
-    def card_named(self, window, name: str):
-        card, = [one for one in self.cards(window)
-                 if name in self.lines(one)]
-        return card
-
-    def cover(self, card):
-        """The picture on a card: the one label with no words on it."""
-        from PySide6.QtWidgets import QLabel
-
-        label, = [one for one in card.findChildren(QLabel)
-                  if not one.text() and one.pixmap() is not None
-                  and not one.pixmap().isNull()]
-        return label.pixmap()
-
     def test_the_podcasts_are_cards_on_it(self):
         window = self.window(with_show=True)
         window.show_page("home")
@@ -3067,7 +3087,8 @@ class TestTheHomePage(WindowTestCase):
         """Draw the cards again with *card* standing for every podcast."""
         from podlibre.ui.screens import HomeCard
 
-        window.home_page.card_from = lambda _path: HomeCard(**card)
+        window.home_page.contents_from = (
+            lambda entries: ([HomeCard(**card)] * len(entries), ()))
         window.home_page.freshen()
 
     def test_and_a_podcast_with_artwork_gets_its_own(self):
@@ -3132,9 +3153,7 @@ class TestTheHomePage(WindowTestCase):
         steps = (("done", "Import audio"), ("ready", "Reduce noise"),
                  ("not_ready", "Publish"))
         self.drawn(window, steps=steps)
-        card = self.card_named(window, "Ondes Courtes")
-        marks = [label for label in card.findChildren(QLabel)
-                 if label.objectName() == "StateMark"]
+        marks = self.marks(self.card_named(window, "Ondes Courtes"))
         self.assertEqual(len(marks), 3)
         self.assertIn("Reduce noise", marks[1].toolTip())
 
@@ -3179,12 +3198,69 @@ class TestTheHomePage(WindowTestCase):
         self.assertEqual(home._recent.itemAtPosition(2, 0).widget(),
                          self.cards(window)[2])
 
-    def tools(self, card) -> list:
-        """The pin and the cross in a card's corner."""
-        from PySide6.QtWidgets import QToolButton
+    def tip(self, window):
+        """The box the tip is in, which is as wide as the foot of the page."""
+        box, = [frame for frame in window.home_page.findChildren(QFrame)
+                if frame.objectName() == "HomeTip"]
+        return box
 
-        return [button for button in card.findChildren(QToolButton)
-                if button.objectName() == "CardTool"]
+    def test_the_tip_is_as_wide_as_the_wall_of_cards(self):
+        """It was set in the narrow column the sentences at the top of the
+        page are in, and under a wall three cards wide a box of 460 read as
+        one that had failed to fill."""
+        window = self.window(with_show=True)
+        for name in ("Second", "Third"):
+            self.library.create(os.path.join(self.tmp, name), name)
+        window.refresh_sidebar()
+        window.show_page("home")
+        window.show()
+        self.addCleanup(window.hide)
+        home = window.home_page
+
+        window.resize(1400, 700)
+        QApplication.processEvents()
+        wall = home.ACROSS * home.CARD + (home.ACROSS - 1) * home.GAP
+        self.assertEqual(self.tip(window).width(), wall)
+        self.assertGreater(wall, home.COLUMN)
+
+    def test_and_its_words_are_asked_again_when_the_box_widens(self):
+        """A word-wrapped label is told how tall it is at the width it had,
+        and is never asked again: a tip that needed three lines in the
+        column keeps all three lines' worth of room in a box twice as
+        wide, as a sentence with a hole under it."""
+        window = self.window(with_show=True)
+        for name in ("Second", "Third"):
+            self.library.create(os.path.join(self.tmp, name), name)
+        window.refresh_sidebar()
+        window.show_page("home")
+        window.show()
+        self.addCleanup(window.hide)
+        home = window.home_page
+
+        # Narrow first, so the foot is the column and the tip wraps in it.
+        window.resize(700, 700)
+        QApplication.processEvents()
+        home._tip.setText(
+            "Every step of the workflow is a page, and every page is a "
+            "plugin, so a workflow is a list of the things you want done "
+            "and the order you want them done in.")
+        home._fit_tip()
+        in_the_column = home._tip.height()
+
+        window.resize(1400, 700)
+        QApplication.processEvents()
+        self.assertLess(home._tip.height(), in_the_column)
+
+    def test_but_it_stays_in_the_column_when_there_are_no_cards(self):
+        """Then the sentences are the page, and the tip belongs with
+        them."""
+        window = self.window()
+        window.show_page("home")
+        window.show()
+        self.addCleanup(window.hide)
+        window.resize(1400, 700)
+        QApplication.processEvents()
+        self.assertEqual(self.tip(window).width(), window.home_page.COLUMN)
 
     def pointer_on(self, card, there: bool) -> None:
         from PySide6.QtCore import QPointF
@@ -3205,7 +3281,7 @@ class TestTheHomePage(WindowTestCase):
         window.home_page.show_pinned.connect(
             lambda path, on: asked.append((path, on)))
         card = self.card_named(window, "Ondes Courtes")
-        pin, _cross = self.tools(card)
+        pin, _cross = self.pin_and_cross(card)
         pin.click()
         self.assertEqual(
             asked, [(os.path.join(self.tmp, "Ondes Courtes"), True)])
@@ -3215,7 +3291,8 @@ class TestTheHomePage(WindowTestCase):
         window.show_page("home")
         asked = []
         window.home_page.show_forgotten.connect(asked.append)
-        _pin, cross = self.tools(self.card_named(window, "Ondes Courtes"))
+        _pin, cross = self.pin_and_cross(
+            self.card_named(window, "Ondes Courtes"))
         cross.click()
         self.assertEqual(asked, [os.path.join(self.tmp, "Ondes Courtes")])
 
@@ -3226,7 +3303,7 @@ class TestTheHomePage(WindowTestCase):
         window = self.window(with_show=True)
         window.show_page("home")
         card = self.card_named(window, "Ondes Courtes")
-        pin, cross = self.tools(card)
+        pin, cross = self.pin_and_cross(card)
         self.assertFalse(pin.isVisibleTo(card))
         self.assertFalse(cross.isVisibleTo(card))
         self.pointer_on(card, True)
@@ -3242,26 +3319,211 @@ class TestTheHomePage(WindowTestCase):
         window.show_page("home")
         self.drawn(window, pinned=True)
         card = self.card_named(window, "Ondes Courtes")
-        pin, cross = self.tools(card)
+        pin, cross = self.pin_and_cross(card)
         self.assertTrue(pin.isVisibleTo(card))
         self.assertFalse(cross.isVisibleTo(card))
         self.assertEqual(pin.toolTip(), i18n.t("home.unpin"))
 
     def test_an_empty_library_has_no_cards_and_no_heading(self):
-        """What is left is the status page: a mark, a sentence, and
-        somewhere to start."""
+        """What is left is the status page: a mark, a sentence, somewhere
+        to start, and the two ways into Podlibre itself."""
         window = self.window()
         window.show_page("home")
         said = [b.text() for b in window.home_page.findChildren(QPushButton)]
         self.assertEqual(said, [i18n.t("welcome.import"),
-                                i18n.t("welcome.create")])
+                                i18n.t("welcome.create"),
+                                i18n.t("nav.settings"),
+                                i18n.t("nav.plugins"),
+                                i18n.t("nav.docs")])
         self.assertEqual(self.cards(window), [])
         self.assertFalse(window.home_page._recent_heading.isVisibleTo(
             window.home_page))
 
+    def test_the_first_line_is_the_name_and_the_official_baseline(self):
+        """The same sentence the About window carries. It used to be a line
+        written for this screen alone, which is a thing nobody else says
+        about Podlibre."""
+        window = self.window()
+        window.show_page("home")
+        said = [label.text()
+                for label in window.home_page.findChildren(QLabel)]
+        self.assertIn(i18n.t("app.name"), said)
+        self.assertIn(i18n.t("about.blurb"), said)
+
+    def test_it_says_which_build_this_is(self):
+        """A build in heavy development is one where the answer to "what
+        are you running?" matters in every conversation."""
+        from podlibre import __version__
+
+        window = self.window()
+        window.show_page("home")
+        said = [label.text()
+                for label in window.home_page.findChildren(QLabel)]
+        self.assertIn(i18n.t("about.version", version=__version__), said)
+
+    def test_the_project_can_say_something_about_this_build(self):
+        window = self.window()
+        window.show_page("home")
+        box, = [frame for frame in window.home_page.findChildren(QFrame)
+                if frame.objectName() == "HomeNotice"]
+        self.assertFalse(box.isVisibleTo(window.home_page))
+
+        window.home_page.show_notice("Not production ready.")
+        self.assertTrue(box.isVisibleTo(window.home_page))
+        self.assertIn("Not production ready.",
+                      [label.text() for label in box.findChildren(QLabel)])
+
+    def test_and_nothing_to_say_is_no_box_at_all(self):
+        """A box saying nothing is worse than no box."""
+        window = self.window()
+        window.show_page("home")
+        box, = [frame for frame in window.home_page.findChildren(QFrame)
+                if frame.objectName() == "HomeNotice"]
+        window.home_page.show_notice("Something.")
+        window.home_page.show_notice("")
+        self.assertFalse(box.isVisibleTo(window.home_page))
+
+    def test_the_addresses_in_it_are_links(self):
+        """A notice that says where to come and help is a notice with a URL
+        in it, and a URL you have to retype is not an invitation."""
+        window = self.window()
+        window.show_page("home")
+        window.home_page.show_notice(
+            "Come and build with us: https://codeberg.org/adaures/Podlibre")
+        said = window.home_page._notice_word.text()
+        self.assertIn('href="https://codeberg.org/adaures/Podlibre"', said)
+        self.assertTrue(window.home_page._notice_word.openExternalLinks())
+
+    def test_but_the_words_themselves_cannot_carry_markup(self):
+        """They come from a file on a server, and nothing in that file
+        should get to decide how this label is drawn."""
+        window = self.window()
+        window.show_page("home")
+        window.home_page.show_notice("<b>shouting</b> about the build")
+        said = window.home_page._notice_word.text()
+        self.assertIn("&lt;b&gt;shouting&lt;/b&gt;", said)
+
+    def test_and_a_link_never_says_one_address_and_goes_to_another(self):
+        """The oldest trick there is, and this text arrives over the
+        network."""
+        window = self.window()
+        window.show_page("home")
+        window.home_page.show_notice(
+            '<a href="https://example.invalid/">https://docs.podlibre.org/</a>')
+        said = window.home_page._notice_word.text()
+        anchors = re.findall(r'<a href="([^"]+)"[^>]*>(.*?)</a>', said)
+        self.assertTrue(anchors)
+        for where, shown in anchors:
+            self.assertEqual(where, shown)
+
+    def test_a_full_stop_after_an_address_is_not_part_of_it(self):
+        window = self.window()
+        window.show_page("home")
+        window.home_page.show_notice("Read https://docs.podlibre.org/.")
+        self.assertIn('href="https://docs.podlibre.org/"',
+                      window.home_page._notice_word.text())
+
+    def test_a_longer_notice_is_given_the_room_its_lines_need(self):
+        """The same trap the tip fell into: a word-wrapped label keeps the
+        height it was given, and its minimum clamps what it answers next."""
+        window = self.window()
+        window.show_page("home")
+        page = window.home_page
+        page.show_notice("A short one.")
+        short = page._notice_word.height()
+        page.show_notice(" ".join(["Podlibre is in heavy development."] * 6))
+        self.assertGreater(page._notice_word.height(), short)
+
+    def test_a_podcast_card_offers_a_new_episode(self):
+        """The thing somebody comes to a podcast to do, and it was behind
+        opening the podcast first."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        card = self.card_named(window, "Ondes Courtes")
+        plus, pin, cross = self.tools(card)
+        self.assertEqual(plus.toolTip(), i18n.t("command.new_episode"))
+
+        asked = []
+        window.home_page.episode_wanted.connect(asked.append)
+        plus.click()
+        self.assertEqual(asked, [os.path.join(self.tmp, "Ondes Courtes")])
+
+    def test_but_an_episode_card_does_not(self):
+        """An episode has no episodes of its own."""
+        from podlibre.ui.screens import HomeEpisode
+
+        window = self.window(with_show=True)
+        window.show_page("home")
+        window.home_page.contents_from = lambda entries: (
+            [None] * len(entries),
+            (HomeEpisode(title="Le son du silence", show="Ondes Courtes",
+                         path=os.path.join(self.tmp, "Ondes Courtes"),
+                         episode_id=1),))
+        window.home_page.freshen()
+        card, = widgets_in(window.home_page._episodes)
+        self.assertEqual(len(self.tools(card)), 2)
+
+    def test_and_the_plus_waits_for_the_pointer_like_the_others(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        window.show()
+        self.addCleanup(window.hide)
+        card = self.card_named(window, "Ondes Courtes")
+        plus = self.tools(card)[0]
+        self.assertFalse(plus.isVisibleTo(card))
+        self.pointer_on(card, True)
+        self.assertTrue(plus.isVisibleTo(card))
+
+    def shortcut(self, window, label: str):
+        button, = [b for b in window.home_page.findChildren(QPushButton)
+                   if b.text() == label]
+        return button
+
+    def test_and_a_way_to_the_manual(self):
+        """A link inside the notice is a link you have to read the notice
+        to find, and the notice can say anything."""
+        from podlibre.ui.screens import DOCUMENTATION
+
+        window = self.window()
+        window.show_page("home")
+        self.assertTrue(self.shortcut(window, i18n.t("nav.docs")))
+        self.assertEqual(DOCUMENTATION, "https://docs.podlibre.org/")
+
+    def test_it_offers_a_way_into_settings_and_into_plugins(self):
+        """Settings is behind the cog and Plugins is a section inside it, so
+        what is plugged in was three clicks from the page you land on."""
+        window = self.window()
+        window.show_page("home")
+        self.shortcut(window, i18n.t("nav.settings")).click()
+        self.assertEqual(window.current_page(), "settings")
+
+    def test_and_each_opens_the_section_it_is_named_after(self):
+        """Two buttons with different words that open the same thing read
+        as a mistake."""
+        from podlibre.ui.screens import PreferencesScreen
+        from podlibre.ui.theme import Theme
+
+        window = self.window()
+        window.settings_page.add_pane(
+            "prefs.title",
+            PreferencesScreen({"light": Theme("light", "Light", {})},
+                              {"en": "English"}), first=True)
+        window.show_page("home")
+
+        self.shortcut(window, i18n.t("nav.plugins")).click()
+        self.assertEqual(window.settings_page.sections.currentItem().text(),
+                         i18n.t("nav.plugins"))
+
+        window.show_page("home")
+        self.shortcut(window, i18n.t("nav.settings")).click()
+        self.assertEqual(window.settings_page.sections.currentItem().text(),
+                         i18n.t("prefs.title"))
+
     def test_a_podcast_made_now_is_on_it_when_you_come_back(self):
         window = self.window()
         window.show_page("home")
+        window.show()                       # the page somebody is looking at
+        self.addCleanup(window.hide)
         self.library.create(os.path.join(self.tmp, "Later"), "Later")
         window.refresh_sidebar()
         self.assertIn("Later", [line for card in self.cards(window)
@@ -3296,16 +3558,12 @@ class TestTheEpisodesOnTheHomePage(WindowTestCase):
 
     def episodes(self, window) -> list:
         """The episode cards, which are the second wall on the page."""
-        grid = window.home_page._episodes
-        return [grid.itemAt(at).widget() for at in range(grid.count())]
-
-    def lines(self, card) -> list:
-        return [label.text() for label in card.findChildren(QLabel)
-                if label.text()]
+        return widgets_in(window.home_page._episodes)
 
     def drawn(self, window, *episodes):
         """Draw the page again with *episodes* under the podcasts."""
-        window.home_page.episodes_from = lambda: list(episodes)
+        window.home_page.contents_from = (
+            lambda entries: ([None] * len(entries), episodes))
         window.home_page.freshen()
 
     def an_episode(self, **said):
@@ -3330,9 +3588,7 @@ class TestTheEpisodesOnTheHomePage(WindowTestCase):
         self.drawn(window, self.an_episode(
             steps=(("done", "Import audio"), ("ready", "Reduce noise"))))
         card, = self.episodes(window)
-        marks = [label for label in card.findChildren(QLabel)
-                 if label.objectName() == "StateMark"]
-        self.assertEqual(len(marks), 2)
+        self.assertEqual(len(self.marks(card)), 2)
         self.assertIn(i18n.t("home.next", step="Reduce noise"),
                       self.lines(card))
 
@@ -3355,12 +3611,6 @@ class TestTheEpisodesOnTheHomePage(WindowTestCase):
         self.assertIn(i18n.t("episode.untitled"),
                       self.lines(self.episodes(window)[0]))
 
-    def tools(self, card) -> list:
-        from PySide6.QtWidgets import QToolButton
-
-        return [button for button in card.findChildren(QToolButton)
-                if button.objectName() == "CardTool"]
-
     def test_an_episode_can_be_pinned_and_taken_off_too(self):
         """The same two buttons, carrying which episode as well as which
         podcast."""
@@ -3372,7 +3622,7 @@ class TestTheEpisodesOnTheHomePage(WindowTestCase):
             lambda path, which, on: pinned.append((path, which, on)))
         window.home_page.episode_forgotten.connect(
             lambda path, which: forgotten.append((path, which)))
-        pin, cross = self.tools(self.episodes(window)[0])
+        pin, cross = self.pin_and_cross(self.episodes(window)[0])
         pin.click()
         cross.click()
         here = os.path.join(self.tmp, "Ondes Courtes")
@@ -3635,6 +3885,16 @@ class TestWhatTheHomePageKeeps(WindowTestCase):
     is drawn next time -- is the launcher's, so this is the end of it.
     """
 
+    def named(self, window) -> list:
+        """What the cards on the page say they are, in the order drawn."""
+        return [self.lines(card)[0] for card in self.cards(window)]
+
+    def cross(self, window, name: str):
+        return self.pin_and_cross(self.card_named(window, name))[1]
+
+    def pin(self, window, name: str):
+        return self.pin_and_cross(self.card_named(window, name))[0]
+
     def a_library(self, *names) -> None:
         for name in names:
             self.library.create(os.path.join(self.tmp, name), name)
@@ -3651,39 +3911,11 @@ class TestWhatTheHomePageKeeps(WindowTestCase):
             self.library.all(), lambda entry: entry.path, HomeScreen.RECENT)
         # Wired as the launcher wires it, cards and all: a card is where a
         # pin learns that it is one.
-        window.home_page.card_from = lambda path: launcher.home_card(window,
-                                                                     path)
+        window.home_page.contents_from = (
+            lambda entries: launcher.home_contents(window, entries))
         launcher.wire_the_home_page(window)
         window.refresh_sidebar()
         return window
-
-    def named(self, window) -> list:
-        from PySide6.QtWidgets import QLabel, QPushButton
-
-        return [[label.text() for label in card.findChildren(QLabel)
-                 if label.text()][0]
-                for card in window.home_page.findChildren(QPushButton)
-                if card.objectName() == "HomeCard"]
-
-    def cross(self, window, name: str):
-        from PySide6.QtWidgets import QLabel, QPushButton, QToolButton
-
-        card, = [one for one in window.home_page.findChildren(QPushButton)
-                 if one.objectName() == "HomeCard"
-                 and name in [label.text()
-                              for label in one.findChildren(QLabel)]]
-        return [button for button in card.findChildren(QToolButton)
-                if button.objectName() == "CardTool"][1]
-
-    def pin(self, window, name: str):
-        from PySide6.QtWidgets import QLabel, QPushButton, QToolButton
-
-        card, = [one for one in window.home_page.findChildren(QPushButton)
-                 if one.objectName() == "HomeCard"
-                 and name in [label.text()
-                              for label in one.findChildren(QLabel)]]
-        return [button for button in card.findChildren(QToolButton)
-                if button.objectName() == "CardTool"][0]
 
     def test_the_cross_takes_a_podcast_off_the_page(self):
         """Off the page, not out of the library: the sidebar still has it,
@@ -3720,6 +3952,60 @@ class TestWhatTheHomePageKeeps(WindowTestCase):
         self.pin(window, "Nuit").click()
         self.assertEqual(self.named(window), ["Ondes", "Nuit"])
 
+    def counting_glances(self):
+        """Every path `Show.glance` is asked about while this is in force."""
+        from podlibre.show import Show
+
+        asked = []
+        real = Show.glance.__func__
+
+        def counted(cls, path):
+            asked.append(path)
+            return real(cls, path)
+
+        Show.glance = classmethod(counted)
+        self.addCleanup(setattr, Show, "glance", classmethod(real))
+        return asked
+
+    def test_one_drawing_reads_each_podcast_once(self):
+        """The cards and the episodes under them come out of one walk of
+        the show files. It used to be two walks, so every podcast was
+        glanced twice and opened twice to draw one page."""
+        self.a_library("Ondes", "Micros")
+        window = self.home()
+        asked = self.counting_glances()
+        window.home_page.freshen()
+        self.assertEqual(sorted(asked), sorted(set(asked)))
+        self.assertEqual(len(asked), 2)
+
+    def test_wiring_the_page_up_counts_as_a_change(self):
+        """The hooks are set after the window is built, so the page has
+        already drawn itself out of nothing by the time it has them."""
+        from podlibre.ui.screens import HomeCard
+
+        self.a_library("Ondes")
+        window = self.home()
+        window.show_page("home")
+        window.home_page.contents_from = (
+            lambda entries: ([HomeCard(description="Half an hour.")]
+                             * len(entries), ()))
+        window.home_page.catch_up()         # what showEvent does
+        self.assertIn("Half an hour.",
+                      self.lines(self.card_named(window, "Ondes")))
+
+    def test_and_reads_nothing_while_another_page_is_on_screen(self):
+        """Opening a podcast changes the library, and that used to redraw
+        this page -- six show files read -- on the way to a screen that is
+        not this one."""
+        self.a_library("Ondes")
+        window = self.home()
+        window.show_page("shows")
+        asked = self.counting_glances()
+        window.refresh_sidebar()
+        self.assertEqual(asked, [], "it read the library it was not showing")
+        window.show_page("home")
+        self.assertTrue(asked, "it never caught up")
+
     def test_what_was_opened_last_is_drawn_first(self):
         import podlibre.__main__ as launcher
 
@@ -3755,7 +4041,9 @@ class TestTheLauncherGathersTheEpisodes(WindowTestCase):
     def gathered(self, window):
         import podlibre.__main__ as launcher
 
-        return launcher.home_episodes(window)
+        _cards, episodes = launcher.home_contents(window,
+                                                  window.library.all())
+        return list(episodes)
 
     def test_the_newest_come_first_whichever_podcast_they_are_in(self):
         self.a_show("Ondes", {"Older": "2026-01-01T09:00:00+00:00",
@@ -4396,6 +4684,47 @@ class TestEverythingFollowsTheLanguage(WindowTestCase):
         labels = [b.text()
                   for b in window.panel.handle.findChildren(QPushButton)]
         self.assertIn("Aufgaben", labels)
+
+    def test_the_home_page_follows_too(self):
+        """It had no `retranslate` at all, so choosing German left the
+        podcasts, the episodes and the tip in German -- those are built
+        again for their own reasons -- and the title, the buttons and the
+        two headings in English until Podlibre was next started."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        english = [i18n.t(key) for key in
+                   ("about.blurb", "welcome.create", "home.recent",
+                    "nav.plugins", "welcome.palette")]
+
+        i18n.set_language(LOCALES, "de")
+        window.retranslate()
+        said = [label.text()
+                for label in window.home_page.findChildren(QLabel)]
+        said += [button.text()
+                 for button in window.home_page.findChildren(QPushButton)]
+        for key in ("about.blurb", "welcome.create", "home.recent",
+                    "nav.plugins", "welcome.palette"):
+            self.assertIn(i18n.t(key), said, key)
+        for word in english:
+            self.assertNotIn(word, said, word)
+
+    def test_and_what_the_cards_say_with_it(self):
+        """A card's words are written when it is built, and a language says
+        nothing about the data it is built from -- so the page has to be
+        told to draw rather than asked."""
+        from podlibre.ui.screens import HomeCard
+
+        window = self.window(with_show=True)
+        window.home_page.contents_from = (
+            lambda entries: ([HomeCard(episodes=3)] * len(entries), ()))
+        window.show_page("home")
+        self.assertIn(i18n.t("home.episodes", count=3),
+                      self.lines(self.cards(window)[0]))
+
+        i18n.set_language(LOCALES, "de")
+        window.retranslate()
+        self.assertIn(i18n.t("home.episodes", count=3),
+                      self.lines(self.cards(window)[0]))
 
     def test_the_appearance_pane_follows(self):
         from podlibre.ui.screens import PreferencesScreen

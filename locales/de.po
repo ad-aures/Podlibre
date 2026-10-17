@@ -43,6 +43,9 @@ msgstr "Fehler"
 msgid "nav.settings"
 msgstr "Einstellungen"
 
+msgid "nav.docs"
+msgstr "Dokumentation"
+
 msgid "nav.no_shows"
 msgstr "Noch keine Sendung"
 
@@ -449,11 +452,7 @@ msgstr "Vollbild"
 msgid "command.panel"
 msgstr "Panel ein- oder ausblenden"
 
-msgid "welcome.title"
-msgstr "Einen Podcast machen, Schritt für Schritt"
 
-msgid "welcome.lede"
-msgstr "Podlibre folgt einem Arbeitsablauf: importieren, säubern, transkribieren, bearbeiten, veröffentlichen. Beginnen Sie mit einer bestehenden Sendung oder legen Sie eine neue an."
 
 msgid "welcome.import"
 msgstr "Aus einem RSS-Feed importieren"

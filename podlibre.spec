@@ -81,6 +81,8 @@ datas += present('fonts')        # PodcastFont: every workflow step's glyph,
                                  # and the licence that must travel with it
 datas += present('podlibre.svg')  # the window and taskbar icon, drawn at any size
 datas += present('squid.svg')    # the logo, drawn by the welcome and About screens
+datas += present('notice.json')  # what the project says about this build,
+                                 # until the repository is reached for a newer one
 
 a = Analysis(
     # `launcher.py`, not `podlibre/__main__.py`: PyInstaller runs its entry

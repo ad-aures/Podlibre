@@ -458,6 +458,11 @@ def _greyed(image: QImage) -> QImage:
     return out
 
 
+#: The stand-in, by the size it was asked for. It is one file rendered
+#: and greyed, and a home page with no covers on it asks a dozen times.
+_STAND_INS: dict = {}
+
+
 def stand_in(size: int, ratio: float = 1.0) -> QPixmap:
     """Podlibre's square mark in grey: the artwork of a podcast with none.
 
@@ -470,6 +475,8 @@ def stand_in(size: int, ratio: float = 1.0) -> QPixmap:
     that forgot to bundle the mark draws nothing rather than a broken
     picture.
     """
+    if (size, ratio) in _STAND_INS:
+        return _STAND_INS[(size, ratio)]
     renderer = QSvgRenderer(paths.ICON)
     if not renderer.isValid():
         return QPixmap()
@@ -482,6 +489,7 @@ def stand_in(size: int, ratio: float = 1.0) -> QPixmap:
     painter.end()
     grey = QPixmap.fromImage(_greyed(pixmap.toImage()))
     grey.setDevicePixelRatio(ratio)
+    _STAND_INS[(size, ratio)] = grey
     return grey
 
 

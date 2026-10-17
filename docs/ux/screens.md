@@ -158,9 +158,47 @@ Before there is anything in the library the cards are simply absent, and what is
 status page: a mark, a sentence, and somewhere to start. One page either way, rather than a
 welcome screen that is replaced by a library screen the moment it has served its purpose.
 
+Across the top, in one band as wide as the cards below it: the mark, the name with **which build
+this is** beside it, **the project's own baseline** — the same sentence the About window carries,
+rather than a line written for this screen alone — and at the far end the button that makes a
+podcast. It was a column down the middle — a logo, four centred sentences and
+a button stacked above the podcasts, with two thirds of the window empty either side and the
+cards pushed under the fold. Sideways it says the same things in a quarter of the height.
+
+Under it, a band of its own, is **what the project has to say about this build** — "not production ready,
+use it for testing, come and write a plugin" at the time of writing. That message is **read from
+the repository**, not written into the application: a build somebody installed in March should
+stop saying what was true in March. The copy that ships is what a first run with no network
+draws, the last one fetched is drawn the instant the page opens, and the repository is asked once
+per launch on a thread of its own. Nothing is sent but the request. Nothing is said to the user
+when it fails, because there is nothing they could do about it.
+
+**The web addresses in it are links**, opened in the reader's own browser. They are found in the
+text and made into links here rather than written as markup in the file: those words arrive over
+a network, and nothing that arrives over a network gets to decide how a label is drawn — or to
+write a link that says one address and goes to another. What a link in the notice says is where
+it goes, always. The box itself is quiet, a note at the top of a page: a yellow border and a
+warning sign made "come and write a plugin" look like an error somebody had to do something
+about.
+
+Under the cards are **Settings**, **Plugins** and **Documentation**. Settings is behind the cog and Plugins is a
+section inside Settings, so what is plugged in was three clicks from the page you land on — and
+on a build where the missing piece is a feed importer, that page is exactly where you are
+standing when you go looking for one. They are down here rather than beside *Create a new show*:
+the band at the top is what to do with a podcast, and these three are about Podlibre. The manual
+has a button of its own rather than a link inside the notice: a link in the notice is one you
+have to read the notice to find, and the notice is written in the repository and can say
+anything, so the way to the documentation would come and go with the message.
+
 At the foot of the page is **one tip**, taken at random, in a box of its own with a bulb beside
 it. As a grey line under a grey line it was read by nobody: the two quietest things on the page
-were the only two that had something to say.
+were the only two that had something to say. The box is as wide as the wall of cards above it,
+not the narrow column the sentences at the top are set in: under three cards a short box read as
+one that had failed to fill. With no cards there is no wall, and it keeps the column.
+
+A podcast's card also carries **a plus**, which starts an episode in it: the thing somebody comes
+to a podcast to do, and it used to be behind opening the podcast first. An episode's card has no
+plus — an episode has no episodes of its own.
 
 Each card has **a pin and a cross** in its corner, which appear under the pointer. The cross
 takes that podcast off the page — off the page, not out of the library: the sidebar still has

@@ -43,6 +43,9 @@ msgstr "Errores"
 msgid "nav.settings"
 msgstr "Ajustes"
 
+msgid "nav.docs"
+msgstr "Documentación"
+
 msgid "nav.no_shows"
 msgstr "Ningún programa todavía"
 
@@ -449,11 +452,7 @@ msgstr "Pantalla completa"
 msgid "command.panel"
 msgstr "Mostrar u ocultar el panel"
 
-msgid "welcome.title"
-msgstr "Haga un pódcast, paso a paso"
 
-msgid "welcome.lede"
-msgstr "Podlibre sigue un flujo de trabajo: importar, limpiar, transcribir, montar, publicar. Empiece con un programa que ya publique, o cree uno nuevo."
 
 msgid "welcome.import"
 msgstr "Importar desde un feed RSS"

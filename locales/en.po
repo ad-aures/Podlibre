@@ -16,7 +16,7 @@ msgid "about.version"
 msgstr "Version {version}"
 
 msgid "about.blurb"
-msgstr "The all-in-one, open-source, privacy-first desktop app made for podcasters — by podcasters."
+msgstr "The all-in-one, open-source, privacy-first desktop app made for podcasters—by podcasters."
 
 msgid "about.credits"
 msgstr "Free software under the GPLv3. Funded by the NLnet Foundation and Ad Aures."
@@ -42,6 +42,9 @@ msgstr "Errors"
 
 msgid "nav.settings"
 msgstr "Settings"
+
+msgid "nav.docs"
+msgstr "Documentation"
 
 msgid "nav.no_shows"
 msgstr "No show yet"
@@ -449,11 +452,7 @@ msgstr "Full screen"
 msgid "command.panel"
 msgstr "Show or hide the panel"
 
-msgid "welcome.title"
-msgstr "Make a podcast, step by step"
 
-msgid "welcome.lede"
-msgstr "Podlibre works through a workflow: import, clean up, transcribe, edit, publish. Start with a show you already publish, or begin a new one."
 
 msgid "welcome.import"
 msgstr "Import from an RSS feed"

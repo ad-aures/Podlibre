@@ -28,3 +28,8 @@ ICON = os.path.join(ROOT, "podlibre.svg")
 #: The logo: the whole squid, rather than the square mark cropped out of it for
 #: the icon. Tall, so it is given a height and takes whatever width it needs.
 LOGO = os.path.join(ROOT, "squid.svg")
+
+#: What the project has to say about this build, as it shipped. The same file
+#: is read from the repository at every launch; this copy is what a first run
+#: with no network draws. See `podlibre/notice.py`.
+NOTICE = os.path.join(ROOT, "notice.json")

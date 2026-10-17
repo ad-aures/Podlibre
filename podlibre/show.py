@@ -300,6 +300,30 @@ class Show:
         return os.path.join(directory, found[0]) if found else None
 
     @classmethod
+    @contextmanager
+    def _reading(cls, directory: str):
+        """The show file in *directory*, open read-only, or ``None``.
+
+        What a listing is allowed to do: no migration, no writes, and a
+        file that will not answer -- too old, too new, not ours, not there
+        -- reads as nothing rather than raising. `title_of` and `glance`
+        are the two callers, and this is the half they had in common.
+        """
+        found = cls.find_file(directory)
+        if not found:
+            yield None
+            return
+        try:
+            db = sqlite3.connect(f"file:{found}?mode=ro", uri=True)
+        except sqlite3.Error:
+            yield None
+            return
+        try:
+            yield db
+        finally:
+            db.close()
+
+    @classmethod
     def title_of(cls, directory: str) -> str:
         """A show's own name, read without opening it properly.
 
@@ -310,20 +334,14 @@ class Show:
         Returns an empty string when there is nothing to read, so callers can
         fall back to the folder's name.
         """
-        found = cls.find_file(directory)
-        if not found:
-            return ""
-        try:
-            db = sqlite3.connect(f"file:{found}?mode=ro", uri=True)
-        except sqlite3.Error:
-            return ""
-        try:
-            row = db.execute("SELECT title FROM show").fetchone()
+        with cls._reading(directory) as db:
+            if db is None:
+                return ""
+            try:
+                row = db.execute("SELECT title FROM show").fetchone()
+            except sqlite3.Error:
+                return ""           # too old, too new, or not ours to read
             return (row[0] or "") if row else ""
-        except sqlite3.Error:
-            return ""               # too old, too new, or not ours to read
-        finally:
-            db.close()
 
     #: How many of the recently worked on episodes a glance brings back.
     #: Enough for a home page to merge several shows and still have a
@@ -341,13 +359,14 @@ class Show:
         ``None`` when there is no show there to read, or when the file will
         not answer -- too old, too new, or not ours.
         """
-        found = cls.find_file(directory)
-        if not found:
-            return None
-        try:
-            db = sqlite3.connect(f"file:{found}?mode=ro", uri=True)
-        except sqlite3.Error:
-            return None
+        with cls._reading(directory) as db:
+            if db is None:
+                return None
+            return cls._glanced(directory, db)
+
+    @classmethod
+    def _glanced(cls, directory: str, db) -> "Glance | None":
+        """The queries behind `glance`, with the file already open."""
         try:
             title = db.execute("SELECT title FROM show WHERE id = 1").fetchone()
             said = dict(db.execute(
@@ -367,8 +386,6 @@ class Show:
                 "SELECT version FROM schema_version").fetchone()[0]
         except sqlite3.Error:
             return None             # too old, too new, or not ours to read
-        finally:
-            db.close()
         return Glance(
             title=(title[0] or "") if title else "",
             description=said.get("description") or "",
