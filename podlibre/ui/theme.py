@@ -290,14 +290,18 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
     font-weight: bold;
     letter-spacing: 1px;
 }}
+/* The two controls on the strip -- the way up, and the workflow's own
+   menu -- drawn as the steps beside them are. A bordered white box in a
+   row of chips reads as the one thing on the strip that is not a step,
+   which is exactly backwards: they are the two things on it that are. */
 #BarToggle {{
     color: {c['text_dim']};
-    border: 1px solid {c['line']};
-    border-radius: 4px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
     padding: 1px 6px;
-    background: {c['surface']};
 }}
-#BarToggle:hover {{ color: {c['text']}; border-color: {c['text_faint']}; }}
+#BarToggle:hover {{ background: {c['sunk']}; color: {c['text']}; }}
 /* The tab the strip is pulled down by. The row behind it is the page's own
    ground, so the tab alone carries the strip's colour: rolled up, that small
    shape hanging under the title bar is all that is left of the strip, which is
