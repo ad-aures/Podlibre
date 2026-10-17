@@ -463,8 +463,12 @@ QPlainTextEdit {{ color: {c['text']}; }}
        and that minimum made them 38 wide: a pill, not a circle. */
     min-width: 0;
 }}
+/* All three hover the same way, including close. The red it used to turn
+   is Windows' habit and Firefox's, not the desktop's: Web's close button
+   lights like its neighbours. It also put a dark red under a grey glyph,
+   which is the one place on the window where what the button does had
+   better stay legible. */
 #HeaderBar #WindowButton:hover {{ background: {c['line']}; }}
-#HeaderBar #WindowButton[closes="true"]:hover {{ background: {c['crit']}; }}
 /* A podcast on the home page: its cover, with its name under it. The name
    is quiet because the picture is what is being read -- a wall of bold
    words under four pictures is two things competing to be the tile. */

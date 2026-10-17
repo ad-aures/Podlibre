@@ -227,7 +227,6 @@ class WindowControls(QWidget):
         self.minimise = self._button("minimise", t("window.minimise"))
         self.maximise = self._button("maximise", t("window.maximise"))
         self.close = self._button("close", t("window.close"))
-        self.close.setProperty("closes", True)
         for button in (self.minimise, self.maximise, self.close):
             row.addWidget(button)
         self.minimise.clicked.connect(lambda: self.window().showMinimized())
