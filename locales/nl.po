@@ -759,6 +759,9 @@ msgstr "Voegt geen stap en geen veld toe; ze luistert."
 msgid "workflow.bar.label"
 msgstr "Werkwijze"
 
+msgid "workflow.bar.choose"
+msgstr "Werkwijze kiezen of bewerken"
+
 msgid "workflow.bar.go"
 msgstr "hieronder openen"
 

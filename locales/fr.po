@@ -759,6 +759,9 @@ msgstr "N'ajoute ni étape ni champ ; elle écoute."
 msgid "workflow.bar.label"
 msgstr "Workflow"
 
+msgid "workflow.bar.choose"
+msgstr "Choisir ou modifier ce workflow"
+
 msgid "workflow.bar.go"
 msgstr "l'ouvrir ci-dessous"
 

@@ -132,6 +132,37 @@ def build_registry(window: MainWindow) -> Registry:
     return registry
 
 
+def offer_workflows(window: MainWindow, show, scope: str) -> None:
+    """Tell the strip which workflow this is, and what else it could be.
+
+    At the level that is on screen: a podcast is made one way and its
+    episodes another, and the menu offers the workflows of whichever of
+    those the strip is drawing.
+    """
+    offered = window.plugin_workflows()
+    current = show.workflow(scope, offered)
+    window.top_bar.offer_workflows(
+        [(one.id, one.name) for one in show.workflows(scope, offered)],
+        current.id if current is not None else "", scope)
+
+
+def choose_workflow(window: MainWindow, scope: str, workflow_id: str) -> None:
+    """Make this podcast -- or its episodes -- another way.
+
+    The choice is kept in the show file, so it survives being closed and
+    travels with the folder. Everything on screen is drawn from the show
+    file, so drawing it again is all there is to do.
+    """
+    show = window.current_show
+    if show is None:
+        return
+    show.use_workflow(workflow_id, scope, window.plugin_workflows())
+    if scope == W.SCOPE_EPISODE and window.current_episode is not None:
+        draw_the_episode(window, show, window.current_episode, announce=False)
+    else:
+        show_ribbon(window, show)
+
+
 def show_ribbon(window: MainWindow, show):
     """Draw the podcast's own workflow: the strip, and the page behind it.
 
@@ -150,6 +181,7 @@ def show_ribbon(window: MainWindow, show):
         show.workflow(W.SCOPE_SHOW, window.plugin_workflows()),
         known, context, window.installed_plugins(), window.current_step)
     window.top_bar.show_phases(rows)
+    offer_workflows(window, show, W.SCOPE_SHOW)
 
     steps = [(activity, state) for _phase, _state, entries in rows
              for activity, state in entries]
@@ -260,6 +292,7 @@ def draw_the_episode(window: MainWindow, show, episode_id: int,
     # rather than one way of working imposed on every podcast.
     rows = W.phase_progress(show.workflow(offered=window.plugin_workflows()),
                             known, context, installed, window.current_step)
+    offer_workflows(window, show, W.SCOPE_EPISODE)
     # Flattened once and used three times: the count, the tooltips, and the
     # automatic steps. Each of those used to walk the rows again, and the last
     # of them traversed the whole workflow a second time.
@@ -1294,12 +1327,19 @@ def main(argv: list[str] | None = None) -> int:
         library.add(options["show"])
         window.refresh_sidebar()
 
+    window.top_bar.workflow_chosen.connect(
+        lambda scope, which: choose_workflow(window, scope, which))
     window.shows_page.opened.connect(lambda path: open_show(window, path))
     window.show_requested.connect(lambda path: open_show(window, path))
     window.show_forgotten.connect(lambda path: forget_show(window, path))
-    # The window draws the tiles from the library; what the library does not
-    # know is where each show keeps its picture, which is in the show file.
-    window.home_page.artwork_from = Show.image_of
+    # The window draws the cards from the library; what the library does not
+    # know is what is in each show -- its picture, what it says it is, and
+    # how far its latest episode has got -- all of which is in the show file.
+    window.home_page.card_from = lambda path: home_card(window, path)
+    window.home_page.episodes_from = lambda: home_episodes(window)
+    window.home_page.episode_chosen.connect(
+        lambda path, which: open_show_at(window, path, which))
+    wire_the_home_page(window)
     window.home_page.create_requested.connect(window.shows_page.create)
     window.home_page.show_chosen.connect(lambda path: open_show(window, path))
     # Through the activity, not a plugin name: whichever plugin declares

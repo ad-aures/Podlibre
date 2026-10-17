@@ -211,11 +211,16 @@ with a `−` when the strip is showing and a `+` when it is not; it is drawn in 
 shape, and rolled up it is the only thing left of the strip, which is what says where the strip
 went. The strip and its tab are **absent until there is a workflow**: before a podcast is open
 there is nothing in it, and an empty shelf with a tab that unfolds it is two controls that do
-nothing on the page people land on. A **pencil** at the far end of the strip opens the workflow
-editor — it edits the workflow,
-so it belongs to the workflow rather than to the title bar, where it would have nothing to act
-on, and it sits away from the steps because it is the one control there that does not take you
-to one of them. The row stops short of the right corner by the width of the tab, which floats
+nothing on the page people land on. At the far end of the strip is **the workflow's own menu**:
+it says which workflow this podcast is being made with — *Full*, *Quick*, one a plugin brought,
+one you made — and opens on *Edit this workflow* followed by every other workflow there is to
+use instead, the one in use ticked. It was a pencil that opened the editor and nothing else, so
+which workflow was in use was written nowhere on the screen and changing it meant going to the
+editor to find out there was a choice. It belongs to the workflow rather than to the header,
+where it would have nothing to act on, and it sits away from the steps because it is the one
+control there that does not take you to one of them. The up arrow beside the name is drawn like
+the steps are, for the same reason: a bordered box in a row of chips reads as the one thing on
+the strip that is not part of the workflow. The row stops short of the right corner by the width of the tab, which floats
 over that corner and would otherwise be drawn through whatever reached it. An **arrow** beside
 the steps leaves the episode for the podcast it belongs to: the workflow is two levels deep and
 there was no way back up the second of them, and leaving an episode by the trail landed on the

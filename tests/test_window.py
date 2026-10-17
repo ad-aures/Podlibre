@@ -4679,11 +4679,106 @@ class TestTheRibbonsButtons(WindowTestCase):
         self.click(self.chips(window)[0])
         self.assertEqual(window.current_page(), "show_details")
 
-    def test_the_pencil_opens_the_workflow_editor(self):
+    def test_the_workflow_menu_opens_the_editor_first(self):
+        """The button is a menu now -- which workflow this is, and the
+        others to use instead -- and editing this one is its first item."""
         window = self.episode()
         window.mount_page("workflow_editor", QLabel("Editor"))
-        self.click(window.top_bar._edit)
+        menu = window.top_bar.workflow_menu()
+        self.addCleanup(menu.deleteLater)
+        menu.actions()[0].trigger()
         self.assertEqual(window.current_page(), "workflow_editor")
+
+
+class TestTheWorkflowMenu(WindowTestCase):
+    """The far end of the strip says which workflow this podcast is being
+    made with, and offers the others.
+
+    It was a pencil that opened the editor and nothing else -- so which
+    workflow was in use was written nowhere on the screen, and changing it
+    meant going to the editor to find out there was a choice.
+    """
+
+    def bar(self, chosen: str = "quick"):
+        window = self.window()
+        window.top_bar.offer_workflows(
+            [("full", "Full"), ("quick", "Quick")], chosen, W.SCOPE_EPISODE)
+        return window
+
+    def menu(self, window):
+        menu = window.top_bar.workflow_menu()
+        self.addCleanup(menu.deleteLater)
+        return menu
+
+    def said(self, menu) -> list:
+        return [action.text() for action in menu.actions()
+                if not action.isSeparator()]
+
+    def test_the_button_says_which_one_is_in_use(self):
+        self.assertEqual(self.bar().top_bar._edit.text(), "Quick")
+
+    def test_editing_this_one_comes_first(self):
+        """Which is what the button used to do, and is still the thing
+        somebody who opens the menu is most likely to want."""
+        self.assertEqual(self.said(self.menu(self.bar()))[0],
+                         i18n.t("menu.edit_workflow"))
+
+    def test_then_every_workflow_there_is(self):
+        self.assertEqual(self.said(self.menu(self.bar()))[1:],
+                         ["Full", "Quick"])
+
+    def test_and_the_one_in_use_is_ticked(self):
+        menu = self.menu(self.bar())
+        ticked = [action.text() for action in menu.actions()
+                  if action.isCheckable() and action.isChecked()]
+        self.assertEqual(ticked, ["Quick"])
+
+    def test_choosing_another_says_which(self):
+        window = self.bar()
+        asked = []
+        window.top_bar.workflow_chosen.connect(
+            lambda scope, which: asked.append((scope, which)))
+        full, = [action for action in self.menu(window).actions()
+                 if action.text() == "Full"]
+        full.trigger()
+        self.assertEqual(asked, [(W.SCOPE_EPISODE, "full")])
+
+    def test_a_long_name_does_not_push_the_strip_about(self):
+        """A plugin may call its workflow anything at all, and the strip is
+        not the place to read it."""
+        window = self.window()
+        window.top_bar.offer_workflows(
+            [("mine", "A workflow with a really quite long name")], "mine",
+            W.SCOPE_EPISODE)
+        said = window.top_bar._edit.text()
+        self.assertNotEqual(said, "A workflow with a really quite long name")
+        self.assertTrue(said.endswith("\u2026"), said)
+
+    def test_choosing_one_changes_how_the_podcast_is_made(self):
+        """End to end: the choice is kept in the show file, which is what
+        draws the strip."""
+        import podlibre.__main__ as launcher
+
+        window = self.window()
+        show = Show.create(os.path.join(self.tmp, "Ondes"), "Ondes")
+        self.addCleanup(show.close)
+        window.current_show = show
+        self.assertEqual(show.workflow().id, "full")
+        launcher.choose_workflow(window, W.SCOPE_EPISODE, "quick")
+        self.assertEqual(show.workflow().id, "quick")
+
+    def test_and_the_strip_is_drawn_again_at_the_level_on_screen(self):
+        """No episode is open here, so what the strip is drawing is the
+        podcast's own workflow -- and that is what the button names, whatever
+        was just chosen for the episodes."""
+        import podlibre.__main__ as launcher
+
+        window = self.window()
+        show = Show.create(os.path.join(self.tmp, "Ondes"), "Ondes")
+        self.addCleanup(show.close)
+        window.current_show = show
+        launcher.choose_workflow(window, W.SCOPE_EPISODE, "quick")
+        self.assertEqual(window.top_bar._edit.text(), "Show")
 
 
 class TestTheStripSaysWhereYouAre(WindowTestCase):
@@ -4912,15 +5007,18 @@ class TestHidingTheRibbon(WindowTestCase):
         self.assertEqual(window.workflow_tab.toolTip(),
                          "Show the workflow")
 
-    def test_the_pencil_edits_the_workflow(self):
+    def test_the_menu_edits_the_workflow(self):
         window = self.bar()
         window.mount_page("workflow_editor", QLabel("Editor"))
-        window.top_bar._edit.click()
+        menu = window.top_bar.workflow_menu()
+        self.addCleanup(menu.deleteLater)
+        menu.actions()[0].trigger()
         self.assertEqual(window.current_page(), "workflow_editor")
 
-    def test_the_pencil_is_on_the_strip_so_it_goes_with_it(self):
-        """It edits the workflow, so it belongs to the workflow: put away with
-        the strip rather than left in the title bar with nothing to act on."""
+    def test_the_menu_is_on_the_strip_so_it_goes_with_it(self):
+        """It is the workflow's own menu, so it belongs to the workflow: put
+        away with the strip rather than left in the header with nothing to
+        act on."""
         window = self.bar()
         self.assertTrue(window.top_bar._edit.isVisible())
         window.workflow_tab.click()

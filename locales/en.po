@@ -759,6 +759,9 @@ msgstr "Adds no step and no field; it listens."
 msgid "workflow.bar.label"
 msgstr "Workflow"
 
+msgid "workflow.bar.choose"
+msgstr "Choose or edit this workflow"
+
 msgid "workflow.bar.go"
 msgstr "open it below"
 

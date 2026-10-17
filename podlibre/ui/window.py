@@ -929,6 +929,9 @@ class WorkflowBar(QWidget):
     steps_changed = Signal()
     #: The arrow: leave this workflow for the one it belongs to.
     up_requested = Signal()
+    #: A workflow was chosen from the strip's menu: the scope it was chosen
+    #: at, and which workflow.
+    workflow_chosen = Signal(str, str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -959,15 +962,28 @@ class WorkflowBar(QWidget):
         self._label = QLabel()
         self._label.setObjectName("BarLabel")
 
-        # At the far end, away from the steps: it does not go anywhere in this
-        # workflow, it opens the screen where the workflow itself is changed.
-        # The tab hangs over that corner, so `keep_clear` holds the row short
-        # of it rather than leaving the two to overlap.
+        # At the far end, away from the steps: it does not go anywhere in
+        # this workflow, it says which workflow this is and opens the menu
+        # of the others. The tab hangs over that corner, so `keep_clear`
+        # holds the row short of it rather than leaving the two to overlap.
+        #
+        # The name with a chevron after it, which is what a drop-down looks
+        # like everywhere -- and the name is worth saying: which workflow a
+        # podcast is being made with was written nowhere on this screen.
         self._edit = QToolButton()
         self._edit.setObjectName("BarToggle")
         self._edit.setCursor(Qt.CursorShape.PointingHandCursor)
         self._edit.setFixedHeight(22)
-        self._edit.clicked.connect(self.edit_requested.emit)
+        self._edit.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        # Qt puts a button's icon before its text; right to left puts the
+        # chevron after the name, where a drop-down's belongs.
+        self._edit.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self._edit.clicked.connect(self.open_workflow_menu)
+        #: ``[(id, name), …]`` to choose from, and which is in use.
+        self._choices: list = []
+        self._chosen = ""
+        self._scope = W.SCOPE_EPISODE
 
         # Expanded, this is every step of the workflow -- thirteen of them in
         # the shipped one, more with plugins. Laid out directly they squeeze
@@ -1017,10 +1033,51 @@ class WorkflowBar(QWidget):
         left, top, _right, bottom = self._outer.getContentsMargins()
         self._outer.setContentsMargins(left, top, room, bottom)
 
+    #: How much of a workflow's name the button carries. A plugin may call
+    #: its own anything at all, and the strip is not the place to find out.
+    NAME = 110
+
+    def offer_workflows(self, choices, chosen: str, scope: str) -> None:
+        """What this podcast could be made with, and what it is being made
+        with now. *choices* is ``[(id, name), …]``."""
+        self._choices = list(choices)
+        self._chosen = chosen
+        self._scope = scope
+        self.retranslate()
+
+    def workflow_menu(self) -> QMenu:
+        """Edit this workflow, then every workflow there is to use instead.
+
+        Made rather than kept, like the window's own menu, so it says what
+        is true now -- and so a test can read it without a menu opening on
+        screen and waiting for a click that never comes.
+        """
+        menu = QMenu(self)
+        menu.addAction(t("menu.edit_workflow"), self.edit_requested.emit)
+        if self._choices:
+            menu.addSeparator()
+            for workflow_id, name in self._choices:
+                action = menu.addAction(name)
+                action.setCheckable(True)
+                action.setChecked(workflow_id == self._chosen)
+                action.triggered.connect(
+                    lambda _checked=False, which=workflow_id:
+                        self.workflow_chosen.emit(self._scope, which))
+        return menu
+
+    def open_workflow_menu(self) -> None:
+        """Drop that menu under the button that asked for it."""
+        menu = self.workflow_menu()
+        menu.exec(self._edit.mapToGlobal(QPoint(0, self._edit.height())))
+        menu.deleteLater()
+
     def retranslate(self) -> None:
         self._label.setText(t("workflow.bar.label").upper())
-        said = t("menu.edit_workflow")
-        icons.apply(self._edit, "edit", "text_dim")
+        said = t("workflow.bar.choose")
+        icons.apply(self._edit, "down", "text_dim")
+        name = dict(self._choices).get(self._chosen, "")
+        self._edit.setText(self._edit.fontMetrics().elidedText(
+            name, Qt.TextElideMode.ElideRight, self.NAME))
         self._edit.setToolTip(said)
         self._edit.setAccessibleName(said)
         up = t("workflow.bar.up")

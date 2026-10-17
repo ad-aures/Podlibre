@@ -759,6 +759,9 @@ msgstr "Fügt weder Schritt noch Feld hinzu; es hört zu."
 msgid "workflow.bar.label"
 msgstr "Workflow"
 
+msgid "workflow.bar.choose"
+msgstr "Workflow wählen oder bearbeiten"
+
 msgid "workflow.bar.go"
 msgstr "unten öffnen"
 

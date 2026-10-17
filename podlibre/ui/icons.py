@@ -68,6 +68,7 @@ DESKTOP_NAMES = {
     "link": "adw-external-link-symbolic",
     "edit": "document-edit-symbolic",
     "folder": "folder-symbolic",
+    "down": "pan-down-symbolic",
 }
 
 #: What only PodcastFont has: the vocabulary of podcasting itself.
@@ -271,6 +272,13 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
                               QPointF(7, 11.5), QPointF(4, 14.5)])
         painter.drawPolyline([QPointF(12, 12), QPointF(12, 6),
                               QPointF(14.5, 6)])
+    elif name == "down":
+        # The chevron that says a menu opens here. A bare one, because
+        # beside a name it can mean nothing else -- the arrow with a stem
+        # drawn above is `up`, which means "out of this and into what it
+        # belongs to" and is a different promise.
+        painter.drawPolyline([QPointF(5, 7), QPointF(9, 11.5),
+                              QPointF(13, 7)])
     elif name == "remove":
         # Drawn rather than typed. A multiplication sign in a button is at the
         # mercy of whatever font the desktop substitutes, and this project has

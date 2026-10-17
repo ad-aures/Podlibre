@@ -759,6 +759,9 @@ msgstr "Non aggiunge né passi né campi; ascolta."
 msgid "workflow.bar.label"
 msgstr "Flusso"
 
+msgid "workflow.bar.choose"
+msgstr "Scegli o modifica questo flusso di lavoro"
+
 msgid "workflow.bar.go"
 msgstr "aprirla sotto"
 
