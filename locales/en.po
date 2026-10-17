@@ -453,7 +453,40 @@ msgid "welcome.palette"
 msgstr "Everything else is one keystroke away — Ctrl+K"
 
 msgid "home.recent"
-msgstr "Your podcasts"
+msgstr "Recent podcasts"
+
+msgid "home.episodes_recent"
+msgstr "Recent episodes"
+
+msgid "home.pin"
+msgstr "Pin it to the home page"
+
+msgid "home.unpin"
+msgstr "Stop pinning it here"
+
+msgid "home.forget"
+msgstr "Take it off the home page"
+
+msgid "home.no_description"
+msgstr "No description yet."
+
+msgid "home.episodes"
+msgstr "{count} episodes"
+
+msgid "home.one_episode"
+msgstr "1 episode"
+
+msgid "home.more_steps"
+msgstr "+{count}"
+
+msgid "home.next"
+msgstr "Next: {step}"
+
+msgid "home.all_done"
+msgstr "Every step is done"
+
+msgid "home.nothing_next"
+msgstr "Nothing to start yet"
 
 msgid "home.tip.1"
 msgstr "Tip: press Ctrl+K and type what you want. Every command is in there."

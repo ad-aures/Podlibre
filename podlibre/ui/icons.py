@@ -68,6 +68,9 @@ DESKTOP_NAMES = {
     "link": "adw-external-link-symbolic",
     "edit": "document-edit-symbolic",
     "folder": "folder-symbolic",
+    # Yaru has one; Adwaita does not, so the pin below is what most
+    # desktops will actually draw.
+    "pin": "view-pin-symbolic",
     "down": "pan-down-symbolic",
 }
 
@@ -279,6 +282,20 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
         # belongs to" and is a different promise.
         painter.drawPolyline([QPointF(5, 7), QPointF(9, 11.5),
                               QPointF(13, 7)])
+    elif name == "tip":
+        # A bulb: the glass, and two lines of the screw under it. What every
+        # application draws beside a hint, and the one mark somebody reads
+        # as "this is worth knowing" rather than "something is wrong".
+        painter.drawEllipse(QRectF(5.0, 2.0, 8.0, 8.0))
+        painter.drawLine(7.0, 13.5, 11.0, 13.5)
+    elif name == "pin":
+        # A thumbtack, head on: the ring of the head, the collar it is
+        # pressed by, and the needle. Not a star -- a star means "favourite"
+        # everywhere else, and this is about where a thing stays rather than
+        # about liking it.
+        painter.drawEllipse(QRectF(6.0, 2.5, 6.0, 6.0))
+        painter.drawLine(4.5, 9.5, 13.5, 9.5)
+        painter.drawLine(9, 9.5, 9, 15.5)
     elif name == "remove":
         # Drawn rather than typed. A multiplication sign in a button is at the
         # mercy of whatever font the desktop substitutes, and this project has

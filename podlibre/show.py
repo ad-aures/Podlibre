@@ -197,6 +197,33 @@ class Episode:
         return os.path.join(EPISODES_DIR, self.slug)
 
 
+@dataclass(frozen=True)
+class Glance:
+    """What a listing can learn about a show without opening it properly.
+
+    `current` says whether the file is at this build's schema version. It is
+    here so that a caller wanting more than this -- the workflow of the
+    latest episode, say -- can open the show knowing it will not be migrated
+    as a side effect of drawing a list.
+    """
+
+    title: str = ""
+    description: str = ""
+    #: Where its artwork is: an absolute path, or whatever was stored when
+    #: that is a URL. Empty when the show has none.
+    image: str = ""
+    episodes: int = 0
+    #: The show's own last episode: the bottom of its episode list.
+    latest: str = ""
+    latest_id: int | None = None
+    #: The ones worked on most recently, newest first, as
+    #: ``((id, title, when), …)``. A different order from the one above and
+    #: a different question: which episode is last in the podcast, and
+    #: which episodes somebody has been in lately.
+    recent: tuple = ()
+    current: bool = False
+
+
 class Show:
     """An open show file.
 
@@ -298,36 +325,69 @@ class Show:
         finally:
             db.close()
 
+    #: How many of the recently worked on episodes a glance brings back.
+    #: Enough for a home page to merge several shows and still have a
+    #: handful left after sorting them.
+    RECENT = 6
+
     @classmethod
-    def image_of(cls, directory: str) -> str:
-        """Where a show's artwork is, read without opening it properly.
+    def glance(cls, directory: str) -> "Glance | None":
+        """The little a listing needs about a show, without opening it.
 
-        The same read-only glance as `title_of`, for the same reason: a home
-        page drawing six tiles should not migrate six show files to find six
-        pictures.
+        The same read-only look as `title_of`, for the same reason and then
+        some: a home page drawing six cards should not migrate six show
+        files as a side effect of saying what is in them.
 
-        Returns an empty string when there is none, which is what a podcast
-        nobody has given a picture to looks like. A path stored relative to
-        the show folder comes back joined to it; anything with a scheme in
-        it -- an `itunes:image` read out of a feed is a URL -- comes back as
-        it was stored, for the caller to make what it can of.
+        ``None`` when there is no show there to read, or when the file will
+        not answer -- too old, too new, or not ours.
         """
         found = cls.find_file(directory)
         if not found:
-            return ""
+            return None
         try:
             db = sqlite3.connect(f"file:{found}?mode=ro", uri=True)
         except sqlite3.Error:
-            return ""
+            return None
         try:
-            row = db.execute(
-                "SELECT value FROM field_value WHERE key = 'image' "
-                "AND target = ? AND target_id = 1", (F.SHOW,)).fetchone()
+            title = db.execute("SELECT title FROM show WHERE id = 1").fetchone()
+            said = dict(db.execute(
+                "SELECT key, value FROM field_value "
+                "WHERE target = ? AND target_id = 1", (F.SHOW,)).fetchall())
+            episodes = db.execute("SELECT COUNT(*) FROM episode").fetchone()[0]
+            # The last of the order the episode list itself uses, so the one
+            # named here is the one at the bottom of that list.
+            latest = db.execute("SELECT id, title FROM episode "
+                                "ORDER BY position DESC, id DESC "
+                                "LIMIT 1").fetchone()
+            recent = db.execute(
+                "SELECT id, title, updated_at FROM episode "
+                "ORDER BY updated_at DESC, id DESC LIMIT ?",
+                (cls.RECENT,)).fetchall()
+            version = db.execute(
+                "SELECT version FROM schema_version").fetchone()[0]
         except sqlite3.Error:
-            return ""               # too old, too new, or not ours to read
+            return None             # too old, too new, or not ours to read
         finally:
             db.close()
-        said = (row[0] if row else "") or ""
+        return Glance(
+            title=(title[0] or "") if title else "",
+            description=said.get("description") or "",
+            image=cls._beside(directory, said.get("image") or ""),
+            episodes=episodes,
+            latest=(latest[1] or "") if latest else "",
+            latest_id=latest[0] if latest else None,
+            recent=tuple((row[0], row[1] or "", row[2]) for row in recent),
+            current=version == SCHEMA_VERSION)
+
+    @staticmethod
+    def _beside(directory: str, said: str) -> str:
+        """A stored path, made sense of from outside the show folder.
+
+        A path kept relative to the show is joined to it, so a podcast that
+        has been moved with its picture inside it still has one. Anything
+        with a scheme in it -- `itunes:image` is a URL, and an imported show
+        carries what the feed said -- is left exactly as it was stored.
+        """
         if not said or os.path.isabs(said) or "://" in said:
             return said
         return os.path.join(directory, said)

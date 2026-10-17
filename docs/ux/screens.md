@@ -113,23 +113,72 @@ needs to say.
 
 The page Podlibre opens on, and what the house button goes back to. A browser's home page, in
 the shape that works for one: the mark, the one or two things worth doing, **the podcasts you
-were last in** as a wall of tiles, and a line of advice taken at random from four. The field
+were last in** as a wall of cards, and a line of advice taken at random from four. The field
 above it is empty, so what it shows is its own invitation — *Type a command, or ask…*
 
-**A tile is a picture with a name under it**, three to a row, because a picture is how somebody
-recognises the thing they keep coming back to — and a podcast has one already: the cover every
-directory shows. It is read from the show file, cropped square from the middle and taken in at
-the corners. A podcast with no cover yet gets **Podlibre's own mark in grey**: a stand-in says
-*there is no picture here* where a gap says *something went wrong*, and the mark in its own pink
-would read as a podcast belonging to Podlibre. The picture counts as part of the page, so giving
-a show a cover redraws its tile — nothing else about the library has changed.
+**A card is what there is to know about one podcast**, three to a row and fewer in a narrow
+window:
 
-Before there is anything in the library the tiles are simply absent, and what is left is GNOME's
+- its **cover**, because a picture is how somebody recognises the thing they keep coming back
+  to, cropped square from the middle and taken in at the corners;
+- its **name**, and the **description** it carries in its own metadata, cut to two lines;
+- **how many episodes** it has and **which was the last of them**;
+- a **mark for every step** of that episode's workflow — the same marks the strip across the top
+  of the window uses — and, under them, **what there is to do next**: *Next: Reduce noise*, or
+  that every step is done, or that nothing can be started yet.
+
+A home page that lists names tells you what you already knew, which is which podcasts are yours.
+This one says what has happened in each of them since you were last there.
+
+A podcast with no cover yet gets **Podlibre's own mark in grey**: a stand-in says *there is no
+picture here* where a gap says *something went wrong*, and the mark in its own pink would read as
+a podcast belonging to Podlibre.
+
+What a card says is read from the show file rather than from the library, which knows only names
+and paths. The reading is a **read-only glance** that migrates nothing — a page that listed six
+podcasts must not rewrite six show files as a side effect of drawing itself — and the steps,
+which need more than a glance, are worked out only for a show already at this build's version.
+An older one shows everything but its steps until something opens it properly.
+
+### The episodes under them
+
+A podcast is where the work lives; an episode is where it is done, so the page offers both. Under
+the podcasts are **the episodes worked on most recently, across the whole library**, newest
+first: the podcast's cover, the episode's title, which podcast it belongs to, and the same marks
+and *next* line a podcast's card carries — for that episode rather than for the podcast's latest.
+Pressing one opens the podcast **at that episode**, not at whichever step of whichever episode
+came first.
+
+It is the one list neither the sidebar nor a podcast's own page can give, because each of those
+knows about one podcast at a time, and the thing somebody wants at nine in the morning is
+usually the episode they had open at six last night. Each show file is opened once however many
+of its episodes are on the page.
+
+Before there is anything in the library the cards are simply absent, and what is left is GNOME's
 status page: a mark, a sentence, and somewhere to start. One page either way, rather than a
 welcome screen that is replaced by a library screen the moment it has served its purpose.
 
-The tiles are asked for when the page is opened, so a podcast made two screens ago is on it when
-you come back.
+At the foot of the page is **one tip**, taken at random, in a box of its own with a bulb beside
+it. As a grey line under a grey line it was read by nobody: the two quietest things on the page
+were the only two that had something to say.
+
+Each card has **a pin and a cross** in its corner, which appear under the pointer. The cross
+takes that podcast off the page — off the page, not out of the library: the sidebar still has
+it, the folder is untouched, and **opening it puts it back**, because asking for a thing is the
+clearest statement there is that it belongs here. The pin keeps it on the page and first in the
+order, however much else is opened; a pinned card keeps its pin showing, because being able to
+see which things are pinned is the whole point of pinning them. The same two buttons are on an
+episode's card and mean the same things.
+
+What is remembered — what was opened when, what is pinned, what has been taken off — is kept in
+Podlibre's own settings rather than in a show file: it is about this person's window, and
+copying a podcast folder to another machine should not carry somebody else's home page with it.
+
+The cards are asked for when the page is opened, so a podcast made two screens ago is on it when
+you come back — and what is on them counts as well as which podcasts they are, so describing a
+show or finishing a step redraws its card. **The page scrolls**, because a library is as long as
+it is and a window is whatever size it was dragged to; the mark at the top of it used to be the
+first thing a short window clipped.
 
 ## First run
 
@@ -514,18 +563,6 @@ every one of them is optional and a form that cannot be put back to empty decide
 drop-down hides every option but the chosen one and takes two clicks to change it; with three
 options there is nothing worth hiding. Beyond four there is: a row wider than the form is worse
 than the drop-down it replaced, so `medium`'s seven stay in one.
-
-## Where Podlibre opens
-
-The **home page**, which is the page that says what to do next — or **where you left off**, for
-somebody who works on one podcast for a week and wants it in front of them. The choice is in
-Settings, beside the theme and the language.
-
-Where you left off means the podcast or the episode you last opened, and the page you were on
-inside it. Anything that has gone since — a folder deleted, a drive not plugged in this morning,
-a page this build no longer has — is a home page, which is where Podlibre opens by default
-anyway. A podcast named on the command line wins over both: asking for one by name is asking for
-that one.
 
 ## Themes and language
 

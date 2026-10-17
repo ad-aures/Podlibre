@@ -11,8 +11,6 @@ holds places rather than actions, boxed lists, and one accent used sparingly.
 """
 from __future__ import annotations
 
-from typing import NamedTuple
-
 from PySide6.QtCore import (QEasingCurve, QEvent, QPoint, QPropertyAnimation,
                            QRectF, QSettings, QSize, Qt, Signal)
 from PySide6.QtGui import (QColor, QFont, QIcon, QKeySequence, QPainterPath,
@@ -31,54 +29,13 @@ from ..tasks import RUNNING
 from .. import fields as F
 from .. import log as L
 from .fields_editor import FieldsEditor
-from .screens import (ErrorsPanel, HomeScreen, LogPanel, PluginsScreen,
-                      SettingsScreen, ShowScreen, ShowsScreen, TasksScreen,
-                      _clear, _label)
+from .screens import (ErrorsPanel, HomeScreen, LogPanel, PILL,
+                      PluginsScreen, SettingsScreen, ShowScreen, ShowsScreen,
+                      TasksScreen, _clear, _label, _state_mark)
 
 #: One row of the workflow. Fixed, because a list of steps that jitters as its
 #: labels change length is harder to read than one that does not.
 ROW_HEIGHT = 42
-
-class Look(NamedTuple):
-    """How one state is shown."""
-
-    #: The word for it, resolved when it is drawn so that changing language
-    #: redraws rather than restarts.
-    key: str
-    #: The mark that goes before the step's name. A state is said twice --
-    #: the colour and the shape -- because colour alone does not say "done"
-    #: to every reader.
-    mark: str
-    #: The colour both are drawn in. Named here as well as in the stylesheet
-    #: because a pixmap has to be painted in something and a stylesheet
-    #: cannot be asked what colour it chose.
-    ink: str
-
-
-#: The six states a step can be in, and how each one looks.
-PILL = {
-    W.STATE_DONE: Look("workflow.done", "check", "ok"),
-    W.STATE_ONGOING: Look("workflow.ongoing", "running", "crit"),
-    W.STATE_ACTIVE: Look("workflow.active", "pencil", "focus"),
-    W.STATE_READY: Look("workflow.ready", "play", "accent"),
-    W.STATE_NOT_READY: Look("workflow.not_ready", "waiting", "text_faint"),
-    W.STATE_NEEDS_PLUGIN: Look("workflow.needs_plugin", "plugin", "warn"),
-}
-
-
-def _state_mark(state: str) -> QLabel:
-    """The mark for a state, in the state's own colour.
-
-    The one coloured thing about a step. Every step carries one, wherever it
-    is drawn: on the strip, on the page, and in whatever a plugin builds
-    that shows a step at all.
-    """
-    look = PILL[state]
-    mark = _label("", "StateMark")
-    mark.setFixedWidth(icons.SIZE)
-    icons.apply(mark, look.mark, look.ink)
-    return mark
-
 
 class Chip(QWidget):
     """A step on the strip: its state's mark, and its name.
@@ -1871,6 +1828,11 @@ class MainWindow(QMainWindow):
         #: Set by whoever opens a show; returns its bookmarks. Left unset when
         #: no show is open, which is why the sidebar can draw before one is.
         self.find_bookmarks = None
+        #: Set by the launcher: what the home page has been asked to keep,
+        #: in what order, and what has been taken off it. `None` in a window
+        #: built without one, and then the home page is the library's own
+        #: order.
+        self.recents = None
         #: Set by whoever loads the plugins: takes a question, gives an
         #: answer, and may take its time. ``None`` when nothing can answer,
         #: which is what the Prompt says rather than hiding the offer.

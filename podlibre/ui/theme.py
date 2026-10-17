@@ -484,18 +484,43 @@ QPlainTextEdit {{ color: {c['text']}; }}
    which is the one place on the window where what the button does had
    better stay legible. */
 #HeaderBar #WindowButton:hover {{ background: {c['line']}; }}
-/* A podcast on the home page: its cover, with its name under it. The name
-   is quiet because the picture is what is being read -- a wall of bold
-   words under four pictures is two things competing to be the tile. */
-#HomeTile {{
+/* A podcast on the home page: its cover, what it says it is, and where it
+   has got to. A card is a button with a layout inside it, so the rule
+   carries the ground and the edge and nothing about text -- the lines are
+   labels, named below, and the padding is the layout's. */
+#HomeCard {{
     background: {c['surface']};
     border: 1px solid {c['line']};
     border-radius: 12px;
-    padding: 10px;
-    font-size: 9pt;
+    padding: 0;
 }}
-#HomeTile:hover {{ border-color: {c['accent']}; }}
-#HomeTip {{ color: {c['text_faint']}; font-size: 9pt; }}
+#HomeCard:hover {{ border-color: {c['accent']}; }}
+#HomeCardTitle {{ font-weight: bold; }}
+/* The pin and the cross in a card's corner. Quiet: they are what you can
+   do to the card, not what the card is. */
+#CardTool {{
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 2px;
+}}
+#CardTool:hover {{ background: {c['sunk']}; }}
+#HomeCardText {{ color: {c['text_dim']}; font-size: 9pt; }}
+/* What the card says under its own breath: how many episodes, which was
+   last, what there is to do next. */
+#HomeCardQuiet {{ color: {c['text_faint']}; font-size: 9pt; }}
+/* A tip: worth reading on the way past, which the grey line under a grey
+   line was not -- the two quietest things on the page were the only two
+   with something to say. A soft accent ground, and a bulb beside it that
+   says "worth knowing" where a warning mark would say "something is
+   wrong". */
+#HomeTip {{
+    background: {c['accent_soft']};
+    border: 1px solid {c['accent_soft']};
+    border-radius: 10px;
+}}
+#HomeTipWord {{ color: {c['text']}; font-size: 9pt; }}
+#HomeTipMark {{ background: transparent; }}
 /* The sections of Settings, which are drawn in the sidebar while that
    page is open: the sidebar's own ground and edge, not a card's. Without
    the first two lines it keeps the border and the rounded corners every

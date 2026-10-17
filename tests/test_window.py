@@ -420,11 +420,13 @@ class TestEveryButtonCarriesAnIcon(WindowTestCase):
     trail are a path of names, and the last part of a trail is not a button
     at all -- half a row of marks is worse than none. The pills in
     Preferences are the options of one question, where the same mark six
-    times over says nothing about which language is which.
+    times over says nothing about which language is which. A card on the
+    home page is a button only by construction: what is on it is a picture
+    and four lines, and the picture is the mark.
     """
 
     #: By object name. These are the ones that stay words.
-    BARE = ("Crumb",)
+    BARE = ("Crumb", "HomeCard")
 
     def unmarked(self, root) -> list:
         from PySide6.QtWidgets import QToolButton
@@ -2990,42 +2992,62 @@ class TestTheHomePage(WindowTestCase):
     """What Podlibre opens on, and what Home goes back to.
 
     A browser's home page, in the shape that works for one: the mark, the
-    one or two things worth doing, the podcasts you were last in, and a line
-    of advice. Before there is anything in it, the tiles are absent and what
-    is left is where to start.
+    one or two things worth doing, the podcasts you were last in as cards,
+    and a line of advice. Before there is anything in it, the cards are
+    absent and what is left is where to start.
     """
 
-    def tiles(self, window) -> list:
-        """The podcast tiles. They are tool buttons rather than push
-        buttons: a picture with a name under it is a shape a push button
-        does not have."""
-        from PySide6.QtWidgets import QAbstractButton
-
+    def cards(self, window) -> list:
+        """The podcast cards. A card is a button with a layout inside it,
+        so what it says is in labels rather than in the button's own
+        text."""
         return [button
-                for button in window.home_page.findChildren(QAbstractButton)
-                if button.objectName() == "HomeTile"]
+                for button in window.home_page.findChildren(QPushButton)
+                if button.objectName() == "HomeCard"]
 
-    def test_the_podcasts_are_tiles_on_it(self):
+    def lines(self, card) -> list:
+        """What one card says, top to bottom."""
+        from PySide6.QtWidgets import QLabel
+
+        return [label.text() for label in card.findChildren(QLabel)
+                if label.text()]
+
+    def card_named(self, window, name: str):
+        card, = [one for one in self.cards(window)
+                 if name in self.lines(one)]
+        return card
+
+    def cover(self, card):
+        """The picture on a card: the one label with no words on it."""
+        from PySide6.QtWidgets import QLabel
+
+        label, = [one for one in card.findChildren(QLabel)
+                  if not one.text() and one.pixmap() is not None
+                  and not one.pixmap().isNull()]
+        return label.pixmap()
+
+    def test_the_podcasts_are_cards_on_it(self):
         window = self.window(with_show=True)
         window.show_page("home")
-        self.assertIn("Ondes Courtes", [t.text() for t in self.tiles(window)])
+        self.assertIn("Ondes Courtes",
+                      [line for card in self.cards(window)
+                       for line in self.lines(card)])
 
     def test_pressing_one_asks_for_it_by_path(self):
         window = self.window(with_show=True)
         window.show_page("home")
         asked = []
         window.home_page.show_chosen.connect(asked.append)
-        tile, = [t for t in self.tiles(window) if t.text() == "Ondes Courtes"]
-        tile.click()
+        self.card_named(window, "Ondes Courtes").click()
         self.assertEqual(asked, [os.path.join(self.tmp, "Ondes Courtes")])
 
-    def test_every_tile_carries_a_picture(self):
-        """A home page of pictures is how a browser's is read; a tile with
+    def test_every_card_carries_a_picture(self):
+        """A home page of pictures is how a browser's is read; a card with
         no picture on it is a gap in the wall."""
         window = self.window(with_show=True)
         window.show_page("home")
-        for tile in self.tiles(window):
-            self.assertFalse(tile.icon().isNull(), tile.text())
+        for card in self.cards(window):
+            self.assertFalse(self.cover(card).isNull())
 
     def test_a_podcast_with_no_artwork_gets_the_mark_in_grey(self):
         """Grey, because it stands in for a picture rather than claiming to
@@ -3033,8 +3055,7 @@ class TestTheHomePage(WindowTestCase):
         podcasts belonging to Podlibre."""
         window = self.window(with_show=True)
         window.show_page("home")
-        tile, = [t for t in self.tiles(window) if t.text() == "Ondes Courtes"]
-        image = tile.icon().pixmap(72, 72).toImage()
+        image = self.cover(self.card_named(window, "Ondes Courtes")).toImage()
         coloured = [(x, y) for y in range(image.height())
                     for x in range(image.width())
                     if len({image.pixelColor(x, y).red(),
@@ -3042,28 +3063,191 @@ class TestTheHomePage(WindowTestCase):
                             image.pixelColor(x, y).blue()}) > 1]
         self.assertEqual(coloured, [], "there is colour in the stand-in")
 
+    def drawn(self, window, **card):
+        """Draw the cards again with *card* standing for every podcast."""
+        from podlibre.ui.screens import HomeCard
+
+        window.home_page.card_from = lambda _path: HomeCard(**card)
+        window.home_page.freshen()
+
     def test_and_a_podcast_with_artwork_gets_its_own(self):
-        """And the tile is drawn again when the picture appears: the
+        """And the card is drawn again when the picture appears: the
         library knows nothing about artwork, so nothing else would say
         that this page had changed."""
         from PySide6.QtGui import QColor, QPixmap
-        from podlibre.show import Show
 
         window = self.window(with_show=True)
+        window.show_page("home")
         cover = os.path.join(self.tmp, "cover.png")
         red = QPixmap(64, 64)
         red.fill(QColor("#ff0000"))
         self.assertTrue(red.save(cover))
-        show = Show.open(os.path.join(self.tmp, "Ondes Courtes"))
-        self.addCleanup(show.close)
-        show.set_field("show", 1, "image", cover)
-        window.home_page.artwork_from = Show.image_of
-        window.home_page.freshen()
-        tile, = [t for t in self.tiles(window) if t.text() == "Ondes Courtes"]
-        image = tile.icon().pixmap(72, 72).toImage()
-        self.assertEqual(image.pixelColor(36, 36).name(), "#ff0000")
+        self.drawn(window, cover=cover)
+        image = self.cover(self.card_named(window, "Ondes Courtes")).toImage()
+        self.assertEqual(image.pixelColor(44, 44).name(), "#ff0000")
 
-    def test_an_empty_library_has_no_tiles_and_no_heading(self):
+    def test_a_card_says_what_the_podcast_says_about_itself(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, description="Half an hour about radio.")
+        self.assertIn("Half an hour about radio.",
+                      self.lines(self.card_named(window, "Ondes Courtes")))
+
+    def test_and_says_so_when_it_says_nothing(self):
+        """An empty line where a description goes reads as a card that
+        failed to draw."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, description="")
+        self.assertIn(i18n.t("home.no_description"),
+                      self.lines(self.card_named(window, "Ondes Courtes")))
+
+    def test_it_counts_the_episodes_and_names_the_last_one(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, episodes=12, latest="Le son du silence")
+        said = self.lines(self.card_named(window, "Ondes Courtes"))
+        self.assertIn(i18n.t("home.episodes", count=12) + " \u00b7 "
+                      "Le son du silence", said)
+
+    def test_one_episode_is_not_said_as_one_episodes(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, episodes=1, latest="Pilot")
+        self.assertIn(i18n.t("home.one_episode") + " \u00b7 Pilot",
+                      self.lines(self.card_named(window, "Ondes Courtes")))
+
+    def test_a_podcast_with_no_episodes_says_that_instead(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, episodes=0)
+        self.assertIn(i18n.t("workflow.no_episodes"),
+                      self.lines(self.card_named(window, "Ondes Courtes")))
+
+    def test_a_card_carries_a_mark_for_every_step(self):
+        """Where the podcast has got to, in the same marks the strip across
+        the top of the window uses."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        steps = (("done", "Import audio"), ("ready", "Reduce noise"),
+                 ("not_ready", "Publish"))
+        self.drawn(window, steps=steps)
+        card = self.card_named(window, "Ondes Courtes")
+        marks = [label for label in card.findChildren(QLabel)
+                 if label.objectName() == "StateMark"]
+        self.assertEqual(len(marks), 3)
+        self.assertIn("Reduce noise", marks[1].toolTip())
+
+    def test_and_says_which_step_is_next(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, steps=(("done", "Import audio"),
+                                  ("ready", "Reduce noise")))
+        self.assertIn(i18n.t("home.next", step="Reduce noise"),
+                      self.lines(self.card_named(window, "Ondes Courtes")))
+
+    def test_and_when_there_is_nothing_to_start_it_says_that(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, steps=(("done", "Import audio"),
+                                  ("done", "Publish")))
+        self.assertIn(i18n.t("home.all_done"),
+                      self.lines(self.card_named(window, "Ondes Courtes")))
+
+    def test_the_cards_fill_the_width_they_are_given(self):
+        """Three to a row at most, and fewer in a narrow window: a grid
+        that keeps three columns in a window with room for one draws two of
+        them off the edge."""
+        window = self.window(with_show=True)
+        for name in ("Second", "Third", "Fourth"):
+            self.library.create(os.path.join(self.tmp, name), name)
+        window.refresh_sidebar()
+        window.show_page("home")
+        window.show()
+        self.addCleanup(window.hide)
+        home = window.home_page
+
+        window.resize(1400, 700)
+        QApplication.processEvents()
+        self.assertEqual(home._across(), home.ACROSS)
+        self.assertEqual(home._recent.itemAtPosition(0, 2).widget(),
+                         self.cards(window)[2])
+
+        window.resize(700, 700)
+        QApplication.processEvents()
+        self.assertEqual(home._across(), 1)
+        self.assertEqual(home._recent.itemAtPosition(2, 0).widget(),
+                         self.cards(window)[2])
+
+    def tools(self, card) -> list:
+        """The pin and the cross in a card's corner."""
+        from PySide6.QtWidgets import QToolButton
+
+        return [button for button in card.findChildren(QToolButton)
+                if button.objectName() == "CardTool"]
+
+    def pointer_on(self, card, there: bool) -> None:
+        from PySide6.QtCore import QPointF
+        from PySide6.QtGui import QEnterEvent
+
+        if there:
+            here = QPointF(1.0, 1.0)
+            card.enterEvent(QEnterEvent(here, here, here))
+        else:
+            card.leaveEvent(None)
+
+    def test_a_card_can_be_pinned(self):
+        """So that a morning's worth of opening other podcasts does not
+        push it off the page."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        asked = []
+        window.home_page.show_pinned.connect(
+            lambda path, on: asked.append((path, on)))
+        card = self.card_named(window, "Ondes Courtes")
+        pin, _cross = self.tools(card)
+        pin.click()
+        self.assertEqual(
+            asked, [(os.path.join(self.tmp, "Ondes Courtes"), True)])
+
+    def test_and_taken_off_the_page(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        asked = []
+        window.home_page.show_forgotten.connect(asked.append)
+        _pin, cross = self.tools(self.card_named(window, "Ondes Courtes"))
+        cross.click()
+        self.assertEqual(asked, [os.path.join(self.tmp, "Ondes Courtes")])
+
+    def test_the_two_buttons_wait_for_the_pointer(self):
+        """A card is a thing to press, not a thing with buttons on it. The
+        room for them is held either way, so nothing moves when they
+        appear."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        card = self.card_named(window, "Ondes Courtes")
+        pin, cross = self.tools(card)
+        self.assertFalse(pin.isVisibleTo(card))
+        self.assertFalse(cross.isVisibleTo(card))
+        self.pointer_on(card, True)
+        self.assertTrue(pin.isVisibleTo(card))
+        self.assertTrue(cross.isVisibleTo(card))
+        self.pointer_on(card, False)
+        self.assertFalse(cross.isVisibleTo(card))
+
+    def test_but_a_pinned_card_shows_its_pin_always(self):
+        """Being able to see which things are pinned is the whole point of
+        pinning them."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, pinned=True)
+        card = self.card_named(window, "Ondes Courtes")
+        pin, cross = self.tools(card)
+        self.assertTrue(pin.isVisibleTo(card))
+        self.assertFalse(cross.isVisibleTo(card))
+        self.assertEqual(pin.toolTip(), i18n.t("home.unpin"))
+
+    def test_an_empty_library_has_no_cards_and_no_heading(self):
         """What is left is the status page: a mark, a sentence, and
         somewhere to start."""
         window = self.window()
@@ -3071,7 +3255,7 @@ class TestTheHomePage(WindowTestCase):
         said = [b.text() for b in window.home_page.findChildren(QPushButton)]
         self.assertEqual(said, [i18n.t("welcome.import"),
                                 i18n.t("welcome.create")])
-        self.assertEqual(self.tiles(window), [])
+        self.assertEqual(self.cards(window), [])
         self.assertFalse(window.home_page._recent_heading.isVisibleTo(
             window.home_page))
 
@@ -3080,7 +3264,8 @@ class TestTheHomePage(WindowTestCase):
         window.show_page("home")
         self.library.create(os.path.join(self.tmp, "Later"), "Later")
         window.refresh_sidebar()
-        self.assertIn("Later", [t.text() for t in self.tiles(window)])
+        self.assertIn("Later", [line for card in self.cards(window)
+                                for line in self.lines(card)])
 
     def test_it_carries_a_tip(self):
         window = self.window()
@@ -3098,6 +3283,200 @@ class TestTheHomePage(WindowTestCase):
         window.home_page.shows_from = angry
         window.show_page("home")            # must not raise
         self.assertTrue(window.home_page._tip.text())
+
+
+class TestTheEpisodesOnTheHomePage(WindowTestCase):
+    """A podcast is where the work lives; an episode is where it is done.
+
+    The page somebody lands on every morning offers both: the podcasts, and
+    under them the episodes worked on most recently, across the whole
+    library. Neither the sidebar nor a podcast's own page can give that
+    list -- each of them knows about one podcast at a time.
+    """
+
+    def episodes(self, window) -> list:
+        """The episode cards, which are the second wall on the page."""
+        grid = window.home_page._episodes
+        return [grid.itemAt(at).widget() for at in range(grid.count())]
+
+    def lines(self, card) -> list:
+        return [label.text() for label in card.findChildren(QLabel)
+                if label.text()]
+
+    def drawn(self, window, *episodes):
+        """Draw the page again with *episodes* under the podcasts."""
+        window.home_page.episodes_from = lambda: list(episodes)
+        window.home_page.freshen()
+
+    def an_episode(self, **said):
+        from podlibre.ui.screens import HomeEpisode
+
+        return HomeEpisode(**{"title": "Le son du silence",
+                              "show": "Ondes Courtes",
+                              "path": os.path.join(self.tmp, "Ondes Courtes"),
+                              "episode_id": 1, **said})
+
+    def test_the_episodes_are_cards_under_the_podcasts(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, self.an_episode())
+        card, = self.episodes(window)
+        self.assertIn("Le son du silence", self.lines(card))
+        self.assertIn("Ondes Courtes", self.lines(card))
+
+    def test_each_says_how_far_that_episode_has_got(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, self.an_episode(
+            steps=(("done", "Import audio"), ("ready", "Reduce noise"))))
+        card, = self.episodes(window)
+        marks = [label for label in card.findChildren(QLabel)
+                 if label.objectName() == "StateMark"]
+        self.assertEqual(len(marks), 2)
+        self.assertIn(i18n.t("home.next", step="Reduce noise"),
+                      self.lines(card))
+
+    def test_pressing_one_asks_for_that_episode(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, self.an_episode(episode_id=7))
+        asked = []
+        window.home_page.episode_chosen.connect(
+            lambda path, which: asked.append((path, which)))
+        self.episodes(window)[0].click()
+        self.assertEqual(asked, [(os.path.join(self.tmp, "Ondes Courtes"), 7)])
+
+    def test_an_untitled_episode_is_still_named(self):
+        """A card with nothing on the line where the title goes reads as a
+        card that failed to draw."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, self.an_episode(title=""))
+        self.assertIn(i18n.t("episode.untitled"),
+                      self.lines(self.episodes(window)[0]))
+
+    def tools(self, card) -> list:
+        from PySide6.QtWidgets import QToolButton
+
+        return [button for button in card.findChildren(QToolButton)
+                if button.objectName() == "CardTool"]
+
+    def test_an_episode_can_be_pinned_and_taken_off_too(self):
+        """The same two buttons, carrying which episode as well as which
+        podcast."""
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window, self.an_episode(episode_id=4))
+        pinned, forgotten = [], []
+        window.home_page.episode_pinned.connect(
+            lambda path, which, on: pinned.append((path, which, on)))
+        window.home_page.episode_forgotten.connect(
+            lambda path, which: forgotten.append((path, which)))
+        pin, cross = self.tools(self.episodes(window)[0])
+        pin.click()
+        cross.click()
+        here = os.path.join(self.tmp, "Ondes Courtes")
+        self.assertEqual(pinned, [(here, 4, True)])
+        self.assertEqual(forgotten, [(here, 4)])
+
+    def test_with_no_episodes_the_heading_goes_too(self):
+        window = self.window(with_show=True)
+        window.show_page("home")
+        self.drawn(window)
+        self.assertEqual(self.episodes(window), [])
+        self.assertFalse(window.home_page._episodes_heading.isVisibleTo(
+            window.home_page))
+
+
+class TestTheWorkflowMenu(WindowTestCase):
+    """The far end of the strip says which workflow this podcast is being
+    made with, and offers the others.
+
+    It was a pencil that opened the editor and nothing else -- so which
+    workflow was in use was written nowhere on the screen, and changing it
+    meant going to the editor to find out there was a choice.
+    """
+
+    def bar(self, chosen: str = "quick"):
+        window = self.window()
+        window.top_bar.offer_workflows(
+            [("full", "Full"), ("quick", "Quick")], chosen, W.SCOPE_EPISODE)
+        return window
+
+    def menu(self, window):
+        menu = window.top_bar.workflow_menu()
+        self.addCleanup(menu.deleteLater)
+        return menu
+
+    def said(self, menu) -> list:
+        return [action.text() for action in menu.actions()
+                if not action.isSeparator()]
+
+    def test_the_button_says_which_one_is_in_use(self):
+        self.assertEqual(self.bar().top_bar._edit.text(), "Quick")
+
+    def test_editing_this_one_comes_first(self):
+        """Which is what the button used to do, and is still the thing
+        somebody who opens the menu is most likely to want."""
+        self.assertEqual(self.said(self.menu(self.bar()))[0],
+                         i18n.t("menu.edit_workflow"))
+
+    def test_then_every_workflow_there_is(self):
+        self.assertEqual(self.said(self.menu(self.bar()))[1:],
+                         ["Full", "Quick"])
+
+    def test_and_the_one_in_use_is_ticked(self):
+        menu = self.menu(self.bar())
+        ticked = [action.text() for action in menu.actions()
+                  if action.isCheckable() and action.isChecked()]
+        self.assertEqual(ticked, ["Quick"])
+
+    def test_choosing_another_says_which(self):
+        window = self.bar()
+        asked = []
+        window.top_bar.workflow_chosen.connect(
+            lambda scope, which: asked.append((scope, which)))
+        full, = [action for action in self.menu(window).actions()
+                 if action.text() == "Full"]
+        full.trigger()
+        self.assertEqual(asked, [(W.SCOPE_EPISODE, "full")])
+
+    def test_a_long_name_does_not_push_the_strip_about(self):
+        """A plugin may call its workflow anything at all, and the strip is
+        not the place to read it."""
+        window = self.window()
+        window.top_bar.offer_workflows(
+            [("mine", "A workflow with a really quite long name")], "mine",
+            W.SCOPE_EPISODE)
+        said = window.top_bar._edit.text()
+        self.assertNotEqual(said, "A workflow with a really quite long name")
+        self.assertTrue(said.endswith("\u2026"), said)
+
+    def test_choosing_one_changes_how_the_podcast_is_made(self):
+        """End to end: the choice is kept in the show file, which is what
+        draws the strip."""
+        import podlibre.__main__ as launcher
+
+        window = self.window()
+        show = Show.create(os.path.join(self.tmp, "Ondes"), "Ondes")
+        self.addCleanup(show.close)
+        window.current_show = show
+        self.assertEqual(show.workflow().id, "full")
+        launcher.choose_workflow(window, W.SCOPE_EPISODE, "quick")
+        self.assertEqual(show.workflow().id, "quick")
+
+    def test_and_the_strip_is_drawn_again_at_the_level_on_screen(self):
+        """No episode is open here, so what the strip is drawing is the
+        podcast's own workflow -- and that is what the button names, whatever
+        was just chosen for the episodes."""
+        import podlibre.__main__ as launcher
+
+        window = self.window()
+        show = Show.create(os.path.join(self.tmp, "Ondes"), "Ondes")
+        self.addCleanup(show.close)
+        window.current_show = show
+        launcher.choose_workflow(window, W.SCOPE_EPISODE, "quick")
+        self.assertEqual(window.top_bar._edit.text(), "Show")
 
 
 class TestTheTwoFunctionKeys(WindowTestCase):
@@ -3149,6 +3528,169 @@ class TestTheTwoFunctionKeys(WindowTestCase):
                 for command in window.registry.all()}
         self.assertEqual(keys.get("view.fullscreen"), "F11")
         self.assertEqual(keys.get("view.panel"), "F12")
+
+
+class TestWhatTheHomePageKeeps(WindowTestCase):
+    """Pinning, taking off and opening, through the wiring that joins them.
+
+    The page itself only says what was pressed; what that means -- and what
+    is drawn next time -- is the launcher's, so this is the end of it.
+    """
+
+    def a_library(self, *names) -> None:
+        for name in names:
+            self.library.create(os.path.join(self.tmp, name), name)
+
+    def home(self):
+        """A window wired the way the launcher wires one."""
+        import podlibre.__main__ as launcher
+        from podlibre.ui.recents import Recents
+        from podlibre.ui.screens import HomeScreen
+
+        window = self.window()
+        window.recents = Recents()
+        window.home_page.shows_from = lambda: window.recents.choose(
+            self.library.all(), lambda entry: entry.path, HomeScreen.RECENT)
+        # Wired as the launcher wires it, cards and all: a card is where a
+        # pin learns that it is one.
+        window.home_page.card_from = lambda path: launcher.home_card(window,
+                                                                     path)
+        launcher.wire_the_home_page(window)
+        window.refresh_sidebar()
+        return window
+
+    def named(self, window) -> list:
+        from PySide6.QtWidgets import QLabel, QPushButton
+
+        return [[label.text() for label in card.findChildren(QLabel)
+                 if label.text()][0]
+                for card in window.home_page.findChildren(QPushButton)
+                if card.objectName() == "HomeCard"]
+
+    def cross(self, window, name: str):
+        from PySide6.QtWidgets import QLabel, QPushButton, QToolButton
+
+        card, = [one for one in window.home_page.findChildren(QPushButton)
+                 if one.objectName() == "HomeCard"
+                 and name in [label.text()
+                              for label in one.findChildren(QLabel)]]
+        return [button for button in card.findChildren(QToolButton)
+                if button.objectName() == "CardTool"][1]
+
+    def pin(self, window, name: str):
+        from PySide6.QtWidgets import QLabel, QPushButton, QToolButton
+
+        card, = [one for one in window.home_page.findChildren(QPushButton)
+                 if one.objectName() == "HomeCard"
+                 and name in [label.text()
+                              for label in one.findChildren(QLabel)]]
+        return [button for button in card.findChildren(QToolButton)
+                if button.objectName() == "CardTool"][0]
+
+    def test_the_cross_takes_a_podcast_off_the_page(self):
+        """Off the page, not out of the library: the sidebar still has it,
+        and so does the folder it lives in."""
+        self.a_library("Ondes", "Micros")
+        window = self.home()
+        self.cross(window, "Ondes").click()
+        self.assertEqual(self.named(window), ["Micros"])
+        self.assertIn("Ondes", self.sidebar_labels(window))
+
+    def test_and_opening_it_puts_it_back(self):
+        import podlibre.__main__ as launcher
+
+        self.a_library("Ondes", "Micros")
+        window = self.home()
+        self.cross(window, "Ondes").click()
+        launcher.open_show(window, os.path.join(self.tmp, "Ondes"))
+        self.addCleanup(lambda: window.current_show
+                        and window.current_show.close())
+        self.assertIn("Ondes", self.named(window))
+
+    def test_a_pinned_podcast_is_drawn_first(self):
+        self.a_library("Ondes", "Micros", "Nuit")
+        window = self.home()
+        self.pin(window, "Nuit").click()
+        self.assertEqual(self.named(window)[0], "Nuit")
+        self.assertTrue(window.recents.is_pinned(
+            os.path.join(self.tmp, "Nuit")))
+
+    def test_and_pinning_it_again_lets_it_go(self):
+        self.a_library("Ondes", "Nuit")
+        window = self.home()
+        self.pin(window, "Nuit").click()
+        self.pin(window, "Nuit").click()
+        self.assertEqual(self.named(window), ["Ondes", "Nuit"])
+
+    def test_what_was_opened_last_is_drawn_first(self):
+        import podlibre.__main__ as launcher
+
+        self.a_library("Ondes", "Micros")
+        window = self.home()
+        launcher.open_show(window, os.path.join(self.tmp, "Micros"))
+        self.addCleanup(lambda: window.current_show
+                        and window.current_show.close())
+        self.assertEqual(self.named(window)[0], "Micros")
+
+
+class TestTheLauncherGathersTheEpisodes(WindowTestCase):
+    """What the home page is handed: the recently worked on episodes of
+    every podcast in the library, newest first."""
+
+    def a_show(self, name: str, episodes: dict):
+        """A podcast with episodes, each stamped with when it was touched.
+
+        Written into the file, because the clock has a second's resolution
+        and a test that made three episodes in one second would be asking
+        about an order nothing had recorded.
+        """
+        show = Show.create(os.path.join(self.tmp, name), name)
+        self.addCleanup(show.close)
+        self.library.add(os.path.join(self.tmp, name), name)
+        for title, when in episodes.items():
+            episode = show.add_episode(title)
+            with show._write() as db:
+                db.execute("UPDATE episode SET updated_at = ? WHERE id = ?",
+                           (when, episode.id))
+        show.close()
+
+    def gathered(self, window):
+        import podlibre.__main__ as launcher
+
+        return launcher.home_episodes(window)
+
+    def test_the_newest_come_first_whichever_podcast_they_are_in(self):
+        self.a_show("Ondes", {"Older": "2026-01-01T09:00:00+00:00",
+                              "Newest": "2026-03-01T09:00:00+00:00"})
+        self.a_show("Micros", {"Middle": "2026-02-01T09:00:00+00:00"})
+        window = self.window()
+        self.assertEqual([one.title for one in self.gathered(window)],
+                         ["Newest", "Middle", "Older"])
+
+    def test_each_one_says_which_podcast_it_is_in(self):
+        self.a_show("Ondes", {"Pilot": "2026-01-01T09:00:00+00:00"})
+        window = self.window()
+        said, = self.gathered(window)
+        self.assertEqual(said.show, "Ondes")
+        self.assertEqual(said.path, os.path.join(self.tmp, "Ondes"))
+        self.assertTrue(said.episode_id)
+
+    def test_a_library_of_podcasts_with_no_episodes_gathers_nothing(self):
+        self.a_show("Ondes", {})
+        self.assertEqual(self.gathered(self.window()), [])
+
+    def test_and_pressing_one_opens_the_podcast_at_that_episode(self):
+        import podlibre.__main__ as launcher
+
+        self.a_show("Ondes", {"Pilot": "2026-01-01T09:00:00+00:00",
+                              "Second": "2026-02-01T09:00:00+00:00"})
+        window = self.window()
+        wanted, = [one for one in self.gathered(window)
+                   if one.title == "Pilot"]
+        launcher.open_show_at(window, wanted.path, wanted.episode_id)
+        self.addCleanup(lambda: window.current_show
+                        and window.current_show.close())
+        self.assertEqual(window.current_episode, wanted.episode_id)
 
 
 class TestAskingThePrompt(WindowTestCase):
@@ -4739,97 +5281,6 @@ class TestTheRibbonsButtons(WindowTestCase):
         self.addCleanup(menu.deleteLater)
         menu.actions()[0].trigger()
         self.assertEqual(window.current_page(), "workflow_editor")
-
-
-class TestTheWorkflowMenu(WindowTestCase):
-    """The far end of the strip says which workflow this podcast is being
-    made with, and offers the others.
-
-    It was a pencil that opened the editor and nothing else -- so which
-    workflow was in use was written nowhere on the screen, and changing it
-    meant going to the editor to find out there was a choice.
-    """
-
-    def bar(self, chosen: str = "quick"):
-        window = self.window()
-        window.top_bar.offer_workflows(
-            [("full", "Full"), ("quick", "Quick")], chosen, W.SCOPE_EPISODE)
-        return window
-
-    def menu(self, window):
-        menu = window.top_bar.workflow_menu()
-        self.addCleanup(menu.deleteLater)
-        return menu
-
-    def said(self, menu) -> list:
-        return [action.text() for action in menu.actions()
-                if not action.isSeparator()]
-
-    def test_the_button_says_which_one_is_in_use(self):
-        self.assertEqual(self.bar().top_bar._edit.text(), "Quick")
-
-    def test_editing_this_one_comes_first(self):
-        """Which is what the button used to do, and is still the thing
-        somebody who opens the menu is most likely to want."""
-        self.assertEqual(self.said(self.menu(self.bar()))[0],
-                         i18n.t("menu.edit_workflow"))
-
-    def test_then_every_workflow_there_is(self):
-        self.assertEqual(self.said(self.menu(self.bar()))[1:],
-                         ["Full", "Quick"])
-
-    def test_and_the_one_in_use_is_ticked(self):
-        menu = self.menu(self.bar())
-        ticked = [action.text() for action in menu.actions()
-                  if action.isCheckable() and action.isChecked()]
-        self.assertEqual(ticked, ["Quick"])
-
-    def test_choosing_another_says_which(self):
-        window = self.bar()
-        asked = []
-        window.top_bar.workflow_chosen.connect(
-            lambda scope, which: asked.append((scope, which)))
-        full, = [action for action in self.menu(window).actions()
-                 if action.text() == "Full"]
-        full.trigger()
-        self.assertEqual(asked, [(W.SCOPE_EPISODE, "full")])
-
-    def test_a_long_name_does_not_push_the_strip_about(self):
-        """A plugin may call its workflow anything at all, and the strip is
-        not the place to read it."""
-        window = self.window()
-        window.top_bar.offer_workflows(
-            [("mine", "A workflow with a really quite long name")], "mine",
-            W.SCOPE_EPISODE)
-        said = window.top_bar._edit.text()
-        self.assertNotEqual(said, "A workflow with a really quite long name")
-        self.assertTrue(said.endswith("\u2026"), said)
-
-    def test_choosing_one_changes_how_the_podcast_is_made(self):
-        """End to end: the choice is kept in the show file, which is what
-        draws the strip."""
-        import podlibre.__main__ as launcher
-
-        window = self.window()
-        show = Show.create(os.path.join(self.tmp, "Ondes"), "Ondes")
-        self.addCleanup(show.close)
-        window.current_show = show
-        self.assertEqual(show.workflow().id, "full")
-        launcher.choose_workflow(window, W.SCOPE_EPISODE, "quick")
-        self.assertEqual(show.workflow().id, "quick")
-
-    def test_and_the_strip_is_drawn_again_at_the_level_on_screen(self):
-        """No episode is open here, so what the strip is drawing is the
-        podcast's own workflow -- and that is what the button names, whatever
-        was just chosen for the episodes."""
-        import podlibre.__main__ as launcher
-
-        window = self.window()
-        show = Show.create(os.path.join(self.tmp, "Ondes"), "Ondes")
-        self.addCleanup(show.close)
-        window.current_show = show
-        launcher.choose_workflow(window, W.SCOPE_EPISODE, "quick")
-        self.assertEqual(window.top_bar._edit.text(), "Show")
 
 
 class TestTheStripSaysWhereYouAre(WindowTestCase):

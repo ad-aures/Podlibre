@@ -453,7 +453,40 @@ msgid "welcome.palette"
 msgstr "Alles andere ist einen Tastendruck entfernt — Strg+K"
 
 msgid "home.recent"
-msgstr "Ihre Podcasts"
+msgstr "Letzte Podcasts"
+
+msgid "home.episodes_recent"
+msgstr "Letzte Folgen"
+
+msgid "home.pin"
+msgstr "An die Startseite anheften"
+
+msgid "home.unpin"
+msgstr "Nicht mehr anheften"
+
+msgid "home.forget"
+msgstr "Von der Startseite nehmen"
+
+msgid "home.no_description"
+msgstr "Noch keine Beschreibung."
+
+msgid "home.episodes"
+msgstr "{count} Folgen"
+
+msgid "home.one_episode"
+msgstr "1 Folge"
+
+msgid "home.more_steps"
+msgstr "+{count}"
+
+msgid "home.next"
+msgstr "Weiter: {step}"
+
+msgid "home.all_done"
+msgstr "Alle Schritte sind erledigt"
+
+msgid "home.nothing_next"
+msgstr "Noch nichts zu starten"
 
 msgid "home.tip.1"
 msgstr "Tipp: Strg+K drücken und eintippen, was Sie wollen. Jeder Befehl steht dort."

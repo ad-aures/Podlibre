@@ -251,36 +251,62 @@ class TestFields(ShowTestCase):
         self.assertEqual(got, {"title": "Le son du silence", "season": 2})
 
 
-class TestReadingAShowsPictureWithoutOpeningIt(ShowTestCase):
-    """The home page draws a tile per podcast and has to know where each one
-    keeps its cover. Opening six shows to find out would migrate six files
-    as a side effect of drawing a page, which is a surprising thing for a
-    page to do."""
+class TestGlancingAtAShowWithoutOpeningIt(ShowTestCase):
+    """The home page draws a card per podcast and has to know what is in
+    each one. Opening six shows to find out would migrate six files as a
+    side effect of drawing a page, which is a surprising thing for a page
+    to do."""
 
-    def test_a_show_with_no_picture_says_so(self):
-        self.assertEqual(Show.image_of(self.dir), "")
+    def test_a_new_show_has_a_name_and_nothing_else(self):
+        glance = Show.glance(self.dir)
+        self.assertEqual(glance.title, "Ondes Courtes")
+        self.assertEqual(glance.description, "")
+        self.assertEqual(glance.image, "")
+        self.assertEqual(glance.episodes, 0)
+        self.assertEqual(glance.latest, "")
+        self.assertIsNone(glance.latest_id)
 
-    def test_a_path_of_its_own_comes_back_as_it_was_stored(self):
+    def test_it_says_what_the_show_says_about_itself(self):
+        self.show.set_show_field("description", "Half an hour about radio.")
+        self.assertEqual(Show.glance(self.dir).description,
+                         "Half an hour about radio.")
+
+    def test_it_counts_the_episodes_and_names_the_last_of_them(self):
+        """The last in the order the episode list itself uses, so the card
+        and the list agree on which one is the latest."""
+        self.show.add_episode("Pilot")
+        last = self.show.add_episode("Le son du silence")
+        glance = Show.glance(self.dir)
+        self.assertEqual(glance.episodes, 2)
+        self.assertEqual(glance.latest, "Le son du silence")
+        self.assertEqual(glance.latest_id, last.id)
+
+    def test_a_picture_of_its_own_comes_back_as_it_was_stored(self):
         self.show.set_show_field("image", "/pictures/cover.png")
-        self.assertEqual(Show.image_of(self.dir), "/pictures/cover.png")
+        self.assertEqual(Show.glance(self.dir).image, "/pictures/cover.png")
 
     def test_a_relative_one_is_read_against_the_show_folder(self):
         """A podcast is a folder, and a cover kept inside it travels with
         it: the path alone would be read against wherever Podlibre was
         started from."""
         self.show.set_show_field("image", "cover.png")
-        self.assertEqual(Show.image_of(self.dir),
+        self.assertEqual(Show.glance(self.dir).image,
                          os.path.join(self.dir, "cover.png"))
 
     def test_a_url_is_left_alone(self):
         """`itunes:image` is a URL in a feed, so an imported show carries
         one; joining it to a folder would make nonsense of it."""
         self.show.set_show_field("image", "https://example.org/cover.png")
-        self.assertEqual(Show.image_of(self.dir),
+        self.assertEqual(Show.glance(self.dir).image,
                          "https://example.org/cover.png")
 
+    def test_it_says_whether_the_file_is_this_build_s(self):
+        """So that a caller wanting more than a glance knows whether
+        opening the show would migrate it."""
+        self.assertTrue(Show.glance(self.dir).current)
+
     def test_a_folder_that_holds_no_show_is_not_an_error(self):
-        self.assertEqual(Show.image_of(self.tmp), "")
+        self.assertIsNone(Show.glance(self.tmp))
 
 
 class TestWhatAFeedCannotBePublishedWithout(ShowTestCase):

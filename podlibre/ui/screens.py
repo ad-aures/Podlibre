@@ -13,6 +13,9 @@ import platform
 import random
 import time
 
+from dataclasses import dataclass
+from typing import NamedTuple
+
 from PySide6.QtCore import (QPointF, QRectF, QSize, Qt, QTimer, QUrl,
                             Signal, qVersion)
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontDatabase,
@@ -147,6 +150,46 @@ def _card_frame(margins=(14, 12, 14, 12), spacing: int = 2, across=False):
     layout.setSpacing(spacing)
     return card
 
+
+class Look(NamedTuple):
+    """How one state is shown."""
+
+    #: The word for it, resolved when it is drawn so that changing language
+    #: redraws rather than restarts.
+    key: str
+    #: The mark that goes before the step's name. A state is said twice --
+    #: the colour and the shape -- because colour alone does not say "done"
+    #: to every reader.
+    mark: str
+    #: The colour both are drawn in. Named here as well as in the stylesheet
+    #: because a pixmap has to be painted in something and a stylesheet
+    #: cannot be asked what colour it chose.
+    ink: str
+
+
+#: The six states a step can be in, and how each one looks.
+PILL = {
+    W.STATE_DONE: Look("workflow.done", "check", "ok"),
+    W.STATE_ONGOING: Look("workflow.ongoing", "running", "crit"),
+    W.STATE_ACTIVE: Look("workflow.active", "pencil", "focus"),
+    W.STATE_READY: Look("workflow.ready", "play", "accent"),
+    W.STATE_NOT_READY: Look("workflow.not_ready", "waiting", "text_faint"),
+    W.STATE_NEEDS_PLUGIN: Look("workflow.needs_plugin", "plugin", "warn"),
+}
+
+
+def _state_mark(state: str) -> QLabel:
+    """The mark for a state, in the state's own colour.
+
+    The one coloured thing about a step. Every step carries one, wherever it
+    is drawn: on the strip, on the page, and in whatever a plugin builds
+    that shows a step at all.
+    """
+    look = PILL[state]
+    mark = _label("", "StateMark")
+    mark.setFixedWidth(icons.SIZE)
+    icons.apply(mark, look.mark, look.ink)
+    return mark
 
 def _clear(layout) -> None:
     """Empty a layout, destroying what was in it.
@@ -795,15 +838,167 @@ def _state_word(state: str) -> str:
     return state if said == key else said
 
 
+def _wrap(text: str, metrics, width: int, lines: int) -> list[str]:
+    """*text* broken into at most *lines* lines of *width*, the last one cut.
+
+    Whole words while they fit, and an ellipsis where the rest would have
+    gone -- which is what every wall of titles on every home page does.
+    """
+    words, rows = text.split(), []
+    while words and len(rows) < lines:
+        line = ""
+        while words:
+            trial = f"{line} {words[0]}".strip()
+            if line and metrics.horizontalAdvance(trial) > width:
+                break
+            line, words = trial, words[1:]
+        rows.append(line)
+    if words:
+        # No room left: whatever is still in hand joins the last line, and
+        # the ellipsis below says that it did.
+        rows[-1] = " ".join([rows[-1]] + words)
+    return [metrics.elidedText(row, Qt.TextElideMode.ElideRight, width)
+            for row in rows]
+
+
+class _Lines(QLabel):
+    """A label that cuts its text to the room it has, over one line or two.
+
+    `QLabel` wraps or it elides; it cannot do both, and a description
+    clipped mid-letter reads as a drawing fault rather than as more text.
+    The cut is made as it is painted, because the font comes from the
+    stylesheet and the width from the layout and neither is settled when
+    the label is built. `text()` is still the whole of it, which is what a
+    tooltip and a test want to read.
+    """
+
+    def __init__(self, text: str = "", name: str = "", lines: int = 1,
+                 parent=None):
+        super().__init__(text, parent)
+        if name:
+            self.setObjectName(name)
+        self._lines = lines
+        # Ignored across, because what it says must never set how wide the
+        # card is: the text is cut to the card and not the other way about.
+        self.setSizePolicy(QSizePolicy.Policy.Ignored,
+                           QSizePolicy.Policy.Fixed)
+
+    def sizeHint(self) -> QSize:
+        return QSize(0, self._lines * self.fontMetrics().lineSpacing())
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setPen(self.palette().color(self.foregroundRole()))
+        metrics = self.fontMetrics()
+        top = 0
+        for line in _wrap(self.text(), metrics, self.width(), self._lines):
+            painter.drawText(0, top, self.width(), metrics.lineSpacing(),
+                             int(Qt.AlignmentFlag.AlignLeft
+                                 | Qt.AlignmentFlag.AlignVCenter), line)
+            top += metrics.lineSpacing()
+
+
+class _Card(QPushButton):
+    """A card on the home page, with two small buttons in its corner.
+
+    They appear under the pointer, the way the sidebar's remove button
+    does, and the room for them is held whether they are showing or not: a
+    button that takes its width when the pointer arrives moves the words
+    beside it.
+
+    A pinned card keeps its pin showing whatever the pointer is doing. The
+    whole point of a pin is being able to see which things have one.
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._pin = None
+        self._drop = None
+        self._pinned = False
+
+    def set_tools(self, pin, drop, pinned: bool) -> None:
+        self._pin, self._drop, self._pinned = pin, drop, pinned
+        self._settle(False)
+
+    def _settle(self, under_pointer: bool) -> None:
+        if self._pin is None:
+            return
+        self._pin.setVisible(under_pointer or self._pinned)
+        self._drop.setVisible(under_pointer)
+
+    def enterEvent(self, event):
+        super().enterEvent(event)
+        self._settle(True)
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self._settle(False)
+
+
+@dataclass(frozen=True)
+class HomeCard:
+    """What the home page says about one podcast.
+
+    Built by whoever can read a show file -- the launcher -- and handed to
+    the page, which knows how to draw it and nothing about where it came
+    from. Frozen because the page keeps the last set to tell whether
+    anything it draws has changed.
+    """
+
+    description: str = ""
+    #: Where its cover is. Empty for a podcast that has none, and then the
+    #: stand-in mark is drawn instead.
+    cover: str = ""
+    episodes: int = 0
+    #: The last episode's title, as the episode list orders them.
+    latest: str = ""
+    #: ``((state, step name), …)`` for that episode, in the workflow's own
+    #: order. Empty when there is no episode to measure, or when the show
+    #: file is older than this build and reading it would migrate it.
+    steps: tuple = ()
+    #: Whether this podcast is pinned to the page.
+    pinned: bool = False
+
+
+@dataclass(frozen=True)
+class HomeEpisode:
+    """One episode on the home page: which podcast it is in, and how far it
+    has got.
+
+    Built by the launcher from several show files at once, newest first.
+    The page draws it and knows nothing about where it came from.
+    """
+
+    title: str = ""
+    #: The podcast it belongs to: its name, its folder, and its cover.
+    show: str = ""
+    path: str = ""
+    cover: str = ""
+    episode_id: int = 0
+    #: ``((state, step name), …)``, as on a podcast's card.
+    steps: tuple = ()
+    #: Whether this episode is pinned to the page.
+    pinned: bool = False
+
+
 class HomeScreen(QWidget):
     """The page Podlibre opens on, and what Home goes back to.
 
     A browser's home page, in the shape that works for one: the mark, the
     one or two things worth doing, the podcasts you were last in, and a
-    line of advice. Before there is anything in it, the tiles are simply
+    line of advice. Before there is anything in it, the cards are simply
     absent and what is left is GNOME's status page -- a mark, a sentence,
     and somewhere to start -- which is the same screen doing the other half
     of its job.
+
+    A podcast is a **card**, not a word: its cover, what it says it is, how
+    many episodes it has and the last of them, and the state of every step
+    of the latest episode's workflow. A home page that lists names tells
+    you what you already know -- which podcasts are yours -- and a browser's
+    tells you what is new in each of them.
 
     Importing a feed is offered first when anything can do it: a podcaster
     with a show already published is working inside a minute. Nothing ships
@@ -814,20 +1009,64 @@ class HomeScreen(QWidget):
 
     import_requested = Signal()
     create_requested = Signal()
-    #: A tile was pressed. Carries the show's path, as the library's rows do.
+    #: A card was pressed. Carries the show's path, as the library's rows do.
     show_chosen = Signal(str)
+    #: An episode's card was pressed: the show's path, and which episode.
+    episode_chosen = Signal(str, int)
+    #: A pin was pressed: what it is on, and whether it is now pinned.
+    show_pinned = Signal(str, bool)
+    episode_pinned = Signal(str, int, bool)
+    #: A cross was pressed: take this off the page until it is opened again.
+    show_forgotten = Signal(str)
+    episode_forgotten = Signal(str, int)
+
+    #: How many tips there are. They live in the catalogues as `home.tip.1`
+    #: and so on, so a translator sees them as sentences rather than as a
+    #: list to keep in order.
+    TIPS = 4
+    #: How many podcasts the cards hold. A handful, not a list: the library
+    #: is one click away and says all of them.
+    RECENT = 6
+    #: How wide the sentences down the middle of the page are set.
+    COLUMN = 460
+    #: One card, and the cover on it. Wide enough for a cover, four lines
+    #: of words and the two buttons in the corner, which is what settles it.
+    CARD = 360
+    COVER = 88
+    GAP = 12
+    #: How many cards to a row at most, however wide the window is. More
+    #: than three and the eye stops reading them and starts counting them.
+    ACROSS = 3
+    #: How round the corner of a cover is. The stand-in's own corners are
+    #: rounded -- it is drawn that way -- and a square picture beside it
+    #: would be the odd one out.
+    CORNER = 8
+    #: How many lines of what the podcast says about itself a card shows.
+    LINES = 2
+    #: How many step marks a card carries before the rest are worth a
+    #: number instead. Seven is what fits beside a cover without the row
+    #: running into the corner the buttons are in.
+    MARKS = 7
+    #: What the bulb and the padding beside the tip take from the column,
+    #: for the one moment before the label has a width of its own.
+    TIP_ROOM = 55
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        outer = QVBoxLayout(self)
+        page = QWidget()
+        outer = QVBoxLayout(page)
         outer.setContentsMargins(40, 40, 40, 40)
+        # The page is as tall as it is: without this the scroll area squeezes
+        # it into the viewport, and the mark at the top of it was the first
+        # thing to be clipped.
+        outer.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         outer.addStretch(1)
 
         # A column of a known width. A word-wrapped QLabel cannot work out how
         # tall it needs to be until something has told it how wide it is, and
         # without that it reports one line and draws over whatever is under it.
         column = QWidget()
-        column.setFixedWidth(460)
+        column.setFixedWidth(self.COLUMN)
         middle = QVBoxLayout(column)
         middle.setContentsMargins(0, 0, 0, 0)
         middle.setSpacing(0)
@@ -837,6 +1076,9 @@ class HomeScreen(QWidget):
         mark = QLabel()
         mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
         mark.setPixmap(icons.logo(120, self.devicePixelRatioF()))
+        # A label holding a picture clips it when the layout squeezes it, so
+        # the room for it is held rather than asked for.
+        mark.setFixedHeight(120)
         middle.addWidget(mark, alignment=Qt.AlignmentFlag.AlignHCenter)
         middle.addSpacing(18)
 
@@ -863,68 +1105,106 @@ class HomeScreen(QWidget):
         buttons.addWidget(self._import)
         buttons.addWidget(self._create)
         middle.addLayout(buttons)
-        middle.addSpacing(26)
 
-        middle.addSpacing(26)
-
-        # The podcasts you were last in, as a row of tiles: the first thing
-        # a browser's home page offers is the places you keep going back
-        # to, and the first thing a podcast editor is opened for is a
-        # podcast. Empty until there is one, and then it is the whole point
-        # of the screen -- the sentence above it is for the first run only.
+        # The podcasts you were last in: the first thing a browser's home
+        # page offers is the places you keep going back to, and the first
+        # thing a podcast editor is opened for is a podcast. Empty until
+        # there is one, and then it is the whole point of the screen -- the
+        # sentence above it is for the first run only.
+        #
+        # Wider than the column the sentences are set in, because a card
+        # says four things about a podcast and needs the room for them.
         self._recent_heading = _label(t("home.recent"), "SectionHeading")
         self._recent_heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        middle.addWidget(self._recent_heading)
-        middle.addSpacing(8)
-        # A grid rather than a row: a tile is a picture now, and six
-        # pictures across are narrower than they are useful.
         self._recent = QGridLayout()
-        self._recent.setSpacing(10)
+        self._recent.setSpacing(self.GAP)
         self._recent.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        middle.addLayout(self._recent)
-        middle.addSpacing(26)
+        # And the episodes under them: a podcast is where the work lives,
+        # an episode is where it is done, and the page somebody lands on
+        # every morning should offer both. Newest first, across every
+        # podcast in the library -- which is the one list neither the
+        # sidebar nor a show's own page can give.
+        self._episodes_heading = _label(t("home.episodes_recent"),
+                                        "SectionHeading")
+        self._episodes_heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._episodes = QGridLayout()
+        self._episodes.setSpacing(self.GAP)
+        self._episodes.setAlignment(Qt.AlignmentFlag.AlignHCenter)
 
+        wall = QWidget()
+        stacked = QVBoxLayout(wall)
+        stacked.setContentsMargins(0, 26, 0, 0)
+        stacked.setSpacing(8)
+        stacked.addWidget(self._recent_heading)
+        stacked.addLayout(self._recent)
+        stacked.addSpacing(14)
+        stacked.addWidget(self._episodes_heading)
+        stacked.addLayout(self._episodes)
+
+        foot = QWidget()
+        foot.setFixedWidth(self.COLUMN)
+        under = QVBoxLayout(foot)
+        under.setContentsMargins(0, 26, 0, 0)
+        under.setSpacing(10)
         hint = _label(t("welcome.palette"), "WelcomeHint")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        middle.addWidget(hint)
-        middle.addSpacing(10)
-
+        under.addWidget(hint)
         # One tip, taken at random when the page is opened. Not a tour and
         # not a dialog: a line somebody reads on the way past, about
         # something they would otherwise have to be told.
-        self._tip = _label("", "HomeTip", wrap=True)
-        self._tip.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        middle.addWidget(self._tip)
+        #
+        # In a box of its own with a bulb beside it, because as a grey line
+        # under a grey line it was read by nobody -- the two quietest things
+        # on the page were the only two that had something to say.
+        self._tip = _label("", "HomeTipWord", wrap=True)
+        self._tip.setAlignment(Qt.AlignmentFlag.AlignLeft
+                               | Qt.AlignmentFlag.AlignVCenter)
+        bulb = _label("", "HomeTipMark")
+        bulb.setFixedWidth(icons.SIZE)
+        icons.apply(bulb, "tip", "accent")
+        box = QFrame()
+        box.setObjectName("HomeTip")
+        box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        beside = QHBoxLayout(box)
+        beside.setContentsMargins(14, 10, 16, 10)
+        beside.setSpacing(10)
+        beside.addWidget(bulb, 0, Qt.AlignmentFlag.AlignTop)
+        beside.addWidget(self._tip, 1)
+        under.addWidget(box)
 
         outer.addWidget(column, alignment=Qt.AlignmentFlag.AlignHCenter)
+        outer.addWidget(wall, alignment=Qt.AlignmentFlag.AlignHCenter)
+        outer.addWidget(foot, alignment=Qt.AlignmentFlag.AlignHCenter)
         outer.addStretch(2)
 
-        #: Set by whoever knows the library: what to put in the tiles.
-        self.shows_from = None
-        #: Set by whoever can read a show file: given a show's path, says
-        #: where its artwork is. Left unset, every tile shows the stand-in,
-        #: which is what a window built without the launcher gets.
-        self.artwork_from = None
-        self._shown: list = []
-        self.freshen()
+        # In a scroll area, because the cards make this page as tall as the
+        # library is long and a window is whatever size somebody drags it to.
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(page)
+        holder = QVBoxLayout(self)
+        holder.setContentsMargins(0, 0, 0, 0)
+        holder.addWidget(scroll)
 
-    #: How many tips there are. They live in the catalogues as `home.tip.1`
-    #: and so on, so a translator sees them as sentences rather than as a
-    #: list to keep in order.
-    TIPS = 4
-    #: How many podcasts the tiles hold. A handful, not a list: the
-    #: library is one click away and says all of them.
-    RECENT = 6
-    #: How many tiles to a row. Three of them fit the column this page is
-    #: laid out in, and six make two rows of three.
-    ACROSS = 3
-    #: How big a tile's picture is. Square, because podcast artwork is
-    #: square everywhere a podcast is published.
-    COVER = 72
-    #: How wide a tile is, picture and name alike. Declared rather than
-    #: derived so that a long podcast name cannot widen it; the name is cut
-    #: to fit instead.
-    TILE = 128
+        #: Set by whoever knows the library: which podcasts to draw.
+        self.shows_from = None
+        #: Set by whoever can read a show file: given a podcast's path, the
+        #: few things a card says about it. Left unset, a card is a name and
+        #: the stand-in mark, which is what a window built without the
+        #: launcher gets.
+        self.card_from = None
+        #: Set by whoever can read the show files: the episodes worked on
+        #: most recently, across the whole library, newest first. Left
+        #: unset, the page is podcasts alone.
+        self.episodes_from = None
+        self._shown: tuple = ((), ())
+        self._cards: list = []
+        self._episode_cards: list = []
+        self._columns = 0
+        self.freshen()
 
     def showEvent(self, event):
         """Asked for when it is opened, so a podcast made two screens ago is
@@ -932,67 +1212,258 @@ class HomeScreen(QWidget):
         super().showEvent(event)
         self.freshen()
 
+    def resizeEvent(self, event):
+        """As many cards to a row as the window has room for."""
+        super().resizeEvent(event)
+        self._reflow()
+
     def freshen(self) -> None:
-        """Draw the tiles, and take another tip."""
+        """Draw the cards, and take another tip."""
         self._tip.setText(t(f"home.tip.{random.randint(1, self.TIPS)}"))
+        # A word-wrapped label is as tall as its text at the width it is
+        # given, and nothing asks it again once the text changes: the tip
+        # was drawn into one line's worth of room and the second line of it
+        # landed under the line below. Its own width once it has one, and
+        # the width of the box it is in before that.
+        room = self._tip.width() or self.COLUMN - self.TIP_ROOM
+        self._tip.setFixedHeight(self._tip.heightForWidth(room))
         shows = []
         if self.shows_from is not None:
             try:
                 shows = list(self.shows_from())[:self.RECENT]
             except Exception:                               # noqa: BLE001
                 # A home page that will not draw is worse than one with no
-                # tiles on it.
+                # cards on it.
                 shows = []
-        # Said every time, because the first time is the one where the list
-        # has not changed and the heading is still showing over nothing.
+        # What is on the cards counts as well as which podcasts they are:
+        # describing a show or finishing a step changes this page, and the
+        # library knows nothing about either.
+        drawn = tuple((entry.path, self._card_for(entry)) for entry in shows)
+        episodes = tuple(self.episodes_from()) if self.episodes_from else ()
+        # Said every time, because the first time is the one where a list
+        # has not changed and its heading is still showing over nothing.
         self._recent_heading.setVisible(bool(shows))
-        # The picture counts as well as the podcast: giving a show its
-        # artwork changes this page, and nothing else about the show has.
-        drawn = [(entry.path, self._artwork(entry)) for entry in shows]
-        if drawn == self._shown:
+        self._episodes_heading.setVisible(bool(episodes))
+        if (drawn, episodes) == self._shown:
             return
-        self._shown = drawn
+        self._shown = (drawn, episodes)
         _clear(self._recent)
-        for at, (entry, (_path, cover)) in enumerate(zip(shows, drawn)):
-            self._recent.addWidget(self._tile(entry, cover),
-                                   at // self.ACROSS, at % self.ACROSS)
+        _clear(self._episodes)
+        self._cards = [self._card(entry, card)
+                       for entry, (_path, card) in zip(shows, drawn)]
+        self._episode_cards = [self._episode(one) for one in episodes]
+        # Nothing is laid out yet, so the next reflow has work to do
+        # whatever the window's width is.
+        self._columns = 0
+        self._reflow()
 
-    def _artwork(self, entry) -> str:
-        """Where this podcast keeps its picture, if anyone can say."""
-        if self.artwork_from is None:
-            return ""
-        return self.artwork_from(entry.path) or ""
+    def _card_for(self, entry) -> HomeCard | None:
+        """What is known about this podcast, if anything can say."""
+        return None if self.card_from is None else self.card_from(entry.path)
 
-    def _tile(self, entry, cover: str) -> QToolButton:
-        """One podcast: its picture, with its name under it.
+    def _reflow(self) -> None:
+        """Put the cards in the grids, in as many columns as there is room."""
+        across = self._across()
+        if across == self._columns:
+            return
+        self._columns = across
+        for grid, cards in ((self._recent, self._cards),
+                            (self._episodes, self._episode_cards)):
+            for at, card in enumerate(cards):
+                grid.addWidget(card, at // across, at % across)
 
-        A browser's home page is a wall of pictures rather than a list of
-        words, because a picture is how somebody recognises the thing they
-        keep coming back to. A podcast has one -- it is the cover every
-        directory shows -- so the tile is it.
+    def _across(self) -> int:
+        room = self.width() - 80            # the page's own margins
+        return max(1, min(self.ACROSS,
+                          (room + self.GAP) // (self.CARD + self.GAP)))
+
+    def _card(self, entry, card: HomeCard | None) -> QPushButton:
+        """One podcast: its cover, what it is, and where it has got to.
+
+        A button with a layout in it rather than a button with a word on
+        it: what is on a card is a picture and four lines, and a button
+        draws one icon and one line. It is still a button -- it takes the
+        focus, answers the keyboard and lights under the pointer, which a
+        frame that happens to be clickable does none of.
         """
-        tile = QToolButton()
-        tile.setObjectName("HomeTile")
-        tile.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-        tile.setIconSize(QSize(self.COVER, self.COVER))
-        tile.setIcon(QIcon(self._cover(cover)))
-        # Both, because a tool button asks for the room its picture and its
-        # name need and gets the room the stylesheet's padding leaves: the
-        # name was drawn half off the bottom of the tile.
-        tile.setFixedSize(self.TILE, self.TILE)
-        # Cut to the tile rather than allowed to widen it: podcast names run
-        # long, and one of them must not set the size of the row.
-        tile.setText(tile.fontMetrics().elidedText(
-            entry.name, Qt.TextElideMode.ElideRight, self.TILE - 24))
+        tile = _Card()
+        tile.setObjectName("HomeCard")
         tile.setCursor(Qt.CursorShape.PointingHandCursor)
-        tile.setToolTip(entry.name if entry.available else entry.path)
+        tile.setFixedWidth(self.CARD)
         tile.setEnabled(entry.available)
+        tile.setToolTip(entry.path)
         tile.clicked.connect(
             lambda _checked=False, path=entry.path: self.show_chosen.emit(path))
+
+        row = QHBoxLayout(tile)
+        row.setContentsMargins(12, 12, 12, 12)
+        row.setSpacing(self.GAP)
+        cover = QLabel()
+        cover.setFixedSize(self.COVER, self.COVER)
+        cover.setPixmap(self._cover(card.cover if card else ""))
+        row.addWidget(cover, 0, Qt.AlignmentFlag.AlignTop)
+
+        column = QVBoxLayout()
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(1)
+        column.addWidget(_Lines(entry.name, "HomeCardTitle"))
+        said = (card.description if card else "").strip()
+        column.addWidget(_Lines(said or t("home.no_description"),
+                                "HomeCardText" if said else "HomeCardQuiet",
+                                self.LINES))
+        column.addWidget(_Lines(self._count(card), "HomeCardQuiet"))
+        marks = self._steps(card)
+        if marks is not None:
+            column.addLayout(marks)
+            column.addWidget(_Lines(self._next(card), "HomeCardQuiet"))
+        column.addStretch(1)
+        row.addLayout(column, 1)
+        corner = self._corner(
+            bool(card and card.pinned),
+            lambda on, path=entry.path: self.show_pinned.emit(path, on),
+            lambda path=entry.path: self.show_forgotten.emit(path))
+        row.addWidget(corner, 0, Qt.AlignmentFlag.AlignTop)
+        tile.set_tools(corner.pin, corner.drop, bool(card and card.pinned))
+        # A push button works out how tall it is from the word on it, and
+        # there is no word on this one: without being told, a card was the
+        # height of an empty button and everything on it was squeezed into
+        # thirty pixels. The cover sets the floor; the lines beside it set
+        # the rest.
+        tile.setFixedHeight(max(self.COVER + 24, row.sizeHint().height()))
         return tile
 
+    def _episode(self, said: HomeEpisode) -> QPushButton:
+        """One episode: its podcast's cover, its title, and where it is up to.
+
+        The same shape as a podcast's card, because they sit under each
+        other on the same page and two shapes would be two things to learn.
+        The podcast's cover rather than the episode's: an episode rarely
+        has artwork of its own, and the cover is what says which podcast
+        this is at a glance.
+        """
+        tile = _Card()
+        tile.setObjectName("HomeCard")
+        tile.setCursor(Qt.CursorShape.PointingHandCursor)
+        tile.setFixedWidth(self.CARD)
+        tile.setToolTip(said.path)
+        tile.clicked.connect(
+            lambda _checked=False, path=said.path, which=said.episode_id:
+                self.episode_chosen.emit(path, which))
+
+        row = QHBoxLayout(tile)
+        row.setContentsMargins(12, 12, 12, 12)
+        row.setSpacing(self.GAP)
+        cover = QLabel()
+        cover.setFixedSize(self.COVER, self.COVER)
+        cover.setPixmap(self._cover(said.cover))
+        row.addWidget(cover, 0, Qt.AlignmentFlag.AlignTop)
+
+        column = QVBoxLayout()
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(1)
+        column.addWidget(_Lines(said.title or t("episode.untitled"),
+                                "HomeCardTitle"))
+        column.addWidget(_Lines(said.show, "HomeCardQuiet"))
+        marks = self._steps(said)
+        if marks is not None:
+            column.addLayout(marks)
+            column.addWidget(_Lines(self._next(said), "HomeCardQuiet"))
+        column.addStretch(1)
+        row.addLayout(column, 1)
+        corner = self._corner(
+            said.pinned,
+            lambda on, path=said.path, which=said.episode_id:
+                self.episode_pinned.emit(path, which, on),
+            lambda path=said.path, which=said.episode_id:
+                self.episode_forgotten.emit(path, which))
+        row.addWidget(corner, 0, Qt.AlignmentFlag.AlignTop)
+        tile.set_tools(corner.pin, corner.drop, said.pinned)
+        tile.setFixedHeight(max(self.COVER + 24, row.sizeHint().height()))
+        return tile
+
+    #: How wide the two little buttons' corner is. Held whether they are
+    #: showing or not, so the words beside them do not move.
+    TOOLS = 52
+
+    def _corner(self, pinned: bool, on_pin, on_forget) -> QWidget:
+        """The pin and the cross, in the top corner of a card."""
+        pin = QToolButton()
+        pin.setObjectName("CardTool")
+        pin.setCheckable(True)
+        pin.setChecked(pinned)
+        pin.setCursor(Qt.CursorShape.PointingHandCursor)
+        pin.setToolTip(t("home.unpin" if pinned else "home.pin"))
+        icons.apply(pin, "pin", "accent" if pinned else "text_faint")
+        pin.clicked.connect(on_pin)
+
+        drop = QToolButton()
+        drop.setObjectName("CardTool")
+        drop.setCursor(Qt.CursorShape.PointingHandCursor)
+        drop.setToolTip(t("home.forget"))
+        icons.apply(drop, "remove", "text_faint")
+        drop.clicked.connect(lambda _checked=False: on_forget())
+
+        corner = QWidget()
+        corner.setFixedWidth(self.TOOLS)
+        row = QHBoxLayout(corner)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(2)
+        row.addStretch(1)
+        row.addWidget(pin)
+        row.addWidget(drop)
+        corner.pin, corner.drop = pin, drop
+        return corner
+
+    def _count(self, card: HomeCard | None) -> str:
+        """How many episodes, and which one was last."""
+        if card is None:
+            return ""
+        if not card.episodes:
+            return t("workflow.no_episodes")
+        said = (t("home.one_episode") if card.episodes == 1
+                else t("home.episodes", count=card.episodes))
+        return f"{said} \u00b7 {card.latest}" if card.latest else said
+
+    def _steps(self, card):
+        """A mark per step of the episode, in the workflow's own order.
+
+        The marks and no words: a card has room for nine of them, and what
+        each one is is on its tooltip and on the strip at the top of the
+        window the moment the podcast is opened.
+        """
+        if card is None or not card.steps:
+            return None
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 4, 0, 0)
+        row.setSpacing(2)
+        for state, name in card.steps[:self.MARKS]:
+            mark = _state_mark(state)
+            mark.setToolTip(f"{name} \u2014 {t(PILL[state].key)}")
+            row.addWidget(mark)
+        left = len(card.steps) - self.MARKS
+        if left > 0:
+            row.addWidget(_label(t("home.more_steps", count=left),
+                                 "HomeCardQuiet"))
+        row.addStretch(1)
+        return row
+
+    def _next(self, card) -> str:
+        """The first step that can be started, named -- or why none can be.
+
+        "Nothing to start yet" and "every step is done" look the same in a
+        row of marks and mean opposite things, which is the one thing a
+        line of words under them is worth saying.
+        """
+        step = next((name for state, name in card.steps
+                     if state == W.STATE_READY), "")
+        if step:
+            return t("home.next", step=step)
+        if all(state == W.STATE_DONE for state, _name in card.steps):
+            return t("home.all_done")
+        return t("home.nothing_next")
+
     def _cover(self, said: str) -> QPixmap:
-        """The picture at *said* at the size a tile wants it, or the stand-in.
+        """The picture at *said* at the size a card wants it, or the stand-in.
 
         Cropped from the middle rather than squashed: artwork is square by
         convention, and the one that is not would otherwise be drawn out of
@@ -1011,11 +1482,6 @@ class HomeScreen(QWidget):
         square = filled.copy((filled.width() - side) // 2,
                              (filled.height() - side) // 2, side, side)
         return self._rounded(square, ratio)
-
-    #: How round the corner of a cover is. The stand-in's own corners are
-    #: rounded -- it is drawn that way -- and a square picture beside it
-    #: would be the odd one out.
-    CORNER = 8
 
     def _rounded(self, picture: QPixmap, ratio: float) -> QPixmap:
         """The same picture with its corners taken off."""

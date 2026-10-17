@@ -453,7 +453,40 @@ msgid "welcome.palette"
 msgstr "Todo lo demás está a una tecla — Ctrl+K"
 
 msgid "home.recent"
-msgstr "Tus pódcast"
+msgstr "Pódcast recientes"
+
+msgid "home.episodes_recent"
+msgstr "Episodios recientes"
+
+msgid "home.pin"
+msgstr "Fijar en la página de inicio"
+
+msgid "home.unpin"
+msgstr "Dejar de fijarlo"
+
+msgid "home.forget"
+msgstr "Quitar de la página de inicio"
+
+msgid "home.no_description"
+msgstr "Aún no hay descripción."
+
+msgid "home.episodes"
+msgstr "{count} episodios"
+
+msgid "home.one_episode"
+msgstr "1 episodio"
+
+msgid "home.more_steps"
+msgstr "+{count}"
+
+msgid "home.next"
+msgstr "Siguiente: {step}"
+
+msgid "home.all_done"
+msgstr "Todos los pasos están hechos"
+
+msgid "home.nothing_next"
+msgstr "Nada que iniciar por ahora"
 
 msgid "home.tip.1"
 msgstr "Consejo: pulsa Ctrl+K y escribe lo que quieras. Todos los comandos están ahí."
