@@ -242,6 +242,18 @@ msgstr "Sprache"
 msgid "prefs.language_hint"
 msgstr "Übersetzungen sind gettext-Kataloge; die üblichen Werkzeuge funktionieren. Eine lückenhafte Sprache fällt auf Englisch zurück."
 
+msgid "prefs.start"
+msgstr "Beim Öffnen"
+
+msgid "prefs.start_hint"
+msgstr "Womit Podlibre beginnt: mit der Startseite oder mit dem, woran Sie zuletzt gearbeitet haben."
+
+msgid "prefs.start_home"
+msgstr "Startseite"
+
+msgid "prefs.start_last"
+msgstr "Wo ich aufgehört habe"
+
 msgid "plugins.title"
 msgstr "Erweiterungen"
 

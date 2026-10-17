@@ -242,6 +242,18 @@ msgstr "Idioma"
 msgid "prefs.language_hint"
 msgstr "Las traducciones son catálogos gettext; las herramientas de siempre funcionan. Un idioma con huecos recurre al inglés."
 
+msgid "prefs.start"
+msgstr "Al abrir"
+
+msgid "prefs.start_hint"
+msgstr "Por dónde empieza: la página de inicio o lo último en lo que estabas trabajando."
+
+msgid "prefs.start_home"
+msgstr "La página de inicio"
+
+msgid "prefs.start_last"
+msgstr "Donde lo dejé"
+
 msgid "plugins.title"
 msgstr "Extensiones"
 

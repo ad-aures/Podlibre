@@ -3388,6 +3388,104 @@ class TestTheEpisodesOnTheHomePage(WindowTestCase):
             window.home_page))
 
 
+class TestWherePodlibreOpens(WindowTestCase):
+    """The home page, or whatever was open when it was last closed.
+
+    The home page by default, because it is the page that says what to do
+    next; the other is for somebody who works on one thing for a week and
+    wants it in front of them.
+    """
+
+    def launcher(self):
+        import podlibre.__main__ as launcher
+
+        return launcher
+
+    def test_the_window_keeps_the_page_you_are_on(self):
+        window = self.window()
+        window.show_page("shows")
+        self.assertEqual(QSettings().value("ui/last_page"), "shows")
+
+    def test_by_default_it_is_the_home_page(self):
+        self.assertEqual(self.launcher().where_to_open(), "home")
+
+    def test_unless_the_setting_says_otherwise(self):
+        QSettings().setValue(self.launcher().START, "last")
+        self.assertEqual(self.launcher().where_to_open(), "last")
+
+    def with_a_podcast(self, window):
+        from podlibre.ui.recents import Recents
+
+        path = os.path.join(self.tmp, "Ondes")
+        show = Show.create(path, "Ondes")
+        show.close()
+        self.library.add(path, "Ondes")
+        window.recents = Recents()
+        return path
+
+    def test_resuming_opens_what_was_open(self):
+        window = self.window()
+        path = self.with_a_podcast(window)
+        window.recents.opened(path)
+        self.launcher().resume(window)
+        self.addCleanup(lambda: window.current_show
+                        and window.current_show.close())
+        self.assertIsNotNone(window.current_show)
+        self.assertEqual(window.current_show.directory, path)
+
+    def test_and_the_page_you_were_on(self):
+        window = self.window()
+        path = self.with_a_podcast(window)
+        window.recents.opened(path)
+        QSettings().setValue("ui/last_page", "shows")
+        self.launcher().resume(window)
+        self.addCleanup(lambda: window.current_show
+                        and window.current_show.close())
+        self.assertEqual(window.current_page(), "shows")
+
+    def test_a_podcast_that_has_gone_is_not_an_error(self):
+        """A folder can be deleted, or be on a drive that is not plugged in
+        this morning. Then Podlibre opens where it always does."""
+        from podlibre.ui.recents import Recents
+
+        window = self.window()
+        window.recents = Recents()
+        window.recents.opened(os.path.join(self.tmp, "not-there"))
+        self.launcher().resume(window)              # must not raise
+        self.assertEqual(window.current_page(), "home")
+
+    def test_nothing_opened_yet_is_not_an_error_either(self):
+        from podlibre.ui.recents import Recents
+
+        window = self.window()
+        window.recents = Recents()
+        self.launcher().resume(window)
+        self.assertEqual(window.current_page(), "home")
+
+    def test_the_choice_is_on_the_settings_page(self):
+        from podlibre.ui.screens import PreferencesScreen
+        from podlibre.ui.theme import Theme
+
+        screen = PreferencesScreen({"light": Theme("light", "Light", {})},
+                                   {"en": "English"})
+        said = [button.text() for button in screen.findChildren(QPushButton)]
+        self.assertIn(i18n.t("prefs.start_home"), said)
+        self.assertIn(i18n.t("prefs.start_last"), said)
+
+    def test_and_choosing_one_says_so(self):
+        from podlibre.ui.screens import PreferencesScreen
+        from podlibre.ui.theme import Theme
+
+        screen = PreferencesScreen({"light": Theme("light", "Light", {})},
+                                   {"en": "English"})
+        asked = []
+        screen.start_chosen.connect(asked.append)
+        where, = [button for button in screen.findChildren(QPushButton)
+                  if button.text() == i18n.t("prefs.start_last")]
+        where.click()
+        self.assertEqual(asked, ["last"])
+
+
 class TestTheWorkflowMenu(WindowTestCase):
     """The far end of the strip says which workflow this podcast is being
     made with, and offers the others.

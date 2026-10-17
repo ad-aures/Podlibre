@@ -242,6 +242,18 @@ msgstr "Language"
 msgid "prefs.language_hint"
 msgstr "Translations are gettext catalogues; the usual tools work. A language with gaps falls back to English."
 
+msgid "prefs.start"
+msgstr "When Podlibre opens"
+
+msgid "prefs.start_hint"
+msgstr "Where it begins: the home page, or whatever you were working on when you closed it."
+
+msgid "prefs.start_home"
+msgstr "The home page"
+
+msgid "prefs.start_last"
+msgstr "Where I left off"
+
 msgid "plugins.title"
 msgstr "Plugins"
 

@@ -1791,6 +1791,9 @@ class MainWindow(QMainWindow):
                  tasks=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Podlibre")
+        #: Kept rather than made each time: `QSettings()` reads the file
+        #: when it is built, and where you are is written on every move.
+        self._settings = QSettings()
         # One bar, not two. The system's title bar said the name of the
         # application above a header that says where you are, which is a
         # row of pixels spent on something already written in the task
@@ -2412,6 +2415,11 @@ class MainWindow(QMainWindow):
             # through, and this is not one of them any more.
             self._forward.clear()
         self.stack.setCurrentWidget(self.pages[key])
+        # Where you were, for the next time Podlibre is started -- which it
+        # offers to open on. Written on every move because there is no
+        # moment to write it at: a window can be closed by the system, and
+        # a setting is a line in a file.
+        self._settings.setValue("ui/last_page", key)
         self._say_where_you_can_go()
         step = step or self._step_on(key)
         # Kept, because the workflow is drawn from the show file and the show

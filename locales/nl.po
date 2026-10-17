@@ -242,6 +242,18 @@ msgstr "Taal"
 msgid "prefs.language_hint"
 msgstr "Vertalingen zijn gettext-catalogi; de gebruikelijke hulpmiddelen werken. Een taal met gaten valt terug op het Engels."
 
+msgid "prefs.start"
+msgstr "Bij het openen"
+
+msgid "prefs.start_hint"
+msgstr "Waar het begint: de startpagina, of waar u mee bezig was."
+
+msgid "prefs.start_home"
+msgstr "De startpagina"
+
+msgid "prefs.start_last"
+msgstr "Waar ik gebleven was"
+
 msgid "plugins.title"
 msgstr "Extensies"
 

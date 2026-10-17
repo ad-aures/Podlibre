@@ -564,6 +564,18 @@ drop-down hides every option but the chosen one and takes two clicks to change i
 options there is nothing worth hiding. Beyond four there is: a row wider than the form is worse
 than the drop-down it replaced, so `medium`'s seven stay in one.
 
+## Where Podlibre opens
+
+The **home page**, which is the page that says what to do next — or **where you left off**, for
+somebody who works on one podcast for a week and wants it in front of them. The choice is in
+Settings, beside the theme and the language.
+
+Where you left off means the podcast or the episode you last opened, and the page you were on
+inside it. Anything that has gone since — a folder deleted, a drive not plugged in this morning,
+a page this build no longer has — is a home page, which is where Podlibre opens by default
+anyway. A podcast named on the command line wins over both: asking for one by name is asking for
+that one.
+
 ## Themes and language
 
 One light theme and one dark, following the system by default. Six languages at launch: English,

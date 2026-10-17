@@ -748,15 +748,18 @@ class PreferencesScreen(QWidget):
 
     theme_chosen = Signal(str)
     language_chosen = Signal(str)
+    #: Where Podlibre should open: `"home"` or `"last"`.
+    start_chosen = Signal(str)
 
     def __init__(self, themes: dict, languages: dict, *, theme: str = "light",
-                 language: str = "en", parent=None):
+                 language: str = "en", start: str = "home", parent=None):
         super().__init__(parent)
         page, outer, self._headings = _screen(t("prefs.title"), t("prefs.subtitle"))
         # Kept because this screen redraws itself when the language changes,
         # which is the one screen where that is certain to happen.
         self._themes, self._languages = themes, languages
         self._theme, self._language = theme, language
+        self._start = start
         self._groups = QVBoxLayout()
         self._groups.setContentsMargins(0, 0, 0, 0)
         self._groups.setSpacing(14)
@@ -792,10 +795,12 @@ class PreferencesScreen(QWidget):
         self._headings[1].setText(t("prefs.subtitle"))
         self._draw()
 
-    def chose(self, *, theme: str | None = None, language: str | None = None):
+    def chose(self, *, theme: str | None = None, language: str | None = None,
+              start: str | None = None):
         """Remember what is now in force, so the right button looks chosen."""
         self._theme = theme or self._theme
         self._language = language or self._language
+        self._start = start or self._start
 
     def _draw(self) -> None:
         _clear(self._groups)
@@ -807,6 +812,10 @@ class PreferencesScreen(QWidget):
             t("prefs.language"), t("prefs.language_hint"),
             sorted(self._languages.items()), self._language,
             self.language_chosen))
+        self._groups.addWidget(self._group(
+            t("prefs.start"), t("prefs.start_hint"),
+            [("home", t("prefs.start_home")), ("last", t("prefs.start_last"))],
+            self._start, self.start_chosen))
 
     def _group(self, title: str, hint: str, options, chosen: str,
                signal) -> QWidget:

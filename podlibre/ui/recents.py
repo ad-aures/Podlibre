@@ -122,6 +122,17 @@ class Recents:
     def is_pinned(self, path: str, episode_id: int | None = None) -> bool:
         return key(path, episode_id) in self._pinned
 
+    def last(self) -> tuple[str, int | None] | None:
+        """What was opened most recently: ``(path, episode id or None)``.
+
+        `None` when nothing has been opened yet, which is what a first run
+        looks like.
+        """
+        if not self._opened:
+            return None
+        path, _, episode = self._opened[0].partition("\0")
+        return (path, int(episode)) if episode.isdigit() else (path, None)
+
     def choose(self, items, name_of, limit: int) -> list:
         """*items* as the home page should show them, longest first.
 

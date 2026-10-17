@@ -16,6 +16,7 @@ import sys
 from collections import Counter
 from contextlib import contextmanager
 
+from PySide6.QtCore import QSettings
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
@@ -417,6 +418,42 @@ def add_about(window: MainWindow) -> None:
     window.about_requested.connect(show_it)
 
 
+#: Where Podlibre opens, in the settings: "home" or "last".
+START = "ui/open_on"
+
+
+def where_to_open() -> str:
+    """Which of the two it is. The home page unless somebody said
+    otherwise, because that is the page that says what to do next."""
+    return "last" if QSettings().value(START, "home") == "last" else "home"
+
+
+def resume(window: MainWindow) -> None:
+    """Open what was open when Podlibre was last closed.
+
+    The podcast or the episode first -- a page inside a podcast means
+    nothing without it -- and then the page itself, if it is one this
+    build still has. Anything missing is a home page, which is where
+    Podlibre opens by default anyway.
+    """
+    said = window.recents.last() if window.recents is not None else None
+    if said is None:
+        return
+    path, episode_id = said
+    if not os.path.isdir(path):
+        return
+    # Read before anything is opened: opening a podcast goes to its first
+    # step, and that is a page like any other -- it would overwrite the one
+    # being restored a moment before it was asked for.
+    page = QSettings().value("ui/last_page", "")
+    if episode_id is None:
+        open_show(window, path)
+    else:
+        open_show_at(window, path, episode_id)
+    if page and page in window.pages:
+        window.show_page(page, remember=False)
+
+
 def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
     """The Settings page, and what choosing something on it does.
 
@@ -429,7 +466,7 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
     from .ui.screens import PreferencesScreen
 
     screen = PreferencesScreen(themes, i18n.LANGUAGES, theme=theme_id,
-                               language="en")
+                               language="en", start=where_to_open())
     window.settings_page.add_pane("prefs.title", screen, first=True)
 
     def use_theme(key: str) -> None:
@@ -451,8 +488,13 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         # Every screen in the stack redraws its own strings, this one included.
         window.retranslate()
 
+    def use_start(where: str) -> None:
+        QSettings().setValue(START, where)
+        screen.chose(start=where)
+
     screen.theme_chosen.connect(use_theme)
     screen.language_chosen.connect(use_language)
+    screen.start_chosen.connect(use_start)
 
 
 def attach_show(window: MainWindow, show) -> None:
@@ -1538,6 +1580,12 @@ def main(argv: list[str] | None = None) -> int:
     attach_show(window, show)
     # After the plugins, so the workflow knows which steps anything can serve.
     open_the_show(window, show)
+
+    # Last of all, and only when nothing was named on the command line:
+    # a podcast asked for by name is the one to open, whatever the setting
+    # says about where Podlibre usually starts.
+    if show is None and where_to_open() == "last":
+        resume(window)
 
     window.show()
     return app.exec()

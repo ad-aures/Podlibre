@@ -242,6 +242,18 @@ msgstr "Lingua"
 msgid "prefs.language_hint"
 msgstr "Le traduzioni sono cataloghi gettext; gli strumenti soliti funzionano. Una lingua con lacune ricade sull'inglese."
 
+msgid "prefs.start"
+msgstr "All'avvio"
+
+msgid "prefs.start_hint"
+msgstr "Da dove comincia: la pagina iniziale o quello su cui stavi lavorando."
+
+msgid "prefs.start_home"
+msgstr "La pagina iniziale"
+
+msgid "prefs.start_last"
+msgstr "Dove avevo lasciato"
+
 msgid "plugins.title"
 msgstr "Estensioni"
 
