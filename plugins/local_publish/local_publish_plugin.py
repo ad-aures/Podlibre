@@ -25,6 +25,7 @@ invented reaches listeners' apps without this plugin having heard of it.
 machine or of this plugin: it is a field on the show, so it is edited in the
 show's own metadata form and travels with the folder when it is copied.
 """
+import json
 import mimetypes
 import os
 import shutil
@@ -42,6 +43,11 @@ from . import feed, mixdown
 #: What the mixdown is called inside the episode's folder. `export.` is what
 #: Podlibre looks for when it asks whether an episode has been exported.
 EXPORT = "export.mp3"
+
+#: What the export beside it was made from, written next to it. Deliberately
+#: not named `export.` anything: that prefix is how Podlibre finds the export
+#: itself, and a second file answering to it would be published as the audio.
+STAMP = ".export-stamp"
 
 #: The feed, in the folder you publish.
 FEED = "feed.xml"
@@ -61,6 +67,62 @@ ENCODING_SHARE = 4
 #: is exported, with nothing to set up first, and what is published travels
 #: with the show instead of being left on one machine.
 DEFAULT_FOLDER = "publish"
+
+
+def stamp_of(clips) -> str:
+    """What an episode's export is made from, as one line of JSON.
+
+    The clips in the order they play, where each one starts and how long it
+    is, and the size and modification time of every file behind them. The
+    files as well as the rows, because a recording re-imported under the
+    name it had, or rewritten in place by a filter, leaves the show file
+    saying exactly what it said before.
+
+    A clip whose file has gone reads as `null`, which never matches the
+    stamp written when it was there: an export is re-made and the failure
+    is reported, rather than an episode made of a missing file being
+    published as though it were current.
+    """
+    def about(clip):
+        try:
+            info = os.stat(clip.path)
+        except OSError:
+            return None
+        return [clip.source, clip.start_ms, clip.duration_ms,
+                info.st_size, info.st_mtime_ns]
+
+    # The name of the file as well: another exporter, or this one writing
+    # another format, is another export and not this one made again.
+    return json.dumps([EXPORT] + [about(clip) for clip in clips],
+                      separators=(",", ":"))
+
+
+def copy_over(source: str, target: str) -> bool:
+    """Copy *source* to *target* unless the file there is already it.
+
+    Says whether anything was copied. The same size, and a copy made after
+    the file it was made from: `copyfile` keeps the content and not the
+    time, so a published copy's own time is when it was published, which is
+    after its export was written and stays after it until that export is
+    written again.
+
+    Strictly after rather than at the same moment, because a publish folder
+    can be a USB stick and a FAT one keeps times to two seconds: a tie reads
+    as "copy it again", which costs a copy, where the other way round costs
+    an episode that was never published.
+
+    A thousand episodes is a thousand files, and copying the lot to publish
+    the one that changed is the whole publish once the encoding is skipped.
+    """
+    try:
+        made, there = os.stat(source), os.stat(target)
+    except OSError:
+        shutil.copyfile(source, target)     # not there, or not readable
+        return True
+    if made.st_size == there.st_size and there.st_mtime_ns > made.st_mtime_ns:
+        return False
+    shutil.copyfile(source, target)
+    return True
 
 
 def field_of(show, key: str) -> str:
@@ -292,13 +354,24 @@ class LocalPublishPlugin(Plugin):
         that is where a message about an empty podcast belongs, and saying it
         twice for one click would be saying it twice.
 
-        Every episode with audio, including the ones already exported: a clip
-        added or trimmed since the last export leaves no trace that could tell
-        the two apart, and a stale file is worse than a minute of encoding.
+        Only the episodes whose export is not already what their clips say
+        it should be. It used to be every episode with audio, every time,
+        because a clip added or trimmed left no trace that could tell a
+        current export from a stale one -- so a podcast with a back
+        catalogue paid to encode all of it to change one word in the newest
+        episode. There is a trace now: `stamp_of` writes one beside each
+        export, and an episode whose stamp has not moved is left alone.
         """
         recorded = [(episode, self.show.clips(episode.id))
                     for episode in self.show.episodes()]
         recorded = [(episode, clips) for episode, clips in recorded if clips]
+        if not recorded:
+            return True
+        # Before the task is opened: with nothing to encode there is no work
+        # to watch, and a progress bar that appears and vanishes says that
+        # something was done.
+        recorded = [(episode, clips) for episode, clips in recorded
+                    if not self.is_current(episode, clips)]
         if not recorded:
             return True
 
@@ -316,8 +389,8 @@ class LocalPublishPlugin(Plugin):
             for episode, clips, read_ms, write_ms in laying:
                 if work.stopped:
                     return False
-                target = os.path.join(self.show.directory, episode.directory,
-                                      EXPORT)
+                folder = os.path.join(self.show.directory, episode.directory)
+                target = os.path.join(folder, EXPORT)
                 rate = mixdown.rate_of(clips[0].path)
                 samples = mixdown.mix(
                     [(clip.path, clip.start_ms) for clip in clips], rate=rate,
@@ -334,9 +407,32 @@ class LocalPublishPlugin(Plugin):
                     # were the episode.
                     os.remove(target)
                     return False
+                # After the file is whole, so a stamp never describes a
+                # mixdown that was stopped half way through being written.
+                with open(os.path.join(folder, STAMP), "w",
+                          encoding="utf-8") as kept:
+                    kept.write(stamp_of(clips))
                 done += write_ms * ENCODING_SHARE
                 work.step(done, episode.title)
         return True
+
+    def is_current(self, episode, clips) -> bool:
+        """Whether the export beside *episode* is still what its clips say.
+
+        An export written before this stamp existed has none, so it reads as
+        out of date and is made once more. That is the right way round: the
+        one thing worse than encoding an episode nobody touched is
+        publishing one somebody did.
+        """
+        where = self.show.export_path(episode.id)
+        if where is None:
+            return False
+        try:
+            with open(os.path.join(os.path.dirname(where), STAMP),
+                      encoding="utf-8") as kept:
+                return kept.read() == stamp_of(clips)
+        except OSError:
+            return False
 
     def _counting(self, work, base: int, weight: int, rate: int, episode):
         """A `progress` callback for `mixdown`, counted for the task.
@@ -379,7 +475,7 @@ class LocalPublishPlugin(Plugin):
                 if work.stopped:
                     return
                 name = episode.slug + os.path.splitext(source)[1]
-                shutil.copyfile(source, os.path.join(folder, name))
+                copy_over(source, os.path.join(folder, name))
                 items.append(self._item(episode, name, os.path.getsize(source),
                                         base, written, guids))
                 work.step(number, name)

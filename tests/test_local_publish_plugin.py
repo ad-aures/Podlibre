@@ -104,6 +104,16 @@ class PublishTestCase(unittest.TestCase):
         self.show.set_field(F.EPISODE, episode.id, "audio_file", relative)
         return path
 
+    def a_clip_over(self, path: str, seconds=3) -> None:
+        """Rewrite a recording in place, as an audio filter does: the show
+        file says exactly what it said before."""
+        from pedalboard.io import AudioFile
+
+        t = np.arange(int(seconds * RATE)) / RATE
+        with AudioFile(path, "w", samplerate=RATE, num_channels=1) as handle:
+            handle.write((0.2 * np.sin(2 * np.pi * 330 * t))
+                         .astype(np.float32).reshape(1, -1))
+
     def at_the_end(self, episode_id=None) -> int:
         return max((c.start_ms + c.duration_ms for c in
                     self.show.clips(episode_id or self.episode.id)),
@@ -368,6 +378,113 @@ class TestLayingTheEpisodesOut(PublishTestCase):
         self.assertFalse(os.path.isfile(self.export_name()))
         self.assertEqual(self.shell.said,
                          [self.plugin.t("publish.nothing")])
+
+
+class TestNotDoingItTwice(PublishTestCase):
+    """An episode nobody has touched is not encoded again.
+
+    It used to be: every episode with audio, every publish. A podcast with a
+    back catalogue paid to re-encode all of it to change one word in the
+    newest episode, and MP3 encoding is ~99% of what an export costs.
+    """
+
+    def exported_at(self, episode=None):
+        """When the mixdown beside an episode was last written."""
+        where = self.show.export_path((episode or self.episode).id)
+        return os.stat(where).st_mtime_ns
+
+    def stamp_beside(self, episode=None):
+        folder = os.path.join(self.show.directory,
+                              (episode or self.episode).directory)
+        with open(os.path.join(folder, ".export-stamp"),
+                  encoding="utf-8") as kept:
+            return kept.read()
+
+    def test_a_second_publish_leaves_the_export_alone(self):
+        self.a_clip()
+        self.run_step("publish_show")
+        written = self.exported_at()
+        self.run_step("publish_show")
+        self.assertEqual(self.exported_at(), written)
+
+    def test_but_a_clip_added_since_makes_it_again(self):
+        self.a_clip(name="one.wav")
+        self.run_step("publish_show")
+        written = self.exported_at()
+        self.a_clip(name="two.wav")
+        self.run_step("publish_show")
+        self.assertNotEqual(self.exported_at(), written)
+
+    def test_and_so_does_a_recording_rewritten_under_its_own_name(self):
+        """What a filter does: the show file says exactly what it said
+        before, so only the file itself can tell you."""
+        path = self.a_clip(name="take.wav")
+        self.run_step("publish_show")
+        written = self.exported_at()
+        self.a_clip_over(path, seconds=3)
+        self.run_step("publish_show")
+        self.assertNotEqual(self.exported_at(), written)
+
+    def test_the_one_that_changed_is_the_only_one_made_again(self):
+        """The whole point at a thousand episodes: the cost of publishing is
+        what changed, not what the podcast holds."""
+        other = self.show.add_episode("Le bruit du matin")
+        self.a_clip(name="one.wav")
+        self.a_clip(episode=other, name="matin.wav")
+        self.run_step("publish_show")
+        kept, changed = self.exported_at(), self.exported_at(other)
+
+        self.a_clip(episode=other, name="encore.wav")
+        self.run_step("publish_show")
+        self.assertEqual(self.exported_at(), kept)
+        self.assertNotEqual(self.exported_at(other), changed)
+
+    def test_an_export_from_before_the_stamp_existed_is_made_once_more(self):
+        """There is no way to tell what it was made from, and the one thing
+        worse than encoding an episode nobody touched is publishing one
+        somebody did."""
+        self.a_clip()
+        self.run_step("publish_show")
+        folder = os.path.join(self.show.directory, self.episode.directory)
+        os.remove(os.path.join(folder, ".export-stamp"))
+        written = self.exported_at()
+        self.run_step("publish_show")
+        self.assertNotEqual(self.exported_at(), written)
+
+    def test_the_stamp_is_not_taken_for_the_export_itself(self):
+        """`export.` is how Podlibre finds the mixdown, so the stamp is not
+        called that: a second file answering to it would be published as the
+        audio."""
+        self.a_clip()
+        self.run_step("publish_show")
+        self.assertEqual(self.show.export_path(self.episode.id),
+                         self.export_name())
+        self.assertTrue(self.stamp_beside())
+
+    def test_publishing_again_does_not_copy_the_files_again(self):
+        """Once the encoding is skipped, copying every episode is the whole
+        publish: a thousand files of fifty megabytes to put up one."""
+        self.a_clip()
+        self.show.set_show_field("publish_to", self.out)
+        self.run_step("publish_show")
+        there = os.path.join(self.out, "le-son-du-silence.mp3")
+        copied = os.stat(there).st_mtime_ns
+        self.run_step("publish_show")
+        self.assertEqual(os.stat(there).st_mtime_ns, copied)
+
+    def test_but_a_new_export_is_copied_over_the_old_one(self):
+        from pedalboard.io import AudioFile
+
+        self.a_clip(seconds=2, name="one.wav")
+        self.show.set_show_field("publish_to", self.out)
+        self.run_step("publish_show")
+        there = os.path.join(self.out, "le-son-du-silence.mp3")
+
+        self.a_clip(seconds=2, name="two.wav")
+        self.run_step("publish_show")
+        with AudioFile(there) as handle:
+            seconds = handle.frames / handle.samplerate
+        self.assertAlmostEqual(seconds, 4.0, delta=0.2)
 
 
 class TestPublishingTheFolder(PublishTestCase):
