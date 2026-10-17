@@ -1209,6 +1209,9 @@ class BottomPanel(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._tabs: dict[str, QPushButton] = {}
         self._open = ""
+        #: The tab it was last open on, so the keystroke that opens the
+        #: drawer puts it back where it was rather than on the first tab.
+        self._last = ""
 
         self.stack = QStackedWidget()
         self.stack.setFixedHeight(self.HEIGHT)
@@ -1273,6 +1276,18 @@ class BottomPanel(QWidget):
         self.handle.style().unpolish(self.handle)
         self.handle.style().polish(self.handle)
 
+    def pull(self) -> None:
+        """Open the drawer where it was last, or shut it.
+
+        What the keystroke does. There is no button for it: a tab is what
+        opens the drawer with the mouse, and each of them says what is
+        behind it, which "whichever was last" cannot.
+        """
+        if self._open:
+            self.close_panel()
+        elif self._tabs:
+            self.open_tab(self._last or next(iter(self._tabs)))
+
     def _sign(self) -> None:
         """Put the strip's own two controls back at the end of the row.
 
@@ -1327,7 +1342,7 @@ class BottomPanel(QWidget):
         page = self._page(key)
         if page is None:
             return
-        self._open = key
+        self._open = self._last = key
         self.stack.setCurrentWidget(page)
         self.stack.show()
         self._arrange()
@@ -2039,6 +2054,10 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+Q"), self, QApplication.quit)
         QShortcut(QKeySequence("Ctrl+K"), self, self.open_palette)
         QShortcut(QKeySequence("Ctrl+Shift+P"), self, self.open_palette)
+        # The two function keys every application on this desktop answers
+        # to: the whole screen, and the panel along the foot of it.
+        QShortcut(QKeySequence("F11"), self, self.toggle_fullscreen)
+        QShortcut(QKeySequence("F12"), self, self.toggle_panel)
 
         if self.tasks_page is not None:
             self.tasks_page.stop_requested.connect(self._stop_task)
@@ -2734,6 +2753,22 @@ class MainWindow(QMainWindow):
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange:
             self.round_the_corners()
+
+    def toggle_fullscreen(self) -> None:
+        """F11: the whole screen, or back to the size it was.
+
+        The window draws its own frame either way; what changes is what the
+        window manager gives it. The corners square themselves, because a
+        full-screen window has no desktop in its corner to show.
+        """
+        if self.isFullScreen():
+            self.showNormal()
+        else:
+            self.showFullScreen()
+
+    def toggle_panel(self) -> None:
+        """F12: the drawer at the foot of the window, open or shut."""
+        self.panel.pull()
 
     def go_home(self) -> None:
         """The house: back to the front of the application."""

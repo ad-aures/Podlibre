@@ -3100,6 +3100,57 @@ class TestTheHomePage(WindowTestCase):
         self.assertTrue(window.home_page._tip.text())
 
 
+class TestTheTwoFunctionKeys(WindowTestCase):
+    """F11 and F12, which every application on this desktop answers to."""
+
+    def test_f11_fills_the_screen_and_gives_it_back(self):
+        window = self.window()
+        window.show()
+        self.addCleanup(window.hide)
+        window.toggle_fullscreen()
+        QApplication.processEvents()
+        self.assertTrue(window.isFullScreen())
+        window.toggle_fullscreen()
+        QApplication.processEvents()
+        self.assertFalse(window.isFullScreen())
+
+    def test_and_the_corners_are_square_while_it_does(self):
+        """There is no desktop in the corner of a full-screen window."""
+        window = self.window()
+        window.show()
+        self.addCleanup(window.hide)
+        window.toggle_fullscreen()
+        QApplication.processEvents()
+        self.assertTrue(window.centralWidget().mask().isEmpty())
+
+    def test_f12_pulls_the_drawer_open_and_shut(self):
+        window = self.window()
+        window.toggle_panel()
+        self.assertEqual(window.panel.current(), "tasks",
+                         "nothing opened on the first tab")
+        window.toggle_panel()
+        self.assertEqual(window.panel.current(), "")
+
+    def test_and_puts_it_back_on_the_tab_it_was_on(self):
+        window = self.window()
+        window.open_panel("errors")
+        window.toggle_panel()
+        window.toggle_panel()
+        self.assertEqual(window.panel.current(), "errors")
+
+    def test_both_are_commands_too(self):
+        """Everything Podlibre does is a command; a keystroke is one more
+        way to reach one, not a thing of its own."""
+        import podlibre.__main__ as launcher
+
+        window = self.window()
+        launcher.build_registry(window)
+        keys = {command.id: command.shortcut
+                for command in window.registry.all()}
+        self.assertEqual(keys.get("view.fullscreen"), "F11")
+        self.assertEqual(keys.get("view.panel"), "F12")
+
+
 class TestAskingThePrompt(WindowTestCase):
     """The field is a command line and a question box at once.
 

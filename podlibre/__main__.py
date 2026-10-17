@@ -118,6 +118,10 @@ def build_registry(window: MainWindow) -> Registry:
              else window.set_status(i18n.t("workflow.no_episode"))),
             ("view.sidebar", "command.sidebar", "Podlibre", "Ctrl+B",
              window.toggle_sidebar),
+            ("view.fullscreen", "command.fullscreen", "Podlibre", "F11",
+             window.toggle_fullscreen),
+            ("view.panel", "command.panel", "Podlibre", "F12",
+             window.toggle_panel),
             # Both of these lived only on the menu button that has gone. The
             # palette is where everything else is reached from, so they are
             # findable rather than merely still present.

@@ -431,6 +431,12 @@ msgstr "Mostrar u ocultar la barra lateral"
 msgid "command.sidebar"
 msgstr "Mostrar u ocultar la barra lateral"
 
+msgid "command.fullscreen"
+msgstr "Pantalla completa"
+
+msgid "command.panel"
+msgstr "Mostrar u ocultar el panel"
+
 msgid "welcome.title"
 msgstr "Haga un pódcast, paso a paso"
 

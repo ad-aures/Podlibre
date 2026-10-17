@@ -431,6 +431,12 @@ msgstr "Show or hide the sidebar"
 msgid "command.sidebar"
 msgstr "Show or hide the sidebar"
 
+msgid "command.fullscreen"
+msgstr "Full screen"
+
+msgid "command.panel"
+msgstr "Show or hide the panel"
+
 msgid "welcome.title"
 msgstr "Make a podcast, step by step"
 

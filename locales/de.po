@@ -431,6 +431,12 @@ msgstr "Seitenleiste ein- oder ausblenden"
 msgid "command.sidebar"
 msgstr "Seitenleiste ein- oder ausblenden"
 
+msgid "command.fullscreen"
+msgstr "Vollbild"
+
+msgid "command.panel"
+msgstr "Panel ein- oder ausblenden"
+
 msgid "welcome.title"
 msgstr "Einen Podcast machen, Schritt für Schritt"
 

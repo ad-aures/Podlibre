@@ -398,6 +398,8 @@ the palette for the things they do constantly.
 | `Ctrl+K` | Put the cursor in the Prompt. `Ctrl+Shift+P` does the same |
 | `Ctrl+B` | Show or hide the sidebar |
 | `Ctrl+D` | Bookmark the episode on screen |
+| `F11` | Full screen |
+| `F12` | Show or hide the drawer at the foot of the window |
 | `Ctrl+Q` | Quit |
 
 `Ctrl+P` is deliberately not the Prompt: it stays Print, which is what it is everywhere else.

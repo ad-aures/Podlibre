@@ -431,6 +431,12 @@ msgstr "Zijbalk tonen of verbergen"
 msgid "command.sidebar"
 msgstr "Zijbalk tonen of verbergen"
 
+msgid "command.fullscreen"
+msgstr "Volledig scherm"
+
+msgid "command.panel"
+msgstr "Paneel tonen of verbergen"
+
 msgid "welcome.title"
 msgstr "Maak een podcast, stap voor stap"
 
