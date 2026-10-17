@@ -3660,7 +3660,9 @@ class TestWherePodlibreOpens(WindowTestCase):
         self.assertEqual(self.launcher().where_to_open(), "home")
 
     def test_unless_the_setting_says_otherwise(self):
-        QSettings().setValue(self.launcher().START, "last")
+        from podlibre.ui.recents import OPEN_ON
+
+        QSettings().setValue(OPEN_ON, "last")
         self.assertEqual(self.launcher().where_to_open(), "last")
 
     def with_a_podcast(self, window):
@@ -3672,6 +3674,52 @@ class TestWherePodlibreOpens(WindowTestCase):
         self.library.add(path, "Ondes")
         window.recents = Recents()
         return path
+
+    def test_a_full_library_still_opens_on_the_home_page(self):
+        """The setting only ever chose whether a podcast was opened on top
+        of All shows: a launch with anything at all in the library landed
+        there, so choosing the home page did nothing at all."""
+        from podlibre.ui.recents import Recents
+
+        window = self.window(with_show=True)
+        window.recents = Recents()
+        window.show_page("shows")                   # where the last run was
+        self.launcher().start_at(window, None)
+        self.assertEqual(window.current_page(), "home")
+
+    def test_and_on_where_you_left_off_when_that_is_what_was_asked_for(self):
+        from podlibre.ui.recents import OPEN_ON
+
+        window = self.window()
+        path = self.with_a_podcast(window)
+        window.recents.opened(path)
+        QSettings().setValue(OPEN_ON, "last")
+        self.launcher().start_at(window, None)
+        self.addCleanup(lambda: window.current_show
+                        and window.current_show.close())
+        self.assertEqual(window.current_show.directory, path)
+
+    def test_a_podcast_named_on_the_command_line_wins_over_both(self):
+        """Asking for one by name is asking for that one, whatever the
+        setting says about where Podlibre usually starts."""
+        from podlibre.ui.recents import OPEN_ON
+
+        window = self.window()
+        path = self.with_a_podcast(window)
+        other = os.path.join(self.tmp, "Micros")
+        Show.create(other, "Micros").close()
+        window.recents.opened(other)                # where you left off
+        QSettings().setValue(OPEN_ON, "last")
+
+        show = Show.open(path)
+        self.addCleanup(show.close)
+        self.launcher().start_at(window, show)
+        self.addCleanup(lambda: window.current_show
+                        and window.current_show.close())
+        # Resuming opens a podcast and attaches it; drawing the named one
+        # does not, so this says which of the two happened.
+        self.assertIsNone(window.current_show)
+        self.assertNotEqual(window.current_page(), "home")
 
     def test_resuming_opens_what_was_open(self):
         window = self.window()
@@ -3734,6 +3782,57 @@ class TestWherePodlibreOpens(WindowTestCase):
                   if button.text() == i18n.t("prefs.start_last")]
         where.click()
         self.assertEqual(asked, ["last"])
+
+    def the_screen(self, start: str = "home"):
+        """The settings screen, and its two start buttons by name."""
+        from podlibre.ui.screens import PreferencesScreen
+        from podlibre.ui.theme import Theme
+
+        screen = PreferencesScreen({"light": Theme("light", "Light", {})},
+                                   {"en": "English"}, start=start)
+        self.addCleanup(screen.deleteLater)
+        buttons = {button.text(): button
+                   for button in screen.findChildren(QPushButton)}
+        return screen, (buttons[i18n.t("prefs.start_home")],
+                        buttons[i18n.t("prefs.start_last")])
+
+    def test_the_option_in_force_is_the_one_that_looks_chosen(self):
+        """The two were a pair of switches rather than one choice:
+        choosing the other left both of them looking chosen, which reads as
+        a setting that did not take."""
+        screen, (home, last) = self.the_screen(start="last")
+        home.click()
+        screen.chose(start="home")                  # what the launcher does
+        self.assertTrue(home.isChecked())
+        self.assertFalse(last.isChecked())
+        self.assertEqual(home.property("variant"), "primary")
+        self.assertIsNone(last.property("variant"))
+
+    def test_and_pressing_the_chosen_one_leaves_it_chosen(self):
+        """A checkable button on its own unchecks when it is pressed again,
+        so pressing the option already in force left neither of them
+        looking chosen at all."""
+        screen, (home, _last) = self.the_screen(start="home")
+        home.click()
+        self.assertTrue(home.isChecked())
+        self.assertEqual(home.property("variant"), "primary")
+
+    def test_choosing_the_home_page_is_what_podlibre_then_opens_on(self):
+        """End to end, because every part of this worked on its own and the
+        setting still could not be changed from the screen it is on."""
+        from podlibre.ui.recents import OPEN_ON
+        from podlibre.ui.theme import Theme
+
+        QSettings().setValue(OPEN_ON, "last")
+        window = self.window()
+        self.launcher().add_settings(
+            self.app, window, {"light": Theme("light", "Light", {})}, "light")
+        home, = [button
+                 for button in window.settings_page.findChildren(QPushButton)
+                 if button.text() == i18n.t("prefs.start_home")]
+        home.click()
+        self.assertEqual(self.launcher().where_to_open(), "home")
+        self.assertTrue(home.isChecked())
 
 
 class TestTheWorkflowMenu(WindowTestCase):

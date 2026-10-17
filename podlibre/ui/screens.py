@@ -821,27 +821,39 @@ class PreferencesScreen(QWidget):
 
     def chose(self, *, theme: str | None = None, language: str | None = None,
               start: str | None = None):
-        """Remember what is now in force, so the right button looks chosen."""
+        """Remember what is now in force, and show it as chosen.
+
+        Shown as well as remembered: a row of these is one choice, and a
+        button that is pressed and does not look pressed reads as a setting
+        that did not take. The theme and the language got away with it only
+        because changing either redraws this screen for its own reasons.
+        """
         self._theme = theme or self._theme
         self._language = language or self._language
         self._start = start or self._start
+        self._mark()
 
     def _draw(self) -> None:
         _clear(self._groups)
+        #: One per card: the buttons, and which attribute above says which
+        #: of them is in force. Kept so a choice can be marked without the
+        #: cards being built again.
+        self._choices: list = []
         self._groups.addWidget(self._group(
             t("prefs.theme"), t("prefs.theme_hint", count=len(_THEME_TOKENS)),
             [(key, value.name) for key, value in sorted(self._themes.items())],
-            self._theme, self.theme_chosen))
+            "_theme", self.theme_chosen))
         self._groups.addWidget(self._group(
             t("prefs.language"), t("prefs.language_hint"),
-            sorted(self._languages.items()), self._language,
+            sorted(self._languages.items()), "_language",
             self.language_chosen))
         self._groups.addWidget(self._group(
             t("prefs.start"), t("prefs.start_hint"),
             [("home", t("prefs.start_home")), ("last", t("prefs.start_last"))],
-            self._start, self.start_chosen))
+            "_start", self.start_chosen))
+        self._mark()
 
-    def _group(self, title: str, hint: str, options, chosen: str,
+    def _group(self, title: str, hint: str, options, held: str,
                signal) -> QWidget:
         card = _card_frame(margins=(16, 12, 16, 14), spacing=4)
         layout = card.layout()
@@ -851,17 +863,36 @@ class PreferencesScreen(QWidget):
         row = QHBoxLayout()
         row.setSpacing(8)
         row.setContentsMargins(0, 8, 0, 0)
+        # One choice rather than a row of switches, so the buttons are a
+        # group: without one, choosing the other option left both of them
+        # looking chosen, and pressing the chosen one left neither.
+        group = QButtonGroup(card)
         for key, label in options:
             button = QPushButton(label)
             button.setCheckable(True)
-            button.setChecked(key == chosen)
-            if key == chosen:
-                button.setProperty("variant", "primary")
-            button.clicked.connect(lambda _=False, k=key: signal.emit(k))
+            button.setProperty("choice", key)
+            group.addButton(button)
             row.addWidget(button)
         row.addStretch(1)
         layout.addLayout(row)
+        group.buttonClicked.connect(
+            lambda button: signal.emit(button.property("choice")))
+        self._choices.append((group, held))
         return card
+
+    def _mark(self) -> None:
+        """The option in force looks it, in each of the cards."""
+        for group, held in self._choices:
+            chosen = getattr(self, held)
+            for button in group.buttons():
+                its = button.property("choice") == chosen
+                button.setChecked(its)
+                # None takes the property off, which is what the stylesheet
+                # selects on. A property is read when a widget is polished,
+                # so setting it is not enough on its own.
+                button.setProperty("variant", "primary" if its else None)
+                button.style().unpolish(button)
+                button.style().polish(button)
 
 
 def _state_word(state: str) -> str:

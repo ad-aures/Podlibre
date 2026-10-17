@@ -606,7 +606,12 @@ than the drop-down it replaced, so `medium`'s seven stay in one.
 
 The **home page**, which is the page that says what to do next — or **where you left off**, for
 somebody who works on one podcast for a week and wants it in front of them. The choice is in
-Settings, beside the theme and the language.
+Settings, beside the theme and the language, as a pair of buttons of which exactly one is filled
+in: it is one choice, not two switches, so choosing the other option takes the fill with it.
+
+Whichever is chosen is where a launch lands, however full the library is: it used to land on All
+shows the moment there was anything in it at all, and the setting only chose whether a podcast
+was then opened on top of that — so choosing the home page did nothing.
 
 Where you left off means the podcast or the episode you last opened, and the page you were on
 inside it. Anything that has gone since — a folder deleted, a drive not plugged in this morning,

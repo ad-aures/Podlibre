@@ -248,9 +248,6 @@ def open_the_show(window: MainWindow, show) -> None:
     The podcast's page is drawn either way, because that page is the
     `episodes` step of its workflow and the trail goes back to it.
     """
-    if show is None:
-        window.show_page("shows" if window.library.all() else "home")
-        return
     draw_the_show(window, show)
     window.open_first_step()
 
@@ -433,14 +430,31 @@ def add_about(window: MainWindow) -> None:
     window.about_requested.connect(show_it)
 
 
-#: Where Podlibre opens, in the settings: "home" or "last".
-START = "ui/open_on"
-
-
 def where_to_open() -> str:
     """Which of the two it is. The home page unless somebody said
     otherwise, because that is the page that says what to do next."""
-    return "last" if QSettings().value(START, "home") == "last" else "home"
+    return "last" if QSettings().value(OPEN_ON, "home") == "last" else "home"
+
+
+def start_at(window: MainWindow, show) -> None:
+    """Put Podlibre on the page it opens with.
+
+    A podcast named on the command line is the one to open, whatever the
+    setting says: asking for one by name is asking for that one. Otherwise
+    it is the home page -- the page that says what to do next -- unless the
+    setting asks for where you left off.
+
+    It used to be neither. A launch with anything at all in the library
+    landed on All shows, and the setting only chose whether a podcast was
+    then opened on top of that; choosing the home page did nothing, because
+    nothing ever took the window there.
+    """
+    if show is not None:
+        open_the_show(window, show)
+    elif where_to_open() == "last":
+        resume(window)
+    else:
+        window.show_page("home")
 
 
 def resume(window: MainWindow) -> None:
@@ -492,7 +506,6 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         icons.repaint(window)
         window.refresh_sidebar()
         screen.chose(theme=key)
-        screen.retranslate()
 
     def use_language(code: str) -> None:
         i18n.set_language(paths.LOCALES, code)
@@ -504,7 +517,7 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         window.retranslate()
 
     def use_start(where: str) -> None:
-        QSettings().setValue(START, where)
+        QSettings().setValue(OPEN_ON, where)
         screen.chose(start=where)
 
     screen.theme_chosen.connect(use_theme)
@@ -1598,13 +1611,7 @@ def main(argv: list[str] | None = None) -> int:
     load_plugins(window, show, extra=options["plugin_dirs"])
     attach_show(window, show)
     # After the plugins, so the workflow knows which steps anything can serve.
-    open_the_show(window, show)
-
-    # Last of all, and only when nothing was named on the command line:
-    # a podcast asked for by name is the one to open, whatever the setting
-    # says about where Podlibre usually starts.
-    if show is None and where_to_open() == "last":
-        resume(window)
+    start_at(window, show)
 
     window.show()
     return app.exec()
