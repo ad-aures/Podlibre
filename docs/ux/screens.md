@@ -649,7 +649,10 @@ colour, because a theme that changes the background does not recolour them by it
 Every workflow step carries its own glyph on its row, drawn quietly beside its name. They come
 from PodcastFont rather than from the desktop even where the desktop has something close: a
 column of steps drawn half in Adwaita and half in PodcastFont is a column in two different
-hands, and these are podcasting's own concepts anyway. The font therefore ships with Podlibre
+hands, and these are podcasting's own concepts anyway. **Metadata is the exception**, and takes
+the desktop's: the font's nearest glyph was a product's logo, and putting somebody else's brand
+on one of our own steps says the step belongs to them. Its `tag-*` glyphs are the Podcasting 2.0
+tags, one pictogram each, so there was no plain label or form to use instead. The font therefore ships with Podlibre
 rather than being a nicety — a build without it is a workflow with no icons on it at all.
 
 A step that names no glyph of its own — a plugin's, since every step Podlibre ships names one —

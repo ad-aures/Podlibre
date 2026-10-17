@@ -72,6 +72,13 @@ DESKTOP_NAMES = {
     # desktops will actually draw.
     "pin": "view-pin-symbolic",
     "down": "pan-down-symbolic",
+    # The Metadata step. It asked PodcastFont for `podcastdata`, which is a
+    # product's logo and not a word in the vocabulary: putting somebody
+    # else's brand on one of our own steps says the step belongs to them.
+    # The font has no plain label or form -- its `tag-*` glyphs are the
+    # Podcasting 2.0 tags, one pictogram each -- so this is the one step
+    # whose mark comes from the desktop, with the shape below behind it.
+    "tag": "document-properties-symbolic",
 }
 
 #: What only PodcastFont has: the vocabulary of podcasting itself.
@@ -101,7 +108,6 @@ PODCAST_NAMES = {
     "upload": "upload",
     "download": "download",
     "save": "disc",
-    "tag": "podcastdata",
     "text": "tag-transcript",
     "pencil": "edit",
     "scissors": "cut",
@@ -318,6 +324,13 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
                               QPointF(7, 4.5), QPointF(8.5, 6.5),
                               QPointF(15.5, 6.5), QPointF(15.5, 14.5),
                               QPointF(2.5, 14.5)])
+    elif name == "tag":
+        # A form: the sheet, and the fields on it. What the Metadata step
+        # is, which is filling them in. Windows and macOS have no Adwaita
+        # to ask, and this is the step every workflow has.
+        painter.drawRoundedRect(QRectF(3.5, 2.5, 11.0, 13.0), 1.5, 1.5)
+        for y in (6, 9, 12):
+            painter.drawLine(6, y, 12, y)
     elif name == "workflow":
         # A list: what the full workflow page is.
         for y in (5, 9, 13):
