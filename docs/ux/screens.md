@@ -417,7 +417,10 @@ A tab is what opens one — the row of them says what is in there — so the sig
 **The handle rides on top of the drawer when it is open** and goes back to the foot of the
 window when it shuts. A tab belongs above what it opens: with the row left underneath, the eye
 went down past a page of tasks to find the word *Tasks* below it. The line the strip carries
-moves with it — above when it is the floor, below when it is the lid.
+moves with it — above when it is the floor, below when it is the lid. **The grip for resizing
+the window is on it only while it is the floor**, and last on the row: a corner to pull that is
+not in the corner is a corner to pull by mistake, and it had been sitting in the middle of the
+strip with the tabs to the right of it.
 
 **Tasks.** Everything slow is listed, with its progress and a Stop button. Each card says when
 the work started and how long it has been going — *Started 14:32:05 · 1:32 so far*, and *took

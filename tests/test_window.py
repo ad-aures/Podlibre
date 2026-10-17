@@ -1770,14 +1770,25 @@ class TestTheDrawerAtTheFoot(WindowTestCase):
         window.panel.close_panel()
         self.assertFalse(window.panel._close.isVisibleTo(window.panel))
 
-    def test_the_cross_stays_at_the_end_of_the_row(self):
+    def test_the_cross_and_the_grip_stay_at_the_end_of_the_row(self):
         """Tabs arrive as plugins do, and each of them would otherwise land
-        to the right of it."""
+        to the right of them -- which is how the grip for resizing the
+        window came to sit in the middle of the strip."""
         window = self.window()
         window.open_panel("errors")
         window.panel.add_tab("late", "Late", QWidget())
         row = widgets_in(window.panel.handle.layout())
-        self.assertIs(row[-1], window.panel._close)
+        self.assertEqual(row[-2:], [window.panel._close, window.panel._grip])
+
+    def test_the_grip_is_only_there_when_the_strip_is_the_foot(self):
+        """Open, the strip is the drawer's lid, and a corner to pull that
+        is not in the corner is a corner to pull by mistake."""
+        window = self.window()
+        self.assertTrue(window.panel._grip.isVisibleTo(window.panel))
+        window.open_panel("errors")
+        self.assertFalse(window.panel._grip.isVisibleTo(window.panel))
+        window.panel.close_panel()
+        self.assertTrue(window.panel._grip.isVisibleTo(window.panel))
 
     def test_the_same_tab_again_shuts_it(self):
         """One button going both ways, like every other drawer handle."""

@@ -1189,7 +1189,6 @@ class BottomPanel(QWidget):
         # The edges answer to a press as well, but a grip is the one that
         # can be seen.
         self._grip = QSizeGrip(self.handle)
-        self._along.addWidget(self._grip, 0, Qt.AlignmentFlag.AlignBottom)
         self._sign()
 
         self._column = QVBoxLayout(self)
@@ -1218,15 +1217,24 @@ class BottomPanel(QWidget):
         self.handle.style().polish(self.handle)
 
     def _sign(self) -> None:
-        """Show the cross while the drawer is open, and keep it last.
+        """Put the strip's own two controls back at the end of the row.
 
-        Last whatever arrives after it: tabs are added as plugins turn up,
-        and each of them would otherwise land to the right of the cross.
+        Last whatever arrives after them: tabs are added as plugins turn
+        up, and each of them would otherwise land to the right of the
+        cross -- which is how the grip for resizing the window came to sit
+        in the middle of the strip, with the tabs to the right of it.
+
+        The cross is there while there is a drawer to shut. The grip is
+        there while the strip is the foot of the window: with the drawer
+        open the strip is its lid, and a corner to pull that is not in the
+        corner is a corner to pull by mistake.
         """
         self._close.setVisible(bool(self._open))
         self._close.setToolTip(t("panel.hide"))
-        self._along.removeWidget(self._close)
-        self._along.addWidget(self._close)
+        self._grip.setVisible(not self._open)
+        for control in (self._close, self._grip):
+            self._along.removeWidget(control)
+            self._along.addWidget(control, 0, Qt.AlignmentFlag.AlignBottom)
 
     def add_tab(self, key: str, title: str, widget: QWidget) -> None:
         """Put *widget* in the drawer, with a button on the handle."""
