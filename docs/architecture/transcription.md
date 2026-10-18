@@ -41,5 +41,10 @@ for when you trust your own dictionary.
 
 ## What the user sees
 
-Transcription is a task like any other: progress, an estimate, and a Stop button. It runs in a
-worker process, so a model that wedges can be killed without touching the window.
+Transcription is a task like any other: progress, an estimate, and a Stop button. It runs on a
+worker thread, like everything slow, so the window keeps drawing while it works.
+
+A thread is not a process, and the difference is worth stating here rather than discovering it:
+a plugin shares Podlibre's process, so nothing outside the transcriber can kill a model that
+wedges. Stop reaches the loop and nowhere else, which makes how often that loop looks at it
+the whole of what Stop means here — see [the architecture](overview.md#why-it-stays-responsive).

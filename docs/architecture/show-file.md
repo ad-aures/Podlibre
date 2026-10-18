@@ -65,7 +65,7 @@ Three layers, one mechanism:
 | Layer | Examples | Comes from |
 |---|---|---|
 | Base | `title`, `author`, `explicit`, `season` | The iTunes podcast DTD, shipped — 27 fields |
-| Extended | `transcript`, `chapters`, `person`, `funding` | Podcasting 2.0, shipped — 13 fields |
+| Extended | `transcript`, `chapters_url`, `person`, `funding` | Podcasting 2.0, shipped — 11 fields |
 | Added | `notes_html`, `mood` | A plugin, at load time |
 
 Keys, not tags: the Podcasting 2.0 field keyed `transcript` is what goes out as

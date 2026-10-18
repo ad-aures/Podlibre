@@ -10,6 +10,8 @@ Drift in that direction is invisible: the code works, the tests pass, and only
 somebody reading the documentation and believing it finds out. So the tables are
 read here and compared with the real thing.
 """
+import collections
+import dataclasses
 import os
 import re
 import sys
@@ -51,6 +53,28 @@ def names_in_table(page: str, heading: str) -> set[str]:
         first_column = line.split("|")[1]
         found.update(re.findall(r"`([^`]+)`", first_column))
     return found
+
+
+def shipped_counts() -> dict:
+    """How many fields each shipped layer has, keyed by the `owner` naming it.
+
+    Two pages quote these numbers in prose and one of them was wrong. Counted
+    in one place so the pages cannot be checked against two different ideas of
+    what ships.
+    """
+    return collections.Counter(f.owner for f in F.shipped_fields())
+
+
+def hook_names() -> list[str]:
+    """Every hook a plugin may implement, as the hookspecs declare them.
+
+    Two pages list them, and what counts as a hook is this rule rather than
+    either page's table.
+    """
+    from podlibre.hookspecs import PodlibreHookSpecs
+
+    return [name for name in dir(PodlibreHookSpecs)
+            if not name.startswith("_")]
 
 
 class TestTheShowFileTables(unittest.TestCase):
@@ -126,12 +150,8 @@ class TestTheDocumentedShortcuts(unittest.TestCase):
                          f"screens.md does not mention {sorted(undocumented)}")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestTheWorkflowStatesAreDocumented(unittest.TestCase):
-    """The five states are what the interface shows and what a plugin author
+    """The six states are what the interface shows and what a plugin author
     reasons about. A state the documentation does not mention is a state nobody
     knows to expect."""
 
@@ -232,11 +252,9 @@ class TestTheDataModelIsDocumented(unittest.TestCase):
 
     def test_the_counts_are_right(self):
         """A page quoting the counts should be wrong loudly if they change."""
-        shipped = [f for f in F.shipped_fields()]
-        itunes = sum(1 for f in shipped if f.owner == "itunes")
-        podcast2 = sum(1 for f in shipped if f.owner == "podcast2")
-        self.assertIn(f"| {itunes} |", self.page)
-        self.assertIn(f"| {podcast2} |", self.page)
+        counts = shipped_counts()
+        self.assertIn(f"| {counts[F.OWNER_ITUNES]} |", self.page)
+        self.assertIn(f"| {counts[F.OWNER_PODCAST2]} |", self.page)
 
     def test_the_stored_fields_are_named(self):
         for definition in F.shipped_fields():
@@ -298,7 +316,16 @@ class TestNothingTeachesTheArchitectureThatWasReplaced(unittest.TestCase):
             # longer does, which is worse than saying nothing.
             "own process", "out-of-process", "out of process",
             "the supervisor", "the plugin host", "permission gate",
-            "cannot hang", "never freezes", "granted by you")
+            "cannot hang", "never freezes", "granted by you",
+            # The header field is the Prompt, and the list under it is what
+            # `CommandPalette` draws. Every page called the whole thing a
+            # command palette, which is a name the interface never used.
+            "command palette",
+            # The transcription page still promised one of these after the
+            # design that had them was deleted: a model that wedges can be
+            # killed from outside only if it is not in this process, and it
+            # is. A thread is not a process and no page may say otherwise.
+            "worker process")
 
     def pages(self):
         for root, _directories, names in os.walk(DOCS):
@@ -330,13 +357,9 @@ class TestNothingTeachesTheArchitectureThatWasReplaced(unittest.TestCase):
                             f"mkdocs.yml lists {page}, which is not there")
 
     def test_the_hooks_page_names_every_hook(self):
-        from podlibre.hookspecs import PodlibreHookSpecs
-        with open(os.path.join(DOCS, "plugins", "hooks.md"),
-                  encoding="utf-8") as handle:
-            text = handle.read()
-        for name in dir(PodlibreHookSpecs):
-            if not name.startswith("_"):
-                self.assertIn(name, text, f"{name} is a hook and is not in the page")
+        text = read("plugins/hooks.md")
+        for name in hook_names():
+            self.assertIn(name, text, f"{name} is a hook and is not in the page")
 
 
 class TestTheAudioPageMatchesTheCode(unittest.TestCase):
@@ -448,3 +471,112 @@ class TestEveryEventIsReal(unittest.TestCase):
             # substring prints the whole page, which buries the one word.
             self.assertTrue(name in page,
                             f"{name} is an event and is not documented")
+
+
+class TestTheShowFileCountsItsLayers(unittest.TestCase):
+    """Both pages quote how many fields each shipped layer has.
+
+    `data-model.md` was already checked and `show-file.md` was not, so the two
+    pages disagreed with each other and one of them with the code: it claimed
+    thirteen Podcasting 2.0 fields against the eleven that exist. A number in
+    prose is the easiest thing in a document to leave behind, and the hardest
+    for a reader to doubt.
+    """
+
+    #: `owner`, as the code spells it, against how the page names that layer.
+    LAYERS = {F.OWNER_ITUNES: "The iTunes podcast DTD",
+              F.OWNER_PODCAST2: "Podcasting 2.0"}
+
+    def test_the_show_file_page_has_them_right(self):
+        page = read("architecture/show-file.md")
+        counts = shipped_counts()
+        self.assertEqual(set(counts), set(self.LAYERS),
+                         "a shipped layer arrived or went away")
+        for owner, named in self.LAYERS.items():
+            # assertTrue, not assertIn: a missing substring prints the whole
+            # page, which buries the one sentence that is wrong.
+            self.assertTrue(f"{named}, shipped — {counts[owner]} fields" in page,
+                            f"show-file.md does not say {owner} has "
+                            f"{counts[owner]} fields")
+
+
+class TestWhatAnActivityCarriesIsDocumented(unittest.TestCase):
+    """The table on the workflow page is the list of what an activity has.
+
+    It is what a plugin author reads before writing a `Step`, and three fields
+    -- `icon`, `title`, `hint` -- were added to the dataclass without reaching
+    it. A field missing from the table is a feature nobody knows to use, which
+    is the same failure as a documented field that does not exist.
+    """
+
+    def documented(self) -> set[str]:
+        return names_in_table("architecture/workflow.md", "## Activities")
+
+    def real(self) -> set[str]:
+        return {f.name for f in dataclasses.fields(W.Activity)}
+
+    def test_every_field_of_an_activity_is_in_the_table(self):
+        missing = self.real() - self.documented()
+        self.assertEqual(missing, set(),
+                         f"the Activities table does not mention {sorted(missing)}")
+
+    def test_nothing_is_in_the_table_that_an_activity_does_not_have(self):
+        invented = self.documented() - self.real()
+        self.assertEqual(invented, set(),
+                         "the Activities table describes fields that are not "
+                         f"there: {sorted(invented)}")
+
+
+class TestThePluginPageNamesTheWholeEngine(unittest.TestCase):
+    """`what-a-plugin-can-do.md` lists the engine's constants by name.
+
+    It is the page a plugin author reads to find out what is importable, so a
+    constant left out of it is a constant they will not use. `STATE_ACTIVE`
+    was added to the engine and never reached the list.
+    """
+
+    def setUp(self):
+        self.page = read("plugins/what-a-plugin-can-do.md")
+
+    def test_every_state_constant_is_listed(self):
+        for state in W.STATES:
+            name = f"STATE_{state.upper()}"
+            self.assertTrue(name in self.page,
+                            f"{name} is a state and is not listed")
+
+    def test_every_phase_is_listed(self):
+        for phase in W.PHASES:
+            self.assertTrue(f"`{phase}`" in self.page,
+                            f"{phase} is a phase and is not listed")
+
+    def test_every_hook_a_plugin_may_implement_raw_is_listed(self):
+        for name in hook_names():
+            self.assertTrue(name in self.page,
+                            f"{name} is a hook and is not listed")
+
+
+class TestTheReadmeCountsTheWorkflow(unittest.TestCase):
+    """The README says how big the workflow is, in words.
+
+    It said seventeen activities in seven phases when there were eighteen in
+    eight. Nobody reading it could tell, and nobody writing an activity would
+    think to look.
+    """
+
+    #: The README is prose, so its numbers are spelled.
+    WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven",
+             "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+             "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+             "nineteen", "twenty")
+
+    def test_the_counts_are_the_real_ones(self):
+        activities = W.builtin_registry()
+        phases = {a.phase for a in activities.values()}
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as handle:
+            readme = handle.read()
+        self.assertIn(f"{self.WORDS[len(activities)]} activities in "
+                      f"{self.WORDS[len(phases)]} phases", readme)
+
+
+if __name__ == "__main__":
+    unittest.main()

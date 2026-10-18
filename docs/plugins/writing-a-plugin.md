@@ -137,8 +137,8 @@ ever having heard of you. See [the data model](../architecture/data-model.md).
         return page
 ```
 
-Return a widget and Podlibre mounts it as a page, reachable from your step and from the command
-palette. Reuse Podlibre's objectNames — `EditorPage`, `ScreenTitle`, `ScreenSubtitle`, `Card` —
+Return a widget and Podlibre mounts it as a page, reachable from your step and from the Prompt.
+Reuse Podlibre's objectNames — `EditorPage`, `ScreenTitle`, `ScreenSubtitle`, `Card` —
 and the `variant` property on buttons, and you look native under every theme including ones
 written after your plugin.
 

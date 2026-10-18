@@ -79,6 +79,11 @@ Metadata editing is here, ahead of its milestone, because it cost almost nothing
 model existed: the forms are generated from the catalogue, so every shipped field and every field
 a plugin invents is editable without an interface being written for it.
 
+**Importing a show from its RSS feed is not here either**, and this one was written and then
+taken out, for now, to come back. `import_show` is still a step of the application's workflow,
+reading *needs a plugin*, which is where it will be put back. Nothing bundled imports a feed
+today, so the welcome screen offers the button only when something provides that step.
+
 ## Decisions on the record
 
 - **Plugins run inside the application, on pluggy.** An earlier design ran each in a process of
@@ -91,7 +96,7 @@ a plugin invents is editable without an interface being written for it.
 - **A show is a folder with one database file**, so it can be moved and copied.
 - **The model is data.** iTunes tags, Podcasting 2.0 tags and plugin-invented fields are rows in
   one table, so adding one needs no release.
-- **The workflow is the centre**, and the command palette is how everything is reached.
+- **The workflow is the centre**, and the Prompt in the header is how everything is reached.
 - **PySide6 rather than PyQt6** — Qt under the LGPL rather than the GPL, which is the kinder
   licence for anything a community might later want to reuse.
 - **Completion is derived, never stored.** Asking the data is slower than reading a flag and

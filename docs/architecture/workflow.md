@@ -13,6 +13,8 @@ An **activity** is one thing a podcaster does.
 | `id` | Stable identifier. Keys its strings and its completion marks, so it never changes once released. |
 | `scope` | `application`, `show`, or `episode` — which level of the work it belongs to. |
 | `phase` | Which group it sits in, so a long workflow stays readable. |
+| `icon` | The mark it is drawn with. One naming none is drawn with a generic mark rather than a blank, so a plugin inventing a step does not have to learn the name of a glyph to look like everything around it. |
+| `title`, `hint` | Already translated, for an activity a *plugin* declares. The shipped ones leave both unset and are named through their keys, because Podlibre's own catalogue cannot hold keys for extensions it has never heard of. |
 | `provides` | Which plugins serve it. The shipped activities name none: an engine with a favourite plugin is not an engine. |
 | `shell` | Whether Podlibre itself serves it, with no plugin at all — making a show, making an episode. |
 | `complete` | A test answering *has this been done?* from the data itself. |
@@ -164,12 +166,14 @@ workflow itself lives: which steps a podcast has and in what order is how *that 
 and travels with it, while which plugin serves a step is a fact about this machine — a show copied
 elsewhere may not have that plugin at all.
 
-## Commands and the palette
+## Commands and the Prompt
 
 Every action in Podlibre is a **command**: an id, a title, the scope it makes sense in, and what
-it does. Menus, keyboard shortcuts and the command palette are three views of one registry, so a
-plugin that adds a command gets all three at once, and nothing is reachable by one route and not
-another.
+it does. Menus, keyboard shortcuts and the Prompt in the header are three views of one registry,
+so a plugin that adds a command gets all three at once, and nothing is reachable by one route and
+not another.
 
-The palette searches commands first, then episodes by title across every show, ranked with
-recency. With a local model enabled, the typed text can be sent to it as a question instead.
+The Prompt searches commands first, then episodes by title across every show, ranked with
+recency. What matches neither can be **asked** instead: the last row of the list offers it to
+`podlibre_answer`, which runs as a task on a worker thread. Podlibre ships nothing that answers,
+so until a plugin implements that hook the row says what would make it work.

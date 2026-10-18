@@ -30,12 +30,13 @@ Everything below follows from that.
 | Offer a whole workflow | `workflows = [Flow(…)]` — steps in an order, under a name, for the user to choose |
 | Replace a step, or a whole shipped plugin | see [Replacing something Podlibre already does](#replacing-something-podlibre-already-does) |
 | Add fields to a show or episode | `fields = [Field(…)]` — stored, exported and edited exactly like the iTunes ones |
-| Add a page | return a widget from `build()`; it is mounted and reachable from your step and the command palette |
+| Add a page | return a widget from `build()`; it is mounted and reachable from your step and the Prompt |
 | Do slow work | `run(step)` is always called on a worker thread, with a task and a Stop button |
 | Read and write the open show | `self.show`, the full `Show` API below |
 | Keep your own settings | `self.settings` — `get`/`set`, in your own section of the settings file |
 | Speak the user's language | `self.t(key)`, from your own `locales/*.po` |
 | Hear what happens | override `episode_opened`, `episode_closed`, `show_changed`, `retranslate` |
+| Answer what is typed into the Prompt | implement `podlibre_answer(question)` — the first answer wins |
 | Read another plugin's fields | if that plugin declared them `shared=True` |
 
 A plugin with **no page at all is a complete plugin**: a `Step`, a `run()`, and
@@ -254,8 +255,9 @@ written for it.
 
 Scopes `SCOPE_APP`, `SCOPE_SHOW`, `SCOPE_EPISODE`. `PHASES` — `start`, `show`,
 `episodes`, `prepare`, `transcribe`, `edit`, `enrich`, `export`, `publish`. States
-`STATE_NEEDS_PLUGIN`, `STATE_READY`, `STATE_NOT_READY`, `STATE_ONGOING`,
-`STATE_DONE`. Types `Activity`, `Workflow`, `Context`; `readable(id)`.
+`STATE_NEEDS_PLUGIN`, `STATE_DONE`, `STATE_ONGOING`, `STATE_ACTIVE`,
+`STATE_NOT_READY`, `STATE_READY`, in the order they are decided. Types
+`Activity`, `Workflow`, `Context`; `readable(id)`.
 
 You normally meet these through `Step` and `Flow`, which fill in the parts
 that are Podlibre's business rather than yours.
@@ -287,7 +289,9 @@ directly — there is no build step.
 vocabulary. `@hookimpl` from `podlibre.loader` is there if you want to
 implement `podlibre_activities`, `podlibre_fields`, `podlibre_workflows`,
 `podlibre_uses` or `on_event` raw and inherit nothing — the base class is a convenience, not a
-second architecture.
+second architecture. `podlibre_answer` is only ever written that way: it is the
+one hook with no attribute behind it, because answering is something a plugin
+does rather than something it declares.
 
 ---
 
@@ -697,16 +701,19 @@ honest version of "you will need something for this".
 
 ### The steps the shipped workflow leaves open
 
-The episode workflow names twelve steps. Seven are served today — the audio
-importer, the four filters, the metadata editor and the exporter — and the
-rest read *needs a plugin*:
+The episode workflow names eleven steps. Six are served today — the audio
+importer, the four filters and the metadata editor — and the rest read *needs
+a plugin*:
 
 `transcribe` · `correct_transcript` · `edit_audio` · `insert_music` ·
 `chapters`
 
-The podcast's own workflow has three, of which `publish_show` is a plugin's
-slot too; `publish_host` is shipped beside it, outside the default, for a
-plugin that hands the whole podcast to a host.
+The podcast's own workflow has three, all served: its metadata and its
+episodes by the shell, and `publish_show` by the bundled folder publisher,
+which is a plugin's slot like any other. `publish_host` is shipped beside it,
+outside the default, for a plugin that hands the whole podcast to a host — and
+`import_show`, in the application's workflow, is a slot with nothing in it:
+the feed importer was taken out and is coming back.
 
 Each is a plugin's slot, already named, already in the right phase, already
 translated. Declaring `Step("chapters", …)` puts you in it.

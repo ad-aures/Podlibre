@@ -36,10 +36,12 @@ than a permission: nothing enforces it, and Podlibre says so.
 **A show is a folder.** Its audio sits beside one database file. Copy the folder and the show
 arrives whole — episodes, transcripts, chapters, edits, and any fields a plugin invented.
 
-**Language models are optional.** Every step works without one. Where one is available it drafts
-show notes, proposes chapters and answers questions. [Ollama](https://ollama.com/) on your own
-machine is the recommended path; external providers are supported on your own key, and what each
-plugin spends is itemised.
+**Language models are optional.** Every step works without one, which is what lets them wait:
+nothing here needs a model to finish a podcast. Where one is available it drafts show notes,
+proposes chapters, and answers what you type in the Prompt — that last one a plugin can do
+today, through a single hook. [Ollama](https://ollama.com/) on your own machine is the path
+Podlibre intends to support first; resolving a model, installing it and itemising what each
+plugin spends are [designed and not built](docs/architecture/models.md).
 
 ## ✅ What you can do with it today
 
@@ -48,17 +50,15 @@ later one plugs into. What works right now:
 
 - **Make a podcast end to end**, without a hosting account: create a show, describe it, add an
   episode, import a recording from your disk, and write a folder holding the audio and the feed
-- **Import a show you already publish**, from its RSS feed — the show, its episodes, their
-  metadata and their audio, chosen episode by episode
 - **Keep shows as folders** you can move, copy and back up, each with its own database file
-- **Work through the editing workflow** — seventeen activities in seven phases, each one knowing
+- **Work through the editing workflow** — eighteen activities in eight phases, each one knowing
   whether it is done by asking the data rather than by a flag that can lie
 - **Edit a show's and an episode's metadata** — every field in the model, including ones a plugin
   invented, in a form generated from the catalogue rather than written out by hand
 - **Choose how a podcast is made** — pick a workflow, reorder it, add and remove steps; it is
   stored in the show, so it travels with it
-- **Reach anything from the keyboard** through the command palette: every action, every episode
-  by title, each showing its own shortcut
+- **Reach anything from the keyboard** through the Prompt in the header: every action, every
+  episode by title, each showing its own shortcut
 - **Bookmark a place to come back to**, an episode or a moment inside one, stored in the show so
   it travels with it
 - **Write a plugin** against the same public API the shipped ones use, from a template with tests
@@ -70,6 +70,7 @@ And what it does **not** do yet, stated plainly rather than implied:
 
 | | Arrives in |
 |---|---|
+| Importing a show from its RSS feed | Written, taken out, coming back |
 | Audio editing: cutting, music, mixing several takes | Milestones 2 and 4 |
 | Transcription and diarisation | Milestone 3 |
 | Language models, local or remote | Milestone 3 onward |
@@ -138,14 +139,14 @@ class MoodPlugin(Plugin):
 ```
 
 No manifest, no build step. Return a widget from `build()` and Podlibre mounts it as a page of its
-own, reachable from your step and from the command palette — and a plugin with no page at all is a
+own, reachable from your step and from the Prompt — and a plugin with no page at all is a
 complete plugin: opening its step runs it.
 
 A step id matching one Podlibre ships **replaces** that step, which is how a plugin takes over
 transcription with its own engine. Two plugins may serve one step, and the one switched on most
 recently serves it.
 
-Underneath this are five pluggy hooks, and a plugin that wants them raw can implement them and
+Underneath this are six pluggy hooks, and a plugin that wants them raw can implement them and
 inherit nothing. The base class is a convenience, not a second architecture.
 
 ## ⚙️ Running from source
@@ -252,14 +253,17 @@ PARTICULAR PURPOSE. See the licence for details.
 
 Copyright © 2026 Ad Aures.
 
-GPLv3 is a choice here rather than an obligation. The window is built on **PySide6**, which is
-Qt 6 under the **LGPL**, so nothing about the toolkit forces this licence — PyQt6 would have.
-Choosing the LGPL binding keeps the door open for parts of this work to be reused elsewhere, and
-the copyleft on Podlibre itself is deliberate.
+GPLv3 was chosen before anything obliged it. The window is built on **PySide6**, which offers
+Qt 6 under the **LGPL**, so the toolkit does not force this licence — PyQt6 would have. Choosing
+the LGPL binding keeps the door open for parts of this work to be reused elsewhere, and the
+copyleft on Podlibre itself is deliberate.
 
-The only other runtime dependency is **requests** (Apache-2.0) and what it brings with it, all
-permissively licensed. Everything else — the model, the workflow engine, the show file,
-translation — is the Python standard library.
+The audio does oblige it. **pedalboard**, which decodes, encodes and filters, is **GPLv3**
+because its core is JUCE 6 — a floor under Podlibre's own licence rather than merely compatible
+with it. Everything else in `requirements.txt` is permissive: **pluggy**, **sounddevice** and
+**faster-whisper** (MIT), **requests** (Apache-2.0), **numpy** (BSD-3-Clause). And everything
+beyond that — the model, the workflow engine, the show file, translation — is the Python
+standard library.
 
 The plugin template ships **without** a licence file on purpose: the licence of a plugin is its
 author's decision, and making it silently for everyone would be the wrong default.

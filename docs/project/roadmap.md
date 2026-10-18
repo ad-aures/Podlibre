@@ -91,6 +91,14 @@ Getting the finished episode out, to a disk or to a host.
 | Publish to Faircamp | | |
 | Documentation | | |
 
+Where this stands: the bundled **Publish to a folder** plugin arrived with Milestone 1, because
+the smallest thing that is actually a podcast needs somewhere for the audio and the feed to go.
+It mixes each episode down and writes the whole show — every exported episode and the RSS — into
+one folder, which is a drive, a sync folder or a bucket's worth of static files. The three hosts
+are what is left, and each is the same shape: the
+[worked Castopod example](../plugins/what-a-plugin-can-do.md#worked-example-publishing-to-a-castopod-instance)
+is written out in full.
+
 ## After that
 
 The plugin architecture exists so the list does not have to end here. Posting to social networks

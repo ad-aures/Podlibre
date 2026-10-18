@@ -6,12 +6,13 @@ One process, drawn by Qt, with plugins inside it and anything slow on a thread o
 ┌──────────────────────────────────────────────────────────────┐
 │ Podlibre — one process                                       │
 │                                                              │
-│  shell · workflow view · episode editor · command palette    │
+│  shell · workflow view · episode editor · the Prompt         │
 │                           │                                  │
 │         ┌─────────────────┴─────────────────┐                │
 │         │  pluggy  —  the plugin manager    │                │
 │         │  hooks: on_event · activities ·   │                │
-│         │         fields · workflows · uses │                │
+│         │         fields · workflows ·      │                │
+│         │         uses · answer             │                │
 │         └─────────────────┬─────────────────┘                │
 │                           │                                  │
 │  plugins: audio · filters · transcription · publishing       │
@@ -44,7 +45,8 @@ nothing.
 
 Plugins do not import one another. They hear each other through a single event hook, so one can be
 added, removed or replaced without any other knowing it exists. What a plugin contributes to the
-workflow and to the data model it declares through four more hooks, each typed.
+workflow and to the data model it declares through four more hooks, each typed. The
+sixth declares nothing: `podlibre_answer` is Podlibre asking a plugin a question.
 
 Every plugin has a switch. Switching one off unregisters it there and then: it stops hearing
 events, its page goes, and its steps read *needs a plugin* again. Two plugins may serve the same
@@ -61,7 +63,7 @@ See [writing a plugin](../plugins/writing-a-plugin.md) and [the hooks](../plugin
 | Workflow view | Draws activities and their states; opens steps |
 | Workflow editor | Which workflow a show uses, and what is in it |
 | Metadata forms | Generated from the field catalogue, so a plugin's field is editable with no interface written for it |
-| Command registry | Every action by id; the palette and the menu are views of it |
+| Command registry | Every action by id; the Prompt and the menus are views of it |
 | Plugin manager | Discovery, registration and hook dispatch — pluggy |
 | Event bus | One named event reaching every plugin |
 | Task registry | Starts, reports, cancels, and times; the Tasks tab is its mirror |

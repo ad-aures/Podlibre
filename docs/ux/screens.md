@@ -80,7 +80,7 @@ ones beside it, and the title with them.
 ## The sidebar
 
 The podcasts, and nothing else. Episodes are **not** in the sidebar: a show can have
-hundreds, and the command palette finds one faster than a tree ever will. Neither are Tasks, the
+hundreds, and the Prompt finds one faster than a tree ever will. Neither are Tasks, the
 Log and whatever is wrong: those are tabs on the drawer along the bottom of the window, whose
 handle is on screen whatever you are doing — an entry here would be the same button twice, two
 corners apart. **Settings** is not here either — it is the cog in the header, where a browser
@@ -492,13 +492,13 @@ mine*. It runs on a worker thread as a task with its own row in Tasks — a mode
 takes seconds — and the answer appears under the field, where it was asked. Podlibre ships no
 model: they arrive with the milestone that funds them.
 
-The palette is not a shortcut for experts bolted onto a menu system. It is the primary way to
+The Prompt is not a shortcut for experts bolted onto a menu system. It is the primary way to
 reach anything, and the menus are a second view of the same registry.
 
 ### Keyboard
 
-Every command the palette lists shows its keystroke beside it, which is how people stop needing
-the palette for the things they do constantly.
+Every command the Prompt lists shows its keystroke beside it, which is how people stop needing
+it for the things they do constantly.
 
 | Key | Does |
 |---|---|

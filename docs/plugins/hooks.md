@@ -50,7 +50,7 @@ class TranscribePlugin(Plugin):
 Three rules remove most of the decisions:
 
 - **`build()` is the only method called on the thread that draws.** Return a widget and Podlibre
-  makes it a page of its own, reachable from your step and from the command palette.
+  makes it a page of its own, reachable from your step and from the Prompt.
 - **`run()` is always called on a worker thread.** You never write threading code, and you cannot
   freeze the window by accident. Do not touch a widget from it — use `say()`, or do it in a
   method the UI calls.
@@ -157,6 +157,7 @@ class TranscribePlugin(Plugin):
     author     = "Your name"
     version    = "1.0.0"                       # major.minor.patch
     date       = "2026-10-05"                  # when this version was made
+    homepage   = "https://example.org/t"       # optional; a link on your card
 ```
 
 Without `name`, your folder name is made readable, which gives "Rss import".
@@ -234,6 +235,9 @@ them raw can implement them itself with `@hookimpl` from `podlibre.loader` and i
 | `podlibre_answer(question)` | an answer, or `None` — see below |
 | `on_event(event_name, event_data)` | the data, so the next plugin sees your change |
 
+Doing that means filling in `provides` and `owner` yourself, and matching event names by hand.
+There is no advantage unless you are doing something the base class does not allow.
+
 ### Answering a question
 
 `podlibre_answer(question)` is the one hook with no attribute behind it, because it is not
@@ -262,9 +266,6 @@ machine takes seconds and the window must not stop. Answer with text; the shell 
 field. Podlibre ships nothing that answers — the models arrive with the milestone that funds them
 — so until a plugin implements this, the Prompt says what would make it work rather than
 pretending to offer it.
-
-Doing that means filling in `provides` and `owner` yourself, and matching event names by hand.
-There is no advantage unless you are doing something the base class does not allow.
 
 ## Translating yourself
 

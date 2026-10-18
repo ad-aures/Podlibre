@@ -5,9 +5,14 @@
     accounting. Every step of the workflow works without one, which is what lets this wait —
     see the [roadmap](../project/roadmap.md) for what is funded and when.
 
+    One seam is already cut. A plugin that brings its own model can answer what is typed into
+    the Prompt today, through
+    [`podlibre_answer`](../plugins/hooks.md#answering-a-question) — it calls the model itself,
+    and none of the resolving, installing or metering below is involved.
+
 Podlibre completes every step of the workflow without a model. Where one is available it writes
-show notes, proposes chapters, drafts posts for social networks, and answers questions in the
-command palette.
+show notes, proposes chapters, drafts posts for social networks, and answers questions typed
+into the Prompt.
 
 **Ollama on the user's own machine is the recommended path and the default.** Nothing leaves the
 computer, there is no account and no bill. External providers — Anthropic, OpenAI — are supported
