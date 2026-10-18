@@ -434,6 +434,68 @@ QPlainTextEdit {{ color: {c['text']}; }}
 #TagRemove {{ background: transparent; border: none; padding: 0; }}
 #TagRemove:hover {{ background: {c['surface']}; border-radius: 6px; }}
 
+/* --- what drops down ---
+   The hamburger, the history, the workflow's own list, the context menu on
+   a text box, and the list a choice field opens. Left alone, Qt draws every
+   one of them from the palette the application was started with, which is
+   the desktop's and light whatever the theme says: the dark theme dropped a
+   white box with its own pale text on it. Drawn here as a small card,
+   because that is what a menu is -- one surface over the page, with rows on
+   it that light up the way a list's rows do. */
+QMenu {{
+    background: {c['surface']};
+    border: 1px solid {c['line']};
+    border-radius: 10px;
+    padding: 5px;
+}}
+/* The room on the left is for the tick on a menu that has one -- the
+   workflow list marks the one in use -- so that a menu with ticks and a menu
+   without line their words up alike. */
+QMenu::item {{
+    padding: 6px 14px 6px 28px;
+    border-radius: 6px;
+    color: {c['text']};
+}}
+/* Qt calls the row under the pointer and the row the keyboard is on by the
+   same name, so this one line is the whole of how a menu says "this one". */
+QMenu::item:selected {{ background: {c['accent_soft']}; color: {c['text']}; }}
+QMenu::item:disabled {{ color: {c['text_faint']}; }}
+QMenu::separator {{
+    height: 1px;
+    background: {c['hairline']};
+    margin: 5px 10px;
+}}
+/* A choice field drops a list rather than a menu. Left as a menu, a
+   hundred and ten podcast categories are a column eight hundred pixels
+   tall with a two-pixel arrow at each end to scroll it by; as a list it is
+   a box of ten with the scrollbar Podlibre draws everywhere else. */
+QComboBox {{ combobox-popup: 0; }}
+QComboBox QAbstractItemView {{
+    background: {c['surface']};
+    border: 1px solid {c['line']};
+    border-radius: 8px;
+    padding: 4px;
+    /* The dotted rectangle Qt draws round the row the keyboard is on. The
+       row is already filled with the accent; the dots only fray it. */
+    outline: none;
+}}
+QComboBox QAbstractItemView::item {{
+    padding: 5px 8px;
+    border-radius: 6px;
+    min-height: 20px;
+}}
+/* The value in force, which is what the list is opened to find. The accent
+   itself rather than the soft ground a menu row lights up with: this one
+   says "this is the answer" rather than "this is where the pointer is". */
+QComboBox QAbstractItemView::item:selected {{
+    background: {c['accent']};
+    color: {c['accent_text']};
+}}
+QComboBox QAbstractItemView::item:hover {{
+    background: {c['accent_soft']};
+    color: {c['text']};
+}}
+
 /* --- pills ---
    A word on a quiet ground: what a task is doing, what became of a plugin.
    Bare labels, so the shape is on the label itself. The workflow's own

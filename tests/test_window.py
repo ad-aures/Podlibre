@@ -4658,6 +4658,76 @@ class TestWhatTheMenuButtonHeld(WindowTestCase):
         self.assertTrue(window.status.text())
 
 
+class TestEveryMenuIsOneOfPodlibresOwn(WindowTestCase):
+    """The hamburger, the history, the workflow's list, and the one the
+    sidebar offers instead of a button nobody with a keyboard can reach.
+
+    All four are rounded by the stylesheet, and a menu that paints its own
+    ground fills those corners straight back in -- so the ground has to stop
+    where the border does, the way the window's own corners do.
+    """
+
+    def corner(self, menu) -> int:
+        """What the menu paints in its top left corner, as alpha.
+
+        Under a shipped sheet, since that is what rounds the corner: a cut
+        one needs the two to agree. On the menu rather than on the
+        application, which would re-resolve every widget in the process.
+        """
+        from podlibre import paths
+        from podlibre.ui import theme as theming
+
+        menu.setStyleSheet(theming.stylesheet(
+            theming.discover(paths.THEMES)["light"]))
+        menu.popup(QPoint(0, 0))
+        self.addCleanup(menu.hide)
+        for _ in range(3):
+            self.app.processEvents()
+        return menu.grab().toImage().pixelColor(0, 0).alpha()
+
+    def test_the_hamburger_is_cut_at_the_corners(self):
+        self.assertEqual(self.corner(self.window().menu()), 0)
+
+    def test_and_the_history(self):
+        window = self.window()
+        for key in ("shows", "settings", "home"):
+            window.show_page(key)
+        self.assertEqual(self.corner(window.history_menu()), 0)
+
+    def test_and_the_workflows_own_list(self):
+        window = self.window()
+        window.top_bar.offer_workflows([("full", "Full episode")], "full",
+                                       scope="episode")
+        self.assertEqual(self.corner(window.top_bar.workflow_menu()), 0)
+
+    def test_and_the_one_the_sidebar_offers(self):
+        """Opened with `exec`, which in a test waits for a click that never
+        comes, so the menu is caught on its way to the screen."""
+        from podlibre.ui import window as shell
+
+        window = self.window()
+        path = os.path.join(self.tmp, "Ondes Courtes")
+        self.library.create(path, "Ondes Courtes")
+        window.refresh_sidebar()
+        button = [b for b in window.sidebar.findChildren(QPushButton)
+                  if b.property("page_key")][0]
+        caught = []
+        made_here = shell._menu
+
+        def catch(parent=None):
+            menu = made_here(parent)
+            # On the instance: PySide resolves `exec` in C++, where a patch
+            # on the class never reaches it.
+            menu.exec = lambda *where: caught.append(menu)
+            return menu
+
+        with mock.patch.object(shell, "_menu", catch):
+            window.sidebar._offer_removal(button, "show", path)
+        self.assertEqual(len(caught), 1, "the sidebar made its own menu")
+        self.addCleanup(caught[0].deleteLater)
+        self.assertEqual(self.corner(caught[0]), 0)
+
+
 class TestTheWorkflowEditor(WindowTestCase):
     """Editing a workflow is adding and removing steps -- which, since a plugin
     appears as the steps it declares, is adding and removing plugins."""

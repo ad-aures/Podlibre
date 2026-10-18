@@ -651,6 +651,23 @@ handle is now drawn in the faint text colour, which stands out from the page beh
 is a test that measures exactly that, on each shipped theme, rather than trusting the stylesheet
 to say so.
 
+**What drops down is drawn here too.** The hamburger's menu, the history, the workflow's own
+list, the one the sidebar offers instead of a button nobody with a keyboard can reach, and the
+context menu on any text box were all left to Qt, which draws them from the palette the
+application starts with: the desktop's, and light whatever the theme says. The dark theme put
+its own pale text on a white box, which is text nobody can read. They are small cards now — the
+theme's surface, a rounded edge, rows that light up the way a list's rows do. A rounded menu
+has to stop painting where its border does or the corners fill straight back in, so every menu
+Podlibre drops is made in one place, which sets the same translucency the window uses for its
+own corners — and takes the same bargain, since a desktop with nothing to composite with draws
+them black.
+
+A choice field drops a **list** rather than a menu. The hundred and ten podcast categories were
+a column eight hundred pixels tall with a two-pixel arrow at either end to scroll it by; as a
+list it is a box of ten rows with the scrollbar everything else here uses. The value in force
+is filled with the accent rather than the soft ground a menu row lights up with: that row is
+the answer to the question the list was opened to settle, not a note of where the pointer is.
+
 Icons come from three places, in order: the **desktop's own icon theme**, so Podlibre looks like
 the rest of a GNOME session and follows whatever the user has chosen; **PodcastFont**, for the
 things only podcasting has — the Podcasting 2.0 tags, a chapter, a transcript; and shapes

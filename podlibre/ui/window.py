@@ -38,6 +38,26 @@ from .screens import (ErrorsPanel, HomeScreen, LogPanel, PILL,
 #: labels change length is harder to read than one that does not.
 ROW_HEIGHT = 42
 
+
+def _menu(parent=None) -> QMenu:
+    """A menu, drawn the way the rest of Podlibre is.
+
+    The stylesheet gives it a card's rounded corners, and a window that
+    paints its own ground fills those corners straight back in -- so the
+    ground has to stop where the border does. That is the pair the window
+    itself uses for its own corners, and it carries the same bargain: a
+    desktop with nothing to composite with draws them black.
+
+    Every menu Podlibre drops is made here. One left to Qt is a white box
+    in a dark window, which is where this started.
+    """
+    menu = QMenu(parent)
+    menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+    # A square shadow under a rounded menu is worse than no shadow at all.
+    menu.setWindowFlag(Qt.WindowType.NoDropShadowWindowHint, True)
+    return menu
+
+
 class Chip(QWidget):
     """A step on the strip: its state's mark, and its name.
 
@@ -617,7 +637,7 @@ class Sidebar(QWidget):
         who does not use one, and this application is meant to be driveable
         without a mouse.
         """
-        menu = QMenu(button)
+        menu = _menu(button)
         menu.addAction(t("bookmark.remove" if kind == "bookmark"
                          else "shows.remove"),
                        lambda: self.remove_requested.emit(kind, payload))
@@ -1010,7 +1030,7 @@ class WorkflowBar(QWidget):
         is true now -- and so a test can read it without a menu opening on
         screen and waiting for a click that never comes.
         """
-        menu = QMenu(self)
+        menu = _menu(self)
         menu.addAction(t("menu.edit_workflow"), self.edit_requested.emit)
         if self._choices:
             menu.addSeparator()
@@ -2835,7 +2855,7 @@ class MainWindow(QMainWindow):
         now -- and so a test can read it without a menu opening on screen
         and waiting for a click that never comes.
         """
-        menu = QMenu(self)
+        menu = _menu(self)
         menu.addAction(t("menu.edit_workflow"), self.open_workflow_editor)
         menu.addAction(t("nav.log"), lambda: self.open_panel("log"))
         menu.addSeparator()
@@ -2887,7 +2907,7 @@ class MainWindow(QMainWindow):
         identical rows goes nowhere the newer one does not. The list itself is
         left whole, because the back button walks the way you actually came.
         """
-        menu = QMenu(self)
+        menu = _menu(self)
         shown = set()
         for index in reversed(range(len(self._history))):
             said = self._history[index][1]

@@ -590,3 +590,81 @@ class TestTheLogo(unittest.TestCase):
 
         with mock.patch.object(paths, "LOGO", "/nowhere/squid.svg"):
             self.assertTrue(icons.logo(120).isNull())
+
+
+class TestWhatDropsDown(unittest.TestCase):
+    """A menu is a surface of Podlibre's, not one of the platform's.
+
+    Left unstyled, Qt draws a menu and a choice field's list from the palette
+    the application starts with -- which is the desktop's, and light whatever
+    the theme says. The dark theme dropped a white box with its own pale text
+    on it, which is text you cannot read.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_a_menu_is_drawn_in_the_themes_own_ground(self):
+        from PySide6.QtWidgets import QMenu
+
+        for name, theme in T.discover(SHIPPED).items():
+            menu = QMenu()
+            self.addCleanup(menu.deleteLater)
+            # On the menu rather than on the application: a sheet set on
+            # `QApplication` re-resolves every widget alive in the process.
+            menu.setStyleSheet(T.stylesheet(theme))
+            menu.addAction("Edit this workflow…")
+            menu.addAction("Log")
+            menu.show()
+            self.addCleanup(menu.hide)
+            self.app.processEvents()
+            image = menu.grab().toImage()
+            # Above the first row, which is the menu's own padding: a pixel
+            # in the middle of it would be over a word.
+            drawn = image.pixelColor(image.width() // 2, 3).name()
+            self.assertEqual(drawn, theme["surface"], name)
+
+    def test_and_so_is_the_list_a_choice_field_drops(self):
+        from PySide6.QtWidgets import QComboBox
+
+        for name, theme in T.discover(SHIPPED).items():
+            box = self.dropped(theme)
+            image = box.view().window().grab().toImage()
+            # The list's own padding, above the first row.
+            drawn = image.pixelColor(image.width() // 2, 3).name()
+            box.hidePopup()
+            self.assertEqual(drawn, theme["surface"], name)
+
+    def test_and_it_is_a_list_rather_than_a_menu(self):
+        """A hundred and ten podcast categories as a menu are a column
+        eight hundred pixels tall, scrolled by a two-pixel arrow at either
+        end. As a list they are a box with a scrollbar."""
+        from podlibre.fields import APPLE_CATEGORIES
+
+        theme = T.discover(SHIPPED)["light"]
+        box = self.dropped(theme, APPLE_CATEGORIES)
+        dropped = box.view().window().height()
+        box.hidePopup()
+        self.assertLess(dropped, 400,
+                        f"{len(APPLE_CATEGORIES)} categories dropped "
+                        f"{dropped} pixels of list")
+
+    def dropped(self, theme, words=("Not set", "Arts", "Business", "Comedy")):
+        """A choice field with its list open, under *theme*."""
+        from PySide6.QtWidgets import QComboBox
+
+        box = QComboBox()
+        self.addCleanup(box.deleteLater)
+        box.setStyleSheet(T.stylesheet(theme))
+        for word in words:
+            box.addItem(word)
+        box.resize(220, 32)
+        box.show()
+        self.addCleanup(box.hide)
+        self.app.processEvents()
+        box.showPopup()
+        for _ in range(3):
+            self.app.processEvents()
+        return box
