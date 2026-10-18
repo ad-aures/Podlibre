@@ -234,11 +234,21 @@ def _clear(layout) -> None:
     is owned by Python and by Qt both, and freed twice -- so a row that needs
     a layout of its own is built as a widget with that layout inside it. See
     `task_card`.
+
+    Hidden before it is unparented, and that order is the whole point: a widget
+    with no parent is a window, and the hide that comes with unparenting is
+    implicit, which leaves Qt free to show it again. On Wayland it did. Qt asks
+    the desktop for an activation token for every window it opens, GNOME reads
+    each one as an application starting, and the spinning cursor is what an
+    application starting looks like -- so a redraw that buried its old rows a
+    millisecond after they were born left the cursor spinning with nothing to
+    wait for.
     """
     while layout.count():
         item = layout.takeAt(0)
         widget = item.widget()
         if widget is not None:
+            widget.hide()
             widget.setParent(None)
             widget.deleteLater()
 

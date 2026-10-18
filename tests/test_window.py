@@ -6338,3 +6338,56 @@ class TestHidingTheRibbon(WindowTestCase):
         # isVisible, not isHidden: hiding a parent does not set the child's own
         # hidden flag, so isHidden would be False with the strip put away.
         self.assertFalse(window.top_bar._edit.isVisible())
+
+
+class TestEmptyingALayoutLeavesNoWindowBehind(WindowTestCase):
+    """What a redraw throws away must be hidden before it is unparented.
+
+    A widget with no parent is a window. Taking one out of a layout and
+    unparenting it made it a window Qt was free to map, because the hide that
+    comes with unparenting is implicit: Qt may show such a widget again on
+    its own, and on Wayland it did -- for a millisecond, until `deleteLater`
+    ran.
+
+    A millisecond was enough. Qt asks the desktop for an activation token for
+    every window it opens, GNOME 50 reads each one as an application starting,
+    and an application that is starting is what the spinning cursor means. The
+    tokens for windows that died before the compositor answered were never
+    cashed in, so the spinner never stopped: one click redrew the sidebar and
+    the strip, and eighteen windows were born and buried.
+    """
+
+    EXPLICIT = Qt.WidgetAttribute.WA_WState_ExplicitShowHide
+
+    def filled(self):
+        """A visible layout with one row in it, which is what a redraw meets."""
+        from PySide6.QtWidgets import QVBoxLayout
+
+        holder = QWidget()
+        self.addCleanup(holder.deleteLater)
+        layout = QVBoxLayout(holder)
+        row = QLabel("a row")
+        layout.addWidget(row)
+        holder.show()
+        QApplication.processEvents()
+        return layout, row
+
+    def test_what_it_throws_away_is_hidden_on_purpose(self):
+        from podlibre.ui.screens import _clear
+
+        layout, row = self.filled()
+        _clear(layout)
+        # The attribute, not isHidden: unparenting hides it either way. What
+        # tells the two apart is whether Qt was told, because only an implicit
+        # hide leaves it free to show the widget again.
+        self.assertTrue(row.testAttribute(self.EXPLICIT),
+                        "a widget taken out of a layout can still be mapped "
+                        "as a window of its own")
+        self.assertTrue(row.isHidden())
+
+    def test_nothing_is_left_in_the_layout(self):
+        from podlibre.ui.screens import _clear
+
+        layout, _row = self.filled()
+        _clear(layout)
+        self.assertEqual(layout.count(), 0)
