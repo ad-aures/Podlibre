@@ -303,6 +303,23 @@ class TestAFailureIsSaidOnce(LoaderTestCase):
         self.assertEqual(line.level, log.ERROR)
         self.assertIn("my-plugin", line.said)
 
-    def test_a_plugin_that_loads_is_not_worth_a_line(self):
+    def test_a_plugin_that_loads_is_worth_one_as_well(self):
+        """It used to be worth none. Half of "it says *needs a plugin*" is
+        answered by what loaded and what each one serves."""
         self.write(self.bundled, "greeting_plugin", self.SIMPLE)
-        self.assertEqual(self.load_them(), [])
+        line, = self.load_them()
+        self.assertEqual(line.level, log.INFO)
+        self.assertEqual(line.source, "plugins")
+        self.assertIn("greeting_plugin", line.said)
+
+    def test_and_what_is_installed_but_switched_off(self):
+        """From the strip, a plugin switched off looks exactly like one
+        nobody has installed: the step reads *needs a plugin* either way."""
+        from podlibre.settings import Settings
+        self.write(self.bundled, "greeting_plugin", self.SIMPLE)
+        settings = Settings(os.path.join(self.tmp, "settings.json"))
+        settings.set_enabled("greeting_plugin", False)
+        loader.Plugins([self.user, self.bundled],
+                       settings=settings).load(context=None)
+        self.assertIn("switched off: greeting_plugin",
+                      [line.said for line in self.mine.lines()])

@@ -2496,6 +2496,13 @@ class MainWindow(QMainWindow):
         self.sidebars.setCurrentWidget(
             self.settings_page.sections if key == "settings" else self.sidebar)
         self.top_bar.mark_current(step)
+        # The trail a report is read backwards from. A log of failures alone
+        # cannot say what was being done when one happened, and "I clicked
+        # about and it broke" is the reporter doing this by memory. The step
+        # as well as the page, because one page serves several steps and
+        # which of them was opened is the thing in question.
+        L.say(f"page: {key}" + (f" (step: {step})" if step else ""),
+              source="window")
         self.page_opened.emit(key)
 
     #: Pages that are a level of the podcast rather than a step inside one:
@@ -3079,8 +3086,10 @@ class MainWindow(QMainWindow):
     def set_status(self, text: str) -> None:
         # Kept as well as shown. The status line says one thing at a time
         # and forgets it, so what the user saw two minutes ago -- which is
-        # usually what they are trying to report -- was gone.
-        L.say(text)
+        # usually what they are trying to report -- was gone. Named, because
+        # a line with no source reads as something the application knows
+        # rather than as what it put on screen.
+        L.say(text, source="status")
         self.status_said.emit(text)
 
     def refresh_status(self) -> None:
@@ -3127,6 +3136,8 @@ class MainWindow(QMainWindow):
         whenever a plugin is switched, and nothing was left.
         """
         was = self._current_episode
+        if episode_id is not None and episode_id != was:
+            L.say(f"episode {episode_id}: {title}", source="window")
         self._current_episode = episode_id
         self._episode_title = title
         self.header.allow_bookmark(episode_id is not None)

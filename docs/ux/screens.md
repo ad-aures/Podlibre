@@ -569,14 +569,29 @@ and a plugin that would not load sat in it unseen. The handle is on screen whate
 doing, which makes a number on it the whole of the telling.
 
 **The Log** is everything Podlibre has said since it started, oldest first, each line stamped
-with the time and, where it has one, what said it. Whoever reports a problem is asked for the
-log, and there was none to give: the status line says one thing at a time and forgets it, the
-Errors panel holds what is wrong *now* rather than what happened, and a windowed build has no
-terminal behind it to go and read — on Windows there is no console at all. So each thing the
-application announces in the status line is kept, every task that failed, every plugin that
-would not load, and anything the libraries underneath log for themselves. What is *not* kept is
-the tally the strip rewrites as work moves — *Nothing running*, *2 tasks running* — because five
-hundred lines of that is a log with nothing in it.
+with the time and with what said it. Whoever reports a problem is asked for the log, and there
+was none to give: the status line says one thing at a time and forgets it, the Errors panel holds
+what is wrong *now* rather than what happened, and a windowed build has no terminal behind it to
+go and read — on Windows there is no console at all.
+
+It **opens with the session's own facts**, which are the half of a report nobody thinks to ask
+for: the build and whether it was packaged or run from source, the versions of Python, PySide6
+and Qt, the system, the desktop and whether that desktop is Wayland or X11, the language, the
+theme, and how many podcasts are in the library. Then **what loaded** — a line for each plugin
+with its version and the steps it serves, a line naming what is installed and switched off, and
+a line for anything that would not import. Those two blocks answer by themselves the questions
+every report used to begin with, including *why does this step say needs a plugin*.
+
+After them comes the session: **every page opened** and the step it was opened at, **which
+podcast and which episode**, **both ends of every task** with how long it took, and **every
+failure with its stack**. Work that went well was once worth no line at all, which left a log
+able to say what had failed and never what was being done when it did; and a failure was kept as
+its message alone, so the stack — the half a maintainer reads — reached nothing anywhere. Each
+thing the application announces in the status line is kept with them, and so is anything the
+libraries underneath log for themselves.
+
+What is *not* kept is the tally the strip rewrites as work moves — *Nothing running*, *2 tasks
+running* — because five hundred lines of that is a log with nothing in it.
 
 It is held in memory, not written to a file: it exists to be copied into an issue, and a log
 nobody can find is a log nobody sends. It also means it goes when Podlibre goes, which is the

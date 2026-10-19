@@ -41,6 +41,13 @@ class Line:
     level: str = INFO
     source: str = ""
 
+    #: How much room the source is given. Padded rather than left to run:
+    #: once most lines had one, `session`, `plugins` and `status` were
+    #: different lengths and what each line actually said began in a
+    #: different column. A longer source pushes its own line out and no
+    #: other.
+    WIDTH = 13
+
     def __str__(self) -> str:
         """The shape it is copied out in.
 
@@ -48,8 +55,8 @@ class Line:
         after something went wrong is read by the minute it happened.
         """
         when = time.strftime("%H:%M:%S", time.localtime(self.at))
-        where = f"  {self.source}" if self.source else ""
-        return f"{when}  {self.level.upper():<5}{where}  {self.said}"
+        return (f"{when}  {self.level.upper():<5}  "
+                f"{self.source:<{self.WIDTH}}  {self.said}")
 
 
 class Log:
@@ -135,3 +142,22 @@ LOG = Log()
 def say(said: str, *, level: str = INFO, source: str = "") -> Line:
     """Put a line in the default log."""
     return LOG.say(said, level=level, source=source)
+
+
+def begin(facts) -> None:
+    """Open the log with the facts of the session. *facts* is ``[(name,
+    value), …]``.
+
+    Every report starts with the same questions -- which build, on what
+    desktop, with which plugins switched on -- and none of them was in the
+    log, so the answer was a conversation rather than a paste. One line per
+    fact and not one line of all of them: the log is a column of times, and
+    a name at the front of a line is what makes one findable in five
+    hundred.
+
+    What the facts are is the caller's business. Qt's version belongs in
+    here and Qt does not, and the same goes for the settings and the file
+    system: this module writes down what it is handed.
+    """
+    for name, value in facts:
+        say(f"{name}: {value}", source="session")

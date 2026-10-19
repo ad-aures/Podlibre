@@ -113,23 +113,78 @@ class TestWorkThatFailedReachesIt(unittest.TestCase):
     def test_a_failure_is_kept_with_what_failed(self):
         task = self.tasks.start("Fetching the feed", owner="rss_import")
         self.tasks.finish(task.id, error="The server answered 404.")
-        line, = self.mine.lines()
+        line = self.mine.lines()[-1]
         self.assertEqual(line.level, L.ERROR)
         self.assertEqual(line.source, "rss_import")
         self.assertIn("Fetching the feed", line.said)
         self.assertIn("404", line.said)
 
-    def test_work_that_went_well_is_not_worth_a_line(self):
+    def test_work_that_went_well_is_worth_two(self):
+        """It used to be worth none, which left a log that could say what
+        failed and never what was being done when it did. A task is the unit
+        of slow work, so its two ends are the cheapest true account of a
+        session there is."""
         task = self.tasks.start("Exporting", owner="local_publish")
         self.tasks.finish(task.id)
-        self.assertEqual(self.mine.lines(), [])
+        began, ended = self.mine.lines()
+        self.assertIn("Exporting", began.said)
+        self.assertEqual(began.source, "local_publish")
+        self.assertIn("done", ended.said)
+        self.assertEqual(ended.level, L.INFO)
+
+    def test_and_how_long_it_took(self):
+        """"It hangs" and "it takes four minutes" are the same report
+        until something writes the number down."""
+        task = self.tasks.start("Exporting", owner="local_publish")
+        self.tasks.finish(task.id)
+        self.assertRegex(self.mine.lines()[-1].said, r"in \d+\.\ds$")
 
     def test_and_a_failure_is_only_said_once(self):
         """Finishing a finished task must not say it again."""
         task = self.tasks.start("Exporting", owner="local_publish")
         self.tasks.finish(task.id, error="no disk space")
         self.tasks.finish(task.id, error="no disk space")
-        self.assertEqual(len(self.mine.lines()), 1)
+        wrong = [line for line in self.mine.lines() if line.level == L.ERROR]
+        self.assertEqual(len(wrong), 1)
+
+    def test_a_failure_that_raised_keeps_its_stack(self):
+        """`finish` puts the message on the task, which is what the user
+        reads. The stack is the half a maintainer needs, and it went nowhere
+        at all: a windowed build has no terminal behind it."""
+        def boom():
+            raise ValueError("no such episode")
+
+        task = self.tasks.run("Exporting", boom, owner="local_publish")
+        self.tasks._threads[task.id].join(timeout=5)
+        said = "\n".join(line.said for line in self.mine.lines()
+                         if line.level == L.ERROR)
+        self.assertIn("Traceback (most recent call last)", said)
+        self.assertIn("in boom", said)
+        self.assertIn("no such episode", said)
+
+
+class TestHowASessionOpens(unittest.TestCase):
+    """The log held what went wrong and nothing around it: not which build,
+    not which desktop, not which plugins were on -- so every report began
+    with a conversation to establish what the log could have said itself."""
+
+    def setUp(self):
+        self.mine = L.Log()
+        self.was, L.LOG = L.LOG, self.mine
+        self.addCleanup(setattr, L, "LOG", self.was)
+
+    def test_every_fact_gets_its_own_line(self):
+        """Rather than one long line of all of them: a name at the front of
+        a line is what makes one findable in five hundred."""
+        L.begin([("podlibre", "0.1.0 (from source)"),
+                 ("desktop", "wayland ubuntu:GNOME")])
+        self.assertEqual([line.said for line in self.mine.lines()],
+                         ["podlibre: 0.1.0 (from source)",
+                          "desktop: wayland ubuntu:GNOME"])
+
+    def test_and_says_that_it_is_the_session_talking(self):
+        L.begin([("python", "3.14.4")])
+        self.assertEqual(self.mine.lines()[0].source, "session")
 
 
 class TestTheLoggingModuleReachesIt(unittest.TestCase):

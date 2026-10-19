@@ -310,6 +310,21 @@ class Plugins:
                                disabled=self.settings if self.settings else (),
                                report=lambda problem: went_wrong(problem.where,
                                                                  problem.cause))
+        # What loaded and what each one serves. Half of "it says needs a
+        # plugin" is answered by these lines, and the other half by the one
+        # under them: a plugin that is installed and switched off looks
+        # exactly like a plugin that is not installed, from the strip.
+        for plugin_id, instances in self.loaded.items():
+            for instance in instances:
+                serves = ", ".join(step.id for step in
+                                   getattr(instance, "steps", None) or ())
+                log.say(f"{plugin_id} "
+                        f"{getattr(instance, 'version', '')} "
+                        f"serves: {serves or 'nothing'}".replace("  ", " "),
+                        source="plugins")
+        off = sorted(one for one in self.found() if not self.is_enabled(one))
+        if off:
+            log.say(f"switched off: {', '.join(off)}", source="plugins")
         return self.loaded
 
     def found(self) -> dict:

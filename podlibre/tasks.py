@@ -17,6 +17,7 @@ from __future__ import annotations
 import itertools
 import threading
 import time
+import traceback
 from dataclasses import dataclass, field
 
 from . import log
@@ -107,6 +108,11 @@ class TaskRegistry:
     def start(self, title: str, total: int | None = None, owner: str = "") -> Task:
         task = Task(id=next(self._ids), title=title, total=total, owner=owner)
         self._tasks[task.id] = task
+        # Work that went well used to be worth no line at all, which left a
+        # log that could say what failed and never what was being done when
+        # it did. A task is the unit of slow work here, so its two ends are
+        # the cheapest true account of a session there is.
+        log.say(f"start: {title}", source=owner or "task")
         self._changed(task)
         return task
 
@@ -130,6 +136,12 @@ class TaskRegistry:
             try:
                 work()
             except Exception as exc:                            # noqa: BLE001
+                # The traceback as well as the message. `finish` puts the
+                # message on the task, which is what the user reads; the
+                # stack is the half a maintainer needs and it went nowhere
+                # at all -- a windowed build has no terminal behind it.
+                log.say(traceback.format_exc(), level=log.ERROR,
+                        source=owner or "task")
                 self.finish(task.id, error=f"{type(exc).__name__}: {exc}")
             else:
                 self.finish(task.id)
@@ -186,11 +198,18 @@ class TaskRegistry:
             # Inside the guard: finishing a finished task must not stretch
             # how long it took.
             task.ended_at = time.monotonic()
+            took = f"{task.elapsed:.1f}s"
             if task.state == FAILED:
                 # The Errors panel holds what is wrong *now*, and a failure
                 # drops off it as soon as the registry forgets the task. The
                 # log is what is left to hand to whoever is asked about it.
-                log.say(f"{task.title}: {error}", level=log.ERROR,
+                log.say(f"{task.title}: {error} (after {took})",
+                        level=log.ERROR, source=task.owner or "task")
+            else:
+                # How long it took, because "it hangs" and "it takes four
+                # minutes" are the same report until something writes the
+                # number down.
+                log.say(f"{task.state}: {task.title} in {took}",
                         source=task.owner or "task")
         task.error = error
         self._changed(task)

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import platform
 import sys
 from collections import Counter
 from contextlib import contextmanager
@@ -20,6 +21,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
+from . import __version__
 from . import workflow as W
 from . import fields as F
 from . import i18n, log, notice, paths
@@ -535,6 +537,13 @@ def attach_show(window: MainWindow, show) -> None:
     episodes back, the sidebar asks for bookmarks, and neither learns what a
     show is or how to open one.
     """
+    if show is not None:
+        # Where it is as well as what it is called: a show is a folder, and
+        # half of what goes wrong with one is about which folder it was.
+        count = len(show.episodes())
+        log.say(f"show: {show.title} ({count} episode"
+                f"{'' if count == 1 else 's'}) at {show.directory}",
+                source="show")
     # Which show is open, beside which episode is: anything acting on "this
     # podcast" -- editing its workflow, in the first instance -- needs it.
     window.current_show = show
@@ -1543,6 +1552,35 @@ def parse_arguments(argv: list[str]) -> dict:
     return options
 
 
+def session_facts(language: str, theme, library) -> list:
+    """What every report needs and nobody is asked for, as log lines.
+
+    Read here rather than in `log`, which keeps knowing nothing about Qt,
+    the settings or the file system. The desktop is in it because of the
+    week this was written: a cursor that would not stop spinning was a
+    GNOME 50 behaviour under Wayland and nothing else, and the log of the
+    session it happened in said neither.
+    """
+    from PySide6 import __version__ as pyside_version
+    from PySide6.QtCore import qVersion
+
+    frozen = getattr(sys, "frozen", False)
+    desktop = " ".join(part for part in
+                       (os.environ.get("XDG_SESSION_TYPE", ""),
+                        os.environ.get("XDG_CURRENT_DESKTOP", "")) if part)
+    return [
+        ("podlibre", f"{__version__} "
+                     f"({'packaged' if frozen else 'from source'})"),
+        ("python", platform.python_version()),
+        ("qt", f"PySide6 {pyside_version} on Qt {qVersion()}"),
+        ("system", platform.platform()),
+        ("desktop", desktop or "unknown"),
+        ("language", language),
+        ("theme", theme.id),
+        ("library", f"{len(library)} podcasts in {library.path}"),
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
 
@@ -1580,9 +1618,9 @@ def main(argv: list[str] | None = None) -> int:
         print(USAGE)
         return 0
 
-    i18n.set_language(paths.LOCALES,
-                      options["language"]
-                      or os.environ.get("PODLIBRE_LANGUAGE", "en"))
+    language = (options["language"]
+                or os.environ.get("PODLIBRE_LANGUAGE", "en"))
+    i18n.set_language(paths.LOCALES, language)
     _use_interface_font(app)
     themes = theming.discover(paths.THEMES)
     chosen = themes.get(options["theme"]
@@ -1592,6 +1630,7 @@ def main(argv: list[str] | None = None) -> int:
     theming.use(chosen)
 
     library = Library(os.path.join(state_dir(), "library.json"))
+    log.begin(session_facts(language, chosen, library))
 
     tasks = TaskRegistry()
     window = MainWindow(library=library, tasks=tasks)

@@ -5704,6 +5704,52 @@ class TestTheWayUp(WindowTestCase):
         self.assertIn("episode_closed", heard)
 
 
+class TestWhatTheLogIsTold(WindowTestCase):
+    """A log of failures cannot say what was being done when one happened.
+
+    What the window knows and nothing else does is where the user went and
+    which episode they were in, so those are its two lines.
+    """
+
+    def setUp(self):
+        super().setUp()
+        from podlibre import log as L
+        self.L = L
+        self.mine = L.Log()
+        self.was, L.LOG = L.LOG, self.mine
+        self.addCleanup(setattr, L, "LOG", self.was)
+
+    def said(self) -> list:
+        return [line.said for line in self.mine.lines()]
+
+    def test_every_page_the_user_opens(self):
+        window = self.window()
+        window.show_page("shows")
+        self.assertIn("page: shows", self.said())
+
+    def test_with_the_step_it_was_opened_at(self):
+        """One page serves several steps, so the page alone does not say
+        which of them was opened."""
+        window = self.window()
+        window.show_page("show", step="episodes")
+        self.assertIn("page: show (step: episodes)", self.said())
+
+    def test_and_which_episode_was_opened(self):
+        window = self.window()
+        window.show_episode("Pilot", "0 of 13", self.workflow_rows(),
+                            show_name="Ondes", episode_id=7)
+        self.assertIn("episode 7: Pilot", self.said())
+
+    def test_and_the_status_line_says_where_it_came_from(self):
+        """A line with no source reads as something the application knows,
+        rather than as what it put on screen."""
+        window = self.window()
+        window.set_status("Exported 3 episodes")
+        line = [one for one in self.mine.lines()
+                if one.said == "Exported 3 episodes"]
+        self.assertEqual([one.source for one in line], ["status"])
+
+
 class TestTheHistory(WindowTestCase):
     """The button beside Back, and the list it drops.
 
