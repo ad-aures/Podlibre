@@ -454,12 +454,6 @@ msgstr "Paneel tonen of verbergen"
 
 
 
-msgid "welcome.import"
-msgstr "Importeren uit een RSS-feed"
-
-msgid "welcome.create"
-msgstr "Een nieuw programma maken"
-
 msgid "welcome.palette"
 msgstr "Al het andere is één toetsaanslag ver — Ctrl+K"
 
@@ -695,6 +689,9 @@ msgstr "Wacht op: {fields}"
 
 msgid "workflow.bar.up"
 msgstr "Omhoog naar de podcast"
+
+msgid "workflow.bar.up_home"
+msgstr "Omhoog naar de startpagina"
 
 msgid "workflow.bar.expand"
 msgstr "Werkstroom tonen"

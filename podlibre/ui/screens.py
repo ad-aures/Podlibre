@@ -1134,11 +1134,10 @@ class HomeScreen(QWidget):
     """The page Podlibre opens on, and what Home goes back to.
 
     A browser's home page, in the shape that works for one: the mark, the
-    one or two things worth doing, the podcasts you were last in, and a
-    line of advice. Before there is anything in it, the cards are simply
-    absent and what is left is GNOME's status page -- a mark, a sentence,
-    and somewhere to start -- which is the same screen doing the other half
-    of its job.
+    podcasts you were last in, and a line of advice. Before there is anything
+    in it, the cards are simply absent and what is left is GNOME's status
+    page -- a mark and a sentence -- which is the same screen doing the other
+    half of its job. Where to start is the strip above it.
 
     A podcast is a **card**, not a word: its cover, what it says it is, how
     many episodes it has and the last of them, and the state of every step
@@ -1146,15 +1145,12 @@ class HomeScreen(QWidget):
     you what you already know -- which podcasts are yours -- and a browser's
     tells you what is new in each of them.
 
-    Importing a feed is offered first when anything can do it: a podcaster
-    with a show already published is working inside a minute. Nothing ships
-    that can at the moment, so the button is not drawn -- a primary button
-    reading "Import from RSS" that opens the create dialog instead is worse
-    than no button at all.
+    Neither making a podcast nor importing one is on this page. Both are
+    steps of the application's own workflow, on the strip above it, with
+    every other step of every other workflow -- and importing had a primary
+    button here as well, which made it the one control offered twice.
     """
 
-    import_requested = Signal()
-    create_requested = Signal()
     #: The two places in Podlibre that are not a podcast.
     settings_requested = Signal()
     plugins_requested = Signal()
@@ -1271,20 +1267,6 @@ class HomeScreen(QWidget):
         self._baseline = _label(t("about.blurb"), "ScreenSubtitle", wrap=True)
         words.addWidget(self._baseline)
         band.addLayout(words, 1)
-
-        buttons = QHBoxLayout()
-        buttons.setSpacing(10)
-        self._import = QPushButton(t("welcome.import"))
-        self._import.setProperty("variant", "primary")
-        self._import.clicked.connect(self.import_requested)
-        icons.apply(self._import, "download")
-        self._create = QPushButton(t("welcome.create"))
-        self._create.clicked.connect(self.create_requested)
-        icons.apply(self._create, "plus")
-        buttons.addWidget(self._import)
-        buttons.addWidget(self._create)
-        band.addLayout(buttons)
-        band.setAlignment(buttons, Qt.AlignmentFlag.AlignVCenter)
 
         # What the project has to say to whoever is running this build,
         # fetched from the repository rather than written here. Empty, and
@@ -1478,8 +1460,6 @@ class HomeScreen(QWidget):
         """
         self._title.setText(t("app.name"))
         self._baseline.setText(t("about.blurb"))
-        self._import.setText(t("welcome.import"))
-        self._create.setText(t("welcome.create"))
         self._settings.setText(t("nav.settings"))
         self._plugins.setText(t("nav.plugins"))
         self._docs.setText(t("nav.docs"))
@@ -1589,19 +1569,11 @@ class HomeScreen(QWidget):
 
     def _fit_baseline(self) -> None:
         """The sentence under the name, as tall as it needs at the width
-        the band leaves it: the mark, the buttons and the two gaps are
-        what it has less of than the band."""
-        room = max(120, self._foot_width - self.MARK - 16 * 2
-                   - self._buttons_wide())
+        the band leaves it: the mark and the two gaps are what it has less
+        of than the band."""
+        room = max(120, self._foot_width - self.MARK - 16 * 2)
         self._baseline.setMinimumHeight(0)
         self._baseline.setFixedHeight(self._baseline.heightForWidth(room))
-
-    def _buttons_wide(self) -> int:
-        """How much room the buttons at the end of the band take."""
-        wide = self._create.sizeHint().width()
-        if self._import.isVisibleTo(self):
-            wide += self._import.sizeHint().width() + 10
-        return wide
 
     def _fit_tip(self) -> None:
         """The tip as tall as its words are at the width it has.
@@ -1902,25 +1874,6 @@ class HomeScreen(QWidget):
         painter.end()
         out.setDevicePixelRatio(ratio)
         return out
-
-    def offer_import(self, available: bool) -> None:
-        """Whether a plugin can import a feed, now.
-
-        The accent moves to whichever button is the thing to do, which means
-        restyling after the stylesheet has been applied -- Qt matches a
-        property selector when it polishes, and a property changed afterwards
-        is not noticed until it polishes again.
-        """
-        self._import.setVisible(available)
-        self._create.setProperty("variant", "" if available else "primary")
-        self._create.style().unpolish(self._create)
-        self._create.style().polish(self._create)
-        # Its ground just changed colour, and the icon is painted rather than
-        # styled: the dim ink is near invisible on the accent.
-        icons.apply(self._create, "plus")
-        # One button at the end of the band instead of two is more room for
-        # the sentence beside the mark.
-        self._fit_baseline()
 
 
 def _rich_height(label, width: int) -> int:

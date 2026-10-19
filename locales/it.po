@@ -454,12 +454,6 @@ msgstr "Mostra o nascondi il pannello"
 
 
 
-msgid "welcome.import"
-msgstr "Importa da un feed RSS"
-
-msgid "welcome.create"
-msgstr "Crea un nuovo programma"
-
 msgid "welcome.palette"
 msgstr "Tutto il resto è a un tasto di distanza — Ctrl+K"
 
@@ -695,6 +689,9 @@ msgstr "In attesa di: {fields}"
 
 msgid "workflow.bar.up"
 msgstr "Risalire al podcast"
+
+msgid "workflow.bar.up_home"
+msgstr "Risalire alla pagina iniziale"
 
 msgid "workflow.bar.expand"
 msgstr "Mostra il flusso di lavoro"

@@ -454,12 +454,6 @@ msgstr "Mostrar u ocultar el panel"
 
 
 
-msgid "welcome.import"
-msgstr "Importar desde un feed RSS"
-
-msgid "welcome.create"
-msgstr "Crear un programa nuevo"
-
 msgid "welcome.palette"
 msgstr "Todo lo demás está a una tecla — Ctrl+K"
 
@@ -695,6 +689,9 @@ msgstr "Esperando: {fields}"
 
 msgid "workflow.bar.up"
 msgstr "Subir al pódcast"
+
+msgid "workflow.bar.up_home"
+msgstr "Subir al inicio"
 
 msgid "workflow.bar.expand"
 msgstr "Mostrar el flujo de trabajo"

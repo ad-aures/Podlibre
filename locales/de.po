@@ -454,12 +454,6 @@ msgstr "Panel ein- oder ausblenden"
 
 
 
-msgid "welcome.import"
-msgstr "Aus einem RSS-Feed importieren"
-
-msgid "welcome.create"
-msgstr "Neue Sendung anlegen"
-
 msgid "welcome.palette"
 msgstr "Alles andere ist einen Tastendruck entfernt — Strg+K"
 
@@ -695,6 +689,9 @@ msgstr "Wartet auf: {fields}"
 
 msgid "workflow.bar.up"
 msgstr "Hoch zum Podcast"
+
+msgid "workflow.bar.up_home"
+msgstr "Hoch zur Startseite"
 
 msgid "workflow.bar.expand"
 msgstr "Workflow einblenden"

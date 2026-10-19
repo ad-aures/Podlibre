@@ -437,30 +437,6 @@ class TestSwitchingAPluginOff(PluginTestCase):
         self.assertIn("mood_plugin", self.real.pages)
         self.assertEqual(self.real.plugin_for("tag_mood"), "mood_plugin")
 
-    def test_the_welcome_screen_follows_the_importer_on_and_off(self):
-        """It offers importing a feed only while something can do it, and
-        that is decided wherever the plugins are applied -- not once at
-        launch, which left the button wrong until the next one."""
-        self.write("feeds_plugin", '''
-            from podlibre.plugin import Plugin, Step
-
-            class FeedsPlugin(Plugin):
-                name = "Feeds"
-                steps = [Step("import_show", scope="application",
-                              phase="start")]
-
-                def run(self, step):
-                    pass
-        ''')
-        self.launcher.load_plugins(self.real, self.show, extra=[self.root],
-                                   state=os.path.join(self.tmp, "s2.json"))
-        welcome = self.real.home_page
-        self.assertTrue(welcome._import.isVisibleTo(welcome))
-        self.launcher.switch_plugin(self.real, self.show, "feeds_plugin",
-                                    False)
-        self.assertFalse(welcome._import.isVisibleTo(welcome))
-        self.launcher.switch_plugin(self.real, self.show, "feeds_plugin", True)
-        self.assertTrue(welcome._import.isVisibleTo(welcome))
 
     def test_it_is_still_listed_while_off_so_it_can_come_back(self):
         """A plugin that vanished from the list could never be re-enabled.

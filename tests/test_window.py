@@ -2040,12 +2040,12 @@ class TestAShowHasItsOwnScreen(WindowTestCase):
         self.assertEqual(window.current_page(), "show_details")
 
     def test_the_podcasts_own_page_is_the_episodes_step(self):
-        """So the arrow on the strip and the podcast's name in the field
-        both mean the same place: this page, with its episodes on it."""
+        """So the step called Episodes and the podcast's name in the field
+        mean the same place: this page, with its episodes on it."""
         from podlibre.__main__ import open_the_show
         show, window = self.a_show("First", "Second")
         open_the_show(window, show)
-        window.go_up()
+        window.open_activity(window.THE_EPISODES)
         self.assertEqual(window.current_page(), "show")
         self.assertEqual(self.rows(window), ["First", "Second"])
 
@@ -2103,32 +2103,6 @@ class TestAShowHasItsOwnScreen(WindowTestCase):
         show, window = self.a_show("First")
         open_the_show(window, show)
         self.assertEqual(window.header.trail()[0], "Ondes Courtes")
-
-
-class TestTheHomeScreensButtons(WindowTestCase):
-    """Importing a feed is offered first when anything can do it. Nothing
-    ships that can at the moment, and a primary button reading "Import from
-    RSS" that opens the create dialog instead is worse than no button."""
-
-    def test_with_an_importer_it_is_offered(self):
-        window = self.window()
-        window.home_page.offer_import(True)
-        self.assertTrue(window.home_page._import.isVisibleTo(
-            window.home_page))
-        self.assertEqual(window.home_page._import.property("variant"),
-                         "primary")
-
-    def test_without_one_it_is_not_drawn_at_all(self):
-        window = self.window()
-        window.home_page.offer_import(False)
-        self.assertFalse(window.home_page._import.isVisibleTo(
-            window.home_page))
-
-    def test_and_making_one_becomes_the_thing_to_do(self):
-        window = self.window()
-        window.home_page.offer_import(False)
-        self.assertEqual(window.home_page._create.property("variant"),
-                         "primary")
 
 
 class TestRemovingThingsFromTheSidebar(WindowTestCase):
@@ -3394,14 +3368,13 @@ class TestTheHomePage(WindowTestCase):
         self.assertEqual(pin.toolTip(), i18n.t("home.unpin"))
 
     def test_an_empty_library_has_no_cards_and_no_heading(self):
-        """What is left is the status page: a mark, a sentence, somewhere
-        to start, and the two ways into Podlibre itself."""
+        """What is left is the status page: a mark, a sentence, and the
+        ways into Podlibre itself. Where to start is on the strip above it,
+        which is the application's own workflow."""
         window = self.window()
         window.show_page("home")
         said = [b.text() for b in window.home_page.findChildren(QPushButton)]
-        self.assertEqual(said, [i18n.t("welcome.import"),
-                                i18n.t("welcome.create"),
-                                i18n.t("nav.settings"),
+        self.assertEqual(said, [i18n.t("nav.settings"),
                                 i18n.t("nav.plugins"),
                                 i18n.t("nav.docs")])
         self.assertEqual(self.cards(window), [])
@@ -5076,7 +5049,7 @@ class TestEverythingFollowsTheLanguage(WindowTestCase):
         window = self.window(with_show=True)
         window.show_page("home")
         english = [i18n.t(key) for key in
-                   ("about.blurb", "welcome.create", "home.recent",
+                   ("about.blurb", "home.recent",
                     "nav.plugins", "welcome.palette")]
 
         i18n.set_language(LOCALES, "de")
@@ -5085,7 +5058,7 @@ class TestEverythingFollowsTheLanguage(WindowTestCase):
                 for label in window.home_page.findChildren(QLabel)]
         said += [button.text()
                  for button in window.home_page.findChildren(QPushButton)]
-        for key in ("about.blurb", "welcome.create", "home.recent",
+        for key in ("about.blurb", "home.recent",
                     "nav.plugins", "welcome.palette"):
             self.assertIn(i18n.t(key), said, key)
         for word in english:
@@ -5652,12 +5625,13 @@ class TestTheBreadcrumb(WindowTestCase):
 
 
 class TestTheWayUp(WindowTestCase):
-    """The arrow on the strip: out of the episode, into its podcast.
+    """The arrow on the strip: one level out of wherever you are.
 
     The workflow is two levels deep and there was no way back up the second
     of them. Leaving an episode by the trail landed on the podcast's page
     with the episode's phases still on the strip above it, which is the strip
-    saying you were somewhere you had left.
+    saying you were somewhere you had left. Above the podcast is the home
+    page, so the arrow is on the strip at both levels.
     """
 
     def click(self, widget) -> None:
@@ -5676,12 +5650,11 @@ class TestTheWayUp(WindowTestCase):
         window = self.episode()
         self.assertTrue(window.top_bar._up.isVisibleTo(window.top_bar))
 
-    def test_and_not_at_the_podcasts_own_level(self):
-        """The podcast is the top of the workflow, so there is nothing to
-        offer: hidden rather than a control that says no."""
+    def test_and_at_the_podcasts_own_level_as_well(self):
+        """Every level has one above it: the podcast's is the home page."""
         window = self.episode()
         window.show_the_show("Ondes", self.tmp, [])
-        self.assertFalse(window.top_bar._up.isVisibleTo(window.top_bar))
+        self.assertTrue(window.top_bar._up.isVisibleTo(window.top_bar))
 
     def test_it_asks_for_the_podcast_and_leaves_the_episode(self):
         """Asks, because the podcast's own workflow is read from the show,
@@ -5694,6 +5667,25 @@ class TestTheWayUp(WindowTestCase):
         self.assertEqual(window.current_page(), "show")
         self.assertIsNone(window.current_episode)
 
+    def test_and_from_the_podcast_it_goes_home(self):
+        """The podcast is the top of its workflow, so the level above it is
+        the page the podcasts are on."""
+        window = self.episode()
+        window.show_the_show("Ondes", self.tmp, [])
+        self.click(window.top_bar._up)
+        self.assertEqual(window.current_page(), "home")
+
+    def test_and_it_says_which_level_it_goes_to(self):
+        """Nothing else on the strip says it, and a tooltip naming the
+        podcast is wrong at the podcast's own level."""
+        window = self.episode()
+        window.top_bar.offer_workflows([], "", W.SCOPE_EPISODE)
+        self.assertEqual(window.top_bar._up.toolTip(),
+                         i18n.t("workflow.bar.up"))
+        window.top_bar.offer_workflows([], "", W.SCOPE_SHOW)
+        self.assertEqual(window.top_bar._up.toolTip(),
+                         i18n.t("workflow.bar.up_home"))
+
     def test_and_the_plugins_hear_that_the_episode_was_left(self):
         window = self.episode()
         heard = []
@@ -5702,6 +5694,57 @@ class TestTheWayUp(WindowTestCase):
         window.emit_event = lambda name, data=None, **kw: heard.append(name)
         self.click(window.top_bar._up)
         self.assertIn("episode_closed", heard)
+
+
+class TestTheStripOnTheHomePage(WindowTestCase):
+    """The home page is not inside a podcast, so the level above it is the
+    application's own workflow: make a podcast, or import one.
+
+    The strip used to go on showing the workflow of the podcast the user was
+    last in -- a map of work on something nothing on the page below it named
+    -- and making a podcast was a button in the page's own band, the one
+    step of any workflow that was not on the strip with the others.
+    """
+
+    def home(self):
+        """Wired as the launcher wires it, because what draws the strip
+        there is the page opening."""
+        from podlibre.__main__ import wire_the_home_page
+        window = self.window()
+        wire_the_home_page(window)
+        window.show_page("home")
+        return window
+
+    def steps(self, window) -> list:
+        return [activity.id for _phase, activity in window.top_bar.steps()]
+
+    def test_opening_it_draws_the_applications_own_workflow(self):
+        window = self.home()
+        self.assertEqual(self.steps(window), list(W.START.activity_ids))
+
+    def test_and_it_replaces_whatever_the_strip_was_showing(self):
+        """Coming home from a podcast is the case this is about."""
+        window = self.home()
+        window.top_bar.show_phases(self.workflow_rows())
+        window.show_page("home")
+        self.assertEqual(self.steps(window), list(W.START.activity_ids))
+
+    def test_with_no_arrow_and_no_workflow_menu(self):
+        """Nothing is above home to leave for, and the application's
+        workflow is builtin: there is nothing to choose and nothing to edit."""
+        window = self.home()
+        self.assertFalse(window.top_bar._up.isVisibleTo(window.top_bar))
+        self.assertFalse(window.top_bar._edit.isVisibleTo(window.top_bar))
+
+    def test_and_the_create_step_opens_the_shells_own_door(self):
+        """It is served by Podlibre itself and opens a dialog rather than a
+        page, so `page_for` cannot answer for it and the step would have read
+        *needs a plugin* on the strip it was moved to."""
+        window = self.home()
+        opened = []
+        window._shell_doors["create_show"] = lambda: opened.append(True)
+        window.top_bar.step_chosen.emit("create_show")
+        self.assertEqual(opened, [True])
 
 
 class TestWhatTheLogIsTold(WindowTestCase):
@@ -6270,7 +6313,6 @@ class TestWhereTheStripsControlsSit(WindowTestCase):
     def bar(self):
         window = self.window()
         window.top_bar.show_phases(self.workflow_rows())
-        window.top_bar.offer_up(True)
         window.resize(1100, 760)
         window.show()
         self.addCleanup(window.hide)

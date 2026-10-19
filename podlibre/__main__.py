@@ -208,6 +208,27 @@ def show_ribbon(window: MainWindow, show):
                  if state == W.STATE_NOT_READY})
 
 
+def show_start_ribbon(window: MainWindow) -> None:
+    """Draw the application's own workflow: make a podcast, or import one.
+
+    The home page is not inside a podcast, so the level above it is the
+    application itself. The strip used to go on showing the workflow of the
+    podcast the user was last in, which is a map of work on something
+    nothing on the page below it names -- and making a podcast was a button
+    in the page's own band, the one step of any workflow that was not on the
+    strip with the others.
+    """
+    known = W.registry(window.plugin_activities())
+    context = W.Context(window.current_show, None,
+                        running=window.running_plugins)
+    rows = W.phase_progress(W.START, known, context,
+                            window.installed_plugins(), window.current_step)
+    window.top_bar.show_phases(rows)
+    # No choices: this workflow is builtin and the same for everybody, and
+    # the strip hides the menu that would offer it at this level.
+    window.top_bar.offer_workflows([], "", W.SCOPE_APP)
+
+
 def redraw_workflow(window: MainWindow, show) -> None:
     """Draw the workflow again for whichever level is open.
 
@@ -216,6 +237,11 @@ def redraw_workflow(window: MainWindow, show) -> None:
     file. Neither of these moves the page, so this cannot send anybody
     anywhere -- it only re-reads what is there.
     """
+    if window.current_page() == "home":
+        # Not inside a podcast: the strip there is the application's own
+        # workflow, drawn when the page opens by the wiring in
+        # `wire_the_home_page`, and nothing in a show file can change it.
+        return
     if show is None:
         return
     if window.current_episode is not None:
@@ -1046,6 +1072,11 @@ def wire_the_home_page(window: MainWindow) -> None:
     window.home_page.episode_pinned.connect(pin_episode)
     window.home_page.show_forgotten.connect(forget_the_show)
     window.home_page.episode_forgotten.connect(forget_the_episode)
+    # The level the home page is at. Wired to the window rather than to a
+    # podcast, because the strip is where making a first one is offered and a
+    # first run has no podcast to hang the wiring from.
+    window.page_opened.connect(
+        lambda key: show_start_ribbon(window) if key == "home" else None)
 
 
 def read_steps(window: MainWindow, show, known: dict, installed,
@@ -1204,11 +1235,6 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
                                for w in (declared or [])])
     if window.tasks_page is not None:
         window.tasks_page.owner_names = names
-    # Here rather than once at startup: switching the importer on or off is
-    # exactly the moment the welcome screen's answer changes, and this is the
-    # one path both launching and switching go through.
-    window.home_page.offer_import(
-        window.plugin_for("import_show") is not None)
     if window.plugins_page is not None:
         window.plugins_page.set_failures(window.plugins.failures)
         window.plugins_page.catch_up()
@@ -1673,12 +1699,7 @@ def main(argv: list[str] | None = None) -> int:
         lambda path, episode, which: open_episode_at_step(
             window, path, episode, which))
     wire_the_home_page(window)
-    window.home_page.create_requested.connect(window.shows_page.create)
     window.home_page.show_chosen.connect(lambda path: open_show(window, path))
-    # Through the activity, not a plugin name: whichever plugin declares
-    # `import_show` serves it, and the window already maps activity -> plugin.
-    window.home_page.import_requested.connect(
-        lambda: window.open_activity("import_show"))
     add_settings(app, window, themes, chosen.id)
     add_notice(window, window.language)
     add_workflow_editor(window, lambda: window.current_show)

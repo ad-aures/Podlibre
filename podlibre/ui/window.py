@@ -905,7 +905,7 @@ class WorkflowBar(QWidget):
     step_chosen = Signal(str)
     #: There are steps now, or there are no longer any.
     steps_changed = Signal()
-    #: The arrow: leave this workflow for the one it belongs to.
+    #: The arrow: out of the level on the strip and into the one above it.
     up_requested = Signal()
     #: A workflow was chosen from the strip's menu: the scope it was chosen
     #: at, and which workflow.
@@ -922,17 +922,14 @@ class WorkflowBar(QWidget):
         #: without the row being built again.
         self._chips: dict = {}
 
-        # The way out of an episode and into the podcast it belongs to. The
-        # strip is the workflow of one thing, and an episode's is the only one
-        # with a workflow above it -- so this is hidden rather than disabled
-        # at the podcast's own level. It comes and goes with the rest of the
-        # strip, which is redrawn whenever the level changes, so it is never
-        # a control that moves under the pointer.
+        # One level out: out of an episode into the podcast it belongs to,
+        # and out of the podcast into the library of them. Every level has
+        # one above it, so this is on the strip whenever the strip is, and so
+        # is never a control that moves under the pointer.
         self._up = QToolButton()
         self._up.setObjectName("BarToggle")
         self._up.setCursor(Qt.CursorShape.PointingHandCursor)
         self._up.setFixedHeight(22)
-        self._up.setVisible(False)
         self._up.clicked.connect(self.up_requested.emit)
 
         # Named, so the strip reads as the workflow rather than as a row of
@@ -989,8 +986,7 @@ class WorkflowBar(QWidget):
         self._outer.setSpacing(8)
         self._outer.addWidget(self._label)
         # Beside the steps, because that is what it is about: the row says
-        # where you are in this workflow, and this is the way out of it into
-        # the one above.
+        # where you are in this workflow, and this is the way out of it.
         self._outer.addWidget(self._up)
         self._outer.addWidget(self._scroll, 1)
         self._outer.addWidget(self._edit)
@@ -1021,6 +1017,11 @@ class WorkflowBar(QWidget):
         self._choices = list(choices)
         self._chosen = chosen
         self._scope = scope
+        # The home page is the top of the levels and the application's own
+        # workflow is builtin and the same for everybody: nothing above it to
+        # leave for, and nothing to choose.
+        self._up.setVisible(scope != W.SCOPE_APP)
+        self._edit.setVisible(scope != W.SCOPE_APP)
         self.retranslate()
 
     def workflow_menu(self) -> QMenu:
@@ -1058,14 +1059,14 @@ class WorkflowBar(QWidget):
             name, Qt.TextElideMode.ElideRight, self.NAME))
         self._edit.setToolTip(said)
         self._edit.setAccessibleName(said)
-        up = t("workflow.bar.up")
+        # Which level the strip is drawing is which level the arrow leaves,
+        # and the scope is that level. The tooltip is the only thing that
+        # says where it goes, so it has to follow it.
+        up = t("workflow.bar.up" if self._scope == W.SCOPE_EPISODE
+               else "workflow.bar.up_home")
         icons.apply(self._up, "up", "text_dim")
         self._up.setToolTip(up)
         self._up.setAccessibleName(up)
-
-    def offer_up(self, yes: bool) -> None:
-        """Whether this workflow has one above it to go up to."""
-        self._up.setVisible(yes)
 
     def steps(self) -> list:
         """``[(phase, activity), …]``: everything the strip stands for.
@@ -1917,6 +1918,12 @@ class MainWindow(QMainWindow):
         self.show_page_view = ShowScreen()
         self._add_page("show", self.show_page_view)
         self.shows_page = ShowsScreen(library) if library is not None else None
+        #: The shell's own steps that open a dialog rather than a page.
+        #: `SHELL_PAGES` answers which door a step opens when the door is a
+        #: page; a step with neither needs a plugin. Making a podcast is on
+        #: the strip like every other step, and what it opens is a dialog.
+        self._shell_doors = ({"create_show": self.shows_page.create}
+                             if self.shows_page is not None else {})
         if self.shows_page is not None:
             self._add_page("shows", self.shows_page)
         self.panel = BottomPanel()
@@ -2010,7 +2017,7 @@ class MainWindow(QMainWindow):
         # unfolded an empty shelf.
         self.top_bar.steps_changed.connect(self._place_workflow_tab)
         self.top_bar.edit_requested.connect(self.open_workflow_editor)
-        self.top_bar.step_chosen.connect(self.open_activity)
+        self.top_bar.step_chosen.connect(self._open_activity)
         self.top_bar.up_requested.connect(self.go_up)
         self.header.history_requested.connect(self.open_history)
         self.workflow_tab.show_as(True)
@@ -2288,7 +2295,7 @@ class MainWindow(QMainWindow):
         The workflow is a map; a step is a door. A step nothing serves says so
         in the status line rather than doing nothing, which reads as a bug.
         """
-        self.open_activity(activity_id)
+        self.open_activity(activity_id, self._shell_doors.get(activity_id))
 
     #: The steps Podlibre serves itself, and the page each one opens. A plugin
     #: declaring the same step replaces the shipped one, so these are defaults
@@ -2969,16 +2976,21 @@ class MainWindow(QMainWindow):
         return self._activity_title(step) if step else W.readable(page_key)
 
     def go_up(self) -> None:
-        """Leave the episode for the podcast it belongs to.
+        """One level out: an episode's podcast, or the library above it.
 
-        The arrow on the strip, and every podcast crumb in the trail. The
-        window can close the episode and go to the podcast's page by itself;
-        what it cannot do is work out the podcast's own workflow, which is
-        read from the show. So it says so first -- whoever opened the show
-        draws the strip and the page again -- and then does the half that
-        needs nothing, which is also what makes it work with no show
-        attached at all.
+        The arrow on the strip. Out of an episode the window can close it
+        and go to the podcast's page by itself; what it cannot do is work out
+        the podcast's own workflow, which is read from the show. So it says
+        so first -- whoever opened the show draws the strip and the page
+        again -- and then does the half that needs nothing, which is also
+        what makes it work with no show attached at all.
+
+        The podcast is the top of a show's workflow, so the level above it is
+        the home page, where every podcast is.
         """
+        if self.current_episode is None:
+            self.go_home()
+            return
         self.up_requested.emit()
         self.set_open_episode(None)
         self.show_page("show")
@@ -3141,9 +3153,6 @@ class MainWindow(QMainWindow):
         self._current_episode = episode_id
         self._episode_title = title
         self.header.allow_bookmark(episode_id is not None)
-        # An episode's workflow is the only one with a workflow above it, so
-        # it is the only one the strip offers a way up out of.
-        self.top_bar.offer_up(bool(title))
         if was is not None and was != episode_id:
             # No payload: the contract is `episode_closed()` with no arguments,
             # so anything put here would be unreachable from a plugin.

@@ -454,12 +454,6 @@ msgstr "Show or hide the panel"
 
 
 
-msgid "welcome.import"
-msgstr "Import from an RSS feed"
-
-msgid "welcome.create"
-msgstr "Create a new show"
-
 msgid "welcome.palette"
 msgstr "Everything else is one keystroke away — Ctrl+K"
 
@@ -695,6 +689,9 @@ msgstr "Waiting for: {fields}"
 
 msgid "workflow.bar.up"
 msgstr "Up to the podcast"
+
+msgid "workflow.bar.up_home"
+msgstr "Up to the home page"
 
 msgid "workflow.bar.expand"
 msgstr "Show the workflow"

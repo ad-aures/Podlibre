@@ -172,10 +172,12 @@ welcome screen that is replaced by a library screen the moment it has served its
 
 Across the top, in one band as wide as the cards below it: the mark, the name with **which build
 this is** beside it, **the project's own baseline** — the same sentence the About window carries,
-rather than a line written for this screen alone — and at the far end the button that makes a
-podcast. It was a column down the middle — a logo, four centred sentences and
-a button stacked above the podcasts, with two thirds of the window empty either side and the
-cards pushed under the fold. Sideways it says the same things in a quarter of the height.
+rather than a line written for this screen alone. Neither making a podcast nor importing one is
+here: both are steps of the application's own workflow, on the strip above the page, with every
+other step of every other workflow. It was a column down the middle — a logo, four centred
+sentences and a button stacked above the podcasts, with two thirds of the window empty either
+side and the cards pushed under the fold. Sideways it says the same things in a quarter of the
+height.
 
 Under it, a band of its own, is **what the project has to say about this build** — "not production ready,
 use it for testing, come and write a plugin" at the time of writing. That message is **read from
@@ -234,10 +236,16 @@ first thing a short window clipped.
 
 ## First run
 
-Create a podcast — and, when a plugin can do it, import one you already publish. A podcaster with
-an existing feed would be working inside a minute, which is the whole argument for an importer;
-nothing bundled does it at the moment, so the button is not drawn at all. A primary button
-offering something the installation cannot do is worse than no button.
+Create a podcast, or import one you already publish. Both are steps of the application's own
+workflow, on the strip above the page rather than buttons inside it: the home page is not in a
+podcast, so the level the strip has to show there is the one above every podcast. A podcaster
+with an existing feed would be working inside a minute, which is the whole argument for an
+importer; nothing bundled does it at the moment, so that step reads *needs a plugin* like any
+other step nothing serves.
+
+Both of them had a button in the band at the top instead. One place for every step of every
+workflow is worth more than a second route to one of them, and the band is that much more room
+for the sentence beside the mark.
 
 ## A show, and an episode
 
@@ -310,9 +318,10 @@ stay two signals rather than one fighting the other. A step nothing can serve ye
 status line rather than going quiet, and leaves you where you were. A **tab** hangs from the bottom edge of the header bar, labelled *Workflow*
 with a `−` when the strip is showing and a `+` when it is not; it is drawn in the strip's own
 shape, and rolled up it is the only thing left of the strip, which is what says where the strip
-went. The strip and its tab are **absent until there is a workflow**: before a podcast is open
-there is nothing in it, and an empty shelf with a tab that unfolds it is two controls that do
-nothing on the page people land on. At the far end of the strip is **the workflow's own menu**:
+went. The strip draws **the level you are on**, and there are three of them: the home page's, which is
+the application's own workflow — make a podcast, import one — then the podcast's, then the
+episode's. On the home page the arrow and the workflow menu are both absent, because nothing is
+above home to leave for and the application's workflow is builtin and the same for everybody. At the far end of the strip is **the workflow's own menu**:
 it says which workflow this podcast is being made with — *Full*, *Quick*, one a plugin brought,
 one you made — and opens on *Edit this workflow* followed by every other workflow there is to
 use instead, the one in use ticked. It was a pencil that opened the editor and nothing else, so
@@ -323,12 +332,13 @@ control there that does not take you to one of them. The up arrow beside the nam
 the steps are, for the same reason: a bordered box in a row of chips reads as the one thing on
 the strip that is not part of the workflow. The row stops short of the right corner by the width of the tab, which floats
 over that corner and would otherwise be drawn through whatever reached it. An **arrow** beside
-the steps leaves the episode for the podcast it belongs to: the workflow is two levels deep and
-there was no way back up the second of them, and leaving an episode by the trail landed on the
-podcast's page with the episode's phases still on the strip above it. It is shown only
-inside an episode, because the podcast is the top of the workflow — hidden rather than disabled,
-unlike the header's buttons, since it comes and goes with the rest of the strip and so never
-moves under the pointer.
+the steps is the way out of the level you are on: out of an episode it is the podcast the episode
+belongs to, and out of the podcast it is the home page, where every podcast is. The workflow is two
+levels deep and there was no way back up the second of them, and leaving an episode by the trail
+landed on the podcast's page with the episode's phases still on the strip above it. Home is the
+top, so the arrow is not drawn there — and everywhere it is, it comes and goes with the rest of
+the strip rather than being disabled like the header's buttons, so it never moves under the
+pointer. Its tooltip names the level it goes to, which is the only thing on screen that does.
 
 That last choice is deliberate and costs something: a user sees things they cannot do. The reason
 is that a workflow which hides what you cannot do is no longer a map of the work, and the map is
