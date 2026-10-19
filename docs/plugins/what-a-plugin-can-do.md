@@ -711,9 +711,12 @@ a plugin*:
 The podcast's own workflow has three, all served: its metadata and its
 episodes by the shell, and `publish_show` by the bundled folder publisher,
 which is a plugin's slot like any other. `publish_host` is shipped beside it,
-outside the default, for a plugin that hands the whole podcast to a host — and
-`import_show`, in the application's workflow, is a slot with nothing in it:
-the feed importer was taken out and is coming back.
+outside the default, for a plugin that hands the whole podcast to a host.
+
+The application's own workflow has two, both served: `create_show` by the
+shell, and `import_show` by the bundled feed importer — which is a plugin's
+slot like any other, and the one place a plugin is asked to work with no
+podcast open at all.
 
 Each is a plugin's slot, already named, already in the right phase, already
 translated. Declaring `Step("chapters", …)` puts you in it.

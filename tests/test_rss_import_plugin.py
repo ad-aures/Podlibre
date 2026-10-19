@@ -1,0 +1,510 @@
+"""The RSS Import plugin, loaded the way Podlibre loads it.
+
+Not a mock of the loading: the real directory is discovered, the real module
+imported, the real class found by its name and registered with pluggy. That
+path is the one that breaks when a convention changes, and nothing else would
+notice.
+
+The network is replaced, because a test must not depend on somebody's feed
+still being served. Everything else is real: a real library, a real show file
+made by the plugin itself, real episodes, real fields.
+
+The parser is tested on its own in test_rss_import.py.
+"""
+import importlib.util
+import os
+import shutil
+import struct
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import wave
+from contextlib import contextmanager
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+HAVE_PLUGGY = importlib.util.find_spec("pluggy") is not None
+HAVE_AUDIO = importlib.util.find_spec("pedalboard") is not None
+
+from PySide6.QtCore import Qt                             # noqa: E402
+from PySide6.QtWidgets import QApplication, QFileDialog   # noqa: E402
+
+from podlibre import fields as F                          # noqa: E402
+from podlibre import i18n                                 # noqa: E402
+from podlibre import workflow as W                        # noqa: E402
+from podlibre.library import Library                      # noqa: E402
+from podlibre.show import Show                            # noqa: E402
+from podlibre.tasks import TaskRegistry                   # noqa: E402
+
+if HAVE_PLUGGY:
+    from podlibre import loader
+
+PLUGINS = os.path.join(ROOT, "plugins")
+FEED_URL = "https://ondescourtes.fr/feed.xml"
+
+FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>Ondes Courtes</title>
+    <description>L'émission qui écoute le silence.</description>
+    <itunes:author>Camille Roux</itunes:author>
+    <item>
+      <title>Le son du silence</title>
+      <guid>oc-014</guid>
+      <itunes:duration>38:04</itunes:duration>
+      <enclosure url="https://ondescourtes.fr/audio/14.wav"
+                 length="88244" type="audio/wav"/>
+    </item>
+    <item>
+      <title>Micros de poche</title>
+      <guid>oc-013</guid>
+      <itunes:duration>41:19</itunes:duration>
+    </item>
+  </channel>
+</rss>
+"""
+
+
+def a_wav(seconds: float = 0.25, rate: int = 8000) -> bytes:
+    """A real WAV, so that what the plugin measures is a real duration.
+
+    Written with the standard library rather than generated with numpy: the
+    point is a file pedalboard will read, not a signal.
+    """
+    import io
+
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(rate)
+        handle.writeframes(struct.pack("<h", 0) * int(rate * seconds))
+    return buffer.getvalue()
+
+
+class Answer:
+    """What `requests.get` gives back, for a feed or for a file."""
+
+    status_code = 200
+
+    def __init__(self, text: str = "", body: bytes = b""):
+        self.text = text
+        self.body = body
+
+    def raise_for_status(self):
+        pass
+
+    def iter_content(self, chunk_size: int = 1):
+        for at in range(0, len(self.body), chunk_size):
+            yield self.body[at:at + chunk_size]
+
+
+class Opened:
+    """The window's `show_requested`, as much of it as a plugin uses."""
+
+    def __init__(self):
+        self.paths = []
+
+    def emit(self, path):
+        self.paths.append(path)
+
+
+class Shell:
+    """What the plugin is handed: enough of the window to be driven.
+
+    No `when_drawing`, so `Plugin.drawing` runs the job where it stands --
+    which is what a test wants and what the base class promises for a plugin
+    driven by hand.
+    """
+
+    def __init__(self, library, tasks):
+        #: Nothing is open: the home page is where this step is reached, and
+        #: making the podcast is the plugin's job.
+        self.current_show = None
+        self.library = library
+        self.tasks = tasks
+        self.show_requested = Opened()
+        self.said = []
+        self.events = []
+        self.language = "en"
+
+    def set_status(self, message):
+        self.said.append(message)
+
+    def emit_event(self, name, data=None):
+        self.events.append((name, data or {}))
+        return data or {}
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class RssImportTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        i18n.set_language(os.path.join(ROOT, "locales"), "en")
+        self.tmp = tempfile.mkdtemp(prefix="podlibre-rss-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        #: Where the user says to put it, which is a folder of podcasts
+        #: rather than the podcast's own.
+        self.folder = os.path.join(self.tmp, "Podcasts")
+        os.makedirs(self.folder)
+        self.library = Library(os.path.join(self.tmp, "library.json"))
+        self.shell = Shell(self.library, TaskRegistry())
+
+        self.manager = loader.manager()
+        self.failures = []
+        loaded = loader.load_all(self.manager, [PLUGINS], context=self.shell,
+                                 report=self.failures.append)
+        self.assertIn("rss_import", loaded, "the bundled plugin did not load")
+        self.plugin, = loaded["rss_import"]
+
+        self.requested = []
+        self.audio = a_wav()
+        import requests
+        self.addCleanup(setattr, requests, "get", requests.get)
+        requests.get = self.fetch
+
+    def fetch(self, url, **kw):
+        self.requested.append(url)
+        if url.endswith(".xml"):
+            return Answer(text=FEED)
+        return Answer(body=self.audio)
+
+    # -- driving it --------------------------------------------------------
+    def read_the_feed(self):
+        """Pressing Read, without the thread: the capture the button does,
+        then the work the thread would do. `ask_for_the_feed` is tested on its
+        own, because here it would fetch the feed a second time."""
+        self.plugin.address.setText(FEED_URL)
+        self.plugin.asked = FEED_URL
+        self.plugin.read_feed()
+        self.app.processEvents()
+
+    def select(self, guids=()):
+        for index in range(self.plugin.episodes.count()):
+            item = self.plugin.episodes.item(index)
+            item.setSelected(item.data(Qt.ItemDataRole.UserRole) in guids)
+
+    @contextmanager
+    def folder_chosen(self, folder=None):
+        """The folder dialog, answered. It is a window, so it is never opened
+        in a test -- what is being tested is what is done with the answer."""
+        original = QFileDialog.getExistingDirectory
+        QFileDialog.getExistingDirectory = (
+            lambda *a, **kw: self.folder if folder is None else folder)
+        try:
+            yield
+        finally:
+            QFileDialog.getExistingDirectory = original
+
+    def import_them(self, guids=()):
+        """Everything pressing Import does, without the thread."""
+        self.select(guids)
+        with self.folder_chosen():
+            self.plugin.wanted = tuple(
+                item.data(Qt.ItemDataRole.UserRole)
+                for item in self.plugin.episodes.selectedItems())
+            self.plugin.folder = self.folder
+        self.plugin.import_episodes()
+        self.app.processEvents()
+
+    def the_show(self) -> Show:
+        """The podcast it made, opened again to be read."""
+        path, = [entry.path for entry in self.library.all()]
+        show = Show.open(path)
+        self.addCleanup(show.close)
+        return show
+
+    def wait_for_the_work(self, timeout: float = 60) -> None:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if not any(thread.name.startswith("rss_import:")
+                       for thread in threading.enumerate()):
+                return
+            time.sleep(0.01)
+
+
+class TestItLoadsTheWayPodlibreLoadsIt(RssImportTestCase):
+    def test_the_class_was_found_by_its_name(self):
+        self.assertEqual(type(self.plugin).__name__, "RssImportPlugin")
+        self.assertTrue(self.manager.is_registered(self.plugin))
+
+    def test_it_was_handed_the_shell(self):
+        self.assertIs(self.plugin.window, self.shell)
+
+    def test_it_declares_the_step_it_serves(self):
+        self.assertEqual([a.id for a in self.plugin.podlibre_activities()],
+                         ["import_show"])
+
+    def test_the_step_replaces_the_one_podlibre_ships(self):
+        """Matching a shipped id takes the step over rather than doubling it."""
+        known = W.registry(self.plugin.podlibre_activities())
+        self.assertEqual(known["import_show"].provides, ("rss_import",))
+
+    def test_and_it_is_the_applications_own_step(self):
+        """Not a podcast's: it is reached from the home page, where no podcast
+        is open, because what it makes is the podcast."""
+        step, = self.plugin.podlibre_activities()
+        self.assertEqual(step.scope, W.SCOPE_APP)
+
+    def test_the_step_is_named_from_the_plugins_own_catalogue(self):
+        self.assertEqual(self.plugin.podlibre_activities()[0].title,
+                         "Import from RSS")
+
+    def test_it_declares_the_one_field_no_shipped_one_covers(self):
+        """Where the podcast came from. The feed's id for an episode needs no
+        field of its own -- `guid` is shipped."""
+        self.assertEqual([f.key for f in self.plugin.podlibre_fields()],
+                         ["source_feed"])
+
+    def test_it_says_it_reaches_the_network(self):
+        self.assertIn("network", self.plugin.podlibre_uses())
+
+    def test_it_names_itself_rather_than_leaving_its_id_to_be_prettified(self):
+        """`rss_import` made readable is "Rss import", which looks like a bug."""
+        self.assertEqual(self.plugin.name, "RSS Import")
+
+
+class TestReadingAFeed(RssImportTestCase):
+    def test_reading_fills_the_list_and_makes_nothing(self):
+        self.read_the_feed()
+        self.assertEqual(self.plugin.episodes.count(), 2)
+        self.assertIn("Le son du silence", self.plugin.episodes.item(0).text())
+        self.assertEqual(self.library.all(), [])
+        self.assertEqual(os.listdir(self.folder), [])
+
+    def test_it_fetched_exactly_what_was_asked_for(self):
+        self.read_the_feed()
+        self.assertEqual(self.requested, [FEED_URL])
+
+    def test_the_address_is_read_before_the_work_starts(self):
+        """`run` is on a worker thread, and a widget may only be touched by
+        the thread that made it."""
+        self.plugin.address.setText("  https://example.invalid/f  ")
+        self.plugin.ask_for_the_feed()
+        self.assertEqual(self.plugin.asked, "https://example.invalid/f")
+
+    def test_importing_is_refused_until_a_feed_is_read(self):
+        self.assertFalse(self.plugin.import_button.isEnabled())
+
+    def test_and_offered_once_one_is(self):
+        self.read_the_feed()
+        self.assertTrue(self.plugin.import_button.isEnabled())
+
+
+class TestMakingThePodcast(RssImportTestCase):
+    def test_it_makes_a_show_in_a_folder_of_its_own(self):
+        """A show is a folder, and the feed says what the podcast is called:
+        the one the user chose is where their podcasts live."""
+        self.read_the_feed()
+        self.import_them()
+        made = os.path.join(self.folder, "ondes-courtes")
+        self.assertTrue(os.path.isdir(made), os.listdir(self.folder))
+        self.assertIsNotNone(Show.find_file(made))
+
+    def test_and_puts_it_in_the_library(self):
+        self.read_the_feed()
+        self.import_them()
+        self.assertEqual([entry.name for entry in self.library.all()],
+                         ["Ondes Courtes"])
+
+    def test_the_episodes_reach_the_database(self):
+        self.read_the_feed()
+        self.import_them()
+        self.assertEqual([e.title for e in self.the_show().episodes()],
+                         ["Le son du silence", "Micros de poche"])
+
+    def test_and_so_does_what_the_channel_said(self):
+        self.read_the_feed()
+        self.import_them()
+        show = self.the_show()
+        self.assertEqual(show.show_field("title"), "Ondes Courtes")
+        self.assertEqual(show.show_field("author"), "Camille Roux")
+
+    def test_where_the_podcast_came_from_is_recorded(self):
+        """The plugin's own field, registered on a show it made itself: the
+        window was not the one that opened it."""
+        self.read_the_feed()
+        self.import_them()
+        self.assertEqual(self.the_show().show_field("source_feed"), FEED_URL)
+
+    def test_the_feeds_own_id_is_kept(self):
+        self.read_the_feed()
+        self.import_them()
+        show = self.the_show()
+        first = show.episodes()[0]
+        self.assertEqual(show.field(F.EPISODE, first.id, "guid"), "oc-014")
+
+    def test_only_the_chosen_episodes_are_imported(self):
+        self.read_the_feed()
+        self.import_them(["oc-013"])
+        self.assertEqual([e.title for e in self.the_show().episodes()],
+                         ["Micros de poche"])
+
+    def test_the_window_is_told_to_open_what_was_made(self):
+        """Nothing else would: the library has a new row and the user is
+        standing on the home page."""
+        self.read_the_feed()
+        self.import_them()
+        self.assertEqual(self.shell.show_requested.paths,
+                         [entry.path for entry in self.library.all()])
+
+    def test_a_task_is_registered_so_it_can_be_watched(self):
+        self.read_the_feed()
+        self.import_them()
+        tasks = self.shell.tasks.all()
+        self.assertTrue(tasks, "importing should register a task")
+        self.assertTrue(all(task.owner == "rss_import" for task in tasks))
+
+    def test_it_says_what_it_did(self):
+        self.read_the_feed()
+        self.import_them()
+        self.assertTrue(any(said.startswith("Imported 2 episodes")
+                            for said in self.shell.said), self.shell.said)
+
+    def test_nothing_happens_without_a_feed_or_a_folder(self):
+        self.plugin.import_episodes()              # must not raise
+        self.assertEqual(self.library.all(), [])
+
+
+class TestWhatThePressReadsBeforeItStarts(RssImportTestCase):
+    """Both are widgets' and `run` is on a worker thread, so both are read on
+    the thread that draws and handed over."""
+
+    def setUp(self):
+        super().setUp()
+        self.started = []
+        self.plugin.start = self.started.append
+
+    def test_the_selection_and_the_folder(self):
+        self.read_the_feed()
+        self.select(["oc-013"])
+        with self.folder_chosen():
+            self.plugin.ask_where_to_put_it()
+        self.assertEqual(self.started, ["import_show"])
+        self.assertEqual(self.plugin.wanted, ("oc-013",))
+        self.assertEqual(self.plugin.folder, self.folder)
+
+    def test_and_a_cancelled_dialog_starts_nothing(self):
+        self.read_the_feed()
+        with self.folder_chosen(folder=""):
+            self.plugin.ask_where_to_put_it()
+        self.assertEqual(self.started, [])
+
+    def test_as_does_pressing_it_before_a_feed_is_read(self):
+        with self.folder_chosen():
+            self.plugin.ask_where_to_put_it()
+        self.assertEqual(self.started, [])
+
+
+class TestTheLanguage(RssImportTestCase):
+    def test_its_strings_follow_the_application(self):
+        self.plugin.on_event("language_changed", {"language": "fr"})
+        self.assertEqual(self.plugin.read_button.text(), "Lire le flux")
+
+    def test_and_so_does_the_step_it_declares(self):
+        self.plugin.on_event("language_changed", {"language": "fr"})
+        self.assertEqual(self.plugin.podlibre_activities()[0].title,
+                         "Importer depuis RSS")
+
+    def test_an_event_it_does_not_know_is_ignored(self):
+        before = self.plugin.read_button.text()
+        self.plugin.on_event("something_else", {})
+        self.assertEqual(self.plugin.read_button.text(), before)
+
+
+class TestWhenThingsGoWrong(RssImportTestCase):
+    def test_a_feed_that_will_not_load_is_reported_not_swallowed(self):
+        import requests
+
+        def angry(url, **kw):
+            raise requests.RequestException("no route to host")
+
+        requests.get = angry
+        self.plugin.address.setText("https://nowhere.invalid/f")
+        self.plugin.ask_for_the_feed()
+        self.plugin.start("read")
+        self.wait_for_the_work()
+        self.assertTrue(any("no route to host" in said
+                            for said in self.shell.said), self.shell.said)
+
+    def test_a_folder_that_already_holds_a_podcast_is_not_written_over(self):
+        """Importing the same feed twice is the way to meet this."""
+        self.read_the_feed()
+        self.import_them()
+        self.plugin.folder = self.folder
+        with self.assertRaises(Exception):
+            self.plugin.import_episodes()
+        self.assertEqual(len(self.library.all()), 1)
+
+
+@unittest.skipUnless(HAVE_PLUGGY and HAVE_AUDIO,
+                     "pluggy or pedalboard is not installed")
+class TestTheAudio(RssImportTestCase):
+    """The enclosure, which is the half that takes the time.
+
+    A clip and not merely a file: `add_clip` is the only way audio becomes
+    part of an episode, and a download that skipped it would leave a podcast
+    with gigabytes on disk and an `import_audio` step reading *not done*.
+    """
+
+    def episode_with_audio(self):
+        self.read_the_feed()
+        self.import_them(["oc-014"])
+        show = self.the_show()
+        return show, show.episodes()[0]
+
+    def test_the_file_lands_in_the_episodes_own_folder(self):
+        show, episode = self.episode_with_audio()
+        self.assertTrue(os.path.isfile(
+            os.path.join(show.directory, episode.directory, "14.wav")))
+
+    def test_and_is_registered_as_a_clip_with_a_measured_length(self):
+        show, episode = self.episode_with_audio()
+        clip, = show.clips(episode.id)
+        self.assertEqual(clip.duration_ms, 250)
+        self.assertEqual(clip.source,
+                         os.path.join(episode.directory, "14.wav"))
+
+    def test_and_no_field_another_plugin_owns_is_written(self):
+        """`audio_file` is declared by whatever serves `import_audio`, which
+        is not this plugin. The clip is the record that counts -- the step
+        reads done from the clips, not from that field."""
+        show, episode = self.episode_with_audio()
+        self.assertIsNone(show.catalogue.get(F.EPISODE, "audio_file"))
+        self.assertTrue(show.clips(episode.id))
+
+    def test_an_episode_with_no_enclosure_is_imported_without_one(self):
+        self.read_the_feed()
+        self.import_them(["oc-013"])
+        show = self.the_show()
+        self.assertEqual(show.clips(show.episodes()[0].id), [])
+
+    def test_a_dead_enclosure_costs_its_own_episode_and_no_other(self):
+        """Feeds outlive their hosting."""
+        import requests
+
+        def half_dead(url, **kw):
+            self.requested.append(url)
+            if url.endswith(".xml"):
+                return Answer(text=FEED)
+            raise requests.RequestException("410 Gone")
+
+        self.read_the_feed()
+        requests.get = half_dead
+        self.import_them()
+        show = self.the_show()
+        self.assertEqual([e.title for e in show.episodes()],
+                         ["Le son du silence", "Micros de poche"])
+        self.assertTrue(any("410 Gone" in said for said in self.shell.said),
+                        self.shell.said)
+
+
+if __name__ == "__main__":
+    unittest.main()

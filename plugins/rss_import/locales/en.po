@@ -1,0 +1,48 @@
+# English strings for the RSS Import plugin.
+# A plugin is translated independently of Podlibre: a translator can help here
+# without touching the application.
+msgid ""
+msgstr ""
+"Project-Id-Version: rss_import 1.0.0\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.import_show.title"
+msgstr "Import from RSS"
+
+msgid "activity.import_show.hint"
+msgstr "Make a podcast from a feed you already publish."
+
+msgid "activity.read.title"
+msgstr "Reading the feed"
+
+msgid "import.heading"
+msgstr "Import from an RSS feed"
+
+msgid "import.explanation"
+msgstr "Reads the feed, lists what it finds, and makes a new podcast out of it. The audio of the episodes you choose is fetched afterwards, so you can start working before it has finished."
+
+msgid "import.feed_label"
+msgstr "Feed address"
+
+msgid "import.read"
+msgstr "Read the feed"
+
+msgid "import.found"
+msgstr "Episodes found"
+
+msgid "import.where"
+msgstr "Where to make the podcast"
+
+msgid "import.do_it"
+msgstr "Import the selected episodes"
+
+msgid "import.downloading"
+msgstr "Downloading episode audio"
+
+msgid "import.found_count"
+msgstr "{count} episodes in this feed."
+
+msgid "import.done"
+msgstr "Imported {count} episodes and {files} audio files."

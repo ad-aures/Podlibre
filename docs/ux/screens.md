@@ -197,7 +197,7 @@ about.
 
 Under the cards are **Settings**, **Plugins** and **Documentation**. Settings is behind the cog and Plugins is a
 section inside Settings, so what is plugged in was three clicks from the page you land on — and
-on a build where the missing piece is a feed importer, that page is exactly where you are
+on a build where the missing piece is a transcriber, that page is exactly where you are
 standing when you go looking for one. They are down here rather than beside *Create a new show*:
 the band at the top is what to do with a podcast, and these three are about Podlibre. The manual
 has a button of its own rather than a link inside the notice: a link in the notice is one you
@@ -239,13 +239,13 @@ first thing a short window clipped.
 Create a podcast, or import one you already publish. Both are steps of the application's own
 workflow, on the strip above the page rather than buttons inside it: the home page is not in a
 podcast, so the level the strip has to show there is the one above every podcast. A podcaster
-with an existing feed would be working inside a minute, which is the whole argument for an
-importer; nothing bundled does it at the moment, so that step reads *needs a plugin* like any
-other step nothing serves.
+with an existing feed is working inside a minute, which is the whole argument for the bundled
+**RSS import** — and switching that plugin off puts its step back to *needs a plugin* rather
+than leaving a control that cannot do anything.
 
-Both of them had a button in the band at the top instead. One place for every step of every
-workflow is worth more than a second route to one of them, and the band is that much more room
-for the sentence beside the mark.
+Importing had a primary button in the band as well, which made it the one thing on the screen
+offered twice. One place for every step of every workflow is worth more than a second route to
+one of them.
 
 ## A show, and an episode
 

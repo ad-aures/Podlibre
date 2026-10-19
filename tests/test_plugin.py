@@ -437,6 +437,20 @@ class TestSwitchingAPluginOff(PluginTestCase):
         self.assertIn("mood_plugin", self.real.pages)
         self.assertEqual(self.real.plugin_for("tag_mood"), "mood_plugin")
 
+    def test_who_serves_a_step_follows_the_switch(self):
+        """Decided wherever the plugins are applied rather than once at
+        launch, which left the home page's strip offering a step whose plugin
+        had just been switched off.
+
+        It was the welcome screen's import button that was read here. The
+        button is gone -- one place for every step of every workflow -- so
+        what is read is the answer behind it.
+        """
+        self.assertEqual(self.real.plugin_for("import_show"), "rss_import")
+        self.launcher.switch_plugin(self.real, self.show, "rss_import", False)
+        self.assertIsNone(self.real.plugin_for("import_show"))
+        self.launcher.switch_plugin(self.real, self.show, "rss_import", True)
+        self.assertEqual(self.real.plugin_for("import_show"), "rss_import")
 
     def test_it_is_still_listed_while_off_so_it_can_come_back(self):
         """A plugin that vanished from the list could never be re-enabled.

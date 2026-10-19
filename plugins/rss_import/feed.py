@@ -1,0 +1,280 @@
+"""
+Reading a podcast feed.
+
+Hand it the XML, get back two dictionaries whose keys are Podlibre field names:
+``{"show": {…}, "episodes": [{…}, …]}``. Nothing here opens a show file, reaches
+the network or touches a widget, which is what lets it be tested against saved
+documents and keeps the awkward part of podcast feeds -- the dialects, the
+missing tags, the durations in three shapes -- in one place.
+
+**Which tag holds which field is not written here.** It is read from the field
+catalogue, whose ``rss_tag`` is the same thing the publisher writes by, so the
+two cannot drift: a field that a plugin adds with an ``rss_tag`` is imported
+without this module hearing about it, and a tag the catalogue does not name is
+not invented into a field that nothing can store.
+
+What the catalogue cannot say is the feed format's own business: which tags keep
+their value in an attribute, that a category nests one deep, that a channel's
+description hides under ``itunes:summary`` when it is missing, and that the
+enclosure is not a field at all but instructions for a download. That is the
+three tables below. The publisher keeps its own copy of the first for the same
+reason, because plugins do not import one another.
+
+Real feeds are not tidy. They mix namespaces, repeat tags the specification says
+appear once, put durations in three different formats, and occasionally close
+nothing. So the rule here is: read what is there, ignore what is malformed, and
+never raise on one bad item -- a feed with one broken episode should import the
+other forty.
+"""
+from __future__ import annotations
+
+import re
+from datetime import timezone
+from email.utils import parsedate_to_datetime
+from xml.etree import ElementTree
+
+from podlibre import fields as F
+
+ITUNES = "http://www.itunes.com/dtds/podcast-1.0.dtd"
+PODCAST = "https://podcastindex.org/namespace/1.0"
+CONTENT = "http://purl.org/rss/1.0/modules/content/"
+ATOM = "http://www.w3.org/2005/Atom"
+
+NS = {"itunes": ITUNES, "podcast": PODCAST, "content": CONTENT, "atom": ATOM}
+
+#: Tags whose value is an attribute rather than the element's text, which the
+#: catalogue does not record: a field saying so would be Podlibre's data model
+#: describing somebody else's XML. Reading `<itunes:image>` as text gives the
+#: empty string, which is the kind of nothing that looks like a feed with no
+#: cover rather than like a bug here.
+IN_ATTRIBUTE = {
+    "itunes:image": "href",
+    "itunes:category": "text",
+    "podcast:funding": "url",
+    "podcast:transcript": "url",
+    "podcast:chapters": "url",
+}
+
+#: Where to look before the tag the catalogue names, for the fields a feed has
+#: somewhere richer to keep. `content:encoded` is the whole post where
+#: `description` is usually a summary of it, and a channel with no
+#: `<description>` normally has `itunes:summary` instead. First one with
+#: anything in it wins.
+INSTEAD = {
+    (F.EPISODE, "description"): ("content:encoded", "description"),
+    (F.SHOW, "description"): ("description", "itunes:summary"),
+}
+
+#: Not fields: what to fetch, and what to call it. The enclosure is the one
+#: part of an item that describes a file rather than the episode.
+AUDIO = ("audio_url", "audio_type", "audio_bytes")
+
+
+class NotAFeed(Exception):
+    """The document parsed, but it is not a podcast feed."""
+
+
+def _value(element, attribute: str | None):
+    """One element's value: an attribute's, or the text inside it."""
+    if element is None:
+        return None
+    found = (element.get(attribute) if attribute
+             else (element.text or ""))
+    return (found or "").strip() or None
+
+
+def _bool(value) -> bool | None:
+    """iTunes says yes/no; the world says true/false, 1/0, and nothing."""
+    if value is None:
+        return None
+    return str(value).strip().lower() in ("yes", "true", "1")
+
+
+def _duration(value) -> int | None:
+    """Seconds, from ``3604``, ``60:04`` or ``1:00:04``.
+
+    The inverse of :func:`podlibre.fields.spoken`, kept here rather than beside
+    it because nothing in the application reads a duration back: a feed is the
+    only place one arrives already written.
+    """
+    if not value:
+        return None
+    try:
+        numbers = [int(float(part)) for part in str(value).strip().split(":")]
+    except ValueError:
+        return None
+    seconds = 0
+    for number in numbers:
+        seconds = seconds * 60 + number
+    return seconds
+
+
+def _date(value) -> str | None:
+    """An ISO date from an RFC 2822 one, which is what RSS uses.
+
+    In UTC and without the offset, which is the shape the rest of Podlibre
+    stores a date in and reads one back as. Keeping the feed's own offset was
+    more faithful and cost the date: what writes a feed parses a stored date
+    with a fixed set of shapes, none of which carries an offset, so an
+    imported episode was republished with no `<pubDate>` at all -- and a
+    reader with no date shows an episode as undated or drops it. The instant
+    is exact either way; only the clock it is told on changes.
+    """
+    if not value:
+        return None
+    try:
+        when = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is not None:
+        when = when.astimezone(timezone.utc).replace(tzinfo=None)
+    return when.isoformat()
+
+
+def _number(value) -> int | None:
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+#: How a value is read for each type the catalogue gives it. Anything else is
+#: the string as the feed spells it.
+READERS = {"bool": _bool, "duration": _duration, "date": _date,
+           "number": _number}
+
+
+def _without_none(mapping: dict) -> dict:
+    return {k: v for k, v in mapping.items() if v not in (None, "", [])}
+
+
+def _category(channel) -> list:
+    """The channel's categories, a subcategory folded into its parent.
+
+    Apple nests one level and reads it nowhere else, and the catalogue stores
+    the pair as ``Arts > Books`` -- which is what the publisher writes back
+    out, so this is the same join read the other way round.
+    """
+    out = []
+    for found in channel.findall("itunes:category", NS):
+        name = _value(found, "text")
+        if name is None:
+            continue
+        inside = _value(found.find("itunes:category", NS), "text")
+        out.append(f"{name}{F.SUBCATEGORY}{inside}" if inside else name)
+    return out
+
+
+def _at(element, path: str, kind: str):
+    """What *path* holds under *element*, as the field's type wants it.
+
+    The three shapes a feed uses: an element with text, an element whose value
+    is an attribute, and an attribute on an element of its own
+    (``podcast:season/@name``, which the catalogue does spell out).
+    """
+    attribute = None
+    if "/@" in path:
+        path, attribute = path.split("/@", 1)
+    else:
+        attribute = IN_ATTRIBUTE.get(path.rsplit("/", 1)[-1])
+
+    read = READERS.get(kind, lambda value: value)
+    if kind == "list":
+        return [found for found in
+                (read(_value(one, attribute))
+                 for one in element.findall(path, NS)) if found]
+    return read(_value(element.find(path, NS), attribute))
+
+
+def _read(element, definition) -> dict:
+    """``{key: value}`` for one field, or nothing at all.
+
+    Nothing rather than an empty value: a feed that is silent about a field and
+    a feed that says the field is empty mean the same thing to a podcaster, and
+    writing the second of them over something already in a show is the way an
+    import loses work.
+    """
+    for path in INSTEAD.get((definition.target, definition.key),
+                            (definition.rss_tag,)):
+        value = _at(element, path, definition.type)
+        if value not in (None, "", []):
+            return {definition.key: value}
+    return {}
+
+
+#: The vocabulary this reads by: every shipped field that knows where it goes
+#: in a feed. Built once -- it is a dict of thirty-odd frozen definitions, and
+#: a feed with four hundred items would otherwise build it four hundred times.
+CATALOGUE = F.Catalogue(F.shipped_fields())
+
+
+def _fields(element, target: str) -> dict:
+    values = {}
+    for definition in CATALOGUE.exportable(target):
+        values.update(_read(element, definition))
+    return _without_none(values)
+
+
+def parse_show(channel) -> dict:
+    """The show's fields, keyed as :mod:`podlibre.fields` names them."""
+    values = _fields(channel, F.SHOW)
+    categories = _category(channel)
+    if categories:
+        values["category"] = categories
+    # The one tag older feeds keep a cover in, and the only one the catalogue
+    # cannot name because `image` already names the modern one.
+    if "image" not in values:
+        values["image"] = _value(channel.find("image/url", NS), None)
+    return _without_none(values)
+
+
+def parse_episode(item) -> dict:
+    """One episode. ``audio_url`` is not a field: it is what to fetch."""
+    episode = _fields(item, F.EPISODE)
+    enclosure = item.find("enclosure")
+    if enclosure is not None and enclosure.get("url"):
+        episode["audio_url"] = enclosure.get("url")
+        episode["audio_type"] = enclosure.get("type") or ""
+        episode["audio_bytes"] = _number(enclosure.get("length")) or 0
+    return episode
+
+
+def parse(xml: str | bytes) -> dict:
+    """``{"show": {…}, "episodes": [{…}, …]}`` from a feed document.
+
+    Episodes come back newest-first, as feeds order them.
+    """
+    try:
+        root = ElementTree.fromstring(xml)
+    except ElementTree.ParseError as exc:
+        raise NotAFeed(f"this is not XML: {exc}") from exc
+
+    channel = root if root.tag == "channel" else root.find("channel")
+    if channel is None:
+        raise NotAFeed("no <channel>: an RSS feed has exactly one")
+
+    episodes = []
+    for item in channel.findall("item"):
+        try:
+            episode = parse_episode(item)
+        except Exception:                                  # noqa: BLE001
+            continue        # one malformed item must not cost the other forty
+        if episode.get("title") or episode.get("audio_url"):
+            episodes.append(episode)
+
+    return {"show": parse_show(channel), "episodes": episodes}
+
+
+def audio_filename(episode: dict, fallback: str = "audio") -> str:
+    """A sensible local name for an episode's audio, from its URL."""
+    url = episode.get("audio_url") or ""
+    name = re.sub(r"[?#].*$", "", url).rsplit("/", 1)[-1]
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-")
+    if not name or "." not in name:
+        extension = {"audio/mpeg": "mp3", "audio/mp4": "m4a",
+                     "audio/x-m4a": "m4a", "audio/aac": "aac",
+                     "audio/ogg": "ogg", "audio/opus": "opus",
+                     "audio/wav": "wav", "audio/flac": "flac",
+                     }.get(episode.get("audio_type", ""), "mp3")
+        name = f"{fallback}.{extension}"
+    return name

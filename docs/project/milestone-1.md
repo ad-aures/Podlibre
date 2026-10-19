@@ -16,12 +16,16 @@ internationalisation, packaging for three platforms, and documentation.
 | **Packaging** | Built and verified on all three platforms: one file on Linux and Windows, an application bundle on macOS |
 | **Documentation** | This site, written before the code |
 
-Plus three plugins written end to end against the public API: **Local audio**, which brings a
-recording into an episode and plays it back; **Audio filters**, milestone 2's four filters; and
-**Publish to a folder**, which mixes an episode down and writes the whole podcast as a folder
-with its feed. None is in milestone 1's own description. They earn their place by proving the
-plugin API carries real work — between them they make the smallest thing that is actually a
-podcast: import audio, describe it, publish it.
+Plus four plugins written end to end against the public API: **RSS import**, which makes a
+podcast out of a feed somebody already publishes; **Local audio**, which brings a recording into
+an episode and plays it back; **Audio filters**, milestone 2's four filters; and **Publish to a
+folder**, which mixes an episode down and writes the whole podcast as a folder with its feed.
+None is in milestone 1's own description. They earn their place by proving the plugin API carries
+real work — between them they make the smallest thing that is actually a podcast: bring one in or
+start one, import audio, describe it, publish it. The importer proves two things the other three
+do not: that a plugin can serve a step of the *application's* workflow, where there is no podcast
+open yet and making one is the point, and that the `network` claim is more than a word on the
+Plugins screen.
 
 ### Where packaging actually stands
 
@@ -78,11 +82,6 @@ its plugin exists.
 Metadata editing is here, ahead of its milestone, because it cost almost nothing once the field
 model existed: the forms are generated from the catalogue, so every shipped field and every field
 a plugin invents is editable without an interface being written for it.
-
-**Importing a show from its RSS feed is not here either**, and this one was written and then
-taken out, for now, to come back. `import_show` is still a step of the application's workflow,
-reading *needs a plugin*, which is where it will be put back. Nothing bundled imports a feed
-today, so the welcome screen offers the button only when something provides that step.
 
 ## Decisions on the record
 

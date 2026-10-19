@@ -135,38 +135,64 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class TestThePluginsOwnCatalogue(unittest.TestCase):
+#: Every bundled plugin that ships a catalogue, by its id. Found rather than
+#: listed: this checked `local_publish` alone and named it in a constant, so a
+#: fourth plugin was translated or not according to whether somebody
+#: remembered to add a line here.
+PLUGIN_LOCALES = {
+    entry: os.path.join(ROOT, "plugins", entry, "locales")
+    for entry in sorted(os.listdir(os.path.join(ROOT, "plugins")))
+    if os.path.isdir(os.path.join(ROOT, "plugins", entry, "locales"))
+}
+
+
+class TestEveryPluginsOwnCatalogue(unittest.TestCase):
     """A plugin is translated independently of Podlibre, so its catalogue is
     checked the same way and in the same six languages."""
 
-    WHERE = os.path.join(ROOT, "plugins", "local_publish", "locales")
+    def test_there_are_plugins_to_check(self):
+        """The loop below would pass loudly and test nothing if the plugins
+        moved and this stopped finding them."""
+        self.assertTrue(PLUGIN_LOCALES)
 
-    def keys(self, code: str) -> set[str]:
-        with open(os.path.join(self.WHERE, f"{code}.po"), encoding="utf-8") as h:
+    def keys(self, where: str, code: str) -> set[str]:
+        with open(os.path.join(where, f"{code}.po"), encoding="utf-8") as h:
             return {k for k in re.findall(r'^msgid "([^"]*)"', h.read(), re.M) if k}
 
-    def test_the_bundled_plugin_ships_all_six(self):
-        for code in PROMISED:
-            self.assertTrue(
-                os.path.isfile(os.path.join(self.WHERE, f"{code}.po")), code)
+    def test_each_of_them_ships_all_six(self):
+        for plugin, where in PLUGIN_LOCALES.items():
+            for code in PROMISED:
+                with self.subTest(plugin, code=code):
+                    self.assertTrue(
+                        os.path.isfile(os.path.join(where, f"{code}.po")))
 
     def test_every_language_offers_the_same_keys(self):
-        english = self.keys("en")
-        for code in PROMISED:
-            self.assertEqual(self.keys(code), english, f"{code}.po")
+        for plugin, where in PLUGIN_LOCALES.items():
+            english = self.keys(where, "en")
+            for code in PROMISED:
+                with self.subTest(plugin, code=code):
+                    self.assertEqual(self.keys(where, code), english)
 
     def test_none_of_them_is_left_in_english(self):
-        english = i18n.load(self.WHERE, "en")
-        for code in [c for c in PROMISED if c != "en"]:
-            catalogue = i18n.load(self.WHERE, code)
-            self.assertNotEqual(catalogue.get("publish.working"),
-                                english.get("publish.working"), code)
+        """A catalogue filled with the English strings would pass every count
+        and every key check. The longest English string is the canary: a whole
+        sentence, which no translation of it leaves untouched."""
+        for plugin, where in PLUGIN_LOCALES.items():
+            english = i18n.load(where, "en")
+            canary = max(self.keys(where, "en"),
+                         key=lambda key: len(english.get(key)))
+            for code in [c for c in PROMISED if c != "en"]:
+                with self.subTest(plugin, code=code, key=canary):
+                    self.assertNotEqual(i18n.load(where, code).get(canary),
+                                        english.get(canary))
 
     def test_the_substitutions_survive(self):
-        english = i18n.load(self.WHERE, "en")
-        for key in self.keys("en"):
-            wanted = set(re.findall(r"\{(\w+)\}", english.get(key)))
-            for code in PROMISED:
-                got = set(re.findall(r"\{(\w+)\}",
-                                     i18n.load(self.WHERE, code).get(key)))
-                self.assertEqual(got, wanted, f"{code}/{key}")
+        for plugin, where in PLUGIN_LOCALES.items():
+            english = i18n.load(where, "en")
+            for key in self.keys(where, "en"):
+                wanted = set(re.findall(r"\{(\w+)\}", english.get(key)))
+                for code in PROMISED:
+                    got = set(re.findall(r"\{(\w+)\}",
+                                         i18n.load(where, code).get(key)))
+                    with self.subTest(plugin, code=code, key=key):
+                        self.assertEqual(got, wanted)

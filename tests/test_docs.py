@@ -325,7 +325,13 @@ class TestNothingTeachesTheArchitectureThatWasReplaced(unittest.TestCase):
             # design that had them was deleted: a model that wedges can be
             # killed from outside only if it is not in this process, and it
             # is. A thread is not a process and no page may say otherwise.
-            "worker process")
+            "worker process",
+            # The feed importer was written, taken out, and brought back as a
+            # bundled plugin. Four pages said it was missing, and a page
+            # saying a feature is absent while it ships is the kind of drift
+            # a reader cannot tell from a bug.
+            "Written, taken out", "RSS feed is not here",
+            "importer was taken out", "nothing bundled does it")
 
     def pages(self):
         for root, _directories, names in os.walk(DOCS):

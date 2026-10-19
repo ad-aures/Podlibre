@@ -50,6 +50,8 @@ later one plugs into. What works right now:
 
 - **Make a podcast end to end**, without a hosting account: create a show, describe it, add an
   episode, import a recording from your disk, and write a folder holding the audio and the feed
+- **Import a podcast you already publish**, from its RSS feed: what the channel says about
+  itself, the episodes you choose, and their audio, into a show file of its own
 - **Keep shows as folders** you can move, copy and back up, each with its own database file
 - **Work through the editing workflow** — eighteen activities in eight phases, each one knowing
   whether it is done by asking the data rather than by a flag that can lie
@@ -70,7 +72,6 @@ And what it does **not** do yet, stated plainly rather than implied:
 
 | | Arrives in |
 |---|---|
-| Importing a show from its RSS feed | Written, taken out, coming back |
 | Audio editing: cutting, music, mixing several takes | Milestones 2 and 4 |
 | Transcription and diarisation | Milestone 3 |
 | Language models, local or remote | Milestone 3 onward |
