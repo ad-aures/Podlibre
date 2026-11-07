@@ -92,7 +92,8 @@ class TestWhatItDraws(EditorTestCase):
 
 class TestAControlPerType(EditorTestCase):
     WANTED = {"text": QLineEdit, "url": QLineEdit, "email": QLineEdit,
-              "duration": QLineEdit, "longtext": QPlainTextEdit,
+              # Read, never typed: a length is a fact about the audio.
+              "duration": QLabel, "longtext": QPlainTextEdit,
               "html": QPlainTextEdit, "bool": QCheckBox, "choice": Choices,
               "number": QSpinBox, "date": QDateEdit, "list": QLineEdit}
 

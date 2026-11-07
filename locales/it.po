@@ -996,6 +996,9 @@ msgstr "Svuota questo campo"
 msgid "fields.required"
 msgstr "Obbligatorio"
 
+msgid "fields.from_audio"
+msgstr "Ricavata dall'audio"
+
 msgid "fields.choose_image"
 msgstr "Scegli un'immagine"
 

@@ -426,6 +426,11 @@ QSpinBox:focus, QDateEdit:focus {{ border-color: {c['accent']}; }}
 /* A text box left unstyled keeps the platform's own white, which in the dark
    theme is a white panel with grey-on-white text in it. */
 QPlainTextEdit {{ color: {c['text']}; }}
+/* A value that is read rather than typed: an episode's length, which is a
+   fact about its audio and not an opinion. No box and no border, because a
+   box is an invitation to type into it. The padding is the boxes' own, so
+   the value sits on the same line as every other field's. */
+#FieldFixed {{ color: {c['text_dim']}; padding: 6px 1px; }}
 /* The mark on a field a feed is not valid without. Red from the palette
    rather than a literal, so a theme chooses its own red -- and bold, because
    an asterisk at label size is three pixels of colour otherwise. */

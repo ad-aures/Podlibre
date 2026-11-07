@@ -422,6 +422,11 @@ Fields are grouped — the standard (iTunes) fields first because they are what 
 reads, then Podcasting 2.0, then each plugin's own. Each type gets the control that suits it: a
 line, a paragraph, a number, a date, a list, a choice, a switch, a file to browse for.
 
+**An episode's length is read, not typed.** It is a fact about the audio, written by whatever
+imported or mixed it, so it is drawn as a value with no box around it — `1:02:03`, or *Taken
+from the audio* while there is no audio yet. A box to type it into is an invitation to a number
+that contradicts the file, and the feed would then carry the typing rather than the recording.
+
 An **image field draws the image**, under the path and the Browse button, with its real size in
 the tooltip. A path is the one kind of value you cannot check by reading it: the wrong file, or
 the right one scaled to 300 pixels, looks exactly like the right one written down — and the

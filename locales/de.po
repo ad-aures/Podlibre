@@ -996,6 +996,9 @@ msgstr "Dieses Feld leeren"
 msgid "fields.required"
 msgstr "Erforderlich"
 
+msgid "fields.from_audio"
+msgstr "Aus der Audiodatei übernommen"
+
 msgid "fields.choose_image"
 msgstr "Bild auswählen"
 

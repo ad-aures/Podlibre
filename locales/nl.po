@@ -996,6 +996,9 @@ msgstr "Dit veld leegmaken"
 msgid "fields.required"
 msgstr "Verplicht"
 
+msgid "fields.from_audio"
+msgstr "Overgenomen uit de audio"
+
 msgid "fields.choose_image"
 msgstr "Kies een afbeelding"
 

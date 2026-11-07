@@ -584,6 +584,17 @@ class FieldsEditor(QWidget):
                 lambda _index, d=definition, b=box: self._report(
                     d, b.currentData()))
             return box
+        if kind == "duration":
+            # Read, never typed: the length of an episode is a fact about
+            # its audio, written by whatever imported or mixed it. A box
+            # to type it into invites a number that contradicts the file,
+            # and the feed would then carry the typing rather than the
+            # audio.
+            box = _label("", "FieldFixed")
+            box.setToolTip(t("fields.from_audio"))
+            box.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse)
+            return box
         if kind == "number":
             box = QSpinBox()
             box.setRange(0, 100000)
@@ -625,8 +636,6 @@ class FieldsEditor(QWidget):
         box = QLineEdit()
         if kind == "url":
             box.setPlaceholderText("https://")
-        elif kind == "duration":
-            box.setPlaceholderText("hh:mm:ss")
         box.editingFinished.connect(
             lambda d=definition, b=box: self._report(d, b.text().strip()))
         return box
@@ -644,6 +653,9 @@ class FieldsEditor(QWidget):
             else:
                 at = control.findData("" if value is None else str(value))
                 control.setCurrentIndex(max(0, at))
+        elif kind == "duration":
+            # Seconds in the file, hours and minutes on the screen.
+            control.setText(F.spoken(value) or t("fields.from_audio"))
         elif kind == "number":
             control.setValue(int(value) if value not in (None, "") else 0)
         elif kind == "date":
