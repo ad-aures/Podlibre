@@ -11,10 +11,12 @@ holds places rather than actions, boxed lists, and one accent used sparingly.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import (QEasingCurve, QEvent, QPoint, QPropertyAnimation,
-                           QRectF, QSettings, QSize, Qt, Signal)
-from PySide6.QtGui import (QColor, QFont, QIcon, QKeySequence, QPainterPath,
-                           QRegion, QShortcut)
+from PySide6.QtCore import (QEasingCurve, QEvent, QPoint, QPointF,
+                           QPropertyAnimation, QRectF, QSettings, QSize, Qt,
+                           Signal)
+from PySide6.QtGui import (QColor, QFont, QIcon, QImageReader, QKeySequence,
+                           QPainter, QPainterPath, QPixmap, QRegion,
+                           QShortcut)
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit,
                               QListWidget, QListWidgetItem, QMainWindow,
                               QMenu, QProgressBar, QPushButton, QScrollArea,
@@ -480,6 +482,50 @@ class HeaderBar(QWidget):
         return list(self._parts)
 
 
+def _cover(path: str, size: int, ratio: float) -> QPixmap:
+    """A podcast's own cover, square, at *size* logical pixels.
+
+    Read at the size it is drawn at rather than loaded whole and shrunk: a
+    cover is a 3000-pixel JPEG and the sidebar draws it fifteen pixels
+    across. A null pixmap when there is no readable image there, which is
+    what tells the row to fall back to its mark.
+    """
+    reader = QImageReader(path)
+    reader.setAutoTransform(True)
+    if not reader.canRead():
+        return QPixmap()
+    # The short edge to the box, then the middle of the long one: a cover
+    # is square already, and one that is not is cropped rather than
+    # squashed.
+    whole = reader.size()
+    if not whole.isValid() or whole.isEmpty():
+        return QPixmap()
+    box = int(size * ratio)
+    scale = box / min(whole.width(), whole.height())
+    reader.setScaledSize(QSize(max(1, round(whole.width() * scale)),
+                               max(1, round(whole.height() * scale))))
+    image = reader.read()
+    if image.isNull():
+        return QPixmap()
+
+    drawn = QPixmap(box, box)
+    drawn.setDevicePixelRatio(ratio)
+    drawn.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(drawn)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    # The corners off, as a cover is drawn in every other listing. Two
+    # pixels at fifteen: the home page takes eight off an eighty-eight
+    # pixel cover, and proportionally that is one and a half here, which
+    # at this size does not show at all.
+    rounded = QPainterPath()
+    rounded.addRoundedRect(QRectF(0, 0, box, box), 2.0 * ratio, 2.0 * ratio)
+    painter.setClipPath(rounded)
+    painter.drawImage(QPointF(-(image.width() - box) / 2,
+                              -(image.height() - box) / 2), image)
+    painter.end()
+    return drawn
+
+
 class _SidebarButton(QPushButton):
     """A sidebar entry: an icon, then a label that shortens when it must.
 
@@ -501,6 +547,26 @@ class _SidebarButton(QPushButton):
 
     #: Between the icon and the word.
     GAP = 8
+
+    #: The podcast's own cover, drawn where the mark would be. ``None``
+    #: for everything else in the sidebar, and for a podcast without one.
+    #: Not a QPixmap here: one built at import time needs a QGuiApplication
+    #: that does not exist yet, and asking for this module is how the tests
+    #: and the packaging check start.
+    _cover = None
+
+    def set_cover(self, path: str) -> None:
+        """Draw this entry with the podcast's cover, if there is one there.
+
+        Scaled here rather than in `paintEvent`: the row is repainted on
+        every hover, and decoding a JPEG per repaint is a stutter in the
+        one column that is always on screen.
+        """
+        drawn = (_cover(path, icons.SIZE, self.devicePixelRatioF() or 2.0)
+                 if path else None)
+        # One spelling of "no cover", so that a path to a file that is not
+        # an image and no path at all are the same case for the painting.
+        self._cover = None if drawn is None or drawn.isNull() else drawn
 
     def minimumSizeHint(self) -> QSize:
         """The mark and the padding, never the name.
@@ -539,7 +605,15 @@ class _SidebarButton(QPushButton):
         else:
             colour = colours["text"]
         mark = self.property("mark")
-        if mark:
+        if self._cover is not None:
+            # The podcast itself, which is what its cover is for. No tint:
+            # it is a picture rather than a glyph, and the row's ink has
+            # nothing to say about it.
+            painter.drawPixmap(
+                room.left(),
+                room.top() + (room.height() - icons.SIZE) // 2, self._cover)
+            room.setLeft(room.left() + icons.SIZE + self.GAP)
+        elif mark:
             drawn = icons.pixmap(mark, colour,
                                  ratio=self.devicePixelRatioF() or 2.0)
             painter.drawPixmap(
@@ -707,7 +781,9 @@ class Sidebar(QWidget):
         for button in self._buttons:
             button.setChecked(button.property("page_key") == key)
 
-    def rebuild(self, shows: list) -> None:
+    def rebuild(self, shows: list, covers: dict | None = None) -> None:
+        """*covers* is ``{path: where its cover is}``, for the rows to draw."""
+        covers = covers or {}
         _clear(self._layout)
         self._buttons.clear()
 
@@ -728,6 +804,7 @@ class Sidebar(QWidget):
                                  removable=True)
             button.setToolTip(entry_or_none.path)
             button.setEnabled(entry_or_none.available)
+            button.set_cover(covers.get(entry_or_none.path, ""))
             button.setContextMenuPolicy(
                 Qt.ContextMenuPolicy.CustomContextMenu)
             button.customContextMenuRequested.connect(
@@ -1894,7 +1971,7 @@ class MainWindow(QMainWindow):
     WANTED = (1100, 720)
 
     def __init__(self, registry: Registry | None = None, *, library=None,
-                 tasks=None, parent=None):
+                 tasks=None, find_cover=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Podlibre")
         #: Kept rather than made each time: `QSettings()` reads the file
@@ -1941,6 +2018,10 @@ class MainWindow(QMainWindow):
         #: Set by whoever opens a show; returns its bookmarks. Left unset when
         #: no show is open, which is why the sidebar can draw before one is.
         self.find_bookmarks = None
+        #: Where a podcast's cover is, by its folder. Reading a show file
+        #: is not the window's work, so the launcher passes this in -- at
+        #: construction, because the sidebar is first drawn from in here.
+        self.find_cover = find_cover
         #: Set by the launcher: what the home page has been asked to keep,
         #: in what order, and what has been taken off it. `None` in a window
         #: built without one, and then the home page is the library's own
@@ -2218,10 +2299,21 @@ class MainWindow(QMainWindow):
     # -- the library -------------------------------------------------------
     def refresh_sidebar(self) -> None:
         shows = list(self.library.all()) if self.library else []
-        self.sidebar.rebuild(shows)
+        self.sidebar.rebuild(shows, self._covers(shows))
         # The home page lists them too, and a podcast made or forgotten is
         # exactly when both are wrong.
         self.note_library_change()
+
+    def _covers(self, shows) -> dict:
+        """Where each podcast's cover is, for the sidebar to draw it.
+
+        A podcast is recognised by its cover everywhere else it is listed,
+        and the column that is always on screen drew every one of them with
+        the same microphone.
+        """
+        if self.find_cover is None:
+            return {}
+        return {entry.path: self.find_cover(entry.path) for entry in shows}
 
     def note_library_change(self) -> None:
         """What the home page draws has changed under it.

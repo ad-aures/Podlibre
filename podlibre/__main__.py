@@ -1042,6 +1042,11 @@ def save_detail(window: MainWindow, show, target: str, target_id, key, value) ->
         draw_the_episode(window, show, window.current_episode, announce=False)
     else:
         show_ribbon(window, show)
+    if target == F.SHOW and key == "image":
+        # The cover is on the podcast's row in the sidebar, read from the
+        # show file: without this the row goes on drawing the old picture
+        # until something else happens to rebuild the column.
+        window.refresh_sidebar()
     # What was missing may not be any more, and the list of it is on screen.
     tell_what_is_missing(window, show)
 
@@ -1755,7 +1760,14 @@ def main(argv: list[str] | None = None) -> int:
     log.begin(session_facts(language, chosen, library))
 
     tasks = TaskRegistry()
-    window = MainWindow(library=library, tasks=tasks)
+    # A podcast is recognised by its cover, and the sidebar is the one
+    # listing that is always on screen. Glanced at rather than opened: a
+    # column of names should not migrate a show file to draw itself.
+    def cover_of(path: str) -> str:
+        glance = Show.glance(path)
+        return glance.image if glance is not None else ""
+
+    window = MainWindow(library=library, tasks=tasks, find_cover=cover_of)
     # What the home page keeps, and in what order. Kept in the settings
     # rather than in the library, because it is about this person's window
     # and not about the podcasts: copying a show folder to another machine

@@ -2506,6 +2506,124 @@ class TestSidebarLabelsShorten(WindowTestCase):
         self.assertEqual(shown, button.text())
 
 
+class TestThePodcastsCoverInTheSidebar(WindowTestCase):
+    """The column that is always on screen drew every podcast with the same
+    microphone, while every other listing of them draws their covers.
+
+    A cover is what a podcast is recognised by. Fifteen pixels of it is not
+    the artwork, but it is this podcast rather than a podcast.
+    """
+
+    def an_image(self, colour, width: int = 400, height: int = 400) -> str:
+        from PySide6.QtGui import QImage
+
+        path = os.path.join(self.tmp, f"cover-{width}x{height}.png")
+        image = QImage(width, height, QImage.Format.Format_RGB32)
+        image.fill(colour)
+        self.assertTrue(image.save(path))
+        return path
+
+    def sidebar_with(self, cover: str):
+        """A window whose library holds one podcast with that cover.
+
+        Through the constructor, as the launcher does it: the sidebar is
+        first drawn from inside `__init__`, so a cover reader attached
+        afterwards would show the covers only at the next library change.
+        """
+        # Once: a second create() on the same folder is an error, and one
+        # of these tests wants several covers in a row.
+        if not self.library.all():
+            self.library.create(os.path.join(self.tmp, "Ondes Courtes"),
+                                "Ondes Courtes")
+        window = MainWindow(Registry(), library=self.library,
+                            tasks=self.tasks, find_cover=lambda _path: cover)
+        self.addCleanup(window.deleteLater)
+        window.resize(900, 600)
+        window.show()
+        self.addCleanup(window.hide)
+        QApplication.processEvents()
+        return window, self.sidebar_entry(window, "Ondes Courtes")
+
+    def painted(self, button) -> set:
+        """Every colour in the row as it is actually drawn."""
+        drawn = button.grab().toImage()
+        return {drawn.pixelColor(x, y).name()
+                for y in range(drawn.height())
+                for x in range(drawn.width())}
+
+    def test_the_row_is_painted_with_the_cover(self):
+        _window, button = self.sidebar_with(self.an_image(Qt.GlobalColor.red))
+        self.assertIn("#ff0000", self.painted(button))
+
+    def test_a_podcast_with_no_cover_keeps_the_mark(self):
+        """Which is the state a new podcast is in, so it is not the odd
+        case: the stand-in is drawn and the row is the same shape."""
+        _window, button = self.sidebar_with("")
+        self.assertIsNone(button._cover)
+        self.assertEqual(button.property("mark"), "microphone")
+        self.assertNotIn("#ff0000", self.painted(button))
+
+    def test_a_file_that_is_not_an_image_falls_back_to_the_mark(self):
+        """A show file can hold a path to anything, including a path to
+        nothing: a sidebar that will not draw is worse than a microphone."""
+        empty = os.path.join(self.tmp, "not-a-cover.png")
+        with open(empty, "w") as handle:
+            handle.write("this is not a PNG")
+        for path in (empty, os.path.join(self.tmp, "gone.png")):
+            with self.subTest(path):
+                _window, button = self.sidebar_with(path)
+                self.assertIsNone(button._cover)
+
+    def test_it_is_cut_to_a_square_rather_than_squashed(self):
+        """A cover is square; a feed somebody else wrote may hold anything."""
+        from podlibre.ui import icons
+        from podlibre.ui.window import _cover
+
+        drawn = _cover(self.an_image(Qt.GlobalColor.blue, 600, 200),
+                       icons.SIZE, 2.0)
+        self.assertEqual(drawn.size().width(), drawn.size().height())
+        self.assertEqual(drawn.size().width(), icons.SIZE * 2)
+        self.assertEqual(drawn.devicePixelRatio(), 2.0)
+
+    def test_the_row_asks_the_launcher_once_per_podcast(self):
+        """Reading a show file is the launcher's work, and the sidebar is
+        rebuilt on every library change."""
+        asked = []
+        self.library.create(os.path.join(self.tmp, "One"), "One")
+        self.library.create(os.path.join(self.tmp, "Two"), "Two")
+        window = MainWindow(Registry(), library=self.library,
+                            tasks=self.tasks,
+                            find_cover=lambda path: asked.append(path) or "")
+        self.addCleanup(window.deleteLater)
+        self.assertEqual(sorted(os.path.basename(p) for p in asked),
+                         ["One", "Two"])
+
+    def test_a_new_cover_reaches_the_row_without_a_restart(self):
+        """Choosing one is the moment the row is wrong, and nothing else
+        was going to rebuild the column until the next podcast opened."""
+        from podlibre.__main__ import save_detail
+
+        red = self.an_image(Qt.GlobalColor.red)
+        window, button = self.sidebar_with("")
+        self.assertIsNone(button._cover)
+        # The launcher's own reader, so this is the real chain: the field
+        # is written, the show file is glanced, the row is drawn.
+        window.find_cover = lambda path: Show.glance(path).image
+        with Show.open(os.path.join(self.tmp, "Ondes Courtes")) as show:
+            save_detail(window, show, F.SHOW, 1, "image", red)
+        button = self.sidebar_entry(window, "Ondes Courtes")
+        self.assertIsNotNone(button._cover)
+        self.assertIn("#ff0000", self.painted(button))
+
+    def test_a_window_with_no_reader_draws_the_marks(self):
+        """Every test that builds a window by hand, and the packaging
+        check: the sidebar has to draw without one."""
+        window = self.window(with_show=True)
+        self.assertIsNone(window.find_cover)
+        button = self.sidebar_entry(window, "Ondes Courtes")
+        self.assertIsNone(button._cover)
+
+
 class TestStartingAStepByItself(WindowTestCase):
     """The chain the whole state model exists for.
 

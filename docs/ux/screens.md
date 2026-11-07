@@ -99,8 +99,14 @@ themselves, and a short window showed four of them and no podcasts at all.
 **There is one sidebar, not two.** A page that brings a list of its own puts it here while it is
 open — Settings does, with its sections — and the podcasts come back when you leave.
 
-Each row carries a mark: a list for the library, a microphone for a podcast. It is painted in the row's own ink rather than set as an icon, so the row you are on
-draws it in the colour of its highlight and a show whose folder has gone draws it faint.
+**A podcast is drawn with its own cover**, square and small, at the head of its row — which is
+what a podcast is recognised by, and what the home page and the Prompt have always shown. One
+without a cover yet, and anything else in the sidebar, carries a mark instead: a list for the
+library, a microphone for a podcast. The mark is painted in the row's own ink rather than set as
+an icon, so the row you are on draws it in the colour of its highlight and a show whose folder
+has gone draws it faint; a cover is a picture and is drawn as it is. It is read at the size it is
+drawn at rather than loaded whole and shrunk, because a cover is a three-thousand-pixel JPEG and
+this is fifteen pixels of it.
 
 ## Bookmarks
 
