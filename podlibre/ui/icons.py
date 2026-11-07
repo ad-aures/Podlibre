@@ -269,14 +269,6 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
         # different controls.
         painter.drawLine(7, 4, 12, 9)
         painter.drawLine(12, 9, 7, 14)
-    elif name == "up":
-        # An arrow with a stem rather than a bare chevron: a chevron is what
-        # the strip's tab folds itself away with and what the back button is
-        # drawn as, and this means neither of those -- back is where you came
-        # from, up is what this belongs to.
-        painter.drawLine(9, 15, 9, 4)
-        painter.drawPolyline([QPointF(4.5, 8.5), QPointF(9, 4),
-                              QPointF(13.5, 8.5)])
     elif name == "history":
         # A clock, which is what every desktop draws for "recently".
         painter.drawEllipse(QRectF(3.0, 3.0, 12.0, 12.0))
