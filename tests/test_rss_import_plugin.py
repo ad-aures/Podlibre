@@ -47,15 +47,23 @@ PLUGINS = os.path.join(ROOT, "plugins")
 FEED_URL = "https://ondescourtes.fr/feed.xml"
 
 FEED = """<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"
+     xmlns:podcast="https://podcastindex.org/namespace/1.0">
   <channel>
     <title>Ondes Courtes</title>
     <description>L'émission qui écoute le silence.</description>
     <itunes:author>Camille Roux</itunes:author>
+    <itunes:image href="https://ondescourtes.fr/cover.png"/>
+    <link>https://ondescourtes.fr/</link>
+    <podcast:funding url="https://ondescourtes.fr/soutenir">Soutenir</podcast:funding>
     <item>
       <title>Le son du silence</title>
       <guid>oc-014</guid>
       <itunes:duration>38:04</itunes:duration>
+      <itunes:image href="https://ondescourtes.fr/14.png"/>
+      <podcast:transcript url="https://ondescourtes.fr/14.vtt" type="text/vtt"/>
+      <podcast:chapters url="https://ondescourtes.fr/14.json"
+                        type="application/json+chapters"/>
       <enclosure url="https://ondescourtes.fr/audio/14.wav"
                  length="88244" type="audio/wav"/>
     </item>
@@ -67,6 +75,16 @@ FEED = """<?xml version="1.0" encoding="UTF-8"?>
   </channel>
 </rss>
 """
+
+#: What the other end serves, by the last part of the URL asked for, with
+#: the content type: a URL need not say what it points at, and then the
+#: answer is the only thing that does.
+SERVED = {"cover.png": (b"\x89PNG\r\n\x1a\n fake", "image/png"),
+          "14.png": (b"\x89PNG\r\n\x1a\n fake", "image/png"),
+          "14.vtt": (b"WEBVTT\n\n00:00.000 --> 00:02.000\nLe silence.\n",
+                     "text/vtt"),
+          "14.json": (b'{"version": "1.2.0", "chapters": []}',
+                      "application/json+chapters")}
 
 
 def a_wav(seconds: float = 0.25, rate: int = 8000) -> bytes:
@@ -91,9 +109,10 @@ class Answer:
 
     status_code = 200
 
-    def __init__(self, text: str = "", body: bytes = b""):
+    def __init__(self, text: str = "", body: bytes = b"", kind: str = ""):
         self.text = text
         self.body = body
+        self.headers = {"content-type": kind} if kind else {}
 
     def raise_for_status(self):
         pass
@@ -101,6 +120,24 @@ class Answer:
     def iter_content(self, chunk_size: int = 1):
         for at in range(0, len(self.body), chunk_size):
             yield self.body[at:at + chunk_size]
+
+
+class Connection:
+    """A kept-open session, as much of it as the plugin uses.
+
+    `get` goes through whatever `requests.get` is at the moment of the call,
+    so a test that swaps that reaches the downloads as well as the feed.
+    """
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def get(self, url, **kw):
+        import requests
+        return requests.get(url, **kw)
 
 
 class Opened:
@@ -168,13 +205,22 @@ class RssImportTestCase(unittest.TestCase):
         self.audio = a_wav()
         import requests
         self.addCleanup(setattr, requests, "get", requests.get)
+        self.addCleanup(setattr, requests, "Session", requests.Session)
+        self.sessions = 0
         requests.get = self.fetch
+        requests.Session = self.a_session
+
+    def a_session(self):
+        self.sessions += 1
+        return Connection()
 
     def fetch(self, url, **kw):
         self.requested.append(url)
         if url.endswith(".xml"):
             return Answer(text=FEED)
-        return Answer(body=self.audio)
+        body, kind = SERVED.get(url.rsplit("/", 1)[-1],
+                                (self.audio, "audio/wav"))
+        return Answer(body=body, kind=kind)
 
     # -- driving it --------------------------------------------------------
     def read_the_feed(self):
@@ -220,6 +266,13 @@ class RssImportTestCase(unittest.TestCase):
         show = Show.open(path)
         self.addCleanup(show.close)
         return show
+
+    def imported(self, guid: str = "oc-014"):
+        """One episode brought in, as the show and the episode it became."""
+        self.read_the_feed()
+        self.import_them([guid])
+        show = self.the_show()
+        return show, show.episodes()[0]
 
     def wait_for_the_work(self, timeout: float = 60) -> None:
         deadline = time.time() + timeout
@@ -444,6 +497,80 @@ class TestWhenThingsGoWrong(RssImportTestCase):
         self.assertEqual(len(self.library.all()), 1)
 
 
+class TestTheFilesAFeedPointsAt(RssImportTestCase):
+    """A podcast with its own copy of its cover, transcripts and chapters
+    still has them when the host it came from is gone -- and a cover that is
+    a URL cannot be drawn on the home page, which reads a stored path.
+
+    No pedalboard here: nothing in this class measures audio.
+    """
+
+    def test_the_shows_cover_lands_in_the_shows_own_folder(self):
+        show, _episode = self.imported()
+        self.assertEqual(show.show_field("image"), "cover.png")
+        self.assertTrue(os.path.isfile(
+            os.path.join(show.directory, "cover.png")))
+
+    def test_and_an_episodes_cover_in_the_episodes(self):
+        show, episode = self.imported()
+        where = os.path.join(episode.directory, "14.png")
+        self.assertEqual(show.field(F.EPISODE, episode.id, "image"), where)
+        self.assertTrue(os.path.isfile(os.path.join(show.directory, where)))
+
+    def test_and_its_transcript_and_its_chapters(self):
+        show, episode = self.imported()
+        for key, name in (("transcript", "14.vtt"),
+                          ("chapters_url", "14.json")):
+            with self.subTest(key):
+                where = os.path.join(episode.directory, name)
+                self.assertEqual(show.field(F.EPISODE, episode.id, key), where)
+                self.assertTrue(
+                    os.path.isfile(os.path.join(show.directory, where)))
+
+    def test_what_is_kept_is_the_copy_and_not_the_url(self):
+        """The point: nothing but the next read of the feed needs their
+        server any more."""
+        show, episode = self.imported()
+        for target, target_id, key in ((F.SHOW, 1, "image"),
+                                       (F.EPISODE, episode.id, "image"),
+                                       (F.EPISODE, episode.id, "transcript"),
+                                       (F.EPISODE, episode.id, "chapters_url")):
+            with self.subTest(key, target=target):
+                self.assertNotIn("://", show.field(target, target_id, key))
+
+    def test_a_url_that_is_a_place_rather_than_a_file_is_left_alone(self):
+        """`link` is a website and `podcast:funding` is a page to go and
+        donate on. Fetching those would be downloading somebody's site."""
+        show, _episode = self.imported()
+        self.assertEqual(show.show_field("link"), "https://ondescourtes.fr/")
+        self.assertEqual(show.show_field("funding"),
+                         "https://ondescourtes.fr/soutenir")
+        for url in self.requested:
+            self.assertNotIn("soutenir", url)
+        self.assertNotIn("https://ondescourtes.fr/", self.requested)
+
+    def test_the_count_it_reports_is_every_file(self):
+        """Five: the audio, the show's cover, the episode's cover, its
+        transcript and its chapters."""
+        self.read_the_feed()
+        self.import_them(["oc-014"])
+        self.assertTrue(any("and 5 files" in said for said in self.shell.said),
+                        self.shell.said)
+
+    def test_one_connection_serves_every_file(self):
+        """`requests.get` opens one and closes it again per call, which on a
+        back catalogue is a TLS handshake per file."""
+        self.imported()
+        self.assertEqual(self.sessions, 1)
+        self.assertGreater(len(self.requested), 2)
+
+    def test_an_episode_the_feed_says_nothing_about_gets_nothing(self):
+        show, episode = self.imported("oc-013")
+        self.assertIsNone(show.field(F.EPISODE, episode.id, "transcript"))
+        self.assertEqual(os.listdir(
+            os.path.join(show.directory, episode.directory)), [])
+
+
 @unittest.skipUnless(HAVE_PLUGGY and HAVE_AUDIO,
                      "pluggy or pedalboard is not installed")
 class TestTheAudio(RssImportTestCase):
@@ -454,19 +581,13 @@ class TestTheAudio(RssImportTestCase):
     with gigabytes on disk and an `import_audio` step reading *not done*.
     """
 
-    def episode_with_audio(self):
-        self.read_the_feed()
-        self.import_them(["oc-014"])
-        show = self.the_show()
-        return show, show.episodes()[0]
-
     def test_the_file_lands_in_the_episodes_own_folder(self):
-        show, episode = self.episode_with_audio()
+        show, episode = self.imported()
         self.assertTrue(os.path.isfile(
             os.path.join(show.directory, episode.directory, "14.wav")))
 
     def test_and_is_registered_as_a_clip_with_a_measured_length(self):
-        show, episode = self.episode_with_audio()
+        show, episode = self.imported()
         clip, = show.clips(episode.id)
         self.assertEqual(clip.duration_ms, 250)
         self.assertEqual(clip.source,
@@ -476,7 +597,7 @@ class TestTheAudio(RssImportTestCase):
         """`audio_file` is declared by whatever serves `import_audio`, which
         is not this plugin. The clip is the record that counts -- the step
         reads done from the clips, not from that field."""
-        show, episode = self.episode_with_audio()
+        show, episode = self.imported()
         self.assertIsNone(show.catalogue.get(F.EPISODE, "audio_file"))
         self.assertTrue(show.clips(episode.id))
 

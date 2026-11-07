@@ -3,24 +3,21 @@ RSS Import.
 
 Brings a podcast somebody already publishes into Podlibre, from its feed.
 
-The division of labour is the interesting part. Parsing lives in :mod:`feed`,
-which reads the field catalogue and nothing else of Podlibre, and is tested
-against saved documents with no network and no show file. Everything here is
-the part that touches Podlibre: the page, the folder, and the writing.
+Parsing lives in :mod:`feed`, which knows only the field catalogue and is
+tested against saved documents. Here is the part that touches Podlibre: the
+page, the folder, and the writing.
 
-What it makes is a **new** podcast. `import_show` is a step of the
-application's own workflow and the home page is not inside one, so there is no
-show to write into -- this makes the folder, the show file and the library
-entry, and then opens it. Reading a feed again later to pick up what has been
-published since is not here; the address is kept on the show and every episode
-keeps its `guid`, which is what that would need.
+What it makes is a **new** podcast: `import_show` is a step of the
+application's own workflow, so there is no show to write into. Reading the
+feed again later for what has been published since is not here, but the
+address is kept on the show and every episode keeps its `guid`.
 
-Two rules of the architecture shape the rest of it. A widget may only be
-touched by the thread that made it, so the address, the selection and the
-folder are all read on the thread that draws and handed to the work; and
-`run()` is always on a worker thread, so anything going back to the window --
-the list of episodes, opening the finished show -- goes through `drawing()`.
+Two rules shape the rest. A widget may only be touched by the thread that
+made it, so the address, the selection and the folder are read on the thread
+that draws; and `run()` is always on a worker thread, so anything going back
+to the window goes through `drawing()`.
 """
+import collections
 import os
 
 import requests
@@ -39,19 +36,29 @@ from . import feed
 #: two-hour interview rather than at the end of it.
 BLOCK = 1 << 16
 
+#: One file to fetch: where from, which folder under the show, what to call
+#: it if its URL will not say, and the field to point at the copy -- or None
+#: for the enclosure, which becomes a clip instead.
+Fetch = collections.namedtuple(
+    "Fetch", "url folder fallback target target_id key")
+
+#: The episode fields whose value is a file rather than a place, and what to
+#: call each when its URL will not say. A list and not a rule: nothing in the
+#: catalogue says which URLs are files, and `link`, `podcast:funding` and
+#: `itunes:new-feed-url` are pages -- fetching those would be downloading
+#: somebody's website.
+RESOURCES = (("image", "cover"),
+             ("transcript", "transcript"),
+             ("chapters_url", "chapters"))
+
 
 def duration_ms(path: str) -> int:
     """How long an audio file is, in milliseconds.
 
-    pedalboard is imported inside the function rather than at the top of the
-    module: the Plugins screen describes a plugin by importing it, and this is
-    the only thing here that needs it.
-
-    Local audio has the same six lines. Plugins do not import one another --
-    that is the rule which lets any of them be removed without the others
-    noticing -- so the alternative to this copy is Podlibre growing an audio
-    module of its own for two callers, which is a larger thing to own than six
-    lines said twice.
+    pedalboard is imported here and not at the top because the Plugins screen
+    describes a plugin by importing it. Local audio has the same six lines:
+    plugins do not import one another, and an audio module in Podlibre for
+    two callers is more to own than six lines said twice.
     """
     from pedalboard.io import AudioFile
 
@@ -83,9 +90,7 @@ class RssImportPlugin(Plugin):
 
     #: Where this podcast came from, which no shipped field says: `link` is
     #: the site and `new_feed_url` is where a feed moved to. The feed's own id
-    #: for an episode needs no field of its own -- `guid` is shipped, and an
-    #: imported show that is published again keeps its episodes' identity
-    #: because the publisher writes that field back out.
+    #: per episode needs no field: `guid` is shipped.
     fields = [Field("source_feed", on="show", type="url")]
 
     # ---- the page --------------------------------------------------------
@@ -161,10 +166,9 @@ class RssImportPlugin(Plugin):
     def ask_where_to_put_it(self) -> None:
         """Choose a folder for the new podcast, then import into it.
 
-        On the thread that draws, because a folder chooser is a window and
-        because the selection is a widget's; the fetching and the writing are
-        what goes on a thread. It is also the last point at which the user can
-        change their mind, which is why the dialog is here rather than first.
+        On the thread that draws: a folder chooser is a window and the
+        selection is a widget's. It is also the last point at which the user
+        can change their mind, which is why it is here rather than first.
         """
         if self.feed is None:
             return
@@ -225,12 +229,10 @@ class RssImportPlugin(Plugin):
             return
         described = self.feed["show"]
         title = described.get("title") or ""
-        # A folder of its own inside the one the user chose, named after the
-        # podcast: a show *is* a folder, the feed knows what it is called, and
-        # somebody importing three podcasts chose where their podcasts live
-        # rather than where this one goes. Making a show is the other way
-        # round -- the name is typed after the folder is picked -- so it uses
-        # what it was given.
+        # A folder of its own inside the one the user chose, named from the
+        # feed: somebody importing three podcasts picked where podcasts live,
+        # not where this one goes. Making a show is the other way round --
+        # the name is typed after the folder -- so it uses what it was given.
         entry = self.window.library.create(
             os.path.join(self.folder, slugify(title, "podcast")), title)
         show = Show.open(entry.path)
@@ -241,7 +243,7 @@ class RssImportPlugin(Plugin):
             show.set_fields(F.SHOW, 1,
                             dict(described, source_feed=self.feed["address"]))
             written = self.write_episodes(show, self.chosen_episodes())
-            files = self.fetch_audio(show, written)
+            files = self.fetch_files(show, described, written)
         finally:
             show.close()
 
@@ -276,74 +278,97 @@ class RssImportPlugin(Plugin):
                 work.step(number, episode.get("title", ""))
         return written
 
-    def fetch_audio(self, show, written) -> int:
-        """Fetch the audio one file at a time, stoppably.
+    def wanted_files(self, described, written) -> list:
+        """Everything the feed points at, as :class:`Fetch` jobs.
 
-        A back catalogue is gigabytes. Stopping keeps everything already
-        fetched, and what is missing can be fetched again later because the URL
-        is in the episode's fields.
+        Audio first: a podcast is listenable before its pictures arrive, and
+        Stop is likelier to come late than early.
         """
-        pairs = [(episode, made) for episode, made in written
-                 if episode.get("audio_url")]
-        if not pairs:
+        jobs = [Fetch(episode["audio_url"], made.directory, made.slug,
+                      F.EPISODE, made.id, None)
+                for episode, made in written if episode.get("audio_url")]
+        if described.get("image"):
+            # The show's own folder, where `show.beside` joins a stored path:
+            # that is how the home page draws a cover.
+            jobs.append(Fetch(described["image"], "", "cover", F.SHOW, 1,
+                              "image"))
+        for key, fallback in RESOURCES:
+            jobs += [Fetch(episode[key], made.directory, fallback,
+                           F.EPISODE, made.id, key)
+                     for episode, made in written if episode.get(key)]
+        return jobs
+
+    def fetch_files(self, show, described, written) -> int:
+        """Fetch the lot, one file at a time, stoppably.
+
+        One pass rather than one per kind: a back catalogue is gigabytes, and
+        Stop should mean stop whichever file it lands in. Every URL stays in
+        its field until the file is there, so what is missing can be fetched
+        again.
+        """
+        jobs = self.wanted_files(described, written)
+        if not jobs:
             return 0
 
         done = 0
+        # One session for the lot. `requests.get` opens a connection and
+        # closes it again per call, so a back catalogue paid for a TLS
+        # handshake per file -- and every file in one usually comes from the
+        # same host.
         with self.working(self.t("import.downloading"),
-                          total=len(pairs)) as work:
-            for episode, made in pairs:
+                          total=len(jobs)) as work, requests.Session() as net:
+            for job in jobs:
                 if work.stopped:
                     break
                 try:
-                    landed = self.fetch_one(show, episode, made, work)
+                    landed = self.fetch_one(show, job, work, net)
                 except Exception as exc:                        # noqa: BLE001
-                    # One dead enclosure is ordinary: feeds outlive their
-                    # hosting. The episode is imported without its audio, the
-                    # URL stays in its fields, and the log says which and why
-                    # -- it is the other thirty-nine that matter here.
-                    self.say(f"{made.slug}: {exc}")
+                    # One dead URL is ordinary: feeds outlive their hosting.
+                    # The URL stays in its field and the log says why -- it is
+                    # the other thirty-nine that matter here.
+                    self.say(f"{job.url}: {exc}")
                     continue
                 if not landed:          # Stop, caught halfway through a file
                     break
                 done += 1
-                work.step(done, made.title or made.slug)
+                work.step(done, os.path.basename(job.url) or job.fallback)
         return done
 
-    def fetch_one(self, show, episode, made, work) -> bool:
-        """One enclosure, into the episode's own folder, as a clip.
+    def fetch_one(self, show, job, work, net) -> bool:
+        """One file, into the show's folder, and what it is then known by.
 
-        A clip and not just a file: `add_clip` is the only way audio becomes
-        part of an episode, and a download that skipped it would leave the
-        podcast with gigabytes on disk, an `import_audio` step reading *not
-        done*, and nothing for the exporter to mix. The clip is the whole of
-        what is written: `audio_file` is declared by whatever serves
-        `import_audio` -- the plugin that sets a field is the one that defines
-        it -- and this plugin does not serve that step.
+        The audio becomes a **clip**, which is the only way it becomes part
+        of an episode; its length is measured rather than read from the feed,
+        which also checks that what arrived is audio. `audio_file` is left
+        alone: it is Local audio's field to define.
 
-        Measured rather than taken from the feed, which says a duration an
-        episode's own file is the authority on. It is also the one check that
-        the thing fetched is audio at all.
+        Everything else becomes the field it came from, pointed at the copy
+        relative to the show folder, so a podcast that is moved keeps it.
 
-        Gives back whether the file landed: false when Stop was pressed partway
-        through it, which is not a failure and not a file either.
+        False when Stop was pressed partway through a file.
         """
-        name = feed.audio_filename(episode, made.slug)
-        folder = os.path.join(show.directory, made.directory)
+        response = net.get(job.url, timeout=120, stream=True)
+        response.raise_for_status()
+        name = feed.file_name(job.url, job.fallback,
+                              response.headers.get("content-type", ""),
+                              default=".mp3" if job.key is None else "")
+        folder = os.path.join(show.directory, job.folder)
         os.makedirs(folder, exist_ok=True)
         destination = os.path.join(folder, name)
 
-        response = requests.get(episode["audio_url"], timeout=120, stream=True)
-        response.raise_for_status()
         with open(destination, "wb") as handle:
             for chunk in response.iter_content(chunk_size=BLOCK):
                 if work.stopped:
-                    # Half a file is worse than none: it would measure as
-                    # audio and play as a truncated episode.
+                    # Half a file is worse than none: half an episode measures
+                    # as audio and plays as a recording that stops.
                     handle.close()
                     os.remove(destination)
                     return False
                 handle.write(chunk)
 
-        show.add_clip(made.id, os.path.join(made.directory, name),
-                      duration_ms(destination))
+        relative = os.path.join(job.folder, name)
+        if job.key is None:
+            show.add_clip(job.target_id, relative, duration_ms(destination))
+        else:
+            show.set_fields(job.target, job.target_id, {job.key: relative})
         return True

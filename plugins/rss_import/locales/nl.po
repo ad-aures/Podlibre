@@ -21,7 +21,7 @@ msgid "import.heading"
 msgstr "Importeren uit een RSS-feed"
 
 msgid "import.explanation"
-msgstr "Leest de feed, somt op wat erin staat en maakt daar een nieuwe podcast van. De audio van de gekozen afleveringen wordt daarna opgehaald — u kunt al aan de slag voordat dat klaar is."
+msgstr "Leest de feed, somt op wat erin staat en maakt daar een nieuwe podcast van. Alles waar de feed naar wijst — de audio, de omslagen, de transcripties, de kapittels — wordt daarna opgehaald, zodat u al aan de slag kunt voordat dat klaar is."
 
 msgid "import.feed_label"
 msgstr "Feed-adres"
@@ -39,10 +39,10 @@ msgid "import.do_it"
 msgstr "De geselecteerde afleveringen importeren"
 
 msgid "import.downloading"
-msgstr "Audio van afleveringen wordt gedownload"
+msgstr "Audio, omslagen en transcripties worden gedownload"
 
 msgid "import.found_count"
 msgstr "{count} afleveringen in deze feed."
 
 msgid "import.done"
-msgstr "{count} afleveringen en {files} audiobestanden geïmporteerd."
+msgstr "{count} afleveringen en {files} bestanden geïmporteerd."

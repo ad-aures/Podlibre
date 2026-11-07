@@ -189,13 +189,20 @@ class TestParsing(unittest.TestCase):
         self.assertEqual(len(feed.parse(broken)["episodes"]), 3)
 
     def test_the_audio_filename_comes_from_the_url(self):
-        self.assertEqual(feed.audio_filename(self.episodes[0]), "14.mp3")
+        self.assertEqual(
+            feed.file_name(self.episodes[0]["audio_url"], "14"), "14.mp3")
 
     def test_a_url_with_no_filename_falls_back_to_the_type(self):
         self.assertEqual(
-            feed.audio_filename({"audio_url": "https://x.example/stream?id=4",
-                                 "audio_type": "audio/mp4"}, "pilot"),
-            "pilot.m4a")
+            feed.file_name("https://x.example/stream?id=4", "pilot",
+                           "audio/mp4"), "pilot.m4a")
+
+    def test_and_with_no_type_either_it_is_called_an_mp3(self):
+        """Which is what a podcast enclosure almost always is, and what the
+        downloader asks for when the job it is doing is the audio."""
+        self.assertEqual(
+            feed.file_name("https://x.example/stream?id=4", "pilot",
+                           default=".mp3"), "pilot.mp3")
 
 
 class TestWhatThePublisherWritesComesBack(unittest.TestCase):

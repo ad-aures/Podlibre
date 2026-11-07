@@ -21,7 +21,7 @@ msgid "import.heading"
 msgstr "Importare da un feed RSS"
 
 msgid "import.explanation"
-msgstr "Legge il feed, elenca quello che ci trova e ne crea un podcast nuovo. L'audio degli episodi scelti viene scaricato dopo — puoi iniziare a lavorare prima che finisca."
+msgstr "Legge il feed, elenca quello che ci trova e ne crea un podcast nuovo. Tutto ciò a cui il feed punta — l'audio, le copertine, le trascrizioni, i capitoli — viene scaricato dopo, così puoi iniziare a lavorare prima che finisca."
 
 msgid "import.feed_label"
 msgstr "Indirizzo del feed"
@@ -39,10 +39,10 @@ msgid "import.do_it"
 msgstr "Importa gli episodi selezionati"
 
 msgid "import.downloading"
-msgstr "Scaricamento dell'audio degli episodi"
+msgstr "Scaricamento dell'audio, delle copertine e delle trascrizioni"
 
 msgid "import.found_count"
 msgstr "{count} episodi in questo feed."
 
 msgid "import.done"
-msgstr "Importati {count} episodi e {files} file audio."
+msgstr "Importati {count} episodi e {files} file."
