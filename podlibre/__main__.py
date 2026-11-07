@@ -106,6 +106,9 @@ def build_registry(window: MainWindow) -> Registry:
     window that stayed in English, because its entries were built once with
     their titles written in.
     """
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+
     registry = window.registry
     for group in ("Podlibre", "Shows", "Plugins", "Tasks", "Settings",
                   "Workflow"):
