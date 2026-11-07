@@ -328,6 +328,93 @@ class TestThePalette(WindowTestCase):
         window.palette.accept()        # must not raise on an empty list
 
 
+class TestWhatTheFieldFinds(WindowTestCase):
+    """Features and content in one list: the pages and the actions, the
+    podcasts in the library, and the episodes of the one that is open.
+
+    It searched the commands and the open podcast's episodes, which left the
+    two things somebody is most likely to type unreachable: the name of
+    another podcast, and the name of a page.
+    """
+
+    def launcher(self):
+        import podlibre.__main__ as launcher
+
+        return launcher
+
+    def ready(self, *names):
+        """A window with the real commands, and a library of *names*."""
+        window = self.window()
+        self.launcher().build_registry(window)
+        for name in names:
+            path = os.path.join(self.tmp, name)
+            Show.create(path, name).close()
+            window.library.add(path, name)
+        window.palette.find_shows = (
+            lambda query: self.launcher().find_shows(window.library, query))
+        return window
+
+    def rows(self, window, query: str) -> list:
+        """``[(what it says, what kind of thing it is), …]``."""
+        window.open_palette()
+        window.palette.refresh(query)
+        results = window.palette.results
+        return [(results.item(n).text().split("      ")[0],
+                 results.item(n).data(window.palette.KIND))
+                for n in range(results.count())]
+
+    def said(self, window, query: str) -> list:
+        return [text for text, kind in self.rows(window, query) if kind]
+
+    def test_the_home_page_is_findable(self):
+        """It is the page everything starts from and the field could not
+        reach it: there was no command for it at all."""
+        window = self.ready()
+        self.assertIn(i18n.t("command.home"), self.said(window, "home"))
+
+    def test_and_so_are_settings_and_the_documentation(self):
+        window = self.ready()
+        self.assertIn(i18n.t("command.settings"),
+                      self.said(window, "settings"))
+        self.assertIn(i18n.t("command.help"), self.said(window, "doc"))
+
+    def test_the_documentation_answers_to_help_as_well_as_to_its_name(self):
+        """The word somebody types is not always the word on the thing."""
+        window = self.ready()
+        self.assertIn(i18n.t("command.help"), self.said(window, "help"))
+
+    def test_a_podcast_in_the_library_is_findable_by_name(self):
+        window = self.ready("Ondes Courtes", "Transfert")
+        self.assertEqual(self.said(window, "ondes"), ["Ondes Courtes"])
+
+    def test_and_choosing_it_opens_it(self):
+        window = self.ready("Ondes Courtes")
+        asked = []
+        window.palette.show_chosen.connect(asked.append)
+        self.rows(window, "ondes")
+        window.palette.accept()
+        self.assertEqual(asked, [os.path.join(self.tmp, "Ondes Courtes")])
+
+    def test_a_podcast_beats_a_command_its_letters_are_scattered_in(self):
+        """*Les Pieds sur Terre* sat under five commands with p, i, e, d and
+        s somewhere in them, which is search nobody would use twice."""
+        window = self.ready("Les Pieds sur Terre")
+        self.assertEqual(self.said(window, "pieds"), ["Les Pieds sur Terre"])
+
+    def test_the_groups_are_named_when_there_is_more_than_one(self):
+        window = self.ready("Ondes Courtes")
+        found = self.rows(window, "o")
+        headings = [text for text, kind in found if kind is None]
+        self.assertIn(i18n.t("palette.shows").upper(), headings)
+        self.assertIn(i18n.t("palette.commands").upper(), headings)
+
+    def test_and_not_when_there_is_only_one(self):
+        window = self.ready("Ondes Courtes")
+        found = self.rows(window, "ondes")
+        self.assertEqual([text for text, kind in found if kind is None],
+                         [i18n.t("prompt.nothing_answers")])
+
+
 class TestTheWorkflowScreen(WindowTestCase):
     def rows(self):
         show = Show.create(os.path.join(self.tmp, "Show"), "Show")

@@ -575,6 +575,9 @@ msgstr "Ein Programm außerhalb von Podlibre starten. Nur mitgelieferte Erweiter
 msgid "palette.episodes"
 msgstr "Episoden"
 
+msgid "palette.shows"
+msgstr "Podcasts"
+
 msgid "command.bookmark_here"
 msgstr "Lesezeichen für diese Episode"
 
@@ -743,6 +746,12 @@ msgstr "Alle Podcasts"
 
 msgid "command.shows"
 msgstr "Zu den Podcasts"
+
+msgid "command.home"
+msgstr "Startseite"
+
+msgid "command.help"
+msgstr "Dokumentation und Hilfe"
 
 msgid "command.plugins"
 msgstr "Zu den Plugins"

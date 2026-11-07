@@ -575,6 +575,9 @@ msgstr "Een programma buiten Podlibre draaien. Alleen extensies die bij Podlibre
 msgid "palette.episodes"
 msgstr "Afleveringen"
 
+msgid "palette.shows"
+msgstr "Podcasts"
+
 msgid "command.bookmark_here"
 msgstr "Bladwijzer bij deze aflevering"
 
@@ -743,6 +746,12 @@ msgstr "Alle programma's"
 
 msgid "command.shows"
 msgstr "Naar Programma's"
+
+msgid "command.home"
+msgstr "Startpagina"
+
+msgid "command.help"
+msgstr "Documentatie en hulp"
 
 msgid "command.plugins"
 msgstr "Naar Extensies"

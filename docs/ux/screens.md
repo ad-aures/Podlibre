@@ -496,13 +496,23 @@ Nothing is lost by it: the trail comes back the moment the field is left.
 The trail used to be a row of buttons, each one a way back up. Back, up and the sidebar are all
 within reach of the same hand, so the field has one job here instead of two.
 
-`Ctrl K` from anywhere. It searches the commands — every action in Podlibre is one — then the
-open show's episodes by title, ranked with recency, so yesterday's episode comes before last
-year's. Typing nothing lists what you were last working on, under the field.
+`Ctrl K` from anywhere. It searches **three things at once**: the features — every action and
+every page in Podlibre is a command, Home and Settings and the documentation among them — the
+**podcasts in the library** by name, and the **episodes of the open podcast** by title, ranked
+with recency so yesterday's episode comes before last year's. Typing nothing lists what you
+were last working on, under the field.
 
-Both halves are matched the same way: letters in order, anywhere, the way an editor does it, so
+All three are matched the same way: letters in order, anywhere, the way an editor does it, so
 `lsds` finds *Le son du silence*. Each group keeps a share of the list, because a shell with
 eight commands in it would otherwise push every episode out of sight.
+
+**The group that answered best is drawn first**, and a group whose letters are merely scattered
+through it goes when another holds them as they were typed. Both halves of that rule are the
+same fix for the same fault: typing `pieds` put the podcast called *Les Pieds sur Terre* under
+five commands with p, i, e, d and s somewhere in them, and typing `home` offered *Rename this
+episode*. The scattered matches earn their place when nothing else answers — `xprt` finds
+*Export locally* — and are noise beside a real match. A command can also carry words it is not
+named by, which is how `help` finds *Documentation and help*.
 
 **Asking** is the other half of the name. Under whatever matched, the last row offers to ask what
 you typed — and when nothing can answer, that row says what would make it work: *install a plugin

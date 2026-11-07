@@ -575,6 +575,9 @@ msgstr "Ejecutar un programa fuera de Podlibre. Solo pueden las extensiones que 
 msgid "palette.episodes"
 msgstr "Episodios"
 
+msgid "palette.shows"
+msgstr "Podcasts"
+
 msgid "command.bookmark_here"
 msgstr "Marcar este episodio"
 
@@ -743,6 +746,12 @@ msgstr "Todos los programas"
 
 msgid "command.shows"
 msgstr "Ir a Programas"
+
+msgid "command.home"
+msgstr "Inicio"
+
+msgid "command.help"
+msgstr "Documentación y ayuda"
 
 msgid "command.plugins"
 msgstr "Ir a Extensiones"

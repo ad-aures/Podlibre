@@ -61,8 +61,9 @@ later one plugs into. What works right now:
   invented, in a form generated from the catalogue rather than written out by hand
 - **Choose how a podcast is made** — pick a workflow, reorder it, add and remove steps; it is
   stored in the show, so it travels with it
-- **Reach anything from the keyboard** through the Prompt in the header: every action, every
-  episode by title, each showing its own shortcut
+- **Reach anything from the keyboard** through the Prompt in the header: every action and every
+  page, every podcast in the library and every episode of the open one, each showing its own
+  shortcut
 - **Bookmark a place to come back to**, an episode or a moment inside one, stored in the show so
   it travels with it
 - **Write a plugin** against the same public API the shipped ones use, from a template with tests

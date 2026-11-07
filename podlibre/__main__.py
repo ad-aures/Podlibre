@@ -25,7 +25,7 @@ from . import __version__
 from . import workflow as W
 from . import fields as F
 from . import i18n, log, notice, paths
-from .commands import Registry
+from .commands import Registry, score
 from . import hookspecs, loader, plugin
 from .settings import Settings
 from .library import Library
@@ -34,7 +34,8 @@ from .show import Show
 from .ui import icons, theme as theming
 from .ui.recents import (LAST_PAGE, OPEN_ON, TEXT_SIZE, Recents,
                          key as recents_key)
-from .ui.screens import HomeCard, HomeEpisode, HomeScreen, Step
+from .ui.screens import (DOCUMENTATION, HomeCard, HomeEpisode, HomeScreen,
+                         Step)
 from .ui.fields_editor import in_declared_order, label_for
 from .ui.window import MainWindow
 
@@ -112,8 +113,12 @@ def build_registry(window: MainWindow) -> Registry:
     # The keystroke, where the shell binds one, so the palette can say so. A
     # shortcut nobody is told about is a shortcut nobody uses.
     for command_id, title_key, where, key, run in (
+            ("nav.home", "command.home", "Podlibre", "",
+             window.go_home),
             ("shows.open", "command.shows", "Shows", "",
              lambda: window.show_page("shows")),
+            ("bookmarks.open", "nav.bookmarks", "Shows", "",
+             window.open_bookmarks),
             ("plugins.open", "command.plugins", "Plugins", "",
              lambda: window.open_settings("nav.plugins")),
             ("tasks.open", "command.tasks", "Tasks", "",
@@ -146,7 +151,31 @@ def build_registry(window: MainWindow) -> Registry:
              QApplication.quit)):
         registry.register(command_id, i18n.t(title_key), run, where=where,
                           shortcut=key)
+    # Reading more, which the field could not reach at all: the home page
+    # offers it and nothing else did. With the words somebody would type
+    # for it that are not in its name.
+    registry.register(
+        "help.open", i18n.t("command.help"),
+        lambda: QDesktopServices.openUrl(QUrl(DOCUMENTATION)),
+        where="Podlibre",
+        keywords=("help", "documentation", "manual", "guide"))
     return registry
+
+
+def find_shows(library, query: str) -> list:
+    """``[(name, folder), …]`` from the library, best match first.
+
+    Scored by the same matcher the commands use, so the same letters find
+    the same kind of thing wherever they are typed. Here rather than in
+    the palette because the library is the launcher's to know about.
+    """
+    scored = []
+    for entry in library.all():
+        rank = score(entry.name, query)
+        if rank is not None:
+            scored.append((rank, entry.name.lower(), entry))
+    scored.sort(key=lambda row: row[:2])
+    return [(entry.name, entry.path) for _rank, _name, entry in scored]
 
 
 def offer_workflows(window: MainWindow, show, scope: str) -> None:
@@ -155,11 +184,18 @@ def offer_workflows(window: MainWindow, show, scope: str) -> None:
     At the level that is on screen: a podcast is made one way and its
     episodes another, and the menu offers the workflows of whichever of
     those the strip is drawing.
+
+    Only the ones that would work. A workflow every step of which needs a
+    plugin nobody has is an empty strip and a dead end, so it is not in
+    the menu until something can serve a step of it.
     """
     offered = window.plugin_workflows()
     current = show.workflow(scope, offered)
+    choices = W.workable(show.workflows(scope, offered),
+                         W.registry(window.plugin_activities()),
+                         window.installed_plugins())
     window.top_bar.offer_workflows(
-        [(one.id, one.name) for one in show.workflows(scope, offered)],
+        [(one.id, one.name) for one in choices],
         current.id if current is not None else "", scope)
 
 
@@ -1725,6 +1761,11 @@ def main(argv: list[str] | None = None) -> int:
         library.add(options["show"])
         window.refresh_sidebar()
 
+    # A podcast by name in the field, as well as the episodes of the one
+    # that is open: with twenty of them the sidebar is a list to read and
+    # the name is the thing somebody has in mind.
+    window.palette.find_shows = lambda query: find_shows(library, query)
+    window.palette.show_chosen.connect(lambda path: open_show(window, path))
     window.top_bar.workflow_chosen.connect(
         lambda scope, which: choose_workflow(window, scope, which))
     window.shows_page.opened.connect(lambda path: open_show(window, path))

@@ -575,6 +575,9 @@ msgstr "Eseguire un programma fuori da Podlibre. Solo le estensioni fornite con 
 msgid "palette.episodes"
 msgstr "Episodi"
 
+msgid "palette.shows"
+msgstr "Podcast"
+
 msgid "command.bookmark_here"
 msgstr "Aggiungi un segnalibro a questo episodio"
 
@@ -743,6 +746,12 @@ msgstr "Tutti i programmi"
 
 msgid "command.shows"
 msgstr "Vai ai Programmi"
+
+msgid "command.home"
+msgstr "Pagina iniziale"
+
+msgid "command.help"
+msgstr "Documentazione e aiuto"
 
 msgid "command.plugins"
 msgstr "Vai alle Estensioni"

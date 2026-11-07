@@ -24,6 +24,11 @@ SHOW = "show"
 EPISODE = "episode"
 
 
+#: Where a scattered match starts. Below it the letters are in the text as
+#: they were typed; at or above it they are merely all present in order.
+SUBSEQUENCE = 1000
+
+
 def score(haystack: str, query: str) -> int | None:
     """How well *haystack* answers *query*, or ``None``. Lower is better.
 
@@ -50,13 +55,16 @@ def score(haystack: str, query: str) -> int | None:
 
     # Subsequence: every letter in order, somewhere.
     total, index = 0, 0
+    # Scored above SUBSEQUENCE, so a caller can tell the two kinds of
+    # match apart: "pieds" is in "Les Pieds sur Terre" and is only
+    # scattered through "Episode details".
     for letter in needle:
         index = haystack.find(letter, index)
         if index < 0:
             return None
         total += index
         index += 1
-    return 1000 + total
+    return SUBSEQUENCE + total
 
 
 @dataclass(frozen=True)
@@ -133,6 +141,13 @@ class Registry:
             if score is not None:
                 scored.append((score, command.title.lower(), command))
         scored.sort(key=lambda row: (row[0], row[1]))
+        if scored and scored[0][0] < SUBSEQUENCE:
+            # Something holds the letters as they were typed. The
+            # scattered matches earn their place when nothing else
+            # answers -- `xprt` finding *Export locally* -- but beside a
+            # real match they are five lines of noise above it: typing
+            # `home` offered Rename this episode.
+            scored = [row for row in scored if row[0] < SUBSEQUENCE]
         return [command for _, _, command in scored[:limit]]
 
     def __len__(self) -> int:

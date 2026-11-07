@@ -575,6 +575,9 @@ msgstr "Run a program outside Podlibre. Only plugins shipped with Podlibre may."
 msgid "palette.episodes"
 msgstr "Episodes"
 
+msgid "palette.shows"
+msgstr "Podcasts"
+
 msgid "command.bookmark_here"
 msgstr "Bookmark this episode"
 
@@ -743,6 +746,12 @@ msgstr "All shows"
 
 msgid "command.shows"
 msgstr "Go to Shows"
+
+msgid "command.home"
+msgstr "Home"
+
+msgid "command.help"
+msgstr "Documentation and help"
 
 msgid "command.plugins"
 msgstr "Go to Plugins"

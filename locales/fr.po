@@ -575,6 +575,9 @@ msgstr "Exécuter un programme hors de Podlibre. Réservé aux greffons livrés 
 msgid "palette.episodes"
 msgstr "Épisodes"
 
+msgid "palette.shows"
+msgstr "Podcasts"
+
 msgid "command.bookmark_here"
 msgstr "Ajouter un signet sur cet épisode"
 
@@ -743,6 +746,12 @@ msgstr "Tous les podcasts"
 
 msgid "command.shows"
 msgstr "Aller aux podcasts"
+
+msgid "command.home"
+msgstr "Accueil"
+
+msgid "command.help"
+msgstr "Documentation et aide"
 
 msgid "command.plugins"
 msgstr "Aller aux plugins"

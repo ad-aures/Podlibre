@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineE
 from .. import workflow as W
 from ..i18n import t
 from . import icons
-from ..commands import ANYWHERE, Registry
+from ..commands import ANYWHERE, SUBSEQUENCE, Registry, score
 from ..tasks import RUNNING
 from .. import fields as F
 from .. import log as L
@@ -1548,6 +1548,8 @@ class CommandPalette(QFrame):
     """
 
     episode_chosen = Signal(int)
+    #: A podcast in the library was chosen. Carries its folder.
+    show_chosen = Signal(str)
     #: It has gone: nothing was chosen, or something was and is being done.
     closed = Signal()
     #: What was typed is a question. Carries it.
@@ -1568,10 +1570,12 @@ class CommandPalette(QFrame):
     VISIBLE_ENTRIES = 9
     #: Room for an answer, which is sentences rather than a line.
     ANSWER_HEIGHT = 90
-    #: Of those, at most this many episodes, and never fewer than this many
-    #: commands. Without a share each, a shell with eight commands in it pushes
-    #: every episode below the fold, and the feature may as well not be there.
+    #: Of those, at most this many episodes and this many podcasts, and never
+    #: fewer than this many commands. Without a share each, a shell with eight
+    #: commands in it pushes every episode below the fold, and the feature may
+    #: as well not be there.
     MAX_EPISODES = 4
+    MAX_SHOWS = 4
     MIN_COMMANDS = 3
 
     def __init__(self, registry: Registry, parent=None):
@@ -1581,6 +1585,10 @@ class CommandPalette(QFrame):
         self._scope = ANYWHERE
         #: Set by whoever opens a show. Takes the query, returns episodes.
         self.find_episodes = None
+        #: Set by the launcher, which has the library. Takes the query,
+        #: returns `[(name, folder), …]`. The field is where somebody with
+        #: twenty podcasts opens one by typing its name.
+        self.find_shows = None
         #: Whether anything can answer a question. Set by the window, which
         #: is told by whoever loaded the plugins.
         self.can_ask = False
@@ -1615,19 +1623,17 @@ class CommandPalette(QFrame):
     def refresh(self, query: str = "") -> None:
         self.results.clear()
 
-        # Episodes first, because what is left is what the commands may have.
+        # What the library and the open podcast hold first, because what is
+        # left of the list is what the commands may have.
         episodes = self._episodes(query)[:self.MAX_EPISODES]
-        headings = 2 if episodes else 0
-        room = self.VISIBLE_ENTRIES - len(episodes) - headings
+        shows = self._shows(query)[:self.MAX_SHOWS]
+        found = [group for group in (shows, episodes) if group]
+        room = (self.VISIBLE_ENTRIES - len(episodes) - len(shows)
+                - 2 * len(found))
         commands = self.registry.search(query, self._scope,
                                         limit=max(room, self.MIN_COMMANDS))
-        # Both headings only when both have something: a single heading over a
-        # single group is noise, and an empty group should not reserve a line.
-        label_them = bool(commands) and bool(episodes)
 
-        if commands:
-            if label_them:
-                self._heading(t("palette.commands"))
+        def draw_commands() -> None:
             for command in commands:
                 where = f"      ·  {command.where}" if command.where else ""
                 # The keystroke, where there is one. A shortcut nobody is told
@@ -1636,11 +1642,36 @@ class CommandPalette(QFrame):
                 key = f"      {command.shortcut}" if command.shortcut else ""
                 self._row(command.title + where + key, command.id, "command")
 
-        if episodes:
-            if label_them:
-                self._heading(t("palette.episodes"))
+        def draw_shows() -> None:
+            for name, folder in shows:
+                self._row(name, folder, "show")
+
+        def draw_episodes() -> None:
             for episode in episodes:
                 self._row(episode.title, episode.id, "episode")
+
+        # Best answer first, group by group. Drawn in a fixed order, the
+        # podcast called *Les Pieds sur Terre* sat under five commands
+        # with those letters scattered through them.
+        groups = [(self._best(query, [c.title for c in commands]),
+                   t("palette.commands"), draw_commands, commands),
+                  (self._best(query, [name for name, _f in shows]),
+                   t("palette.shows"), draw_shows, shows),
+                  (self._best(query, [e.title for e in episodes]),
+                   t("palette.episodes"), draw_episodes, episodes)]
+        best = min((rank for rank, _h, _d, held in groups if held),
+                   default=SUBSEQUENCE * 2)
+        # A group whose letters are merely scattered through it goes, when
+        # another holds them as they were typed: the same rule the commands
+        # are filtered by, applied across the groups as well.
+        drawing = [group for group in sorted(groups, key=lambda g: g[0])
+                   if group[3] and not group[0] >= SUBSEQUENCE > best]
+        # Headings only once there is more than one kind of thing in the
+        # list: a single heading over a single group is noise.
+        for _rank, heading, draw, _held in drawing:
+            if len(drawing) > 1:
+                self._heading(heading)
+            draw()
 
         # Last, under whatever matched: the question is what to do with a
         # line that is none of the things above it. Offered even when
@@ -1701,6 +1732,18 @@ class CommandPalette(QFrame):
         frame = 2 * self.results.frameWidth()
         self.results.setFixedHeight(sum(heights) + frame + 4)
 
+    @staticmethod
+    def _best(query: str, said) -> int:
+        """How well the best of *said* answers *query*. Lower is better.
+
+        The matcher the commands are ranked by, so a podcast's name and a
+        command are compared on the same scale rather than by which group
+        happens to be drawn first.
+        """
+        ranks = [rank for rank in (score(one, query) for one in said)
+                 if rank is not None]
+        return min(ranks) if ranks else SUBSEQUENCE * 2
+
     def _episodes(self, query: str) -> list:
         if self.find_episodes is None:
             return []
@@ -1709,6 +1752,17 @@ class CommandPalette(QFrame):
         except Exception:                                   # noqa: BLE001
             # A palette that will not open because the show file is busy is
             # worse than a palette with no episodes in it.
+            return []
+
+    def _shows(self, query: str) -> list:
+        """The podcasts whose names answer *query*, best first."""
+        if self.find_shows is None:
+            return []
+        try:
+            return list(self.find_shows(query))
+        except Exception:                                   # noqa: BLE001
+            # The same reason as above: a library file somebody has edited
+            # by hand should not be a field that will not open.
             return []
 
     def _heading(self, text: str) -> None:
@@ -1754,8 +1808,11 @@ class CommandPalette(QFrame):
             self.asked.emit(item.data(self.PAYLOAD))
             return
         self.close_up()
-        if item.data(self.KIND) == "episode":
+        kind = item.data(self.KIND)
+        if kind == "episode":
             self.episode_chosen.emit(item.data(self.PAYLOAD))
+        elif kind == "show":
+            self.show_chosen.emit(item.data(self.PAYLOAD))
         else:
             self.registry.run(item.data(self.PAYLOAD))
 
