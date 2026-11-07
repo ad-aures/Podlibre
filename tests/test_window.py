@@ -4022,6 +4022,83 @@ class TestWherePodlibreOpens(WindowTestCase):
         self.assertTrue(home.isChecked())
 
 
+class TestHowLargeTheTextIsIsASetting(WindowTestCase):
+    """Ten points is what the interface was drawn against, and too small for
+    some readers. The whole of it follows the choice, not the body text alone.
+    """
+
+    def launcher(self):
+        import podlibre.__main__ as launcher
+
+        return launcher
+
+    def shipped(self) -> dict:
+        from podlibre import paths as _paths
+        from podlibre.ui import theme as theming
+
+        return theming.discover(_paths.THEMES)
+
+    def settings(self):
+        """The real Settings page, wired by the launcher.
+
+        The application's font and sheet are put back afterwards: they belong
+        to the process, and a test that leaves them larger leaves every test
+        after it measuring a different window.
+        """
+        from PySide6.QtGui import QFont
+
+        was = QFont(self.app.font()), self.app.styleSheet()
+        self.addCleanup(self.app.setStyleSheet, was[1])
+        self.addCleanup(self.app.setFont, was[0])
+        window = self.window()
+        self.launcher().add_settings(self.app, window, self.shipped(), "light")
+        return window
+
+    def button(self, window, named: str):
+        found, = [b for b in window.settings_page.findChildren(QPushButton)
+                  if b.text() == i18n.t(f"prefs.text_{named}")]
+        return found
+
+    def test_the_four_sizes_are_offered(self):
+        window = self.settings()
+        for named in ("small", "normal", "large", "larger"):
+            self.assertTrue(self.button(window, named).isEnabled(), named)
+
+    def test_choosing_one_draws_everything_at_it(self):
+        """The application font, for what the sheet does not name -- a menu, a
+        dialog, a plugin's own widget -- and the sheet, for the rest."""
+        window = self.settings()
+        self.button(window, "larger").click()
+        self.assertEqual(self.app.font().pointSizeF(), 14.0)
+        # 14 * 1.7: the screen titles went with it.
+        self.assertIn("font-size: 23.8pt", self.app.styleSheet())
+        self.assertNotIn("font-size: 17.0pt", self.app.styleSheet())
+
+    def test_and_it_is_what_the_next_launch_opens_at(self):
+        from podlibre.ui.recents import TEXT_SIZE
+
+        window = self.settings()
+        self.button(window, "large").click()
+        self.assertEqual(QSettings().value(TEXT_SIZE), "large")
+        self.assertEqual(self.launcher().text_size(), "large")
+
+    def test_the_one_in_force_is_the_one_that_looks_chosen(self):
+        window = self.settings()
+        self.button(window, "small").click()
+        self.assertTrue(self.button(window, "small").isChecked())
+        self.assertEqual(self.button(window, "small").property("variant"),
+                         "primary")
+        self.assertFalse(self.button(window, "normal").isChecked())
+
+    def test_a_size_nobody_recognises_reads_as_the_usual_one(self):
+        """A hand-edited settings file should not start a window
+        with no font at all."""
+        from podlibre.ui.recents import TEXT_SIZE
+
+        QSettings().setValue(TEXT_SIZE, "enormous")
+        self.assertEqual(self.launcher().text_size(), "normal")
+
+
 class TestTheWorkflowMenu(WindowTestCase):
     """The far end of the strip says which workflow this podcast is being
     made with, and offers the others.

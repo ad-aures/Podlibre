@@ -35,6 +35,8 @@ SETTING = "home/recents"
 #: key spelled out in two modules is a key that can be renamed in one.
 LAST_PAGE = "ui/last_page"
 OPEN_ON = "ui/open_on"
+#: Which of `theme.TEXT_SIZES` the interface is drawn at.
+TEXT_SIZE = "ui/text_size"
 
 #: How many openings are remembered. Longer than any home page is, so that
 #: pinning something a fortnight old still finds it in the order; short

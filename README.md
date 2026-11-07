@@ -69,6 +69,8 @@ later one plugs into. What works right now:
 - **Read it in your language** — English, French, German, Dutch, Italian and Spanish, all six
   written
 - **Switch between a light and a dark theme**, each one fourteen colours in a file
+- **Set how large the text is** — nine, ten, twelve or fourteen points, and every size in the
+  interface follows it
 
 And what it does **not** do yet, stated plainly rather than implied:
 

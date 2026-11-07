@@ -32,7 +32,7 @@ from .library import Library
 from .tasks import TaskRegistry
 from .show import Show
 from .ui import icons, theme as theming
-from .ui.recents import (LAST_PAGE, OPEN_ON, Recents,
+from .ui.recents import (LAST_PAGE, OPEN_ON, TEXT_SIZE, Recents,
                          key as recents_key)
 from .ui.screens import HomeCard, HomeEpisode, HomeScreen, Step
 from .ui.fields_editor import in_declared_order, label_for
@@ -55,21 +55,27 @@ APPLICATION = "Podlibre"
 APP_ID = "org.podlibre.Podlibre"
 
 
-def _use_interface_font(app) -> None:
-    """Cantarell if the machine has it, else the best thing it does have.
+def _use_interface_font(app, points: float = theming.BASE_SIZE) -> None:
+    """Cantarell if the machine has it, else the best thing it does have,
+    at *points*.
 
     Qt's default is whatever "Sans Serif" resolves to, which is usually a face
     chosen for documents rather than interfaces and makes the whole application
     look unconsidered.
+
+    The size is set here as well as in the stylesheet, because a widget the
+    sheet does not name -- a menu, a dialog, a plugin's own -- is drawn in
+    the application font and would stay at the default size.
     """
     from PySide6.QtGui import QFont, QFontDatabase
     families = set(QFontDatabase.families())
+    font = QFont(app.font())
     for name in theming.FONT_NAMES:
         if name in families:
             font = QFont(name)
-            font.setPointSizeF(10.0)
-            app.setFont(font)
-            return
+            break
+    font.setPointSizeF(points)
+    app.setFont(font)
 
 
 def state_dir() -> str:
@@ -461,6 +467,13 @@ def add_about(window: MainWindow) -> None:
     window.about_requested.connect(show_it)
 
 
+def text_size() -> str:
+    """The name of the size the interface is drawn at: one of
+    `theme.TEXT_SIZES`, and the middle one unless somebody chose."""
+    said = QSettings().value(TEXT_SIZE, "normal")
+    return said if said in theming.TEXT_SIZES else "normal"
+
+
 def where_to_open() -> str:
     """Which of the two it is. The home page unless somebody said
     otherwise, because that is the page that says what to do next."""
@@ -526,11 +539,28 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
     from .ui.screens import PreferencesScreen
 
     screen = PreferencesScreen(themes, i18n.LANGUAGES, theme=theme_id,
-                               language="en", start=where_to_open())
+                               language="en", start=where_to_open(),
+                               text=text_size())
     window.settings_page.add_pane("prefs.title", screen, first=True)
 
+    #: Which theme is applied, so a change of text size can draw the sheet
+    #: again without being told twice which theme it is drawing.
+    applied = {"theme": theme_id}
+
+    def redraw() -> None:
+        """The sheet again, at the theme and the size now in force.
+
+        Both are in one sheet -- every size in it is a multiple of the
+        base -- so either choice means writing the whole thing out again.
+        """
+        points = theming.point_size(text_size())
+        _use_interface_font(app, points)
+        app.setStyleSheet(theming.stylesheet(themes[applied["theme"]],
+                                             points))
+
     def use_theme(key: str) -> None:
-        app.setStyleSheet(theming.stylesheet(themes[key]))
+        applied["theme"] = key
+        redraw()
         theming.use(themes[key])
         # Every icon on screen is a pixmap painted in the old theme's ink
         # until it is drawn again.
@@ -551,9 +581,24 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         QSettings().setValue(OPEN_ON, where)
         screen.chose(start=where)
 
+    def use_text_size(named: str) -> None:
+        """Draw everything at the new size, and remember it.
+
+        The icons as well: each is a pixmap painted at the size it was
+        asked for, and they are drawn beside the words.
+        """
+        QSettings().setValue(TEXT_SIZE, named)
+        redraw()
+        icons.repaint(window)
+        # Three sentences on the home page are given the height their
+        # words need, and nothing asks them again when the font changes.
+        window.home_page.refit()
+        screen.chose(text=named)
+
     screen.theme_chosen.connect(use_theme)
     screen.language_chosen.connect(use_language)
     screen.start_chosen.connect(use_start)
+    screen.text_chosen.connect(use_text_size)
 
 
 def attach_show(window: MainWindow, show) -> None:
@@ -1647,12 +1692,13 @@ def main(argv: list[str] | None = None) -> int:
     language = (options["language"]
                 or os.environ.get("PODLIBRE_LANGUAGE", "en"))
     i18n.set_language(paths.LOCALES, language)
-    _use_interface_font(app)
+    points = theming.point_size(text_size())
+    _use_interface_font(app, points)
     themes = theming.discover(paths.THEMES)
     chosen = themes.get(options["theme"]
                         or os.environ.get("PODLIBRE_THEME", "light")) or next(
         iter(themes.values()))
-    app.setStyleSheet(theming.stylesheet(chosen))
+    app.setStyleSheet(theming.stylesheet(chosen, points))
     theming.use(chosen)
 
     library = Library(os.path.join(state_dir(), "library.json"))

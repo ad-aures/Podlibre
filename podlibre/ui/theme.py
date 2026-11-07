@@ -138,6 +138,20 @@ def _mix(top: str, bottom: str, amount: float) -> str:
 FONT_NAMES = ("Cantarell", "Inter", "Adwaita Sans", "Noto Sans")
 FONT_STACK = ", ".join('"%s"' % name for name in FONT_NAMES) + ", sans-serif"
 
+#: What the interface font can be set to, in points, by the name the setting
+#: holds. Named sizes rather than a number somebody types: 10 is what the rest
+#: of the design is drawn against, and the others move every size in the sheet
+#: with them rather than the body text alone.
+TEXT_SIZES = {"small": 9.0, "normal": 10.0, "large": 12.0, "larger": 14.0}
+
+#: The one the interface was drawn against.
+BASE_SIZE = TEXT_SIZES["normal"]
+
+
+def point_size(named: str) -> float:
+    """The size that name stands for, or the default for one nobody knows."""
+    return TEXT_SIZES.get(named, BASE_SIZE)
+
 
 #: The theme currently applied. A stylesheet cannot reach a widget that paints
 #: its own content -- the checkbox draws a rounded box and a tick with a
@@ -201,12 +215,23 @@ def _palette(theme: Theme) -> dict:
     return c
 
 
-def stylesheet(theme: Theme) -> str:
-    """The whole of Podlibre's appearance, from a dozen colours."""
+def stylesheet(theme: Theme, base: float = BASE_SIZE) -> str:
+    """The whole of Podlibre's appearance, from a dozen colours.
+
+    *base* is the interface font's size in points. Every size in the
+    sheet is a multiple of it, so the setting moves the whole interface:
+    a reader who needs larger text needs the headings and the quiet lines
+    larger too, not a body font that has caught up with its own captions.
+    """
     # A copy: `palette` hands back the one it keeps, and the font is this
     # function's own business rather than part of the theme.
     c = dict(palette(theme))
     c["font"] = FONT_STACK
+    # Rounded to a tenth of a point: Qt takes a fraction, and a sheet
+    # full of 13.600000000000001pt is a sheet nobody can read.
+    for name, ratio in (("pt", 1.0), ("pt_small", 0.9),
+                        ("pt_tiny", 0.8), ("pt_title", 1.7)):
+        c[name] = f"{base * ratio:.1f}"
     return f"""
 /* Generated from the {theme.name} palette. */
 /* No background on bare QWidget: it would paint every anonymous container --
@@ -216,7 +241,7 @@ def stylesheet(theme: Theme) -> str:
 QWidget {{
     color: {c['text']};
     font-family: {c['font']};
-    font-size: 10pt;
+    font-size: {c['pt']}pt;
 }}
 QMainWindow, QDialog {{ background: {c['window']}; }}
 #Content {{ background: {c['window']}; }}
@@ -234,7 +259,7 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
     border-radius: 8px;
 }}
 #HeaderTitle {{ font-weight: bold; }}
-#HeaderSubtitle {{ color: {c['text_dim']}; font-size: 9pt; }}
+#HeaderSubtitle {{ color: {c['text_dim']}; font-size: {c['pt_small']}pt; }}
 
 /* --- sidebar --- */
 #Sidebar {{
@@ -265,7 +290,7 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
 /* A chip states a fact and can be clicked to take it back; it is not a
    command, and should not look like one. */
 #Chip, #ChipOff {{
-    font-size: 8pt;
+    font-size: {c['pt_tiny']}pt;
     padding: 4px 11px;
     border-radius: 10px;
     background: {c['accent_soft']};
@@ -285,14 +310,14 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
 }}
 #SidebarHeading {{
     color: {c['text_faint']};
-    font-size: 8pt;
+    font-size: {c['pt_tiny']}pt;
     font-weight: bold;
     padding: 10px 9px 3px 9px;
 }}
 
 /* --- content --- */
-#ScreenTitle {{ font-size: 17pt; font-weight: bold; }}
-#WelcomeHint {{ color: {c['text_faint']}; font-size: 9pt; }}
+#ScreenTitle {{ font-size: {c['pt_title']}pt; font-weight: bold; }}
+#WelcomeHint {{ color: {c['text_faint']}; font-size: {c['pt_small']}pt; }}
 #ScreenSubtitle {{ color: {c['text_dim']}; }}
 
 /* The workflow ribbon: a band under the header showing where this episode is.
@@ -344,14 +369,14 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
 /* A card's own heading and the dim line under it: the plugin's name, then
    its id, which is what a bug report needs and a reader does not. */
 #CardTitle {{ font-weight: bold; }}
-#CardSubtitle {{ color: {c['text_faint']}; font-size: 9pt; }}
+#CardSubtitle {{ color: {c['text_faint']}; font-size: {c['pt_small']}pt; }}
 /* A quiet heading over a group of rows: the workflow's phases, and the kinds
    of trouble in the Errors tab. The same shape because they do the same job --
    naming what the rows under them are -- and a second size of small bold grey
    heading would be a difference that means nothing. */
 #PhaseHeading, #TroubleHeading {{
     color: {c['text_faint']};
-    font-size: 8pt;
+    font-size: {c['pt_tiny']}pt;
     font-weight: bold;
 }}
 #Card, QListWidget, QTreeWidget {{
@@ -430,7 +455,11 @@ QPlainTextEdit {{ color: {c['text']}; }}
     border: 1px solid {c['accent']};
     border-radius: 10px;
 }}
-#TagWord {{ color: {c['accent']}; font-size: 9pt; background: transparent; }}
+#TagWord {{
+    color: {c['accent']};
+    font-size: {c['pt_small']}pt;
+    background: transparent;
+}}
 #TagRemove {{ background: transparent; border: none; padding: 0; }}
 #TagRemove:hover {{ background: {c['surface']}; border-radius: 6px; }}
 
@@ -501,7 +530,7 @@ QComboBox QAbstractItemView::item:hover {{
    Bare labels, so the shape is on the label itself. The workflow's own
    states are not these -- see the block below. */
 #PillDone, #PillOngoing, #PillReady, #PillWaiting, #PillBlocked {{
-    font-size: 8pt;
+    font-size: {c['pt_tiny']}pt;
     font-weight: bold;
     padding: 3px 10px;
     border-radius: 9px;
@@ -585,10 +614,10 @@ QComboBox QAbstractItemView::item:hover {{
     padding: 2px;
 }}
 #CardTool:hover {{ background: {c['sunk']}; }}
-#HomeCardText {{ color: {c['text_dim']}; font-size: 9pt; }}
+#HomeCardText {{ color: {c['text_dim']}; font-size: {c['pt_small']}pt; }}
 /* What the card says under its own breath: how many episodes, which was
    last, what there is to do next. */
-#HomeCardQuiet {{ color: {c['text_faint']}; font-size: 9pt; }}
+#HomeCardQuiet {{ color: {c['text_faint']}; font-size: {c['pt_small']}pt; }}
 /* A tip: worth reading on the way past, which the grey line under a grey
    line was not -- the two quietest things on the page were the only two
    with something to say. A soft accent ground, and a bulb beside it that
@@ -599,7 +628,7 @@ QComboBox QAbstractItemView::item:hover {{
     border: 1px solid {c['accent_soft']};
     border-radius: 10px;
 }}
-#HomeTipWord {{ color: {c['text']}; font-size: 9pt; }}
+#HomeTipWord {{ color: {c['text']}; font-size: {c['pt_small']}pt; }}
 #HomeTipMark {{ background: transparent; }}
 /* What the project has to say about this build. Quiet: a yellow border
    and a warning sign made "come and write a plugin" look like an error
@@ -610,7 +639,7 @@ QComboBox QAbstractItemView::item:hover {{
     border: 1px solid {c['hairline']};
     border-radius: 10px;
 }}
-#HomeNoticeWord {{ color: {c['text_dim']}; font-size: 9pt; }}
+#HomeNoticeWord {{ color: {c['text_dim']}; font-size: {c['pt_small']}pt; }}
 /* A step's mark on a card. A button, because pressing one opens that step,
    and nothing about it should say "button": it is a mark in a row of marks
    and a frame round each would be a row of boxes. */
@@ -662,7 +691,7 @@ QComboBox QAbstractItemView::item:hover {{
 #Chip:hover {{ background: {c['sunk']}; }}
 #ChipMark, #StateMark {{ background: transparent; }}
 #ChipWord {{ color: {c['text_dim']}; background: transparent; }}
-#StateWord {{ font-size: 8pt; color: {c['text_faint']};
+#StateWord {{ font-size: {c['pt_tiny']}pt; color: {c['text_faint']};
               background: transparent; }}
 /* The phase you are in, on the strip. The ring and the darker word say
    "here", while the mark goes on saying how the work is going: two signals
@@ -681,7 +710,7 @@ QComboBox QAbstractItemView::item:hover {{
    enough not to compete with the work above them. */
 #PanelTab {{
     color: {c['text_dim']};
-    font-size: 9pt;
+    font-size: {c['pt_small']}pt;
     padding: 2px 10px;
     border-radius: 5px;
 }}
@@ -710,11 +739,11 @@ QComboBox QAbstractItemView::item:hover {{
 }}
 #StatusBar {{
     color: {c['text_dim']};
-    font-size: 9pt;
+    font-size: {c['pt_small']}pt;
 }}
 #TaskPercent {{
     color: {c['text_dim']};
-    font-size: 9pt;
+    font-size: {c['pt_small']}pt;
 }}
 
 /* --- what a feed is missing, as a list to click through --- */
@@ -744,7 +773,7 @@ QComboBox QAbstractItemView::item:hover {{
 }}
 #PaletteSection {{
     color: {c['text_faint']};
-    font-size: 8pt;
+    font-size: {c['pt_tiny']}pt;
     font-weight: bold;
     padding: 8px 12px 2px 12px;
 }}

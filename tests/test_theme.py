@@ -55,6 +55,50 @@ class TestShippedThemes(unittest.TestCase):
         self.assertNotEqual(light["text"], dark["text"])
 
 
+class TestHowLargeTheTextIs(unittest.TestCase):
+    """The interface font's size is a setting, because some readers need it
+    larger than the ten points the rest of the design is drawn against.
+
+    Every size in the sheet is a multiple of it. A body font that grows while
+    its own headings and captions stay put is not larger text, it is a page
+    that has lost its order.
+    """
+
+    def setUp(self):
+        self.theme = T.discover(SHIPPED)["light"]
+
+    def sizes(self, base=None) -> set:
+        """Every size the sheet asks for, in points."""
+        import re
+
+        sheet = (T.stylesheet(self.theme) if base is None
+                 else T.stylesheet(self.theme, base))
+        return {float(said) for said in
+                re.findall(r"font-size:\s*([\d.]+)pt", sheet)}
+
+    def test_the_default_is_what_the_design_was_drawn_against(self):
+        self.assertEqual(T.BASE_SIZE, 10.0)
+        self.assertIn(10.0, self.sizes())
+
+    def test_every_size_in_the_sheet_is_a_multiple_of_the_base(self):
+        """Which is also the test that no size was left written down: one
+        rule missed and the set would hold a number from another base."""
+        for base in (9.0, 10.0, 12.0, 14.0):
+            self.assertEqual(self.sizes(base),
+                             {round(base * ratio, 1)
+                              for ratio in (1.0, 0.9, 0.8, 1.7)}, base)
+
+    def test_the_four_named_sizes_are_in_order(self):
+        named = sorted(T.TEXT_SIZES, key=T.TEXT_SIZES.get)
+        self.assertEqual(named, ["small", "normal", "large", "larger"])
+        self.assertEqual(T.point_size("larger"), 14.0)
+
+    def test_a_name_nobody_knows_is_the_size_everybody_gets(self):
+        """A hand-edited settings file is not a reason to have no font."""
+        self.assertEqual(T.point_size("enormous"), T.BASE_SIZE)
+        self.assertEqual(T.point_size(""), T.BASE_SIZE)
+
+
 class TestWritingOne(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="podlibre-theme-")

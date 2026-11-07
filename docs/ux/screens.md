@@ -674,6 +674,14 @@ that one.
 One light theme and one dark, following the system by default. Six languages at launch: English,
 French, German, Dutch, Italian and Spanish.
 
+**How large the text is, is a setting**: Small, Normal, Large or Larger — nine, ten, twelve or
+fourteen points. Ten is what the rest of the design is drawn against and too small for some
+readers, which is reason enough for it not to be a constant. Every size in the stylesheet is a
+multiple of it, so the headings and the quiet lines grow with the words: a body font that
+catches up with its own captions is not larger text, it is a page that has lost its order. Four
+named sizes rather than a number to type, because a size somebody types is a size that can be
+wrong. It applies as it is chosen and is remembered for the next launch.
+
 A scrollbar is drawn where there is more than fits, in both themes, and **it can be seen**: it
 used to be four pixels of the line colour, which on the light theme is near-white on white, so a
 list of eight plugins looked like a list of two with nothing on screen to say otherwise. The

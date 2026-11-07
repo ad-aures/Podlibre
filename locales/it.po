@@ -257,6 +257,24 @@ msgstr "La pagina iniziale"
 msgid "prefs.start_last"
 msgstr "Dove avevo lasciato"
 
+msgid "prefs.text"
+msgstr "Dimensione del testo"
+
+msgid "prefs.text_hint"
+msgstr "Quanto grande è disegnata tutta l'interfaccia, titoli e righe discrete compresi."
+
+msgid "prefs.text_small"
+msgstr "Piccola"
+
+msgid "prefs.text_normal"
+msgstr "Normale"
+
+msgid "prefs.text_large"
+msgstr "Grande"
+
+msgid "prefs.text_larger"
+msgstr "Più grande"
+
 msgid "plugins.title"
 msgstr "Estensioni"
 

@@ -39,6 +39,7 @@ from .. import log as L
 from .. import workflow as W
 from ..i18n import t
 from . import icons
+from .theme import TEXT_SIZES as _TEXT_SIZES
 from .theme import TOKENS as _THEME_TOKENS
 from .theme import in_force as theme_in_force
 from ..tasks import CANCELLED, DONE, FAILED, RUNNING
@@ -780,17 +781,21 @@ class SettingsScreen(QWidget):
 class PreferencesScreen(QWidget):
     """Appearance and language, applied as they are chosen.
 
-    Both are small on purpose. A theme is thirteen colours in a file and a
-    language is a catalogue; neither should need a settings tree to reach.
+    Each is small on purpose. A theme is fourteen colours in a file, a
+    language is a catalogue, and the text size is one of four; none should
+    need a settings tree to reach.
     """
 
     theme_chosen = Signal(str)
     language_chosen = Signal(str)
     #: Where Podlibre should open: `"home"` or `"last"`.
     start_chosen = Signal(str)
+    #: How large the interface is drawn: a name from `theme.TEXT_SIZES`.
+    text_chosen = Signal(str)
 
     def __init__(self, themes: dict, languages: dict, *, theme: str = "light",
-                 language: str = "en", start: str = "home", parent=None):
+                 language: str = "en", start: str = "home",
+                 text: str = "normal", parent=None):
         super().__init__(parent)
         page, outer, self._headings = _screen(t("prefs.title"), t("prefs.subtitle"))
         # Kept because this screen redraws itself when the language changes,
@@ -798,6 +803,7 @@ class PreferencesScreen(QWidget):
         self._themes, self._languages = themes, languages
         self._theme, self._language = theme, language
         self._start = start
+        self._text = text
         self._groups = QVBoxLayout()
         self._groups.setContentsMargins(0, 0, 0, 0)
         self._groups.setSpacing(14)
@@ -834,7 +840,7 @@ class PreferencesScreen(QWidget):
         self._draw()
 
     def chose(self, *, theme: str | None = None, language: str | None = None,
-              start: str | None = None):
+              start: str | None = None, text: str | None = None):
         """Remember what is now in force, and show it as chosen.
 
         Shown as well as remembered: a row of these is one choice, and a
@@ -845,6 +851,7 @@ class PreferencesScreen(QWidget):
         self._theme = theme or self._theme
         self._language = language or self._language
         self._start = start or self._start
+        self._text = text or self._text
         self._mark()
 
     def _draw(self) -> None:
@@ -865,6 +872,14 @@ class PreferencesScreen(QWidget):
             t("prefs.start"), t("prefs.start_hint"),
             [("home", t("prefs.start_home")), ("last", t("prefs.start_last"))],
             "_start", self.start_chosen))
+        # Named sizes rather than a number to type: what the interface is
+        # drawn against is 10pt, and the others move every size in the
+        # sheet with them.
+        self._groups.addWidget(self._group(
+            t("prefs.text"), t("prefs.text_hint"),
+            [(named, t(f"prefs.text_{named}"))
+             for named in sorted(_TEXT_SIZES, key=_TEXT_SIZES.get)],
+            "_text", self.text_chosen))
         self._mark()
 
     def _group(self, title: str, hint: str, options, held: str,
@@ -1669,6 +1684,16 @@ class HomeScreen(QWidget):
         self._foot_width = wanted
         for band in (self._head, self._notice, self._foot):
             band.setFixedWidth(wanted)
+        self.refit()
+
+    def refit(self) -> None:
+        """Measure the three sentences again, at the font now in force.
+
+        Each is given the height its words need at the width it has,
+        because a word-wrapped label keeps whatever height it was last
+        given. Nothing asks them again when the text size changes under
+        them, and a larger size cut the last line off each.
+        """
         self._fit_tip()
         self._fit_baseline()
         self._draw_notice()

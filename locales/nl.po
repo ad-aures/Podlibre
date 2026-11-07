@@ -257,6 +257,24 @@ msgstr "De startpagina"
 msgid "prefs.start_last"
 msgstr "Waar ik gebleven was"
 
+msgid "prefs.text"
+msgstr "Tekstgrootte"
+
+msgid "prefs.text_hint"
+msgstr "Hoe groot de hele interface wordt getekend, koppen en stille regels inbegrepen."
+
+msgid "prefs.text_small"
+msgstr "Klein"
+
+msgid "prefs.text_normal"
+msgstr "Normaal"
+
+msgid "prefs.text_large"
+msgstr "Groot"
+
+msgid "prefs.text_larger"
+msgstr "Groter"
+
 msgid "plugins.title"
 msgstr "Extensies"
 
