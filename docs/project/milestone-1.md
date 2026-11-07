@@ -69,15 +69,16 @@ and notarisation — a decision rather than a task.
 ## What it does not deliver
 
 Transcription and language models have their place in the workflow and no implementation at all.
-Their steps read *needs a plugin* until one provides them, rather than appearing to work, which
-is what a stub would mean in practice.
+Their steps are named in it and drawn nowhere until something serves them, rather than appearing
+to work, which is what a stub would mean in practice. Installing the plugin that serves one puts
+the step back where the workflow named it.
 
 The engines arrive in Milestone 3 and after, where the project description funds them. Naming
 their seams now is what stops the architecture being rewritten to accommodate them later; writing
 hollow versions of them now would only be a way of appearing further along than we are.
 
 The same applies to the editor's deeper features (Milestone 4), chapter editing (Milestone 5)
-and publishing (Milestone 6). Each is an activity the workflow already knows about, greyed until
+and publishing (Milestone 6). Each is an activity the workflow already names, and draws once
 its plugin exists.
 
 Metadata editing is here, ahead of its milestone, because it cost almost nothing once the field

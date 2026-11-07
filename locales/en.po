@@ -705,9 +705,6 @@ msgstr "Waiting"
 msgid "workflow.starting"
 msgstr "Starting {step}…"
 
-msgid "workflow.needs_plugin_hint"
-msgstr "No plugin installed can do this step yet."
-
 msgid "workflow.waiting_for"
 msgstr "Waiting for: {fields}"
 

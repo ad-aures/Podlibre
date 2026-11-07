@@ -71,14 +71,19 @@ def phase_title_key(phase_id: str) -> str:
 # is not finished", which no amount of reading the show file can answer --
 # which is why it is the one state handed in from outside rather than worked
 # out here.
-STATE_NEEDS_PLUGIN = "needs_plugin"   # nothing installed serves it
 STATE_DONE = "done"                   # the data says so, or the user did
 STATE_ONGOING = "ongoing"             # a task is running for it right now
 STATE_ACTIVE = "active"               # open in front of the user, unfinished
 STATE_NOT_READY = "not_ready"         # something it needs does not exist yet
 STATE_READY = "ready"                 # it can be started
 
-STATES = (STATE_NEEDS_PLUGIN, STATE_DONE, STATE_ONGOING, STATE_ACTIVE,
+# There is no state for "nothing serves this". A step no installed plugin
+# and not the shell can serve is left out of the traversal entirely, so
+# nothing draws it: the strip, the workflow page and the cards on the home
+# page all read these rows. Transcription with no engine installed is a
+# gap in what is installed rather than work waiting to be done, and the
+# place that says so is the Plugins screen.
+STATES = (STATE_DONE, STATE_ONGOING, STATE_ACTIVE,
           STATE_NOT_READY, STATE_READY)
 
 
@@ -536,6 +541,19 @@ def builtin_workflows(scope: str | None = None) -> tuple[Workflow, ...]:
 
 
 # -- what the navigation draws -----------------------------------------------
+def workable(workflows: Iterable[Workflow], known: dict[str, Activity],
+             installed: Iterable[str] = ()) -> list[Workflow]:
+    """The workflows with at least one step something can serve.
+
+    A workflow whose every step needs a plugin nobody has installed draws
+    as an empty strip and cannot be worked through, so it is not offered.
+    """
+    installed = set(installed)
+    return [one for one in workflows
+            if any(activity.is_available(installed)
+                   for activity in one.resolve(known))]
+
+
 def progress(workflow: Workflow, known: dict[str, Activity], context: Context,
              installed: Iterable[str] = (), active: str = ""
              ) -> list[tuple[Activity, str]]:
@@ -550,14 +568,18 @@ def progress(workflow: Workflow, known: dict[str, Activity], context: Context,
     only the shell can say what somebody is sitting in front of. A step that
     runs itself is never marked that way -- nobody is filling it in, and the
     mark would stop it starting, since starting is what `ready` triggers.
+
+    A step nothing can serve is left out. It cannot be opened, started or
+    finished, so a row for it is a row that does nothing on every screen
+    that draws one.
     """
     installed = set(installed)
     context.invalidate()
     rows = []
     for activity in workflow.resolve(known):
         if not activity.is_available(installed):
-            rows.append((activity, STATE_NEEDS_PLUGIN))
-        elif activity.is_complete(context):
+            continue
+        if activity.is_complete(context):
             rows.append((activity, STATE_DONE))
         elif activity.is_running(context):
             rows.append((activity, STATE_ONGOING))
@@ -594,8 +616,9 @@ def phase_progress(workflow: Workflow, known: dict[str, Activity],
 
     A phase takes the state of the most interesting thing in it: ongoing if
     anything in it is running, the one being filled in next, done only if all
-    of it is, blocked only if all of it is, ready if anything can be started,
-    and waiting otherwise.
+    of it is, ready if anything can be started, and waiting otherwise. A
+    phase whose every step needs a plugin has no steps left and so is not
+    returned at all.
     """
     rows = progress(workflow, known, context, installed, active)
     by_phase: dict[str, list[tuple[Activity, str]]] = {}
@@ -617,8 +640,6 @@ def phase_progress(workflow: Workflow, known: dict[str, Activity],
             phase_state = STATE_ACTIVE
         elif states == {STATE_DONE}:
             phase_state = STATE_DONE
-        elif states == {STATE_NEEDS_PLUGIN}:
-            phase_state = STATE_NEEDS_PLUGIN
         elif STATE_READY in states:
             phase_state = STATE_READY
         else:
@@ -629,7 +650,10 @@ def phase_progress(workflow: Workflow, known: dict[str, Activity],
 
 def completion(workflow: Workflow, known: dict[str, Activity], context: Context,
                installed: Iterable[str] = ()) -> tuple[int, int]:
-    """``(done, total)`` over the steps that can actually be served."""
-    rows = [(a, s) for a, s in progress(workflow, known, context, installed)
-            if s != STATE_NEEDS_PLUGIN]
+    """``(done, total)`` over the steps that can actually be served.
+
+    Which is every row `progress` gives back: a step nothing serves is not
+    one of them, so counting them is counting work that can be done.
+    """
+    rows = progress(workflow, known, context, installed)
     return sum(1 for _, s in rows if s == STATE_DONE), len(rows)

@@ -82,8 +82,9 @@ And what it does **not** do yet, stated plainly rather than implied:
 | Chapter editing | Milestone 5 |
 | Publishing to a host — Castopod, Funkwhale, Faircamp | Milestone 6 |
 
-Each of those is already a step the workflow knows about, which reads *needs a plugin* until one
-provides it — so the shape of the whole thing is visible before all of it is built.
+Each of those is already a step the workflow knows about. A step nothing can serve yet is not
+drawn — the workflow shows the work you can actually do — so the shape of the whole thing is in
+the code before all of it is built.
 
 ## 📚 Documentation
 

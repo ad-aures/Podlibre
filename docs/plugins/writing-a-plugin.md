@@ -105,8 +105,8 @@ If your steps only make sense in an order, say so rather than leaving the user t
 
 It joins the shipped workflows and the user's own in the workflow editor, and the user chooses:
 **offered, never imposed**. Name any step id, yours or Podlibre's; one that nothing serves yet is
-still drawn, reading *needs a plugin*. Your id is prefixed with your folder name, so offering a
-`simple` cannot collide with anybody else's.
+kept in the workflow and drawn nowhere until something does. Your id is prefixed with your folder
+name, so offering a `simple` cannot collide with anybody else's.
 
 ### When somebody else serves your step
 

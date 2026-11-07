@@ -258,49 +258,48 @@ class TestProgress(WorkflowTestCase):
         self.assertEqual(changed, ["import_audio"])
         self.assertEqual(after["import_audio"], W.STATE_DONE)
 
-    def test_a_step_with_no_plugin_is_shown_not_hidden(self):
-        """Hiding what you cannot do stops the workflow being a map."""
+    def test_a_step_with_no_plugin_is_left_out(self):
+        """It cannot be opened, started or finished, so a row for it is a
+        row that does nothing wherever it is drawn: on the strip, on the
+        workflow page, and on every card on the home page. What is not
+        installed is the Plugins screen's business to say."""
         known = dict(self.known)
         known["chapters"] = W.Activity("chapters",
                                        provides=("not_installed",))
         rows = dict((a.id, s) for a, s in
                     W.progress(W.FULL_EPISODE, known, self.ctx, self.installed))
-        self.assertEqual(rows["chapters"], W.STATE_NEEDS_PLUGIN)
+        self.assertNotIn("chapters", rows)
+        self.assertIn("metadata", rows)
 
-    def test_a_shipped_step_nothing_provides_says_so(self):
-        """The state that could never happen before.
-
-        Every shipped activity claimed to be servable, so the workflow drew
-        thirteen steps as ready and then refused to open any of them.
-
-        The steps Podlibre serves itself are excluded: they need no plugin, and
-        the test below is the one that says so.
-        """
+    def test_with_nothing_installed_only_what_the_shell_serves_is_left(self):
+        """Every shipped activity used to claim to be servable, so the
+        workflow drew thirteen steps as ready and then refused to open any
+        of them. Now the ones nobody provides are not drawn, which leaves
+        exactly the steps Podlibre serves itself."""
         known = W.registry()
-        rows = [(a, s) for a, s in
+        rows = [a for a, _s in
                 W.progress(W.FULL_EPISODE, known, self.ctx, installed=())]
-        needing = [s for a, s in rows if not known[a.id].shell]
-        self.assertTrue(needing, "no step needs a plugin, which cannot be right")
-        self.assertEqual(set(needing), {W.STATE_NEEDS_PLUGIN})
+        self.assertTrue(rows, "nothing at all is left, which cannot be right")
+        self.assertEqual([a.id for a in rows if not a.shell], [])
 
     def test_and_the_ones_it_serves_itself_are_offered(self):
         """`metadata` is one: Podlibre edits an episode's fields itself."""
         known = W.registry()
         rows = dict((a.id, s) for a, s in
                     W.progress(W.FULL_EPISODE, known, self.ctx, installed=()))
-        self.assertNotEqual(rows["metadata"], W.STATE_NEEDS_PLUGIN)
+        self.assertIn("metadata", rows)
 
     def test_what_the_application_itself_does_never_needs_a_plugin(self):
         """Describing a podcast and listing its episodes are Podlibre's own
         work. Publishing is not: it is in the podcast's workflow because
-        publishing is part of making one, and it says `needs a plugin` until
-        something serves it, like every other step nobody provides."""
+        publishing is part of making one, and with nothing to serve it
+        there is nothing to draw."""
         rows = dict((a.id, s) for a, s in
                     W.progress(W.SHOW_WORKFLOW, W.registry(), self.ctx,
                                installed=()))
-        self.assertNotEqual(rows["show_metadata"], W.STATE_NEEDS_PLUGIN)
-        self.assertNotEqual(rows["episodes"], W.STATE_NEEDS_PLUGIN)
-        self.assertEqual(rows["publish_show"], W.STATE_NEEDS_PLUGIN)
+        self.assertIn("show_metadata", rows)
+        self.assertIn("episodes", rows)
+        self.assertNotIn("publish_show", rows)
 
     def test_an_unservable_step_does_not_hold_up_the_others(self):
         known = dict(self.known)
@@ -308,7 +307,7 @@ class TestProgress(WorkflowTestCase):
                                            provides=("not_installed",))
         rows = dict((a.id, s) for a, s in
                     W.progress(W.FULL_EPISODE, known, self.ctx, self.installed))
-        self.assertEqual(rows["import_audio"], W.STATE_NEEDS_PLUGIN)
+        self.assertNotIn("import_audio", rows)
         self.assertEqual(rows["reduce_noise"], W.STATE_READY)
 
     def test_completion_ignores_what_cannot_be_served(self):
@@ -327,6 +326,44 @@ class TestProgress(WorkflowTestCase):
             W.FULL_EPISODE.activity_ids + ("tag_mood",))
         self.assertIn("tag_mood", mine.activity_ids)
         self.assertNotIn("tag_mood", [a.id for a in mine.resolve(self.known)])
+
+
+class TestWhichWorkflowsAreWorkable(unittest.TestCase):
+    """A workflow every step of which needs a plugin nobody has installed
+    draws as an empty strip and cannot be worked through, so it is not
+    offered: not in the strip's menu, not in the editor's list."""
+
+    def setUp(self):
+        self.known = W.registry([
+            W.Activity("tag_mood", provides=("tagger",)),
+            W.Activity("invent_music", provides=("composer",))])
+        self.mine = W.Workflow("mine", "Mine",
+                               activity_ids=("tag_mood", "invent_music"))
+        self.nobodys = W.Workflow("nobodys", "Nobody's",
+                                  activity_ids=("invent_music",))
+
+    def workable(self, installed):
+        return [one.id for one in
+                W.workable([self.mine, self.nobodys], self.known, installed)]
+
+    def test_one_step_something_serves_is_enough(self):
+        """The rest of it is drawn when the rest is installed."""
+        self.assertEqual(self.workable({"tagger"}), ["mine"])
+
+    def test_a_workflow_nothing_can_serve_is_not_offered(self):
+        self.assertEqual(self.workable(set()), [])
+
+    def test_and_both_when_both_can_be_served(self):
+        self.assertEqual(self.workable({"tagger", "composer"}),
+                         ["mine", "nobodys"])
+
+    def test_the_shipped_ones_are_workable_with_nothing_installed(self):
+        """Podlibre serves steps of each of them itself: describing a podcast,
+        its episodes, an episode's metadata, making a podcast and opening
+        one. A fresh install with no plugins at all still has workflows."""
+        offered = [one.id for one in
+                   W.workable(W.BUILTIN_WORKFLOWS, W.registry(), set())]
+        self.assertEqual(offered, [one.id for one in W.BUILTIN_WORKFLOWS])
 
 
 class TestPhases(WorkflowTestCase):
@@ -370,7 +407,10 @@ class TestPhases(WorkflowTestCase):
         self.assertEqual(rows["prepare"], W.STATE_DONE)
 
     def test_an_unphased_activity_lands_at_the_end(self):
-        known = W.registry([W.Activity("tag_mood")])
+        # Served, like the rest of this fixture: an unserved step is not
+        # drawn at all now, and this test is about the order of phases.
+        known = W.registry([W.Activity("tag_mood",
+                                       provides=("everything",))])
         mine = W.FULL_EPISODE.with_activities(
             ("import_audio", "tag_mood", "transcribe"))
         phases = [p for p, _, _ in

@@ -705,9 +705,6 @@ msgstr "Wacht"
 msgid "workflow.starting"
 msgstr "{step} wordt gestart…"
 
-msgid "workflow.needs_plugin_hint"
-msgstr "Geen geïnstalleerde extensie kan deze stap al uitvoeren."
-
 msgid "workflow.waiting_for"
 msgstr "Wacht op: {fields}"
 

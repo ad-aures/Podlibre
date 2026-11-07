@@ -792,10 +792,7 @@ class WorkflowPage(QWidget):
             for n, (activity, state) in enumerate(entries):
                 item = QListWidgetItem()
                 item.setData(Qt.ItemDataRole.UserRole, activity.id)
-                if state == W.STATE_NEEDS_PLUGIN:
-                    item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
-                    item.setToolTip(t("workflow.needs_plugin_hint"))
-                elif state == W.STATE_NOT_READY:
+                if state == W.STATE_NOT_READY:
                     # Saying what is missing, rather than only that something
                     # is: "not ready" with no reason is a slower way of no.
                     item.setToolTip(t("workflow.waiting_for",

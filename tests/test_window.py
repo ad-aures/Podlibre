@@ -93,15 +93,25 @@ class WindowTestCase(unittest.TestCase):
     def workflow_rows(self):
         """The phases of a one-episode show, for the screens that draw them.
 
-        Shared because two classes had byte-identical copies of it. A class
-        wanting different rows -- another workflow, something installed --
+        Every step served by something, because a step nothing serves is
+        not drawn at all and these are tests of the drawing. A class
+        wanting different rows -- another workflow, nothing installed --
         still writes its own `rows()`.
         """
         show = Show.create(os.path.join(self.tmp, "S"), "S")
         self.addCleanup(show.close)
         episode = show.add_episode("E")
-        return W.phase_progress(show.workflow(), W.registry(),
-                                W.Context(show, episode.id), set())
+        return W.phase_progress(show.workflow(), self.everything(),
+                                W.Context(show, episode.id),
+                                {"everything"})
+
+    def everything(self) -> dict:
+        """The shipped activities, each with a plugin behind it."""
+        return W.registry([
+            W.Activity(activity.id, activity.scope, activity.phase,
+                       provides=("everything",), complete=activity.complete,
+                       icon=activity.icon)
+            for activity in W.BUILTIN_ACTIVITIES if not activity.shell])
 
     def sidebar_labels(self, window) -> list:
         """What the sidebar says, top to bottom."""
@@ -4791,10 +4801,14 @@ class TestTheWorkflowEditor(WindowTestCase):
         self.addCleanup(self.editor.deleteLater)
         self.shipped = {w.id for w in W.builtin_workflows(W.SCOPE_EPISODE)}
 
-    def fill(self, in_use="full", known=None):
-        self.editor.set_workflows(self.show.workflows(),
-                                  known if known is not None else W.registry(),
-                                  in_use, self.shipped)
+    def fill(self, in_use="full", known=None, installed=("everything",
+                                                         "tagger")):
+        """*installed* decides what can be added: a step nothing serves is
+        drawn nowhere once it is in a workflow, so it is not offered."""
+        self.editor.set_workflows(
+            self.show.workflows(),
+            known if known is not None else self.everything(),
+            in_use, self.shipped, installed=set(installed))
 
     def offered(self):
         return [self.editor._out.item(n).data(Qt.ItemDataRole.UserRole)
@@ -4819,6 +4833,18 @@ class TestTheWorkflowEditor(WindowTestCase):
         """A show step in an episode workflow would never be reachable."""
         self.fill()
         self.assertNotIn("create_episode", self.offered())
+
+    def test_and_only_steps_something_can_serve(self):
+        """A step nothing serves is drawn nowhere once it is in a workflow, so
+        offering it here is offering a step that vanishes when it is added."""
+        mine = W.Activity("tag_mood", W.SCOPE_EPISODE, "enrich",
+                          provides=("tagger",))
+        self.fill(in_use="quick", known=W.registry([mine]),
+                  installed=("everything",))
+        self.assertNotIn("tag_mood", self.offered())
+        self.fill(in_use="quick", known=W.registry([mine]),
+                  installed=("everything", "tagger"))
+        self.assertIn("tag_mood", self.offered())
 
     def test_every_step_in_either_column_carries_its_mark(self):
         """The same mark it has on the workflow page, so that moving one
@@ -6343,9 +6369,11 @@ class TestTheStripSaysWhereYouAre(WindowTestCase):
         window = self.window()
         show = Show.create(os.path.join(self.tmp, "S3"), "S3")
         self.addCleanup(show.close)
+        # With a publisher installed: publishing is a plugin's step, and
+        # one nothing serves is not drawn.
         window.top_bar.show_phases(
-            W.phase_progress(W.SHOW_WORKFLOW, W.registry(),
-                             W.Context(show, None), set()))
+            W.phase_progress(W.SHOW_WORKFLOW, self.everything(),
+                             W.Context(show, None), {"everything"}))
         self.assertEqual([c.text() for c in self.chips(window)],
                          [i18n.t("activity.show_metadata.title"),
                           i18n.t("activity.episodes.title"),

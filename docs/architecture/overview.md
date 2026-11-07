@@ -49,7 +49,7 @@ workflow and to the data model it declares through four more hooks, each typed. 
 sixth declares nothing: `podlibre_answer` is Podlibre asking a plugin a question.
 
 Every plugin has a switch. Switching one off unregisters it there and then: it stops hearing
-events, its page goes, and its steps read *needs a plugin* again. Two plugins may serve the same
+events, its page goes, and its steps leave the workflow with it. Two plugins may serve the same
 step — that is how one replaces another — and the one switched on most recently serves it. See
 [the workflow engine](workflow.md#when-two-plugins-serve-one-step).
 

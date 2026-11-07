@@ -249,14 +249,16 @@ from podlibre import fields as F
 The twelve types: `text`, `longtext`, `html`, `url`, `email`, `number`,
 `duration`, `date`, `bool`, `choice`, `list`, `image`. The metadata editor
 builds a control for each, so a field you declare is editable with no UI
-written for it.
+written for it — except `duration`, which is drawn as a value and not as a
+box: a length is a fact about the audio, and whatever writes the audio writes
+it.
 
 ### Workflow — `podlibre.workflow`
 
 Scopes `SCOPE_APP`, `SCOPE_SHOW`, `SCOPE_EPISODE`. `PHASES` — `start`, `show`,
 `episodes`, `prepare`, `transcribe`, `edit`, `enrich`, `export`, `publish`. States
-`STATE_NEEDS_PLUGIN`, `STATE_DONE`, `STATE_ONGOING`, `STATE_ACTIVE`,
-`STATE_NOT_READY`, `STATE_READY`, in the order they are decided. Types
+`STATE_DONE`, `STATE_ONGOING`, `STATE_ACTIVE`, `STATE_NOT_READY`,
+`STATE_READY`, in the order they are decided. Types
 `Activity`, `Workflow`, `Context`; `readable(id)`.
 
 You normally meet these through `Step` and `Flow`, which fill in the parts
@@ -314,8 +316,8 @@ accounting, no installer. Today a plugin that wants a model opens a socket like
 any other plugin. When the system lands, this page will say so.
 
 Transcription is the same shape: `faster-whisper` is in `requirements.txt` so
-you may import it, but nothing in Podlibre wraps it. The transcription step
-exists in the workflow and reads *needs a plugin* until somebody writes one.
+you may import it, but nothing in Podlibre wraps it. The transcription step is
+in the shipped workflow and drawn nowhere until somebody writes one.
 
 ---
 
@@ -699,14 +701,14 @@ editor beside the shipped ones for the user to choose.
 
 Nothing stops such a plugin serving every step itself, and nothing requires it
 to: a workflow is a list of ids, so it can name steps other plugins serve and
-simply arrange them. The ones nobody serves read *needs a plugin*, which is the
-honest version of "you will need something for this".
+simply arrange them. The ones nobody serves are drawn nowhere until something
+does, so a workflow of ids nothing can serve is not offered at all.
 
 ### The steps the shipped workflow leaves open
 
 The episode workflow names eleven steps. Six are served today — the audio
-importer, the four filters and the metadata editor — and the rest read *needs
-a plugin*:
+importer, the four filters and the metadata editor — and the rest are in the
+workflow and drawn nowhere:
 
 `transcribe` · `correct_transcript` · `edit_audio` · `insert_music` ·
 `chapters`
@@ -811,6 +813,6 @@ with the file and the reason. While you are working on one, **run Podlibre from
 a terminal**.
 
 Each plugin has a switch on that screen. Switching one off unregisters it and
-takes its page away at once; its steps go back to reading *needs a plugin*. A
-plugin that is off is still described, so you can see what you would get back.
+takes its page away at once; its steps leave the workflow with it. A plugin
+that is off is still described, so you can see what you would get back.
 The choice is remembered in `settings.json` beside your library.

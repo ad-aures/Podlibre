@@ -136,7 +136,8 @@ class TestWhatItAddsToTheWorkflow(AudioPluginTestCase):
         self.assertEqual(known["reduce_noise"].provides, ("audio_filters",))
 
     def test_they_are_no_longer_steps_nothing_can_serve(self):
-        """Four rows of the shipped workflow read "needs a plugin" until now."""
+        """Four steps of the shipped workflow were drawn nowhere until
+        this plugin existed to serve them."""
         from podlibre import workflow as W
 
         declared = [a for result in self.manager.hook.podlibre_activities()
@@ -147,7 +148,7 @@ class TestWhatItAddsToTheWorkflow(AudioPluginTestCase):
                       W.progress(W.FULL_EPISODE, known, context,
                                  installed={"audio_filters"}))
         for step in ("reduce_noise", "compress_audio", "normalise_audio"):
-            self.assertNotEqual(states[step], W.STATE_NEEDS_PLUGIN)
+            self.assertIn(step, states)
 
     def test_each_one_is_named_in_the_plugins_own_words(self):
         declared = [a for result in self.manager.hook.podlibre_activities()

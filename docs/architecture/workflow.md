@@ -32,12 +32,15 @@ Every step is judged on its own, in this order. The order is the whole definitio
 
 | State | When |
 |---|---|
-| `needs_plugin` | Nothing installed serves it. |
 | `done` | The data says so, or the user did. |
 | `ongoing` | A task is running for it right now. |
 | `active` | Its page is open in front of the user, and it is not finished. |
 | `not_ready` | Something it requires does not exist yet. |
 | `ready` | It can be started. |
+
+A step nothing can serve has no state: it is left out of the traversal, so nothing draws it.
+It cannot be opened, started or finished, and a row for it is a row that does nothing. What is
+installed and what is not is the Plugins screen's business to say.
 
 There is still no *where was I* step. Work on a podcast is not a queue: several steps are commonly
 under way at once, and several can be waiting on different things. Singling out one place as the
@@ -121,9 +124,9 @@ publishes is held to it, including the ones nobody has written yet, and so
 that no step on the way to publishing is blocked by it: a workflow that would
 not let you edit audio until the feed was valid has the dependency backwards.
 
-Its three steps are three phases, and that is deliberate rather than an
-accident of grouping: the strip above the page draws one chip per phase, so
-two unrelated kinds of work sharing a phase is a step the strip cannot reach.
+Its three steps are three phases, and that is deliberate rather than an accident
+of grouping: describing a podcast, working through its episodes and publishing it
+are three kinds of work, and a phase is what the workflow page puts a heading on.
 Opening a podcast or an episode opens the first step of its workflow, not the
 list of them: the list is a map, and a map is what you consult, not where you
 stand.
@@ -150,7 +153,7 @@ Who serves a contested step is decided **once**, by the registry, and read back 
 it chose — so the page a step opens and the state the step is drawn in cannot disagree. They were
 once worked out separately, over two different orderings, and with two plugins installed they
 named different plugins: the step opened one plugin's page while the workflow believed the other
-served it, decided that one was not installed, and drew *needs a plugin* over a working page.
+served it, decided that one was not installed, and left a working page with no step to open it.
 
 The rule is **the plugin switched on most recently serves the step**, and the choice is recorded
 in the settings file, keyed by step. It has to be recorded: plugins load in discovery order, which

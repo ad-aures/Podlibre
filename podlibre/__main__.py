@@ -346,12 +346,10 @@ def draw_the_episode(window: MainWindow, show, episode_id: int,
     steps = [(activity, state) for _phase, _state, entries in rows
              for activity, state in entries]
 
-    servable = [state for _activity, state in steps
-                if state != W.STATE_NEEDS_PLUGIN]
-    done = sum(1 for state in servable if state == W.STATE_DONE)
+    done = sum(1 for _activity, state in steps if state == W.STATE_DONE)
     window.draw_episode(
         episode.title,
-        i18n.t("workflow.steps_done", done=done, total=len(servable)),
+        i18n.t("workflow.steps_done", done=done, total=len(steps)),
         rows, show_name=show.title, episode_id=episode.id,
         missing={activity.id: activity.missing(context)
                  for activity, state in steps
@@ -405,12 +403,14 @@ def add_workflow_editor(window: MainWindow, open_show) -> None:
             return
         scope = W.SCOPE_EPISODE
         offered = window.plugin_workflows()
+        known = W.registry(window.plugin_activities())
+        installed = window.installed_plugins()
         screen.set_workflows(
-            show.workflows(scope, offered),
-            W.registry(window.plugin_activities()),
+            W.workable(show.workflows(scope, offered), known, installed),
+            known,
             show.workflow(scope, offered).id,
             {w.id for w in W.builtin_workflows(scope)},
-            offered={w.id for w in offered})
+            offered={w.id for w in offered}, installed=installed)
 
     def use(workflow_id: str) -> None:
         show = open_show()

@@ -248,8 +248,8 @@ Create a podcast, open one that is already on this machine, or import one you al
 All three are steps of the application's own workflow, on the strip above the page rather than
 buttons inside it: the home page is not in a podcast, so the level the strip has to show there is
 the one above every podcast. A podcaster with an existing feed is working inside a minute, which
-is the whole argument for the bundled **RSS import** — and switching that plugin off puts its
-step back to *needs a plugin* rather than leaving a control that cannot do anything.
+is the whole argument for the bundled **RSS import** — and switching that plugin off takes its
+step off the strip rather than leaving a control that cannot do anything.
 
 **Opening one** is pointing at its folder, because a show *is* a folder — copied from another
 machine, restored from a backup, or taken off the home page. Nothing is imported: the library is
@@ -294,10 +294,12 @@ step's state beside it. Publishing is not among them: one feed covers every epis
 folder the files go in is a field on the show, so it belongs to the podcast — and laying the
 episodes out as files is part of publishing rather than a step before it, so one click does
 both. What an episode's own work ends with is its metadata. A podcaster with six episodes
-recorded wants six files, not six visits to six pages. Finished steps stay visible. Steps that no installed plugin
-provides stay visible too, greyed, saying *Needs a plugin*.
+recorded wants six files, not six visits to six pages. Finished steps stay visible. Steps that
+no installed plugin can serve are not drawn at all: they cannot be opened, started or finished,
+so a row for one is a row that does nothing. The workflow shows the work you can do, and what
+is installed is the **Plugins** screen's business to say.
 
-Every step, wherever it is drawn, says which of six states it is in with a mark before its name.
+Every step, wherever it is drawn, says which of five states it is in with a mark before its name.
 A mark as well as a colour, because colour alone does not say *done* to every reader — and the
 colour is in the mark and nowhere else: a strip of coloured grounds reads as a row of warnings,
 so what varies between steps is the smallest thing on the row rather than the largest.
@@ -309,7 +311,6 @@ so what varies between steps is the smallest thing on the row rather than the la
 | *Started* | pink | a pencil | its page is open in front of you, and it is not finished |
 | *Ongoing* | red | a turning arrow | a task is running for it right now |
 | *Done* | green | a check | the data says so, or you said so |
-| *Needs a plugin* | amber | a code mark | nothing installed can do it |
 
 The red is the one a studio puts on the door, not the one an error is written in: the step is
 busy, not broken. *Started* is the only state Podlibre cannot read from the show file — the file
@@ -602,8 +603,8 @@ and Qt, the system, the desktop and whether that desktop is Wayland or X11, the 
 theme, and how many podcasts are in the library. **What loaded** follows a line or two later,
 as the plugins are loaded — one line per plugin with its version and the steps it serves, one
 naming anything installed and switched off, and one for anything that would not import. Between
-them those answer the questions every report used to begin with, including *why does this step
-say needs a plugin*.
+them those answer the questions every report used to begin with, including *why is this step not
+on the strip*.
 
 After them comes the session: **every page opened** and the step it was opened at, **which
 podcast and which episode**, **both ends of every task** with how long it took, and **every

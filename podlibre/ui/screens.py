@@ -176,14 +176,14 @@ class Look(NamedTuple):
     ink: str
 
 
-#: The six states a step can be in, and how each one looks.
+#: The five states a step can be in, and how each one looks. There is no
+#: sixth for "needs a plugin": such a step is not drawn at all.
 PILL = {
     W.STATE_DONE: Look("workflow.done", "check", "ok"),
     W.STATE_ONGOING: Look("workflow.ongoing", "running", "crit"),
     W.STATE_ACTIVE: Look("workflow.active", "pencil", "focus"),
     W.STATE_READY: Look("workflow.ready", "play", "accent"),
     W.STATE_NOT_READY: Look("workflow.not_ready", "waiting", "text_faint"),
-    W.STATE_NEEDS_PLUGIN: Look("workflow.needs_plugin", "plugin", "warn"),
 }
 
 
@@ -2362,6 +2362,7 @@ class WorkflowEditor(QWidget):
         self._current = None
         self._shipped: set[str] = set()
         self._offered: set[str] = set()
+        self._installed: set[str] = set()
 
         page, outer, self._headings = _screen(t("editor.title"),
                                               t("editor.subtitle"))
@@ -2430,19 +2431,24 @@ class WorkflowEditor(QWidget):
 
     # -- filling ------------------------------------------------------------
     def set_workflows(self, workflows: list, known: dict, in_use: str,
-                      shipped: set, offered: set = frozenset()) -> None:
+                      shipped: set, offered: set = frozenset(),
+                      installed: set = frozenset()) -> None:
         """Everything it needs: the workflows, every activity that exists, which
-        workflow the show uses, which of them are Podlibre's own, and which a
-        plugin offers.
+        workflow the show uses, which of them are Podlibre's own, which a
+        plugin offers, and which plugins are installed.
 
-        The last two are the ones that are not the user's to delete. They are
-        kept apart because they say different things: one is shipped and always
-        there to go back to, the other arrived with a plugin and leaves with it.
+        Shipped and offered are the ones that are not the user's to delete.
+        They are kept apart because they say different things: one is shipped
+        and always there to go back to, the other arrived with a plugin and
+        leaves with it. *installed* is what decides which steps can be added:
+        a step nothing serves would be a step added to a workflow and then
+        drawn nowhere.
         """
         self._workflows = list(workflows)
         self._known = dict(known)
         self._shipped = set(shipped)
         self._offered = set(offered)
+        self._installed = set(installed)
 
         self._chooser.clear()
         for workflow in self._workflows:
@@ -2479,8 +2485,13 @@ class WorkflowEditor(QWidget):
             self._in.addItem(self._row_for(activity_id))
         for activity_id, activity in sorted(self._known.items()):
             # Only steps of this workflow's own level: a show step in an
-            # episode workflow would never be reachable.
-            if activity_id in inside or activity.scope != self._current.scope:
+            # episode workflow would never be reachable. And only the ones
+            # something can serve: a step with no plugin behind it is drawn
+            # nowhere once it is in, so offering it here is offering a step
+            # that disappears when it is added.
+            if (activity_id in inside
+                    or activity.scope != self._current.scope
+                    or not activity.is_available(self._installed)):
                 continue
             self._out.addItem(self._row_for(activity_id))
 

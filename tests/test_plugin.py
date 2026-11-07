@@ -1027,7 +1027,9 @@ class TestTwoPluginsForOneStep(PluginTestCase):
         return window
 
     def drawn(self):
-        """The state the workflow draws the contested step in."""
+        """The state the workflow draws the contested step in, or None
+        when it is not drawn at all -- which is what becomes of a step
+        nothing serves."""
         import podlibre.workflow as W
 
         context = W.Context(self.show, self.episode.id,
@@ -1035,14 +1037,13 @@ class TestTwoPluginsForOneStep(PluginTestCase):
         rows = W.phase_progress(self.show.workflow(),
                                 W.registry(self.real.plugin_activities()),
                                 context, self.real.installed_plugins())
-        return next(s for _p, _s, entries in rows
-                    for activity, s in entries if activity.id == "transcribe")
+        return next((s for _p, _s, entries in rows
+                     for activity, s in entries
+                     if activity.id == "transcribe"), None)
 
     def test_with_both_installed_the_step_still_works(self):
-        import podlibre.workflow as W
-
-        self.assertNotEqual(self.drawn(), W.STATE_NEEDS_PLUGIN,
-                            "a second plugin for the step broke the first")
+        self.assertIsNotNone(self.drawn(),
+                             "a second plugin for the step broke the first")
         self.assertIn(self.real.plugin_for("transcribe"),
                       ("alpha_plugin", "zeta_plugin"))
 
@@ -1056,15 +1057,13 @@ class TestTwoPluginsForOneStep(PluginTestCase):
 
     def test_switching_the_one_in_use_off_hands_it_to_the_other(self):
         """The swap: no reinstall, no ordering, no restart."""
-        import podlibre.workflow as W
-
         held = self.real.plugin_for("transcribe")
         self.launcher.switch_plugin(self.real, self.show, held, False)
 
         other = self.real.plugin_for("transcribe")
         self.assertIsNotNone(other, "the step lost its other plugin too")
         self.assertNotEqual(other, held)
-        self.assertNotEqual(self.drawn(), W.STATE_NEEDS_PLUGIN)
+        self.assertIsNotNone(self.drawn())
 
     def test_and_switching_it_back_on_takes_it_again(self):
         held = self.real.plugin_for("transcribe")
@@ -1072,12 +1071,10 @@ class TestTwoPluginsForOneStep(PluginTestCase):
         self.launcher.switch_plugin(self.real, self.show, held, True)
         self.assertEqual(self.real.plugin_for("transcribe"), held)
 
-    def test_with_both_off_it_says_so(self):
-        import podlibre.workflow as W
-
+    def test_with_both_off_the_step_is_not_drawn_at_all(self):
         for plugin_id in ("alpha_plugin", "zeta_plugin"):
             self.launcher.switch_plugin(self.real, self.show, plugin_id, False)
-        self.assertEqual(self.drawn(), W.STATE_NEEDS_PLUGIN)
+        self.assertIsNone(self.drawn())
         self.assertIsNone(self.real.plugin_for("transcribe"))
 
     def test_the_choice_survives_a_relaunch(self):
@@ -1098,12 +1095,10 @@ class TestTwoPluginsForOneStep(PluginTestCase):
     def test_and_a_relaunch_with_nobody_chosen_still_serves_the_step(self):
         """Nothing is written until somebody chooses, so a first launch with
         two plugins for one step must still open one of them."""
-        import podlibre.workflow as W
-
         fresh = self.relaunch()
         self.assertIn(fresh.plugin_for("transcribe"),
                       ("alpha_plugin", "zeta_plugin"))
-        self.assertNotEqual(self.drawn(), W.STATE_NEEDS_PLUGIN)
+        self.assertIsNotNone(self.drawn())
 
     def test_the_screen_names_the_plugin_serving_it(self):
         """Both cards said "provides Transcribe" and neither said which one was
@@ -1492,12 +1487,14 @@ class TestAPluginOffersAWorkflow(PluginTestCase):
         rows = W.progress(self.show.workflow(offered=self.offered()),
                           W.registry(self.real.plugin_activities()),
                           context, self.real.installed_plugins())
+        # Without `edit_audio`, which nothing serves and nothing draws.
         self.assertEqual([activity.id for activity, _state in rows],
-                         ["edit_audio", "transcribe", "metadata"])
+                         ["transcribe", "metadata"])
 
-    def test_a_step_in_it_that_nothing_serves_says_so(self):
-        """It names `edit_audio`, which nothing provides yet. A workflow that
-        hid it would stop being a map of the work."""
+    def test_a_step_in_it_that_nothing_serves_is_left_out(self):
+        """It names `edit_audio`, which nothing provides yet. The id stays
+        in the workflow -- installing an editor puts the step back where
+        it was named -- but nothing draws a step that cannot be opened."""
         self.show.use_workflow("simple_plugin.simple", offered=self.offered())
         context = W.Context(self.show, self.episode.id,
                             running=self.real.running_plugins)
@@ -1505,8 +1502,10 @@ class TestAPluginOffersAWorkflow(PluginTestCase):
             self.show.workflow(offered=self.offered()),
             W.registry(self.real.plugin_activities()),
             context, self.real.installed_plugins()))
-        self.assertEqual(states["edit_audio"], W.STATE_NEEDS_PLUGIN)
-        self.assertNotEqual(states["transcribe"], W.STATE_NEEDS_PLUGIN)
+        self.assertNotIn("edit_audio", states)
+        self.assertIn("transcribe", states)
+        self.assertIn("edit_audio",
+                      self.show.workflow(offered=self.offered()).activity_ids)
 
     def test_switching_the_plugin_off_takes_its_workflow_away(self):
         """And the show falls back rather than being left with no way of

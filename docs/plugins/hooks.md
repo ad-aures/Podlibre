@@ -134,9 +134,10 @@ It is **offered, not imposed**: it joins the shipped workflows and the user's ow
 editor, and the user chooses. Its id is prefixed with your folder name, so offering a `simple`
 cannot collide with a shipped workflow or with somebody else's.
 
-Name any step id, whether or not anything serves it yet. One nothing serves is still drawn,
-reading *needs a plugin* — a workflow is a map of the work, and hiding the parts the user cannot
-do yet is what stops it being one.
+Name any step id, whether or not anything serves it yet. One nothing serves is kept in the
+workflow and drawn nowhere: it cannot be opened, started or finished, so a row for it would be a
+row that does nothing. Installing the plugin that serves it puts the step back where it was
+named. What is installed and what is not is the **Plugins** screen's business to say.
 
 ### `uses`
 
@@ -288,7 +289,7 @@ it fails quietly. It is listed on the **Plugins** screen with the file and the r
 **run Podlibre from a terminal** while you are working on one.
 
 Each plugin has a switch on that screen. Switching one off unregisters it and takes its page
-away at once; its steps go back to reading *needs a plugin*. The choice is remembered in
+away at once; its steps leave the workflow with it. The choice is remembered in
 `settings.json` beside your library, alongside anything the plugin itself keeps.
 
 If two plugins declare the same step — which is supported, and is how one replaces another —
