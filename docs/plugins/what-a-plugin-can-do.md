@@ -638,8 +638,9 @@ either takes it, and the shell stands aside.
 
 **The original is not deleted, only outranked.** Switch your plugin off on the
 Plugins screen and the step goes back to whatever served it before — the shipped
-editor, or *needs a plugin* if nothing did. That is the test to run before
-shipping a replacement: turn it off, and check the user is left somewhere sane.
+editor, or out of the workflow altogether if nothing did. That is the test to
+run before shipping a replacement: turn it off, and check the user is left
+somewhere sane.
 
 ### Two plugins for the same step
 

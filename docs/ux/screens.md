@@ -469,7 +469,7 @@ are always there to go back to.
 What Podlibre itself looks like, what language it speaks, and what is plugged into it: a list of
 sections down the left and a pane beside it, the way every settings screen on every desktop is
 built — and the way a browser puts its extensions behind the same list. **Appearance and
-language** is two cards; **Plugins** is a screenful on its own, which is why they are sections
+language** is four cards; **Plugins** is a screenful on its own, which is why they are sections
 rather than one long column.
 
 **There is one sidebar.** The list of sections is not a second column beside the podcasts: it is
