@@ -18,6 +18,14 @@ pull. The move and the resize are handed to the window manager rather than follo
 which is what keeps snapping, tiling and the shadow under the window working; where a platform
 refuses to take the drag, the bar moves the window itself, so there is never no way to move it.
 
+**How wide the window is, is yours.** It opens at 1100 by 720 or at whatever the screen has
+room for, whichever is smaller — a window born wider than the screen puts one of its edges out
+of reach, and this one has no title bar to drag it back by. After that nothing inside it may
+push it wider: what does not fit is cut to the room it has, with an ellipsis where the rest
+went. The status line, a page title and a podcast's name in the sidebar each used to ask for
+room for every word, so opening a podcast with a long name, or a plugin saying something long
+in the status line, grew the window past the edge of the screen and left it there.
+
 **The corners are cut round**, twelve pixels, which is what the desktop cuts its own windows by.
 A frameless window is a bare rectangle, and a bare rectangle among rounded ones reads as a window
 whose decorations have gone missing. The cut is a mask on the central widget rather than a shape

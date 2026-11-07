@@ -264,7 +264,9 @@ def _screen(title: str, subtitle: str):
     outer = QVBoxLayout(page)
     outer.setContentsMargins(26, 22, 26, 20)
     outer.setSpacing(4)
-    heading = _label(title, "ScreenTitle")
+    # Cut to the window rather than widening it: a podcast with a long
+    # name is a page title nobody can make the window narrow enough for.
+    heading = _Lines(title, "ScreenTitle")
     sub = _label(subtitle, "ScreenSubtitle", wrap=True)
     outer.addWidget(heading)
     outer.addWidget(sub)

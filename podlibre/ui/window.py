@@ -32,7 +32,7 @@ from .fields_editor import FieldsEditor
 from .recents import LAST_PAGE
 from .screens import (ErrorsPanel, HomeScreen, LogPanel, PILL,
                       PluginsScreen, SettingsScreen, ShowScreen, ShowsScreen,
-                      TasksScreen, _clear, _label, _state_mark)
+                      TasksScreen, _clear, _label, _Lines, _state_mark)
 
 #: One row of the workflow. Fixed, because a list of steps that jitters as its
 #: labels change length is harder to read than one that does not.
@@ -465,6 +465,18 @@ class _SidebarButton(QPushButton):
     #: Between the icon and the word.
     GAP = 8
 
+    def minimumSizeHint(self) -> QSize:
+        """The mark and the padding, never the name.
+
+        QPushButton asks for room for the whole of its text, and the
+        name of a podcast is as long as somebody made it: the sidebar is
+        a column of a set width, and the name is painted elided to fit
+        it. Asking for the words would set how narrow the window can be
+        from inside a column that is never that wide.
+        """
+        return QSize(2 * self.PAD + icons.SIZE + self.GAP,
+                     super().minimumSizeHint().height())
+
     def paintEvent(self, event):
         from PySide6.QtWidgets import QStyle, QStyleOptionButton, QStylePainter
 
@@ -725,7 +737,7 @@ class WorkflowPage(QWidget):
         outer.setContentsMargins(26, 22, 26, 18)
         outer.setSpacing(4)
 
-        self.title = _label("", "ScreenTitle")
+        self.title = _Lines("", "ScreenTitle")
         self.subtitle = _label("", "ScreenSubtitle", wrap=True)
         outer.addWidget(self.title)
         outer.addWidget(self.subtitle)
@@ -1196,7 +1208,10 @@ class BottomPanel(QWidget):
         self.stack.setFixedHeight(self.HEIGHT)
         self.stack.hide()
 
-        self.status = _label(t("status.nothing"), "StatusBar")
+        # Cut to the room it has. A status line is whatever anybody put
+        # in it -- a path, a message from a plugin -- and a label as wide
+        # as its words made the window as wide as its words.
+        self.status = _Lines(t("status.nothing"), "StatusBar")
         self.bar = QProgressBar()
         self.bar.setTextVisible(False)
         self.bar.setFixedWidth(120)
@@ -1809,6 +1824,9 @@ class MainWindow(QMainWindow):
     #: draws, and in the order the work said them.
     status_said = Signal(str)
 
+    #: What a first run opens at, before the screen has its say.
+    WANTED = (1100, 720)
+
     def __init__(self, registry: Registry | None = None, *, library=None,
                  tasks=None, parent=None):
         super().__init__(parent)
@@ -1825,7 +1843,7 @@ class MainWindow(QMainWindow):
         # So that the corners cut away by `round_the_corners` show the
         # desktop rather than a square of the window's own colour.
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.resize(1100, 720)
+        self._open_at(*self.WANTED)
         self.registry = registry or Registry()
         self._serving: dict[str, str] = {}
         #: Set by the launcher: how to build the shell's commands again after
@@ -2763,6 +2781,19 @@ class MainWindow(QMainWindow):
     #: How round the corners are. Twelve pixels is what GNOME cuts its own
     #: windows by -- measured off a screenshot of Web rather than guessed.
     CORNER = 12
+
+    def _open_at(self, width: int, height: int) -> None:
+        """As large as asked, or as large as the screen has room for.
+
+        A window born wider than the screen puts one of its edges out of
+        reach, and this one has no title bar to drag it back by.
+        """
+        screen = QApplication.primaryScreen()
+        if screen is not None:
+            room = screen.availableGeometry()
+            width = min(width, room.width())
+            height = min(height, room.height())
+        self.resize(width, height)
 
     def round_the_corners(self) -> None:
         """Cut the corners off, the way the desktop cuts every other window.

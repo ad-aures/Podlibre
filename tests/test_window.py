@@ -364,8 +364,8 @@ class TestTheTasksScreen(WindowTestCase):
         self.tasks.progress(task.id, 6)
         window = self.window()
         window.tasks_page.refresh()
-        text = " ".join(l.text() for l in window.tasks_page.findChildren(
-            type(window.status)))
+        text = " ".join(l.text() for l in
+                        window.tasks_page.findChildren(QLabel))
         self.assertIn("Transcribing", text)
         self.assertIn("transcription", text)
 
@@ -379,8 +379,8 @@ class TestTheTasksScreen(WindowTestCase):
     def test_an_empty_registry_says_nothing_is_running(self):
         window = self.window()
         window.tasks_page.refresh()
-        text = " ".join(l.text() for l in window.tasks_page.findChildren(
-            type(window.status)))
+        text = " ".join(l.text() for l in
+                        window.tasks_page.findChildren(QLabel))
         self.assertIn(i18n.t("tasks.nothing"), text)
 
 
@@ -6442,6 +6442,89 @@ class TestWhereTheStripsControlsSit(WindowTestCase):
         edit = window.top_bar._edit
         right = edit.mapTo(window, QPoint(edit.width(), 0)).x()
         self.assertLess(right, window.workflow_tab.x())
+class TestHowWideTheWindowIs(WindowTestCase):
+    """The user's to decide, and nothing inside it may push it wider.
+
+    A label asks for room for all of its words, and a window is never
+    allowed to be narrower than the things in it: a podcast with a long
+    name, or a plugin saying something long in the status line, grew the
+    window past the edge of the screen and left it there with no way back.
+    """
+
+    LONG = ("Ondes Courtes, une emission sur le silence et ce qu'il en reste "
+            "quand on a fini d'ecouter les autres parler de leur silence")
+
+    def shown(self):
+        """A window on screen, which is the only state this can be asked
+        of: a window never shown has not laid itself out, so its minimum
+        answers for nothing in it and every one of these tests passes.
+        """
+        window = self.window()
+        window.show()
+        self.addCleanup(window.hide)
+        QApplication.processEvents()
+        return window
+
+    def no_wider(self, window, was: int) -> None:
+        """The minimum has not moved, and nor has the window itself.
+
+        Both, because the fault had two halves: the minimum grew, and Qt
+        then widened the window to obey it.
+        """
+        QApplication.processEvents()
+        self.assertEqual(window.minimumSizeHint().width(), was,
+                         "something inside asked for more room")
+        self.assertLessEqual(window.width(), MainWindow.WANTED[0])
+
+    def test_it_opens_no_wider_than_the_screen(self):
+        from PySide6.QtWidgets import QApplication as App
+
+        room = App.primaryScreen().availableGeometry()
+        window = self.window()
+        self.assertLessEqual(window.width(), room.width())
+        self.assertLessEqual(window.height(), room.height())
+        self.assertEqual(window.width(),
+                         min(MainWindow.WANTED[0], room.width()))
+
+    def test_a_long_status_line_does_not_widen_it(self):
+        window = self.shown()
+        was = window.minimumSizeHint().width()
+        window.set_status(self.LONG)
+        window.open_panel("log")
+        self.no_wider(window, was)
+        self.assertEqual(window.status.text(), self.LONG,
+                         "the whole of it is still there to be read")
+
+    def test_nor_does_a_long_page_title(self):
+        window = self.shown()
+        was = window.minimumSizeHint().width()
+        window.show_episode(self.LONG, "0 of 13", self.workflow_rows(),
+                            show_name=self.LONG, episode_id=1)
+        window.show_page("workflow")
+        self.no_wider(window, was)
+        self.assertEqual(window.workflow_page.title.text(), self.LONG)
+
+    def test_nor_a_long_name_in_the_sidebar(self):
+        """Asked of the entry itself rather than of the window.
+
+        The sidebar is a column of a set width and the name is painted
+        elided to fit it, but QPushButton asks for room for the whole of
+        its text: 732 pixels for the name below, from inside a column 240
+        wide. It sits under the window's own floor today, which is the
+        kind of margin that disappears when something else is fixed.
+        """
+        window = self.shown()
+        path = os.path.join(self.tmp, "Long")
+        Show.create(path, self.LONG).close()
+        window.library.add(path, self.LONG)
+        window.refresh_sidebar()
+        QApplication.processEvents()
+        entry, = [button for button in window.sidebar.findChildren(
+            QPushButton) if button.text() == self.LONG]
+        self.assertLess(entry.minimumSizeHint().width(),
+                        entry.fontMetrics().horizontalAdvance(self.LONG))
+        self.assertLessEqual(entry.minimumSizeHint().width(),
+                             MainWindow.SIDEBAR_WIDTH)
 
 
 class TestHidingTheRibbon(WindowTestCase):
