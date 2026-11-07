@@ -68,6 +68,20 @@ class LoaderTestCase(unittest.TestCase):
     '''
 
 
+    SERVES = '''
+        from podlibre import workflow as W
+        from podlibre.loader import hookimpl
+
+        class MoodPlugin:
+            version = "2.0"
+
+            @hookimpl
+            def podlibre_activities(self):
+                return [W.Activity("mood", W.SCOPE_EPISODE, "enrich",
+                                   provides=("mood_plugin",))]
+    '''
+
+
 class TestFindingThem(LoaderTestCase):
     def test_a_directory_is_a_plugin(self):
         self.write(self.bundled, "greeting_plugin", self.SIMPLE)
@@ -311,6 +325,22 @@ class TestAFailureIsSaidOnce(LoaderTestCase):
         self.assertEqual(line.level, log.INFO)
         self.assertEqual(line.source, "plugins")
         self.assertIn("greeting_plugin", line.said)
+
+    def test_what_a_plugin_on_the_raw_hooks_serves_is_in_it_too(self):
+        """Asked through the hook, which answers for any shape. The `steps`
+        attribute is the base class's, so reading that told the log a plugin
+        written on the raw hooks serves nothing -- and that is the plugin
+        whose line is worth reading."""
+        self.write(self.bundled, "mood_plugin", self.SERVES)
+        line, = self.load_them()
+        self.assertIn("serves: mood", line.said)
+        self.assertIn("2.0", line.said)
+
+    def test_a_plugin_that_does_not_say_its_version_leaves_no_gap(self):
+        self.write(self.bundled, "greeting_plugin", self.SIMPLE)
+        line, = self.load_them()
+        self.assertIn("serves: nothing", line.said)
+        self.assertNotIn("  ", line.said)
 
     def test_and_what_is_installed_but_switched_off(self):
         """From the strip, a plugin switched off looks exactly like one

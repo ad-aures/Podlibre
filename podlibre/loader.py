@@ -213,6 +213,19 @@ def describe(plugin_id: str, directory: str) -> dict:
     return {}
 
 
+def _serves(instance) -> str:
+    """The steps one loaded plugin serves, asked through the hook.
+
+    The hook rather than the `steps` attribute, which answers for any shape:
+    a plugin written on the raw hooks has no such attribute, and that is
+    exactly the plugin whose line in the log is worth reading.
+    """
+    declare = getattr(instance, "podlibre_activities", None)
+    if declare is None:
+        return ""
+    return ", ".join(activity.id for activity in declare() or ())
+
+
 def from_class(cls) -> dict:
     """What a plugin class says about itself. No import, no construction."""
     return {
@@ -316,11 +329,9 @@ class Plugins:
         # exactly like a plugin that is not installed, from the strip.
         for plugin_id, instances in self.loaded.items():
             for instance in instances:
-                serves = ", ".join(step.id for step in
-                                   getattr(instance, "steps", None) or ())
-                log.say(f"{plugin_id} "
-                        f"{getattr(instance, 'version', '')} "
-                        f"serves: {serves or 'nothing'}".replace("  ", " "),
+                said = [plugin_id, getattr(instance, "version", ""),
+                        f"serves: {_serves(instance) or 'nothing'}"]
+                log.say(" ".join(part for part in said if part),
                         source="plugins")
         off = sorted(one for one in self.found() if not self.is_enabled(one))
         if off:
