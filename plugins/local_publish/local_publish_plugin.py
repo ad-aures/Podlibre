@@ -24,7 +24,13 @@ invented reaches listeners' apps without this plugin having heard of it.
 **Where the files will live is a property of the podcast**, not of this
 machine or of this plugin: it is a field on the show, so it is edited in the
 show's own metadata form and travels with the folder when it is copied.
+
+**A field may hold a file instead of an address.** A cover chosen on this
+machine, a transcript the importer fetched: the file is copied into the
+published folder and the feed is given the address it will have there, which
+is what the enclosure has always been.
 """
+import collections
 import json
 import mimetypes
 import os
@@ -37,6 +43,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QPushButton,
 
 from podlibre import fields as F
 from podlibre.plugin import Field, Flow, Plugin, Step
+from podlibre.show import beside
 
 from . import feed, mixdown
 
@@ -61,6 +68,16 @@ MIME = "audio/mpeg"
 #: in the same task, so without a weight the bar would stand still through
 #: four fifths of the work and then race.
 ENCODING_SHARE = 4
+
+#: The field types whose value can be a file rather than an address. Named,
+#: so a description that happens to read like a path is still a description.
+FILES = ("image", "url")
+
+#: Where a publish is going: the folder, and the address it will answer to
+#: once uploaded. Both are read from the show once and carried together,
+#: because every file written needs the pair -- the folder to be copied into
+#: and the address to be named by in the feed.
+Upload = collections.namedtuple("Upload", "folder base")
 
 #: Where the files go when the podcast names no folder: `publish`, inside the
 #: podcast's own folder. So a podcast can be published the moment an episode
@@ -464,7 +481,8 @@ class LocalPublishPlugin(Plugin):
             return
 
         os.makedirs(folder, exist_ok=True)
-        base = field_of(self.show, "base_url").strip().rstrip("/")
+        where = Upload(folder,
+                       field_of(self.show, "base_url").strip().rstrip("/"))
         # Asked once rather than per episode: it sorts the whole catalogue,
         # and the answer is the same for every item in the feed.
         written = self.show.catalogue.exportable(F.EPISODE)
@@ -476,25 +494,49 @@ class LocalPublishPlugin(Plugin):
                     return
                 name = episode.slug + os.path.splitext(source)[1]
                 copy_over(source, os.path.join(folder, name))
-                items.append(self._item(episode, name, os.path.getsize(source),
-                                        base, written, guids))
+                items.append(self._item(episode, name,
+                                        os.path.getsize(source),
+                                        where, written, guids))
                 work.step(number, name)
             for episode_id, guid in guids.items():
                 self.show.set_fields(F.EPISODE, episode_id, {"guid": guid})
 
             with open(os.path.join(folder, FEED), "w", encoding="utf-8") as out:
-                out.write(feed.build(self._channel(), items))
+                out.write(feed.build(self._channel(where), items))
             work.step(len(episodes) + 1, FEED)
         self.say(self.t("publish.done", count=len(episodes), folder=folder))
 
     # ---- what goes in the feed --------------------------------------------
-    def _channel(self) -> list:
+    def _channel(self, where) -> list:
         """The show's fields, as the catalogue says they are written."""
         values = self.show.all_fields(F.SHOW, 1)
-        return [(d.rss_tag, d.type, values.get(d.key))
-                for d in self.show.catalogue.exportable(F.SHOW)]
+        return self._written_fields(self.show.catalogue.exportable(F.SHOW),
+                                    values, where, "")
 
-    def _item(self, episode, name: str, size: int, base: str,
+    def _written_fields(self, definitions, values: dict, where,
+                        prefix: str) -> list:
+        """``[(tag, type, value), …]``, the local files published as well.
+
+        A value naming a file in the podcast's folder is copied in beside the
+        audio and replaced by the address it will have; a URL, or a path
+        naming no file, is written as it stands. Named after the field and
+        not the file, because the folder is flat and two episodes may both
+        have arrived with a `cover.png`.
+        """
+        out = []
+        for definition in definitions:
+            value = values.get(definition.key)
+            if definition.type in FILES and isinstance(value, str):
+                source = beside(self.show.directory, value)
+                if os.path.isfile(source):
+                    name = (prefix + definition.key
+                            + os.path.splitext(source)[1])
+                    copy_over(source, os.path.join(where.folder, name))
+                    value = (f"{where.base}/{name}" if where.base else name)
+            out.append((definition.rss_tag, definition.type, value))
+        return out
+
+    def _item(self, episode, name: str, size: int, where,
               written, guids: dict) -> dict:
         """One item of the feed. Any guid it invents is left in *guids*."""
         values = self.show.all_fields(F.EPISODE, episode.id)
@@ -506,12 +548,14 @@ class LocalPublishPlugin(Plugin):
             values["guid"] = f"{self.show.slug}-{episode.slug}"
             guids[episode.id] = values["guid"]
         return {
-            "fields": [(d.rss_tag, d.type, values.get(d.key))
-                       for d in written],
+            # Slug-prefixed for the same reason its audio is: one flat folder.
+            "fields": self._written_fields(written, values, where,
+                                           episode.slug + "-"),
             # From the file's own name: another exporter may have written
             # something that is not an MP3, and an enclosure that lies about
             # its type is one some apps refuse to play.
-            "enclosure": {"url": f"{base}/{name}" if base else name,
+            "enclosure": {"url": (f"{where.base}/{name}"
+                                  if where.base else name),
                           "length": size,
                           "type": mimetypes.guess_type(name)[0] or MIME},
         }

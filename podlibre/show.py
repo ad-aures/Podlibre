@@ -159,6 +159,20 @@ def slugify(text: str, fallback: str = "untitled") -> str:
     return text or fallback
 
 
+def beside(directory: str, said: str) -> str:
+    """A stored value, made sense of from outside the show folder.
+
+    A path kept relative to the show is joined to it, so a podcast moved with
+    its picture inside it still has one. Anything with a scheme is an address
+    somewhere else and is handed back as it was stored. Out here because every
+    reader of a field -- a card drawing a cover, a publisher deciding what to
+    upload -- has to tell the two apart the same way.
+    """
+    if not said or os.path.isabs(said) or "://" in said:
+        return said
+    return os.path.join(directory, said)
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -389,25 +403,12 @@ class Show:
         return Glance(
             title=(title[0] or "") if title else "",
             description=said.get("description") or "",
-            image=cls._beside(directory, said.get("image") or ""),
+            image=beside(directory, said.get("image") or ""),
             episodes=episodes,
             latest=(latest[1] or "") if latest else "",
             latest_id=latest[0] if latest else None,
             recent=tuple((row[0], row[1] or "", row[2]) for row in recent),
             current=version == SCHEMA_VERSION)
-
-    @staticmethod
-    def _beside(directory: str, said: str) -> str:
-        """A stored path, made sense of from outside the show folder.
-
-        A path kept relative to the show is joined to it, so a podcast that
-        has been moved with its picture inside it still has one. Anything
-        with a scheme in it -- `itunes:image` is a URL, and an imported show
-        carries what the feed said -- is left exactly as it was stored.
-        """
-        if not said or os.path.isabs(said) or "://" in said:
-            return said
-        return os.path.join(directory, said)
 
     @staticmethod
     def _migrate(db: sqlite3.Connection, path: str) -> None:

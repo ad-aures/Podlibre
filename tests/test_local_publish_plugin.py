@@ -617,3 +617,161 @@ class TestPublishingTheFolder(PublishTestCase):
         self.show.set_show_field("publish_to", self.out)
         self.run_step("publish_show")
         self.assertTrue(os.path.isfile(os.path.join(self.out, "feed.xml")))
+
+
+class TestTheFilesTheFeedPointsAt(PublishTestCase):
+    """A field can hold a file instead of an address, and a listener's app
+    cannot open `cover.png`.
+
+    So it is published with the audio and the feed is given the address it
+    will have. Before, an imported cover went into the feed as its path
+    inside the podcast's folder: a relative URL to something never uploaded.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.a_clip()
+        self.show.set_show_field("publish_to", self.out)
+        self.show.set_show_field("base_url", "https://ondes.example/audio/")
+
+    def a_file(self, relative: str, content: bytes = b"PNG") -> str:
+        """A file inside the podcast's folder, as the importer leaves one."""
+        path = os.path.join(self.show.directory, relative)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as handle:
+            handle.write(content)
+        return relative
+
+    def attribute_of(self, element, tag: str, attribute: str):
+        found = element.find(tag, feed.NAMESPACES)
+        return None if found is None else found.get(attribute)
+
+    def href(self):
+        return self.attribute_of(self.channel(), "itunes:image", "href")
+
+    def episode_tag(self, tag: str, attribute: str):
+        return self.attribute_of(self.channel().find("item"), tag, attribute)
+
+    def test_a_cover_beside_the_podcast_is_published_with_it(self):
+        self.show.set_show_field("image", self.a_file("cover.png"))
+        self.run_step("publish_show")
+        self.assertIn("image.png", sorted(os.listdir(self.out)))
+        self.assertEqual(self.href(),
+                         "https://ondes.example/audio/image.png")
+
+    def test_and_holds_what_the_podcast_held(self):
+        self.show.set_show_field("image", self.a_file("cover.png", b"ONDES"))
+        self.run_step("publish_show")
+        with open(os.path.join(self.out, "image.png"), "rb") as handle:
+            self.assertEqual(handle.read(), b"ONDES")
+
+    def test_an_episodes_own_files_go_too(self):
+        folder = self.episode.directory
+        self.show.set_fields(F.EPISODE, self.episode.id, {
+            "image": self.a_file(os.path.join(folder, "14.png")),
+            "transcript": self.a_file(os.path.join(folder, "14.vtt"),
+                                      b"WEBVTT\n"),
+            "chapters_url": self.a_file(os.path.join(folder, "14.json"),
+                                        b"{}")})
+        self.run_step("publish_show")
+        self.assertEqual(
+            sorted(os.listdir(self.out)),
+            ["feed.xml",
+             "le-son-du-silence-chapters_url.json",
+             "le-son-du-silence-image.png",
+             "le-son-du-silence-transcript.vtt",
+             "le-son-du-silence.mp3"])
+        base = "https://ondes.example/audio/le-son-du-silence-"
+        self.assertEqual(self.episode_tag("itunes:image", "href"),
+                         base + "image.png")
+        self.assertEqual(self.episode_tag("podcast:transcript", "url"),
+                         base + "transcript.vtt")
+        self.assertEqual(self.episode_tag("podcast:chapters", "url"),
+                         base + "chapters_url.json")
+
+    def test_the_copy_is_named_after_the_field_and_not_the_file(self):
+        """The folder is flat, and two `cover.png` are two covers."""
+        other = self.show.add_episode("Le bruit du matin")
+        self.a_clip(episode=other)
+        for episode in (self.episode, other):
+            self.show.set_field(
+                F.EPISODE, episode.id, "image",
+                self.a_file(os.path.join(episode.directory, "cover.png"),
+                            episode.slug.encode()))
+        self.run_step("publish_show")
+        for episode in (self.episode, other):
+            where = os.path.join(self.out, f"{episode.slug}-image.png")
+            with open(where, "rb") as handle:
+                self.assertEqual(handle.read(), episode.slug.encode())
+
+    def test_a_cover_somebody_else_hosts_keeps_pointing_at_them(self):
+        """A URL is an address, not a file: artwork on a CDN stays there."""
+        self.show.set_show_field("image", "https://cdn.example/art.png")
+        self.run_step("publish_show")
+        self.assertEqual(self.href(), "https://cdn.example/art.png")
+        self.assertEqual(sorted(os.listdir(self.out)),
+                         ["feed.xml", "le-son-du-silence.mp3"])
+
+    def test_a_page_a_field_points_at_is_not_a_file_either(self):
+        self.show.set_show_field("link", "https://ondes.example/")
+        self.run_step("publish_show")
+        self.assertEqual(self.channel().findtext("link"),
+                         "https://ondes.example/")
+
+    def test_a_path_that_names_no_file_is_published_as_it_stands(self):
+        """Publishing cannot invent it, and the broken link stays visible."""
+        self.show.set_show_field("image", "cover.png")
+        self.run_step("publish_show")
+        self.assertEqual(self.href(), "cover.png")
+        self.assertEqual(sorted(os.listdir(self.out)),
+                         ["feed.xml", "le-son-du-silence.mp3"])
+
+    def test_a_cover_from_elsewhere_on_this_machine_is_published_too(self):
+        """An absolute path is still a file somebody chose."""
+        outside = os.path.join(self.tmp, "art.png")
+        with open(outside, "wb") as handle:
+            handle.write(b"PNG")
+        self.show.set_show_field("image", outside)
+        self.run_step("publish_show")
+        self.assertEqual(self.href(),
+                         "https://ondes.example/audio/image.png")
+        self.assertTrue(os.path.isfile(os.path.join(self.out, "image.png")))
+
+    def test_with_no_address_yet_the_name_stands_alone(self):
+        """A folder nobody uploaded still has a feed beside its files."""
+        self.show.set_show_field("base_url", "")
+        self.show.set_show_field("image", self.a_file("cover.png"))
+        self.run_step("publish_show")
+        self.assertEqual(self.href(), "image.png")
+
+    def test_publishing_again_does_not_copy_it_again(self):
+        """A back catalogue of covers is the whole publish, for nothing."""
+        self.show.set_show_field("image", self.a_file("cover.png"))
+        self.run_step("publish_show")
+        there = os.path.join(self.out, "image.png")
+        copied = os.stat(there).st_mtime_ns
+        self.run_step("publish_show")
+        self.assertEqual(os.stat(there).st_mtime_ns, copied)
+
+    def test_but_a_cover_changed_since_is_copied_over_the_old_one(self):
+        self.show.set_show_field("image", self.a_file("cover.png", b"OLD"))
+        self.run_step("publish_show")
+        self.a_file("cover.png", b"NEWER THAN BEFORE")
+        self.run_step("publish_show")
+        with open(os.path.join(self.out, "image.png"), "rb") as handle:
+            self.assertEqual(handle.read(), b"NEWER THAN BEFORE")
+
+    def test_a_field_a_plugin_invented_is_published_the_same_way(self):
+        """Which fields hold files is the catalogue's type and not a list
+        here, so a plugin's own field is published the same way."""
+        self.show.register_fields([F.FieldDef(
+            key="artwork", target=F.SHOW, type="image", owner="art",
+            rss_tag="podcast:artwork", shared=True)])
+        self.show.set_show_field("artwork", self.a_file("square.png"))
+        self.run_step("publish_show")
+        self.assertIn("artwork.png", sorted(os.listdir(self.out)))
+        # As text: only the tags RSS puts in an attribute are in the
+        # writer's table, and either way it is the published address.
+        artwork = self.channel().find("podcast:artwork", feed.NAMESPACES)
+        self.assertEqual(artwork.text,
+                         "https://ondes.example/audio/artwork.png")
