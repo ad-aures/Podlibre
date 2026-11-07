@@ -63,15 +63,16 @@ class TestActivities(unittest.TestCase):
         work. Eleven of them are: exporting and publishing both turn out to
         belong to the podcast -- and to be the same step, since one feed
         covers every episode and the files it points at are what exporting
-        writes. The rest is what Podlibre puts around them -- making and
-        importing a show, describing it, listing its episodes."""
+        writes. The rest is what Podlibre puts around them -- making a show,
+        opening one that already exists, importing one, describing it,
+        listing its episodes."""
         episode_steps = [a for a in W.BUILTIN_ACTIVITIES
                          if a.scope == W.SCOPE_EPISODE]
         self.assertEqual(len(episode_steps), 11)
-        self.assertEqual(len(W.BUILTIN_ACTIVITIES), 18)
+        self.assertEqual(len(W.BUILTIN_ACTIVITIES), 19)
         added = {a.id for a in W.BUILTIN_ACTIVITIES
                  if a.scope != W.SCOPE_EPISODE}
-        self.assertEqual(added, {"create_show", "import_show",
+        self.assertEqual(added, {"create_show", "add_show", "import_show",
                                  "create_episode", "episodes",
                                  "show_metadata",
                                  "publish_show", "publish_host"})

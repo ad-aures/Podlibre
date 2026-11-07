@@ -266,6 +266,12 @@ msgstr "Every feature is a plugin, including the ones Podlibre ships. Each one s
 msgid "activity.create_show.title"
 msgstr "Create a show"
 
+msgid "activity.add_show.title"
+msgstr "Open a show"
+
+msgid "activity.add_show.hint"
+msgstr "A folder on this machine that already holds one."
+
 msgid "activity.import_show.title"
 msgstr "Import from RSS"
 

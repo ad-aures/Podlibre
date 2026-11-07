@@ -1922,7 +1922,8 @@ class MainWindow(QMainWindow):
         #: `SHELL_PAGES` answers which door a step opens when the door is a
         #: page; a step with neither needs a plugin. Making a podcast is on
         #: the strip like every other step, and what it opens is a dialog.
-        self._shell_doors = ({"create_show": self.shows_page.create}
+        self._shell_doors = ({"create_show": self.shows_page.create,
+                              "add_show": self.shows_page.add_existing}
                              if self.shows_page is not None else {})
         if self.shows_page is not None:
             self._add_page("shows", self.shows_page)

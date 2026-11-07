@@ -395,6 +395,10 @@ class Activity:
 BUILTIN_ACTIVITIES: tuple[Activity, ...] = (
     Activity("create_show", SCOPE_APP, "start",
              shell=True, complete=lambda c: c.has_show, icon="plus"),
+    # A show is a folder, so one already on this machine is opened by
+    # pointing at it. The library records where it is; nothing is imported.
+    Activity("add_show", SCOPE_APP, "start",
+             shell=True, complete=lambda c: c.has_show, icon="folder"),
     # Named by whichever plugin declares it -- manifest.activities sets
     # provides=(plugin id,) -- so the shipped table does not name one.
     Activity("import_show", SCOPE_APP, "start", icon="download"),
@@ -511,7 +515,7 @@ QUICK_EPISODE = Workflow(
     activity_ids=("import_audio", "transcribe", "edit_audio", "metadata"))
 
 START = Workflow("start", "Start", SCOPE_APP, builtin=True,
-                 activity_ids=("create_show", "import_show"))
+                 activity_ids=("create_show", "add_show", "import_show"))
 
 #: Making a podcast, as against making one episode of it: describe it, work
 #: through its episodes, publish it. `create_episode` is left out of the

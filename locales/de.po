@@ -266,6 +266,12 @@ msgstr "Jede Funktion ist ein Plugin, auch die mitgelieferten. Jedes nennt, was 
 msgid "activity.create_show.title"
 msgstr "Sendung anlegen"
 
+msgid "activity.add_show.title"
+msgstr "Sendung öffnen"
+
+msgid "activity.add_show.hint"
+msgstr "Ein Ordner auf diesem Rechner, der schon eine enthält."
+
 msgid "activity.import_show.title"
 msgstr "Aus RSS importieren"
 

@@ -5736,15 +5736,26 @@ class TestTheStripOnTheHomePage(WindowTestCase):
         self.assertFalse(window.top_bar._up.isVisibleTo(window.top_bar))
         self.assertFalse(window.top_bar._edit.isVisibleTo(window.top_bar))
 
-    def test_and_the_create_step_opens_the_shells_own_door(self):
-        """It is served by Podlibre itself and opens a dialog rather than a
-        page, so `page_for` cannot answer for it and the step would have read
-        *needs a plugin* on the strip it was moved to."""
+    def test_and_the_shells_own_steps_open_its_doors(self):
+        """They are served by Podlibre itself and open a dialog rather than a
+        page, so `page_for` cannot answer for them and they would have read
+        *needs a plugin* on the strip they were moved to."""
         window = self.home()
-        opened = []
-        window._shell_doors["create_show"] = lambda: opened.append(True)
-        window.top_bar.step_chosen.emit("create_show")
-        self.assertEqual(opened, [True])
+        for step in ("create_show", "add_show"):
+            with self.subTest(step):
+                opened = []
+                window._shell_doors[step] = lambda: opened.append(True)
+                window.top_bar.step_chosen.emit(step)
+                self.assertEqual(opened, [True])
+
+    def test_and_those_doors_are_the_librarys_own(self):
+        """Asserted rather than stubbed, because what makes a podcast and
+        what opens one are the two the library already had."""
+        window = self.window()
+        self.assertEqual(
+            {step: door.__func__.__name__
+             for step, door in window._shell_doors.items()},
+            {"create_show": "create", "add_show": "add_existing"})
 
 
 class TestWhatTheLogIsTold(WindowTestCase):

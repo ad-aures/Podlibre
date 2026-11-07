@@ -266,6 +266,12 @@ msgstr "Ogni funzione è un'estensione, comprese quelle fornite con Podlibre. Og
 msgid "activity.create_show.title"
 msgstr "Creare un programma"
 
+msgid "activity.add_show.title"
+msgstr "Aprire un programma"
+
+msgid "activity.add_show.hint"
+msgstr "Una cartella di questa macchina che ne contiene già uno."
+
 msgid "activity.import_show.title"
 msgstr "Importare da RSS"
 

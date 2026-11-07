@@ -266,6 +266,12 @@ msgstr "Cada función es una extensión, incluidas las que vienen con Podlibre. 
 msgid "activity.create_show.title"
 msgstr "Crear un programa"
 
+msgid "activity.add_show.title"
+msgstr "Abrir un programa"
+
+msgid "activity.add_show.hint"
+msgstr "Una carpeta de este equipo que ya contiene uno."
+
 msgid "activity.import_show.title"
 msgstr "Importar desde RSS"
 

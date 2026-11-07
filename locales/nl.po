@@ -266,6 +266,12 @@ msgstr "Elke functie is een extensie, ook die bij Podlibre zelf zitten. Elke ext
 msgid "activity.create_show.title"
 msgstr "Een programma maken"
 
+msgid "activity.add_show.title"
+msgstr "Een programma openen"
+
+msgid "activity.add_show.hint"
+msgstr "Een map op deze machine die er al een bevat."
+
 msgid "activity.import_show.title"
 msgstr "Importeren uit RSS"
 

@@ -266,6 +266,12 @@ msgstr "Chaque fonctionnalité est une extension, y compris celles livrées avec
 msgid "activity.create_show.title"
 msgstr "Créer une émission"
 
+msgid "activity.add_show.title"
+msgstr "Ouvrir une émission"
+
+msgid "activity.add_show.hint"
+msgstr "Un dossier de cette machine qui en contient déjà une."
+
 msgid "activity.import_show.title"
 msgstr "Importer depuis RSS"
 
