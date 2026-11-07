@@ -6925,55 +6925,102 @@ class TestHowWideTheWindowIs(WindowTestCase):
 
 
 class TestHidingTheRibbon(WindowTestCase):
-    """The chevron in the title bar takes the strip away, and brings it back.
+    """The button in the header takes the strip away, and brings it back.
 
     Away means away: the row goes entirely rather than leaving a thin
     remainder. That is possible only because the control that brings it back
-    does not live on the strip -- one that did would go with it.
+    does not live on the strip -- one that did would go with it. It sits
+    beside the sidebar's, because it is the same kind of control: furniture
+    of the window rather than anything to do with the podcast on screen.
     """
 
     def bar(self):
+        # Kept, because the rows are made from a show file in a folder
+        # of its own and a test that draws twice would make it twice.
+        self.rows = self.workflow_rows()
         window = self.window()
-        window.top_bar.show_phases(self.workflow_rows())
+        window.top_bar.show_phases(self.rows)
         window.show()
         self.addCleanup(window.hide)
         QApplication.processEvents()
         return window
 
-    def test_the_tab_takes_it_away(self):
+    def test_the_button_takes_it_away(self):
         window = self.bar()
-        window.workflow_tab.click()
+        window.header.workflow_button.click()
         QApplication.processEvents()
         self.assertTrue(window.top_bar.isHidden())
 
     def test_and_brings_it_back(self):
         window = self.bar()
-        window.workflow_tab.click()
-        window.workflow_tab.click()
+        window.header.workflow_button.click()
+        window.header.workflow_button.click()
         QApplication.processEvents()
         self.assertFalse(window.top_bar.isHidden())
 
     def test_the_control_is_not_on_the_strip_it_hides(self):
         """On the strip it would vanish with it, leaving no way back."""
         window = self.bar()
-        window.workflow_tab.click()
+        window.header.workflow_button.click()
         QApplication.processEvents()
-        self.assertFalse(window.workflow_tab.isHidden())
+        self.assertFalse(window.header.workflow_button.isHidden())
+
+    def test_it_sits_beside_the_sidebars_own(self):
+        """The same control for the other half of the furniture, so the two
+        are read as one pair rather than hunted for separately."""
+        window = self.window()
+        order = widgets_in(window.header.layout())
+        self.assertEqual(order.index(window.header.sidebar_button) + 1,
+                         order.index(window.header.workflow_button))
+
+    def test_it_says_so_while_the_strip_is_there(self):
+        """Pressed while the thing it shows is there, like the sidebar's.
+
+        The handle it replaced carried a plus or a minus of its own and the
+        strip hid itself whenever it had no steps, so the two disagreed about
+        which way the control went.
+        """
+        window = self.bar()
+        self.assertTrue(window.header.workflow_button.isChecked())
+        window.header.workflow_button.click()
+        self.assertFalse(window.header.workflow_button.isChecked())
 
     def test_it_stays_away_when_the_page_changes(self):
         window = self.bar()
-        window.workflow_tab.click()
+        window.header.workflow_button.click()
         window.open_settings("nav.plugins")
         QApplication.processEvents()
         self.assertTrue(window.top_bar.isHidden())
 
-    def test_the_tab_says_which_way_it_goes(self):
+    def test_it_stays_away_when_another_workflow_is_drawn(self):
+        """The strip is drawn again every time a step is finished or a
+        podcast is opened, and it used to come back with it: the fold was
+        the widget's own visibility, which the next draw overwrote."""
         window = self.bar()
-        self.assertEqual(window.workflow_tab.toolTip(),
-                         "Hide the workflow")
-        window.workflow_tab.click()
-        self.assertEqual(window.workflow_tab.toolTip(),
-                         "Show the workflow")
+        window.header.workflow_button.click()
+        window.top_bar.show_phases(self.rows)
+        QApplication.processEvents()
+        self.assertTrue(window.top_bar.isHidden())
+        self.assertFalse(window.header.workflow_button.isChecked())
+
+    def test_it_is_remembered(self):
+        window = self.bar()
+        window.header.workflow_button.click()
+        self.assertEqual(QSettings().value("ui/workflow"), "closed")
+        kept = self.window()
+        kept.top_bar.show_phases(self.rows)
+        self.assertTrue(kept.top_bar.isHidden())
+
+    def test_it_can_be_hidden_without_being_remembered(self):
+        """So a screenshot or a test does not change what the user chose."""
+        window = self.bar()
+        window.toggle_workflow_bar(remember=False)
+        self.assertIsNone(QSettings().value("ui/workflow"))
+
+    def test_it_says_what_it_does_and_which_key_does_it(self):
+        window = self.window()
+        self.assertEqual(window.header.workflow_button.toolTip(),
+                         "Show or hide the workflow  (Ctrl+Shift+B)")
 
     def test_the_menu_edits_the_workflow(self):
         window = self.bar()
