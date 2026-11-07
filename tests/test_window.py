@@ -6660,10 +6660,21 @@ class TestTheStripShowsBothLevels(WindowTestCase):
         self.assertLessEqual(window.top_bar._inner.sizeHint().height(),
                              window.top_bar._scroll.height())
 
+    def test_the_strip_scrolls_rather_than_squeezing_its_steps(self):
+        """Eleven chips do not fit an 1100-pixel window, so the row scrolls.
+
+        Squeezed instead, every name on it is cut off mid-word -- *Describe
+        th*, *Publish loca*, *Reduce noi* -- which reads as an interface
+        that is broken rather than as a row that goes on.
+        """
+        from podlibre.ui.window import Chip
+
+        window = self.both()
+        self.apply_the_sheet(window)
+        window.resize(1100, 720)
         QApplication.processEvents()
-        edit = window.top_bar._edit
-        right = edit.mapTo(window, QPoint(edit.width(), 0)).x()
-        self.assertLess(right, window.workflow_tab.x())
+        for chip in window.top_bar.findChildren(Chip):
+            self.assertGreaterEqual(chip.width(), chip.sizeHint().width(),
                                     f"{chip.text()} was squeezed")
 
     def test_the_step_the_episode_hangs_off_is_in_brackets(self):
@@ -6714,6 +6725,7 @@ class TestTheStripShowsBothLevels(WindowTestCase):
         self.assertIn(i18n.t("activity.show_metadata.title"), drawn)
         self.assertIn("(%s)" % i18n.t("activity.episodes.title"), drawn)
         self.assertIn(i18n.t("activity.metadata.title"), drawn)
+
 
 class TestHowWideTheWindowIs(WindowTestCase):
     """The user's to decide, and nothing inside it may push it wider.

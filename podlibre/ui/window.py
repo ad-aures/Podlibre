@@ -865,10 +865,25 @@ class WorkflowPage(QWidget):
         self._phases.addStretch(1)
 
 
+class _Row(QWidget):
+    """The strip's row of steps: as wide as its contents want, always.
 
+    A scroll area that resizes its widget squeezes it to the viewport unless
+    the widget says it has a minimum, so without this the eleven chips of a
+    full workflow were cut to *Describe th* and *Publish loca* instead of the
+    row scrolling sideways.
 
+    Read on every layout rather than written once when the row is built: a
+    chip's width is not settled until the stylesheet has reached it, and the
+    size asked for before that is a few pixels short of the words.
     """
 
+    def minimumSizeHint(self) -> QSize:
+        layout = self.layout()
+        if layout is None:
+            return super().minimumSizeHint()
+        return QSize(layout.sizeHint().width(),
+                     super().minimumSizeHint().height())
 
 
 class WorkflowBar(QWidget):
@@ -950,7 +965,7 @@ class WorkflowBar(QWidget):
         # the shipped one, more with plugins. Laid out directly they squeeze
         # past their own minimum and overlap, so the strip scrolls sideways
         # instead and each chip keeps the width of its words.
-        self._inner = QWidget()
+        self._inner = _Row()
         self._strip = QHBoxLayout(self._inner)
         self._strip.setContentsMargins(0, 0, 0, 0)
         self._strip.setSpacing(6)
@@ -1122,14 +1137,17 @@ class WorkflowBar(QWidget):
                     self._chips[activity.id] = chip
                     self._strip.addWidget(chip)
         self._strip.addStretch(1)
-        # A resizable scroll area sizes its widget to the viewport, which would
-        # squeeze thirteen chips past their own minimum until they overlapped.
-        # Holding the row to the width its contents want makes the area scroll
-        # sideways instead, which is the behaviour that was wanted.
+        # Shown as they are added. A widget just reparented into a layout is
+        # hidden until its parent is shown, and a layout skips hidden widgets
+        # when it is asked how wide it would like to be -- so the row asked
+        # for nothing at all, and the line below held it to nothing. Showing
+        # a child of a hidden parent puts nothing on screen; it only stops
+        # the row being measured as empty.
+        for n in range(self._strip.count()):
+            widget = self._strip.itemAt(n).widget()
+            if widget is not None:
+                widget.show()
         self._strip.activate()
-        # sizeHint, not minimumSize: a label's minimum is smaller than its
-        # words, so holding the row to the minimum still clipped the first chips.
-        self._inner.setMinimumWidth(self._strip.sizeHint().width())
 
     def _chip(self, activity, state: str):
         said = activity.display_title(t)
