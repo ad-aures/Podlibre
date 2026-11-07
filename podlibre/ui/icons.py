@@ -24,7 +24,7 @@ import os
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (QColor, QFont, QFontDatabase, QIcon, QImage,
-                           QPainter, QPen, QPixmap)
+                           QPainter, QPainterPath, QPen, QPixmap)
 from PySide6.QtSvg import QSvgRenderer
 
 from .. import paths
@@ -40,17 +40,20 @@ FONTS = paths.FONTS
 #:
 #: `assistant` is deliberately absent: the desktop's nearest icon is a star,
 #: which already means "favourite" everywhere else, so the spark drawn below is
-#: used instead. So is `up`: Adwaita draws `go-up-symbolic` as a bare chevron,
-#: which is the mark the workflow strip's own tab already uses for folding
-#: itself away, and two controls on the same strip drawn alike mean one of
-#: them will be clicked by mistake. And so is `bookmark`: Adwaita's fills its
-#: box top to bottom, so beside a bookmark's name -- in a column whose other
-#: marks come from PodcastFont, which draws well inside its own -- it towered
-#: over the words it belongs to. The ribbon painted below is drawn to the
-#: same proportions as the rest.
+#: used instead. And so is `bookmark`: Adwaita's fills its box top to bottom,
+#: so beside a bookmark's name -- in a column whose other marks come from
+#: PodcastFont, which draws well inside its own -- it towered over the words
+#: it belongs to. The ribbon painted below is drawn to the same proportions
+#: as the rest.
+#:
+#: `sidebar` and `ribbon` are both absent, and that is one decision: they sit
+#: side by side in the header and mean the same kind of thing, so they have to
+#: be one drawing turned a quarter. No desktop has a symbolic name for a strip
+#: across the top of a window, so a borrowed sidebar icon beside a painted
+#: ribbon is a heavier stroke in a wider box next to a lighter one -- which
+#: reads as two unrelated controls, which is what they are not.
 DESKTOP_NAMES = {
     "search": "edit-find-symbolic",
-    "sidebar": "sidebar-show-symbolic",
     "back": "go-previous-symbolic",
     "forward": "go-next-symbolic",
     "home": "go-home-symbolic",
@@ -64,7 +67,6 @@ DESKTOP_NAMES = {
     "remove": "edit-delete-symbolic",
     "expand": "list-add-symbolic",
     "collapse": "list-remove-symbolic",
-    "workflow": "view-list-symbolic",
     "link": "adw-external-link-symbolic",
     "edit": "document-edit-symbolic",
     "folder": "folder-symbolic",
@@ -237,11 +239,27 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
     if name == "search":
         painter.drawEllipse(QRectF(3.5, 3.5, 9.0, 9.0))
         painter.drawLine(11, 11, 15, 15)
-    elif name == "sidebar":
-        # An outline and a divider. A filled panel reads as a solid block at
-        # fifteen pixels, which is the size this is actually drawn at.
-        painter.drawRoundedRect(QRectF(2.5, 3.5, 13.0, 11.0), 2.5, 2.5)
-        painter.drawLine(7, 4, 7, 14)
+    elif name in ("sidebar", "ribbon"):
+        # A panel with one band shaded: down the side for the sidebar,
+        # across the top for the strip. The two sit beside each other in
+        # the header and say the same kind of thing, so they are the same
+        # drawing turned a quarter -- and the shading is the desktop's own
+        # convention for which part of the window the button is about.
+        # Filled solid it reads as a block at fifteen pixels, which is the
+        # size this is actually drawn at.
+        panel = QRectF(2.5, 3.5, 13.0, 11.0)
+        painter.drawRoundedRect(panel, 2.5, 2.5)
+        shade = QColor(colour)
+        shade.setAlphaF(0.35)
+        painter.save()
+        rounded = QPainterPath()
+        rounded.addRoundedRect(panel, 2.5, 2.5)
+        painter.setClipPath(rounded)
+        # The shaded edge is the divider: a line drawn there as well reads
+        # as a double stroke at fifteen pixels.
+        painter.fillRect(QRectF(2.5, 3.5, 4.5, 11.0) if name == "sidebar"
+                         else QRectF(2.5, 3.5, 13.0, 4.0), shade)
+        painter.restore()
     elif name == "back":
         painter.drawLine(11, 4, 6, 9)
         painter.drawLine(6, 9, 11, 14)
@@ -331,11 +349,6 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
         painter.drawRoundedRect(QRectF(3.5, 2.5, 11.0, 13.0), 1.5, 1.5)
         for y in (6, 9, 12):
             painter.drawLine(6, y, 12, y)
-    elif name == "workflow":
-        # A list: what the full workflow page is.
-        for y in (5, 9, 13):
-            painter.drawPoint(QPointF(4, y))
-            painter.drawLine(7, y, 15, y)
     elif name == "assistant":
         # A four-pointed spark, the common mark for an assistant.
         painter.drawPolyline([QPointF(9, 3), QPointF(10.6, 7.4),

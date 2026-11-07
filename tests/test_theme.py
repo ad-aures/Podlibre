@@ -277,9 +277,32 @@ class TestTheIcons(unittest.TestCase):
                 mock.patch.object(icons, "load_podcast_font",
                                   return_value=False):
             for name in ("search", "sidebar", "back", "bookmark", "remove",
-                         "expand", "collapse", "workflow", "assistant",
+                         "expand", "collapse", "ribbon", "assistant",
                          "edit", "link", "folder"):
                 self.assertFalse(icons.pixmap(name, "#000000").isNull(), name)
+
+    def test_the_strips_toggle_is_drawn_like_the_sidebars(self):
+        """They sit side by side in the header and say the same kind of
+        thing: one panel down the side, one across the top.
+
+        The strip's was borrowed from the desktop as a bulleted list, which
+        beside a panel reads as a third kind of control altogether -- and no
+        desktop has a symbolic name for a strip across the top, so the pair
+        has to be drawn in one hand.
+        """
+        from podlibre.ui import icons
+
+        self.assertNotIn("ribbon", icons.DESKTOP_NAMES)
+        boxes = {}
+        for name in ("sidebar", "ribbon"):
+            drawn = icons._pixmap(name, "#000000", icons.SIZE, 2.0).toImage()
+            ink = [(x, y) for y in range(drawn.height())
+                   for x in range(drawn.width())
+                   if drawn.pixelColor(x, y).alpha() > 20]
+            boxes[name] = (min(x for x, _y in ink), min(y for _x, y in ink),
+                           max(x for x, _y in ink), max(y for _x, y in ink))
+        self.assertEqual(boxes["sidebar"], boxes["ribbon"],
+                         "the same panel, drawn in the same box")
 
 
 class TestTheScrollbarCanBeSeen(unittest.TestCase):
