@@ -467,8 +467,14 @@ msgstr "een editor voor een veld"
 msgid "header.sidebar"
 msgstr "Zijbalk tonen of verbergen"
 
+msgid "header.workflow"
+msgstr "Werkstroom tonen of verbergen"
+
 msgid "command.sidebar"
 msgstr "Zijbalk tonen of verbergen"
+
+msgid "command.workflow_bar"
+msgstr "Werkstroom tonen of verbergen"
 
 msgid "command.fullscreen"
 msgstr "Volledig scherm"
@@ -711,18 +717,6 @@ msgstr "{step} wordt gestart…"
 msgid "workflow.waiting_for"
 msgstr "Wacht op: {fields}"
 
-msgid "workflow.bar.up"
-msgstr "Omhoog naar de podcast"
-
-msgid "workflow.bar.up_home"
-msgstr "Omhoog naar de startpagina"
-
-msgid "workflow.bar.expand"
-msgstr "Werkstroom tonen"
-
-msgid "workflow.bar.shrink"
-msgstr "Werkstroom verbergen"
-
 msgid "menu.preferences"
 msgstr "Voorkeuren"
 
@@ -824,9 +818,6 @@ msgstr "Deze extensie kon niet worden geladen, dus wat ze levert ontbreekt."
 
 msgid "plugins.listens_only"
 msgstr "Voegt geen stap en geen veld toe; ze luistert."
-
-msgid "workflow.bar.label"
-msgstr "Werkwijze"
 
 msgid "workflow.bar.choose"
 msgstr "Werkwijze kiezen of bewerken"

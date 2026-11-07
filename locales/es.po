@@ -467,8 +467,14 @@ msgstr "un editor para un campo"
 msgid "header.sidebar"
 msgstr "Mostrar u ocultar la barra lateral"
 
+msgid "header.workflow"
+msgstr "Mostrar u ocultar el flujo de trabajo"
+
 msgid "command.sidebar"
 msgstr "Mostrar u ocultar la barra lateral"
+
+msgid "command.workflow_bar"
+msgstr "Mostrar u ocultar el flujo de trabajo"
 
 msgid "command.fullscreen"
 msgstr "Pantalla completa"
@@ -711,18 +717,6 @@ msgstr "Iniciando {step}…"
 msgid "workflow.waiting_for"
 msgstr "Esperando: {fields}"
 
-msgid "workflow.bar.up"
-msgstr "Subir al pódcast"
-
-msgid "workflow.bar.up_home"
-msgstr "Subir al inicio"
-
-msgid "workflow.bar.expand"
-msgstr "Mostrar el flujo de trabajo"
-
-msgid "workflow.bar.shrink"
-msgstr "Ocultar el flujo de trabajo"
-
 msgid "menu.preferences"
 msgstr "Preferencias"
 
@@ -824,9 +818,6 @@ msgstr "Esta extensión no se pudo cargar, así que lo que aporta no está."
 
 msgid "plugins.listens_only"
 msgstr "No añade ningún paso ni campo; escucha."
-
-msgid "workflow.bar.label"
-msgstr "Flujo"
 
 msgid "workflow.bar.choose"
 msgstr "Elegir o editar este flujo de trabajo"

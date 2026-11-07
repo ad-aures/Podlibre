@@ -327,12 +327,6 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
     background: {c['sunk']};
     border-bottom: 1px solid {c['line']};
 }}
-#BarLabel {{
-    color: {c['text_faint']};
-    font-size: 8pt;
-    font-weight: bold;
-    letter-spacing: 1px;
-}}
 /* The two controls on the strip -- the way up, and the workflow's own
    menu -- drawn as the steps beside them are. A bordered white box in a
    row of chips reads as the one thing on the strip that is not a step,
@@ -345,27 +339,16 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
     padding: 1px 6px;
 }}
 #BarToggle:hover {{ background: {c['sunk']}; color: {c['text']}; }}
-/* The tab the strip is pulled down by. The row behind it is the page's own
-   ground, so the tab alone carries the strip's colour: rolled up, that small
-   shape hanging under the title bar is all that is left of the strip, which is
-   what says where it went and how to get it back. */
-#WorkflowTab {{
-    color: {c['text_dim']};
-    /* `surface`, not the strip's own `sunk`: in the dark theme sunk is darker
-       than the page behind it, so a tab in the strip's colour disappeared into
-       the background exactly when it was the only thing left to click. */
-    background: {c['surface']};
-    border: 1px solid {c['line']};
-    border-top: none;
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
-    border-bottom-left-radius: 6px;
-    border-bottom-right-radius: 6px;
-    padding: 0 10px 0 8px;
-    font-size: 8pt;
-    letter-spacing: 1px;
+/* Between the podcast's steps and the open episode's, on the one strip
+   that carries both. Large, because it is the one mark on the strip that
+   says the row is two things and not one: at the size of the words around
+   it, among eleven chips, it read as a typo. */
+#BarLevel {{
+    color: {c['text']};
+    font-size: {c['pt_title']}pt;
+    font-weight: bold;
+    padding: 0 6px;
 }}
-#WorkflowTab:hover {{ color: {c['text']}; background: {c['surface']}; }}
 /* A card's own heading and the dim line under it: the plugin's name, then
    its id, which is what a bug report needs and a reader does not. */
 #CardTitle {{ font-weight: bold; }}

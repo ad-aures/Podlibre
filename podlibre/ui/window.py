@@ -248,6 +248,8 @@ class HeaderBar(QWidget):
     """
 
     sidebar_toggled = Signal()
+    #: The strip of steps under the header: there, or put away.
+    workflow_toggled = Signal()
     back_requested = Signal()
     forward_requested = Signal()
     home_requested = Signal()
@@ -275,21 +277,34 @@ class HeaderBar(QWidget):
         self.setFixedHeight(48)
         #: Every button here, with the mark it carries, for `repaint_icons`.
         self._buttons: list = []
+        #: And with the key its tip is read from, for `retranslate`.
+        self._tips: list = []
 
         self.sidebar_button = self._tool(
-            "sidebar", f"{t('header.sidebar')}  (Ctrl+B)", self.sidebar_toggled,
-            checkable=True)
+            "sidebar", "header.sidebar", self.sidebar_toggled,
+            keystroke="Ctrl+B", checkable=True)
         self.sidebar_button.setChecked(True)
+        # Beside the sidebar's and built the same way: one says whether
+        # the column is there and this says whether the strip is. The
+        # strip used to carry its own handle, which said nothing about
+        # what it would fold and disagreed with itself about which way
+        # it went.
+        self.workflow_button = self._tool(
+            "ribbon", "header.workflow", self.workflow_toggled,
+            keystroke="Ctrl+Shift+B", checkable=True)
+        self.workflow_button.setChecked(True)
         # Disabled rather than hidden: a button that comes and goes moves the
         # ones beside it, and the title with them.
-        self.back_button = self._tool("back", t("header.back"),
+        self.back_button = self._tool("back", "header.back",
                                       self.back_requested, enabled=False)
-        self.forward_button = self._tool("forward", t("header.forward"),
-                                         self.forward_requested, enabled=False)
-        self.home_button = self._tool("home", t("header.home"),
+        self.forward_button = self._tool("forward", "header.forward",
+                                         self.forward_requested,
+                                         enabled=False)
+        self.home_button = self._tool("home", "header.home",
                                       self.home_requested)
-        self.history_button = self._tool("history", t("header.history"),
-                                         self.history_requested, enabled=False)
+        self.history_button = self._tool("history", "header.history",
+                                         self.history_requested,
+                                         enabled=False)
 
         #: The trail, as it was last set, so `trail()` can answer with it.
         self._parts: list = []
@@ -302,12 +317,12 @@ class HeaderBar(QWidget):
         self.bookmark_action.setEnabled(False)
         self.bookmark_action.triggered.connect(self.bookmark_requested)
 
-        self.bookmarks_button = self._tool("bookmarks", t("nav.bookmarks"),
+        self.bookmarks_button = self._tool("bookmarks", "nav.bookmarks",
                                            self.bookmarks_requested)
         self.settings_button = self._tool(
-            "settings", f"{t('nav.settings')}  (Ctrl+,)",
-            self.settings_requested)
-        self.menu_button = self._tool("menu", t("header.menu"),
+            "settings", "nav.settings", self.settings_requested,
+            keystroke="Ctrl+,")
+        self.menu_button = self._tool("menu", "header.menu",
                                       self.menu_requested)
         # The window's own, because there is no title bar to carry them.
         self.controls = WindowControls()
@@ -315,15 +330,16 @@ class HeaderBar(QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 6, 8, 6)
         layout.setSpacing(6)
-        for button in (self.sidebar_button, self.back_button,
-                       self.forward_button, self.home_button,
-                       self.history_button):
+        for button in (self.sidebar_button, self.workflow_button,
+                       self.back_button, self.forward_button,
+                       self.home_button, self.history_button):
             layout.addWidget(button)
         layout.addWidget(self.prompt, 1)
         for button in (self.bookmarks_button, self.settings_button,
                        self.menu_button):
             layout.addWidget(button)
         layout.addWidget(self.controls)
+        self.retranslate()
         self.repaint_icons()
 
     def mousePressEvent(self, event):
@@ -361,23 +377,44 @@ class HeaderBar(QWidget):
         """What a double-click on a title bar does everywhere."""
         self.controls.toggle_maximised()
 
-    def _tool(self, name: str, tip: str, clicked, *, checkable: bool = False,
+    def _tool(self, name: str, key: str, clicked, *, keystroke: str = "",
+              checkable: bool = False,
               enabled: bool = True) -> QPushButton:
         """One of the small flat buttons this bar is made of.
 
-        There are nine, which was nine copies of the same five lines. The
-        mark is remembered here rather than listed again further down, so a
-        button added without one cannot be drawn blank.
+        There are ten, which was ten copies of the same five lines. The
+        mark and the key of the tip are remembered here rather than listed
+        again further down, so a button added without either cannot be
+        drawn blank or left in the language the window started in.
         """
         button = QPushButton()
         button.setProperty("variant", "flat")
         button.setFixedWidth(32)
-        button.setToolTip(tip)
         button.setCheckable(checkable)
         button.setEnabled(enabled)
         button.clicked.connect(clicked)
         self._buttons.append((button, name))
+        self._tips.append((button, key, keystroke))
         return button
+
+    def _say_what_they_do(self) -> None:
+        """The tip on every button, and the keystroke where there is one.
+
+        A tooltip set once at construction stays in the language the
+        window started in; this is called again when that changes.
+        """
+        for button, key, keystroke in self._tips:
+            said = t(key)
+            button.setToolTip(f"{said}  ({keystroke})" if keystroke
+                              else said)
+            # What a screen reader says, which was the icon's name.
+            button.setAccessibleName(said)
+
+    def retranslate(self) -> None:
+        """Every word this bar has: the tips, the star, the field."""
+        self._say_what_they_do()
+        self.bookmark_action.setToolTip(f"{t('header.bookmark')}  (Ctrl+D)")
+        self.prompt.setPlaceholderText(t("prompt.placeholder"))
 
     def repaint_icons(self) -> None:
         """Redraw the icons, after a theme change or an enabling.
@@ -828,65 +865,10 @@ class WorkflowPage(QWidget):
         self._phases.addStretch(1)
 
 
-class WorkflowTab(QToolButton):
-    """The handle the workflow strip is pulled down by, and rolled up into.
 
-    A button in the title bar did the same job and read as one more global
-    action beside search: nothing about it said which thing it would hide. This
-    is drawn in the strip's own shape -- square on top, rounded below, no top
-    border -- and hangs from the title bar's lower edge, so it reads as part of
-    the strip whether the strip is there or not. Rolled up, it is the only
-    thing left of it, which is what says where it went.
 
-    It floats over whatever is beneath it rather than sitting in the column: a
-    row of its own cost a band of empty space across the whole width, for one
-    small control at one end of it.
     """
 
-    #: How far in from the window's right edge it hangs. Read by whoever has
-    #: to keep out from under it as well as by the move below.
-    MARGIN = 14
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setObjectName("WorkflowTab")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedHeight(20)
-        self.setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-
-    def place_under(self, header) -> None:
-        """Hang it from the bottom edge of *header*, at the right.
-
-        Only the position is worked out here, because only the position depends
-        on the window: this runs on every resize event, which Qt delivers once
-        a frame while a window is being dragged. What the tab is *made of*
-        changes in `show_as`, which is where it is sized.
-        """
-        parent = self.parentWidget()
-        if parent is None:
-            return
-        self.move(parent.width() - self.width() - self.MARGIN, header.height())
-
-    def show_as(self, showing: bool) -> None:
-        """Point the tab at what the next click does.
-
-        The colour comes from the theme rather than the widget's palette: the
-        tab is coloured by the stylesheet, and a stylesheet `color:` does not
-        reach the palette -- so asking the widget gave the default dark ink and
-        drew a mark nobody could see on the dark theme.
-        """
-        # The word as well as the sign: a bare mark at the top right of the
-        # window says nothing about what it will fold away.
-        icons.apply(self, "collapse" if showing else "expand", "text_dim",
-                    text=t("workflow.bar.label"))
-        # The sign and the word are what it is as wide as, and both just
-        # changed. Its position is put back by the next `place_under`.
-        self.adjustSize()
-        self.raise_()
-        said = t("workflow.bar.shrink" if showing else "workflow.bar.expand")
-        self.setToolTip(said)
-        self.setAccessibleName(said)
 
 
 class WorkflowBar(QWidget):
@@ -903,19 +885,19 @@ class WorkflowBar(QWidget):
     was one click for "whichever step in here can be opened", which is a
     guess on the user's behalf that the steps themselves make unnecessary.
 
-    The tab in the corner puts the whole strip away, and the pencil here goes
-    with it: it edits the workflow, so it belongs to the workflow rather than
-    sitting in the title bar with nothing to act on.
+    The button in the header puts the whole strip away. The workflow's own
+    menu stays here, because what it acts on is this workflow.
+
+    Neither a title nor a way out: the strip is a row of steps you are in
+    the middle of, which is what it looks like, and both levels are on it
+    now -- so the arrow that went up out of one of them had nowhere left
+    to go that the steps themselves did not.
     """
 
     #: The pencil: change the workflow itself.
     edit_requested = Signal()
     #: A step was clicked. Carries the activity id.
     step_chosen = Signal(str)
-    #: There are steps now, or there are no longer any.
-    steps_changed = Signal()
-    #: The arrow: out of the level on the strip and into the one above it.
-    up_requested = Signal()
     #: A workflow was chosen from the strip's menu: the scope it was chosen
     #: at, and which workflow.
     workflow_chosen = Signal(str, str)
@@ -925,31 +907,26 @@ class WorkflowBar(QWidget):
         self.setObjectName("WorkflowBar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self._rows = []
+        #: The level inside the one above, when there is one: the open
+        #: episode's steps, after the podcast's.
+        self._inside = []
+        #: The step of the upper level the lower one hangs off, drawn in
+        #: brackets so the strip says which way it goes.
+        self._through = ""
+        #: Whether the user has put the strip away. Kept here because
+        #: the strip also hides itself when it has no steps: without
+        #: both answers in one place, a strip folded away came back by
+        #: itself with the next podcast opened.
+        self._folded = False
         #: The step whose page is on screen, emphasised on the strip.
         self._current = None
         #: The chip drawn for each step, by activity id, so the mark can move
         #: without the row being built again.
         self._chips: dict = {}
 
-        # One level out: out of an episode into the podcast it belongs to,
-        # and out of the podcast into the library of them. Every level has
-        # one above it, so this is on the strip whenever the strip is, and so
-        # is never a control that moves under the pointer.
-        self._up = QToolButton()
-        self._up.setObjectName("BarToggle")
-        self._up.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._up.setFixedHeight(22)
-        self._up.clicked.connect(self.up_requested.emit)
-
-        # Named, so the strip reads as the workflow rather than as a row of
-        # pills somebody left above the page.
-        self._label = QLabel()
-        self._label.setObjectName("BarLabel")
-
         # At the far end, away from the steps: it does not go anywhere in
         # this workflow, it says which workflow this is and opens the menu
-        # of the others. The tab hangs over that corner, so `keep_clear`
-        # holds the row short of it rather than leaving the two to overlap.
+        # of the others.
         #
         # The name with a chevron after it, which is what a drop-down looks
         # like everywhere -- and the name is worth saying: which workflow a
@@ -957,7 +934,7 @@ class WorkflowBar(QWidget):
         self._edit = QToolButton()
         self._edit.setObjectName("BarToggle")
         self._edit.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._edit.setFixedHeight(22)
+        self._edit.setMinimumHeight(22)
         self._edit.setToolButtonStyle(
             Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         # Qt puts a button's icon before its text; right to left puts the
@@ -993,28 +970,22 @@ class WorkflowBar(QWidget):
         self._outer = QHBoxLayout(self)
         self._outer.setContentsMargins(12, 6, 12, 6)
         self._outer.setSpacing(8)
-        self._outer.addWidget(self._label)
-        # Beside the steps, because that is what it is about: the row says
-        # where you are in this workflow, and this is the way out of it.
-        self._outer.addWidget(self._up)
         self._outer.addWidget(self._scroll, 1)
         self._outer.addWidget(self._edit)
         self.retranslate()
 
-    def keep_clear(self, room: int) -> None:
-        """Leave *room* empty at the right end, for the tab floating over it.
+    def fold(self, away: bool) -> None:
+        """Put the strip away, or bring it back."""
+        self._folded = away
+        self._settle()
 
-        The tab hangs from the title bar's lower edge and is drawn over
-        whatever is under it. Edit sits in that corner now, and a row that
-        reached the edge would have its last control drawn through.
-        """
-        # The row's own gap as well, so the last control stops short of the
-        # tab rather than against it.
-        room += self._outer.spacing()
-        if self._outer.contentsMargins().right() == room:
-            return
-        left, top, _right, bottom = self._outer.getContentsMargins()
-        self._outer.setContentsMargins(left, top, room, bottom)
+    def folded(self) -> bool:
+        """Whether the user has put it away."""
+        return self._folded
+
+    def _settle(self) -> None:
+        """There when it has steps and nobody has folded it away."""
+        self.setVisible(self.has_steps() and not self._folded)
 
     #: How much of a workflow's name the button carries. A plugin may call
     #: its own anything at all, and the strip is not the place to find out.
@@ -1026,10 +997,8 @@ class WorkflowBar(QWidget):
         self._choices = list(choices)
         self._chosen = chosen
         self._scope = scope
-        # The home page is the top of the levels and the application's own
-        # workflow is builtin and the same for everybody: nothing above it to
-        # leave for, and nothing to choose.
-        self._up.setVisible(scope != W.SCOPE_APP)
+        # The application's own workflow is builtin and the same for
+        # everybody: nothing to choose and nothing to edit.
         self._edit.setVisible(scope != W.SCOPE_APP)
         self.retranslate()
 
@@ -1060,7 +1029,6 @@ class WorkflowBar(QWidget):
         menu.deleteLater()
 
     def retranslate(self) -> None:
-        self._label.setText(t("workflow.bar.label").upper())
         said = t("workflow.bar.choose")
         icons.apply(self._edit, "down", "text_dim")
         name = dict(self._choices).get(self._chosen, "")
@@ -1068,38 +1036,55 @@ class WorkflowBar(QWidget):
             name, Qt.TextElideMode.ElideRight, self.NAME))
         self._edit.setToolTip(said)
         self._edit.setAccessibleName(said)
-        # Which level the strip is drawing is which level the arrow leaves,
-        # and the scope is that level. The tooltip is the only thing that
-        # says where it goes, so it has to follow it.
-        up = t("workflow.bar.up" if self._scope == W.SCOPE_EPISODE
-               else "workflow.bar.up_home")
-        icons.apply(self._up, "up", "text_dim")
-        self._up.setToolTip(up)
-        self._up.setAccessibleName(up)
 
     def steps(self) -> list:
         """``[(phase, activity), …]``: everything the strip stands for.
 
-        The one way of walking it. The nested shape `phase_progress` returns
-        was taken apart by five loops in two classes, four of them with the
-        same two lines of preamble.
+        Both levels, in the order they are drawn. The one way of walking
+        it: the nested shape `phase_progress` returns was taken apart by
+        five loops in two classes, four of them with the same two lines
+        of preamble.
         """
         return [(phase, activity)
-                for phase, _state, entries in self._rows
+                for rows in (self._rows, self._inside)
+                for phase, _state, entries in rows
                 for activity, _entry_state in entries]
 
-    #: Whether the strip has anything to show. The tab above it follows
-    #: this: a tab that unfolds an empty shelf is a control that does
-    #: nothing, and the page people land on had one.
-    def has_steps(self) -> bool:
-        return bool(self._rows)
+    def innermost(self) -> list:
+        """The steps of the deepest level drawn.
 
-    def show_phases(self, rows) -> None:
-        """Take the same rows the page below is drawn from."""
+        What "the first step" means: with an episode open the strip also
+        carries the podcast's steps, and the first of those is describing
+        the podcast -- which is not what opening an episode asks for.
+        """
+        rows = self._inside or self._rows
+        return [(phase, activity)
+                for phase, _state, entries in rows
+                for activity, _entry_state in entries]
+
+    #: Whether the strip has anything to show. A strip with no steps in
+    #: it is a band of empty space across the page people land on.
+    def has_steps(self) -> bool:
+        return bool(self._rows or self._inside)
+
+    def show_phases(self, rows, inside=(), through: str = "") -> None:
+        """Take the same rows the page below is drawn from.
+
+        *inside* is the level inside this one -- the open episode's steps,
+        when *rows* holds the podcast's -- drawn after a separator, so the
+        whole of the work is on one strip. Making a podcast is working
+        through its episodes, so where you are in one episode is half the
+        picture and the strip used to show only ever one half.
+
+        *through* names the step of this level that the one inside hangs
+        off. It is drawn in brackets, because it is not a step you are in
+        so much as the way you came.
+        """
         self._rows = list(rows)
-        self.setVisible(bool(self._rows))
+        self._inside = list(inside)
+        self._through = through
+        self._settle()
         self._draw()
-        self.steps_changed.emit()
 
     def mark_current(self, step: str | None) -> None:
         """Emphasise the step whose page the window is showing.
@@ -1125,11 +1110,17 @@ class WorkflowBar(QWidget):
         _clear(self._strip)
         self._chips = {}
 
-        for _phase, _phase_state, entries in self._rows:
-            for activity, state in entries:
-                chip = self._chip(activity, state)
-                self._chips[activity.id] = chip
-                self._strip.addWidget(chip)
+        for rows in (self._rows, self._inside):
+            if rows is self._inside and rows:
+                # Between the levels rather than around them: one strip
+                # reads as one piece of work, and the mark says where the
+                # podcast stops and the episode begins.
+                self._strip.addWidget(_label("\u00bb", "BarLevel"))
+            for _phase, _phase_state, entries in rows:
+                for activity, state in entries:
+                    chip = self._chip(activity, state)
+                    self._chips[activity.id] = chip
+                    self._strip.addWidget(chip)
         self._strip.addStretch(1)
         # A resizable scroll area sizes its widget to the viewport, which would
         # squeeze thirteen chips past their own minimum until they overlapped.
@@ -1141,7 +1132,10 @@ class WorkflowBar(QWidget):
         self._inner.setMinimumWidth(self._strip.sizeHint().width())
 
     def _chip(self, activity, state: str):
-        chip = Chip(activity.display_title(t), state)
+        said = activity.display_title(t)
+        if activity.id == self._through and self._inside:
+            said = f"({said})"
+        chip = Chip(said, state)
         chip.setCursor(Qt.CursorShape.PointingHandCursor)
         # A property rather than another object name: the chip keeps its
         # state's mark and the stylesheet adds the emphasis on top, so
@@ -2067,9 +2061,6 @@ class MainWindow(QMainWindow):
         column.setSpacing(0)
         column.addWidget(self.header)
         column.addWidget(self.top_bar)
-        # A child of the central widget rather than a row in the column, so it
-        # floats over what is under it and costs no height of its own.
-        self.workflow_tab = WorkflowTab(centre)
         column.addWidget(body, 1)
         column.addWidget(self.panel)
         self.setCentralWidget(centre)
@@ -2084,19 +2075,12 @@ class MainWindow(QMainWindow):
         self.palette.asked.connect(self.ask)
         prompt.gave_up.connect(self.close_palette)
         self.palette.closed.connect(prompt.clearFocus)
-        self.workflow_tab.clicked.connect(self.toggle_workflow_bar)
-        # The tab belongs to the strip: with no workflow open there is
-        # nothing under it, and the page people land on had a tab that
-        # unfolded an empty shelf.
-        self.top_bar.steps_changed.connect(self._place_workflow_tab)
+        self.header.workflow_toggled.connect(self.toggle_workflow_bar)
         self.top_bar.edit_requested.connect(self.open_workflow_editor)
         self.top_bar.step_chosen.connect(self._open_activity)
-        self.top_bar.up_requested.connect(self.go_up)
         self.header.history_requested.connect(self.open_history)
-        self.workflow_tab.show_as(True)
-        # Nothing is open yet, so there is no workflow and no shelf to fold.
+        # Nothing is open yet, so there is no workflow to draw.
         self.top_bar.setVisible(False)
-        self._place_workflow_tab()
         self.sidebar.chosen.connect(self._sidebar_chosen)
         self.header.back_requested.connect(self.go_back)
         self.header.forward_requested.connect(self.go_forward)
@@ -2124,6 +2108,9 @@ class MainWindow(QMainWindow):
         self.sidebar.remove_requested.connect(self._sidebar_remove)
         self.workflow_page.activity_chosen.connect(self._open_activity)
         QShortcut(QKeySequence("Ctrl+B"), self, self.toggle_sidebar)
+        # Beside the sidebar's, for the control beside the sidebar's.
+        QShortcut(QKeySequence("Ctrl+Shift+B"), self,
+                  self.toggle_workflow_bar)
         # Keyboard first: the brief asks that everything be reachable without a
         # mouse, and a bookmark is worth making in the second it occurs to you.
         QShortcut(QKeySequence("Ctrl+D"), self, self.bookmark_requested.emit)
@@ -2158,6 +2145,7 @@ class MainWindow(QMainWindow):
         })
 
         self._restore_sidebar()
+        self._restore_workflow_bar()
         self.refresh_sidebar()
         # An empty library has nothing to list, and a list of nothing is a worse
         # first impression than a sentence saying where to start.
@@ -2176,7 +2164,7 @@ class MainWindow(QMainWindow):
         Cheaper and less startling than rebuilding the window, which would lose
         where the user was.
         """
-        self.header.prompt.setPlaceholderText(t("prompt.placeholder"))
+        self.header.retranslate()
         self.status.setText(t("status.nothing"))
         self.refresh_sidebar()
         self.top_bar.retranslate()
@@ -2449,17 +2437,20 @@ class MainWindow(QMainWindow):
     #: Its width when open. Narrow enough to leave the work the room.
     SIDEBAR_WIDTH = Sidebar.WIDTH
 
-    def toggle_workflow_bar(self) -> None:
+    def toggle_workflow_bar(self, *, remember: bool = True) -> None:
         """Show the workflow strip or take it away entirely.
 
-        Away means away: no strip, no thin remainder. The chevron that brings
-        it back lives in the title bar, which is why this one can go completely
-        -- a control on the strip would go with it and leave no way back.
+        Away means away: no strip, no thin remainder. The button that
+        brings it back is in the header beside the sidebar's, which is
+        why this one can go completely -- a control on the strip would go
+        with it and leave no way back.
         """
-        showing = self.top_bar.isHidden()
-        self.top_bar.setVisible(showing)
-        self.workflow_tab.show_as(showing)
-        self._place_workflow_tab()
+        showing = self.top_bar.folded()
+        self.top_bar.fold(not showing)
+        self.header.workflow_button.setChecked(showing)
+        if remember:
+            self._settings.setValue("ui/workflow",
+                                    "open" if showing else "closed")
 
     def toggle_sidebar(self, *, remember: bool = True) -> None:
         """Slide the sidebar out of the way, or back.
@@ -2483,6 +2474,12 @@ class MainWindow(QMainWindow):
         self._sidebar_animation.setEndValue(target)
         self._sidebar_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._sidebar_animation.start()
+
+    def _restore_workflow_bar(self) -> None:
+        """However it was left last time, like the sidebar beside it."""
+        folded = self._settings.value("ui/workflow", "open") == "closed"
+        self.top_bar.fold(folded)
+        self.header.workflow_button.setChecked(not folded)
 
     def _restore_sidebar(self) -> None:
         """However it was left last time. Closed stays closed across restarts."""
@@ -3158,18 +3155,6 @@ class MainWindow(QMainWindow):
         self.palette.setFixedWidth(max(field.width(), 320))
         self.palette.move(corner)
 
-    def _place_workflow_tab(self) -> None:
-        """Put the tab back on the right edge, and the strip out from under it.
-
-        Two things in one corner: the tab floats over the strip, so the strip
-        is held short of the width the tab takes -- including the word on it,
-        which is as long as the language makes it.
-        """
-        self.workflow_tab.setVisible(self.top_bar.has_steps())
-        self.workflow_tab.place_under(self.header)
-        self.top_bar.keep_clear(self.workflow_tab.width()
-                                + self.workflow_tab.MARGIN)
-
     def resizeEvent(self, event):
         super().resizeEvent(event)
         # The mask is the window's own size, so it is cut again at every
@@ -3177,9 +3162,6 @@ class MainWindow(QMainWindow):
         self.round_the_corners()
         if self.palette.isVisible():
             self._place_palette()
-        # It is placed by hand rather than by a layout, so it has to be put
-        # back on the right edge whenever the window changes width.
-        self._place_workflow_tab()
 
     def set_status(self, text: str) -> None:
         # Kept as well as shown. The status line says one thing at a time
@@ -3279,7 +3261,7 @@ class MainWindow(QMainWindow):
         them. The page is the fallback for a workflow nothing can serve yet,
         where it is the only thing there is to show.
         """
-        for _phase, activity in self.top_bar.steps():
+        for _phase, activity in self.top_bar.innermost():
             if self.page_for(activity.id) in self.pages:
                 self.open_activity(activity.id)
                 return
@@ -3294,15 +3276,15 @@ class MainWindow(QMainWindow):
 
     def show_episode(self, title: str, subtitle: str, rows,
                      show_name: str = "", episode_id: int | None = None,
-                     missing=None) -> None:
+                     missing=None, show_rows=()) -> None:
         """An episode's workflow, landed on the work. What opening one does."""
         self.draw_episode(title, subtitle, rows, show_name, episode_id,
-                          missing)
+                          missing, show_rows)
         self.open_first_step()
 
     def draw_episode(self, title: str, subtitle: str, rows,
                      show_name: str = "", episode_id: int | None = None,
-                     missing=None) -> None:
+                     missing=None, show_rows=()) -> None:
         """The same, without moving the page. What a redraw needs.
 
         A step's state is read from the data, so writing a field means
@@ -3320,4 +3302,11 @@ class MainWindow(QMainWindow):
         # The strip keeps its own mark across a rebuild -- it remembers the
         # phase and sets it on each chip it makes -- so a redraw needs nothing
         # put back.
-        self.top_bar.show_phases(rows)
+        #
+        # Both levels when the caller has the podcast's: its steps, then
+        # this episode's after them.
+        if show_rows:
+            self.top_bar.show_phases(show_rows, inside=rows,
+                                     through=self.THE_EPISODES)
+        else:
+            self.top_bar.show_phases(rows)

@@ -136,6 +136,8 @@ def build_registry(window: MainWindow) -> Registry:
              else window.set_status(i18n.t("workflow.no_episode"))),
             ("view.sidebar", "command.sidebar", "Podlibre", "Ctrl+B",
              window.toggle_sidebar),
+            ("view.workflow_bar", "command.workflow_bar", "Podlibre",
+             "Ctrl+Shift+B", window.toggle_workflow_bar),
             ("view.fullscreen", "command.fullscreen", "Podlibre", "F11",
              window.toggle_fullscreen),
             ("view.panel", "command.panel", "Podlibre", "F12",
@@ -375,6 +377,14 @@ def draw_the_episode(window: MainWindow, show, episode_id: int,
     # rather than one way of working imposed on every podcast.
     rows = W.phase_progress(show.workflow(offered=window.plugin_workflows()),
                             known, context, installed, window.current_step)
+    # The podcast's own steps as well, for the strip: making a podcast is
+    # working through its episodes, so one episode's workflow is half the
+    # picture. Its own context, because the podcast's steps are judged
+    # against the podcast and not against whichever episode is open.
+    show_rows = W.phase_progress(
+        show.workflow(W.SCOPE_SHOW, window.plugin_workflows()), known,
+        W.Context(show, None, running=window.running_plugins),
+        installed, window.current_step)
     offer_workflows(window, show, W.SCOPE_EPISODE)
     # Flattened once and used three times: the count, the tooltips, and the
     # automatic steps. Each of those used to walk the rows again, and the last
@@ -389,7 +399,8 @@ def draw_the_episode(window: MainWindow, show, episode_id: int,
         rows, show_name=show.title, episode_id=episode.id,
         missing={activity.id: activity.missing(context)
                  for activity, state in steps
-                 if state == W.STATE_NOT_READY})
+                 if state == W.STATE_NOT_READY},
+        show_rows=show_rows)
     # Plugins learn which episode is open the way they learn everything else.
     if announce:
         window.emit_event("current_info",

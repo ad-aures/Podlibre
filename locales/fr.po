@@ -467,8 +467,14 @@ msgstr "un éditeur de champ"
 msgid "header.sidebar"
 msgstr "Afficher ou masquer la barre latérale"
 
+msgid "header.workflow"
+msgstr "Afficher ou masquer le flux de travail"
+
 msgid "command.sidebar"
 msgstr "Afficher ou masquer la barre latérale"
+
+msgid "command.workflow_bar"
+msgstr "Afficher ou masquer le flux de travail"
 
 msgid "command.fullscreen"
 msgstr "Plein écran"
@@ -711,18 +717,6 @@ msgstr "Démarrage de {step}…"
 msgid "workflow.waiting_for"
 msgstr "En attente de : {fields}"
 
-msgid "workflow.bar.up"
-msgstr "Remonter au podcast"
-
-msgid "workflow.bar.up_home"
-msgstr "Remonter à l'accueil"
-
-msgid "workflow.bar.expand"
-msgstr "Afficher le flux de travail"
-
-msgid "workflow.bar.shrink"
-msgstr "Masquer le flux de travail"
-
 msgid "menu.preferences"
 msgstr "Préférences"
 
@@ -824,9 +818,6 @@ msgstr "Cette extension n'a pas pu être chargée ; ce qu'elle fournit est donc 
 
 msgid "plugins.listens_only"
 msgstr "N'ajoute ni étape ni champ ; elle écoute."
-
-msgid "workflow.bar.label"
-msgstr "Workflow"
 
 msgid "workflow.bar.choose"
 msgstr "Choisir ou modifier ce workflow"

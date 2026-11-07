@@ -2710,10 +2710,8 @@ class TestTheWorkflowStrip(WindowTestCase):
         # make each of these pass without testing anything.
         window = self.window()
         self.assertTrue(window.top_bar.isHidden())
-        self.assertTrue(window.workflow_tab.isHidden())
         window.top_bar.show_phases(self.rows(window))
         self.assertFalse(window.top_bar.isHidden())
-        self.assertFalse(window.workflow_tab.isHidden())
 
     def test_it_shows_every_step(self):
         """A chip each, the way a bookmark bar holds the places you keep
@@ -2758,12 +2756,17 @@ class TestTheWorkflowStrip(WindowTestCase):
 
         return [c.text() for c in window.top_bar._inner.findChildren(Chip)]
 
-    def test_the_strip_says_what_it_is(self):
-        """A row of pills with no label reads as something left over, not as
-        the workflow. This is what the ribbon was missing."""
+    def test_the_strip_is_not_titled(self):
+        """It was labelled WORKFLOW, which is a word spent on something the
+        row of steps under it already is -- and spent on the side the eye
+        starts from, where the first step belongs."""
         window = self.window()
         window.top_bar.show_phases(self.rows(window))
-        self.assertEqual(window.top_bar._label.text(), "WORKFLOW")
+        said = [label.text().strip().upper()
+                for label in window.top_bar.findChildren(QLabel)]
+        self.assertNotIn("WORKFLOW", said)
+        self.assertIs(widgets_in(window.top_bar._outer)[0],
+                      window.top_bar._scroll)
 
 
     def test_it_is_shown_on_the_show_page_as_well(self):
@@ -5221,6 +5224,20 @@ class TestEverythingFollowsTheLanguage(WindowTestCase):
         labels = [b.text() for b in window.sidebar.findChildren(QPushButton)]
         self.assertIn("Alle Podcasts", labels)
 
+    def test_and_so_do_the_headers_tooltips(self):
+        """They are the only words that bar has, and they were set once at
+        construction: every one of them stayed in the language Podlibre
+        started in, with the keystroke beside it."""
+        window = self.window()
+        i18n.set_language(LOCALES, "de")
+        window.retranslate()
+        self.assertEqual(window.header.sidebar_button.toolTip(),
+                         "Seitenleiste ein- oder ausblenden  (Ctrl+B)")
+        self.assertEqual(window.header.workflow_button.toolTip(),
+                         "Workflow ein- oder ausblenden  (Ctrl+Shift+B)")
+        self.assertEqual(window.header.prompt.placeholderText(),
+                         i18n.t("prompt.placeholder"))
+
     def test_and_so_do_the_drawers_tabs(self):
         """Preferences is put there from outside the window, so this one
         asks after a tab the window builds itself."""
@@ -5909,7 +5926,18 @@ class TestTheStripOnTheHomePage(WindowTestCase):
         return [activity.id for _phase, activity in window.top_bar.steps()]
 
     def test_opening_it_draws_the_applications_own_workflow(self):
+        """The two Podlibre serves itself. Importing from a feed is a
+        plugin's work, and a step nothing serves is drawn nowhere."""
         window = self.home()
+        self.assertEqual(self.steps(window), ["create_show", "add_show"])
+
+    def test_and_importing_joins_them_once_something_serves_it(self):
+        window = self.home()
+        window.remember_activities(
+            {"import_show": "importer"},
+            [W.Activity("import_show", W.SCOPE_APP, "start",
+                        provides=("importer",))])
+        window.show_page("home")
         self.assertEqual(self.steps(window), list(W.START.activity_ids))
 
     def test_and_it_replaces_whatever_the_strip_was_showing(self):
@@ -5917,13 +5945,12 @@ class TestTheStripOnTheHomePage(WindowTestCase):
         window = self.home()
         window.top_bar.show_phases(self.workflow_rows())
         window.show_page("home")
-        self.assertEqual(self.steps(window), list(W.START.activity_ids))
+        self.assertEqual(self.steps(window), ["create_show", "add_show"])
 
-    def test_with_no_arrow_and_no_workflow_menu(self):
-        """Nothing is above home to leave for, and the application's
-        workflow is builtin: there is nothing to choose and nothing to edit."""
+    def test_with_no_workflow_menu(self):
+        """The application's own workflow is builtin and the same for
+        everybody: nothing to choose and nothing to edit."""
         window = self.home()
-        self.assertFalse(window.top_bar._up.isVisibleTo(window.top_bar))
         self.assertFalse(window.top_bar._edit.isVisibleTo(window.top_bar))
 
     def test_and_the_shells_own_steps_open_its_doors(self):
@@ -6511,7 +6538,12 @@ class TestTheStepsAreDrawnWithTheirIcons(WindowTestCase):
 
 
 class TestWhereTheStripsControlsSit(WindowTestCase):
-    """Up belongs with the steps. Edit does not: it leaves them behind."""
+    """The steps start the strip; the workflow's own menu is at the far end.
+
+    Nothing comes before the first step any more -- not a title, not an
+    arrow -- because the side the eye starts from is where the work the
+    strip is about belongs.
+    """
 
     def bar(self):
         window = self.window()
@@ -6525,38 +6557,164 @@ class TestWhereTheStripsControlsSit(WindowTestCase):
     def order(self, window) -> list:
         return widgets_in(window.top_bar._outer)
 
-    def test_up_sits_beside_the_phases(self):
+    def test_the_steps_come_first(self):
         window = self.bar()
-        order = self.order(window)
-        self.assertEqual(order.index(window.top_bar._up) + 1,
-                         order.index(window.top_bar._scroll))
+        self.assertIs(self.order(window)[0], window.top_bar._scroll)
 
     def test_edit_is_at_the_far_end(self):
         window = self.bar()
         self.assertIs(self.order(window)[-1], window.top_bar._edit)
 
-    def test_and_the_row_stops_short_of_the_tab(self):
-        """The tab floats over the strip's right corner and is drawn over
-        whatever is under it, so the corner is kept empty."""
-        from PySide6.QtCore import QPoint
 
-        window = self.bar()
-        edit = window.top_bar._edit
-        right = edit.mapTo(window, QPoint(edit.width(), 0)).x()
-        self.assertLess(right, window.workflow_tab.x())
+class TestTheStripShowsBothLevels(WindowTestCase):
+    """A podcast is made by working through its episodes, so the strip carries
+    both: the podcast's steps, then the open episode's after them.
 
-    def test_and_keeps_doing_so_in_a_language_with_a_longer_word(self):
-        """The room to leave is the tab's own width, which is as long as the
-        word on it -- not a number somebody measured once in English."""
-        from PySide6.QtCore import QPoint
+    It used to draw one level and offer an arrow out of it, which meant that
+    inside an episode there was nothing on screen about the podcast it belonged
+    to, and at the podcast's level nothing about the episode last worked on.
+    """
 
-        window = self.bar()
-        window.workflow_tab.setFixedWidth(window.workflow_tab.width() + 90)
-        window._place_workflow_tab()
+    def apply_the_sheet(self, window) -> None:
+        """The strip as it is really drawn, because one of these is about
+        a size and sizes live in the stylesheet."""
+        from podlibre import paths as _paths
+        from podlibre.ui import theme as T
+
+        window.setStyleSheet(T.stylesheet(T.discover(_paths.THEMES)["light"]))
+        window.show()
+        self.addCleanup(window.hide)
+        QApplication.processEvents()
+
+    def levels(self):
+        """``(the podcast's rows, one episode's rows)``, everything served."""
+        show = Show.create(os.path.join(self.tmp, "Both"), "Both")
+        self.addCleanup(show.close)
+        episode = show.add_episode("Le son du silence")
+        known = self.everything()
+        return (W.phase_progress(W.SHOW_WORKFLOW, known,
+                                 W.Context(show, None), {"everything"}),
+                W.phase_progress(W.FULL_EPISODE, known,
+                                 W.Context(show, episode.id), {"everything"}))
+
+    def chips(self, window) -> list:
+        from podlibre.ui.window import Chip
+
+        return [c.text() for c in window.top_bar.findChildren(Chip)]
+
+    def drawn(self, window) -> list:
+        """What is on the strip, in order, chips and separator alike."""
+        from podlibre.ui.window import Chip
+
+        row = []
+        for n in range(window.top_bar._strip.count()):
+            widget = window.top_bar._strip.itemAt(n).widget()
+            if isinstance(widget, (Chip, QLabel)):
+                row.append(widget.text())
+        return row
+
+    def both(self):
+        window = self.window()
+        above, inside = self.levels()
+        window.top_bar.show_phases(above, inside=inside,
+                                   through=MainWindow.THE_EPISODES)
+        return window
+
+    def test_the_podcasts_steps_come_first_then_the_episodes(self):
+        window = self.both()
+        drawn = self.chips(window)
+        self.assertEqual(drawn[0], i18n.t("activity.show_metadata.title"))
+        self.assertEqual(drawn[-1], i18n.t("activity.metadata.title"))
+        self.assertIn(i18n.t("activity.import_audio.title"), drawn)
+
+    def test_with_a_mark_between_them(self):
+        """So the strip says where the podcast stops and the episode begins."""
+        window = self.both()
+        drawn = self.drawn(window)
+        self.assertIn("\u00bb", drawn)
+        after = drawn.index("\u00bb")
+        self.assertEqual(drawn[after - 1],
+                         i18n.t("activity.publish_show.title"))
+        self.assertEqual(drawn[after + 1],
+                         i18n.t("activity.import_audio.title"))
+
+    def test_and_the_mark_is_drawn_larger_than_the_steps(self):
+        """It is the one thing on the strip saying the row is two pieces of
+        work and not one. At the size of the words around it, among eleven
+        chips, it read as a typo rather than as punctuation."""
+        from podlibre.ui.window import Chip
+
+        window = self.both()
+        self.apply_the_sheet(window)
+        mark, = [label for label in window.top_bar.findChildren(QLabel)
+                 if label.objectName() == "BarLevel"]
+        chip = window.top_bar.findChildren(Chip)[0]
+        self.assertGreaterEqual(mark.font().pointSizeF(),
+                                chip.font().pointSizeF() * 1.5)
+
+    def test_and_the_strip_is_still_tall_enough_for_it(self):
+        """The row has a fixed height, with room for the scrollbar under
+        the chips: a mark taller than the row would be cut off."""
+        window = self.both()
+        self.apply_the_sheet(window)
+        self.assertLessEqual(window.top_bar._inner.sizeHint().height(),
+                             window.top_bar._scroll.height())
+
         QApplication.processEvents()
         edit = window.top_bar._edit
         right = edit.mapTo(window, QPoint(edit.width(), 0)).x()
         self.assertLess(right, window.workflow_tab.x())
+                                    f"{chip.text()} was squeezed")
+
+    def test_the_step_the_episode_hangs_off_is_in_brackets(self):
+        """It is not a step you are in so much as the way you came."""
+        window = self.both()
+        self.assertIn("(%s)" % i18n.t("activity.episodes.title"),
+                      self.chips(window))
+
+    def test_and_not_when_only_one_level_is_drawn(self):
+        window = self.window()
+        above, _inside = self.levels()
+        window.top_bar.show_phases(above)
+        self.assertIn(i18n.t("activity.episodes.title"), self.chips(window))
+        self.assertNotIn("\u00bb", self.drawn(window))
+
+    def test_the_first_step_is_the_episodes_own(self):
+        """`open_first_step` walks the strip, and the podcast's steps are on
+        it now: opening an episode landed on describing the podcast."""
+        window = self.both()
+        window.mount_page("audio", QLabel("Audio"))
+        window.mount_page("details", QLabel("Details"))
+        window.remember_activities({"import_audio": "audio",
+                                    "show_metadata": "details"})
+        window.open_first_step()
+        self.assertEqual(window.current_page(), "audio")
+
+    def test_both_levels_are_clickable(self):
+        window = self.both()
+        window.mount_page("details", QLabel("Details"))
+        window.remember_activities({"show_metadata": "details"})
+        window.top_bar.step_chosen.emit("show_metadata")
+        self.assertEqual(window.current_page(), "details")
+
+    def test_opening_an_episode_draws_both(self):
+        """End to end, because the window is handed the podcast's rows
+        rather than reading them: the show file is the launcher's to
+        traverse, and it traversed one level."""
+        from podlibre.__main__ import open_episode
+
+        show = Show.create(os.path.join(self.tmp, "Launched"), "Launched")
+        self.addCleanup(show.close)
+        episode = show.add_episode("Le son du silence")
+        window = self.window()
+        window.current_show = show
+        open_episode(window, show, episode.id)
+        drawn = self.chips(window)
+        # The podcast's level, the way it came, and the episode's.
+        self.assertIn(i18n.t("activity.show_metadata.title"), drawn)
+        self.assertIn("(%s)" % i18n.t("activity.episodes.title"), drawn)
+        self.assertIn(i18n.t("activity.metadata.title"), drawn)
+
 class TestHowWideTheWindowIs(WindowTestCase):
     """The user's to decide, and nothing inside it may push it wider.
 
@@ -6707,7 +6865,7 @@ class TestHidingTheRibbon(WindowTestCase):
         act on."""
         window = self.bar()
         self.assertTrue(window.top_bar._edit.isVisible())
-        window.workflow_tab.click()
+        window.header.workflow_button.click()
         QApplication.processEvents()
         # isVisible, not isHidden: hiding a parent does not set the child's own
         # hidden flag, so isHidden would be False with the strip put away.

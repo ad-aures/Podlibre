@@ -467,8 +467,14 @@ msgstr "einen Feldeditor"
 msgid "header.sidebar"
 msgstr "Seitenleiste ein- oder ausblenden"
 
+msgid "header.workflow"
+msgstr "Workflow ein- oder ausblenden"
+
 msgid "command.sidebar"
 msgstr "Seitenleiste ein- oder ausblenden"
+
+msgid "command.workflow_bar"
+msgstr "Workflow ein- oder ausblenden"
 
 msgid "command.fullscreen"
 msgstr "Vollbild"
@@ -711,18 +717,6 @@ msgstr "{step} wird gestartet…"
 msgid "workflow.waiting_for"
 msgstr "Wartet auf: {fields}"
 
-msgid "workflow.bar.up"
-msgstr "Hoch zum Podcast"
-
-msgid "workflow.bar.up_home"
-msgstr "Hoch zur Startseite"
-
-msgid "workflow.bar.expand"
-msgstr "Workflow einblenden"
-
-msgid "workflow.bar.shrink"
-msgstr "Workflow ausblenden"
-
 msgid "menu.preferences"
 msgstr "Einstellungen"
 
@@ -824,9 +818,6 @@ msgstr "Dieses Plugin konnte nicht geladen werden, daher fehlt, was es bereitste
 
 msgid "plugins.listens_only"
 msgstr "Fügt weder Schritt noch Feld hinzu; es hört zu."
-
-msgid "workflow.bar.label"
-msgstr "Workflow"
 
 msgid "workflow.bar.choose"
 msgstr "Workflow wählen oder bearbeiten"

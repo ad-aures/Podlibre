@@ -36,8 +36,8 @@ A maximised window is square again; there is no desktop in its corner for the cu
 Minimise, maximise and close are **three circles**, as they are in GNOME's own windows.
 
 A browser's shape, because it is the one every reader of this screen already knows. On the
-**left, the ways through the work**: the sidebar toggle, back, forward, home, and the pages you
-have been on. In the **middle, where you are**. On the **right, what belongs to the application
+**left, the ways through the work**: the sidebar toggle, the workflow strip's toggle beside it,
+back, forward, home, and the pages you have been on. In the **middle, where you are**. On the **right, what belongs to the application
 rather than to any podcast**: the bookmarks, the Settings cog, and the hamburger. The
 middle is the **Prompt**, which is both of the first two things at once.
 
@@ -328,34 +328,54 @@ unnecessary.
 The step you have open is ringed in the accent colour and its name set in full-strength bold,
 while its mark goes on saying how the work is going — so *where I am* and *how this is going*
 stay two signals rather than one fighting the other. A step nothing can serve yet says so in the
-status line rather than going quiet, and leaves you where you were. A **tab** hangs from the bottom edge of the header bar, labelled *Workflow*
-with a `−` when the strip is showing and a `+` when it is not; it is drawn in the strip's own
-shape, and rolled up it is the only thing left of the strip, which is what says where the strip
-went. The strip draws **the level you are on**, and there are three of them: the home page's, which is
-the application's own workflow — make a podcast, open one, import one — then the podcast's, then the
-episode's. On the home page the arrow and the workflow menu are both absent, because nothing is
-above home to leave for and the application's workflow is builtin and the same for everybody. At the far end of the strip is **the workflow's own menu**:
+status line rather than going quiet, and leaves you where you were.
+
+The strip is shown and hidden by **a button in the header beside the sidebar's**, because it is
+the same kind of control: furniture of the window rather than anything to do with the podcast on
+screen. Both are checkable, both are pressed while the thing they show is there, and both
+remember how they were left. `Ctrl+Shift+B` does it from the keyboard, beside the sidebar's
+`Ctrl+B`. The strip used to carry a handle of its own, hanging from the header's lower edge with
+a `+` or a `−` on it: it said nothing about what it would fold, and it disagreed with itself,
+because the strip also hides itself whenever it has no steps and the handle was never told.
+
+The strip shows **both levels of a podcast at once**: the podcast's steps, then the open
+episode's after them, with a `»` between —
+
+> ✓ Describe the show | (✓ Episodes) | ▸ Publish locally | **»** | ✎ Import audio | ✓ Metadata
+
+Making a podcast *is* working through its episodes, so one level at a time was always half the
+picture: inside an episode there was nothing on screen about the podcast it belonged to. The
+step the episode hangs off — *Episodes* — is drawn in brackets, because it is not a step you
+are in so much as the way you came. The `»` is drawn **much larger than the words around it**:
+it is the one mark on the strip that says the row is two pieces of work rather than one, and at
+the size of the chips, among eleven of them, it read as a typo. The home page is the exception
+and shows one level, the application's own workflow: make a podcast, open one, import one. There
+the workflow menu is absent, because the application's workflow is builtin and the same for
+everybody.
+
+
+At the far end of the strip is **the workflow's own menu**:
 it says which workflow this podcast is being made with — *Full*, *Quick*, one a plugin brought,
 one you made — and opens on *Edit this workflow* followed by every other workflow there is to
 use instead, the one in use ticked. It was a pencil that opened the editor and nothing else, so
 which workflow was in use was written nowhere on the screen and changing it meant going to the
 editor to find out there was a choice. It belongs to the workflow rather than to the header,
 where it would have nothing to act on, and it sits away from the steps because it is the one
-control there that does not take you to one of them. The up arrow beside the name is drawn like
-the steps are, for the same reason: a bordered box in a row of chips reads as the one thing on
-the strip that is not part of the workflow. The row stops short of the right corner by the width of the tab, which floats
-over that corner and would otherwise be drawn through whatever reached it. An **arrow** beside
-the steps is the way out of the level you are on: out of an episode it is the podcast the episode
-belongs to, and out of the podcast it is the home page, where every podcast is. The workflow is two
-levels deep and there was no way back up the second of them, and leaving an episode by the trail
-landed on the podcast's page with the episode's phases still on the strip above it. Home is the
-top, so the arrow is not drawn there — and everywhere it is, it comes and goes with the rest of
-the strip rather than being disabled like the header's buttons, so it never moves under the
-pointer. Its tooltip names the level it goes to, which is the only thing on screen that does.
+control there that does not take you to one of them. It is drawn like the steps are, for the same
+reason: a bordered box in a row of chips reads as the one thing on the strip that is not part of
+the workflow. A workflow every step of which needs a plugin nobody has is not in that menu at
+all: it would draw as an empty strip and go nowhere.
 
-That last choice is deliberate and costs something: a user sees things they cannot do. The reason
-is that a workflow which hides what you cannot do is no longer a map of the work, and the map is
-the point. Podcasting has a shape, and a first-time podcaster deserves to see it.
+There was an **arrow** on the strip as well, the way out of the level you were on. It has gone
+with the second level being drawn: what it went up to is now on screen as the steps themselves,
+and clicking one of them is the way back that it was there to be.
+
+The strip once drew the steps nothing could serve as well, greyed, on the argument that a
+workflow hiding what you cannot do is no longer a map of the work. In practice it was a row of
+controls that did nothing, five of eleven on a fresh install, and it taught a first-time
+podcaster that half of this application is broken. The shape of the whole thing is still
+written down — in the workflow, in the roadmap and on the Plugins screen — and the strip is
+now the work in front of you.
 
 ## One editor, not four
 
@@ -537,6 +557,7 @@ it for the things they do constantly.
 |---|---|
 | `Ctrl+K` | Put the cursor in the Prompt. `Ctrl+Shift+P` does the same |
 | `Ctrl+B` | Show or hide the sidebar |
+| `Ctrl+Shift+B` | Show or hide the workflow strip |
 | `Ctrl+D` | Bookmark the episode on screen |
 | `F11` | Full screen |
 | `F12` | Show or hide the drawer at the foot of the window |
