@@ -2,10 +2,10 @@
 Writing a podcast feed.
 
 The counterpart of the importer's parser, and separate for the same reason:
-hand it values and tags, get back a document. Nothing of Podlibre is in here,
-so it is tested against expected output with no show file -- and read back
-with the importer's own parser, which is the only test that proves the two
-halves agree.
+hand it values and tags, get back a document. Nothing of Podlibre is in here
+but the field catalogue it writes by, so it is tested against expected output
+with no show file -- and read back with the importer's own parser, which is
+the only test that proves the two halves agree.
 
 **What goes in the feed is not a list kept here.** The caller walks the field
 catalogue and passes every field that declares an `rss_tag`, so a field a

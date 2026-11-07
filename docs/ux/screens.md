@@ -236,16 +236,20 @@ first thing a short window clipped.
 
 ## First run
 
-Create a podcast, or import one you already publish. Both are steps of the application's own
-workflow, on the strip above the page rather than buttons inside it: the home page is not in a
-podcast, so the level the strip has to show there is the one above every podcast. A podcaster
-with an existing feed is working inside a minute, which is the whole argument for the bundled
-**RSS import** — and switching that plugin off puts its step back to *needs a plugin* rather
-than leaving a control that cannot do anything.
+Create a podcast, open one that is already on this machine, or import one you already publish.
+All three are steps of the application's own workflow, on the strip above the page rather than
+buttons inside it: the home page is not in a podcast, so the level the strip has to show there is
+the one above every podcast. A podcaster with an existing feed is working inside a minute, which
+is the whole argument for the bundled **RSS import** — and switching that plugin off puts its
+step back to *needs a plugin* rather than leaving a control that cannot do anything.
 
-Importing had a primary button in the band as well, which made it the one thing on the screen
-offered twice. One place for every step of every workflow is worth more than a second route to
-one of them.
+**Opening one** is pointing at its folder, because a show *is* a folder — copied from another
+machine, restored from a backup, or taken off the home page. Nothing is imported: the library is
+a list of where podcasts are and nothing else.
+
+Making a podcast and importing one each had a primary button in the band as well, which made
+them the two things on the screen offered twice. One place for every step of every workflow is
+worth more than a second route to some of them.
 
 ## A show, and an episode
 
@@ -319,7 +323,7 @@ status line rather than going quiet, and leaves you where you were. A **tab** ha
 with a `−` when the strip is showing and a `+` when it is not; it is drawn in the strip's own
 shape, and rolled up it is the only thing left of the strip, which is what says where the strip
 went. The strip draws **the level you are on**, and there are three of them: the home page's, which is
-the application's own workflow — make a podcast, import one — then the podcast's, then the
+the application's own workflow — make a podcast, open one, import one — then the podcast's, then the
 episode's. On the home page the arrow and the workflow menu are both absent, because nothing is
 above home to leave for and the application's workflow is builtin and the same for everybody. At the far end of the strip is **the workflow's own menu**:
 it says which workflow this podcast is being made with — *Full*, *Quick*, one a plugin brought,
@@ -587,10 +591,11 @@ go and read — on Windows there is no console at all.
 It **opens with the session's own facts**, which are the half of a report nobody thinks to ask
 for: the build and whether it was packaged or run from source, the versions of Python, PySide6
 and Qt, the system, the desktop and whether that desktop is Wayland or X11, the language, the
-theme, and how many podcasts are in the library. Then **what loaded** — a line for each plugin
-with its version and the steps it serves, a line naming what is installed and switched off, and
-a line for anything that would not import. Those two blocks answer by themselves the questions
-every report used to begin with, including *why does this step say needs a plugin*.
+theme, and how many podcasts are in the library. **What loaded** follows a line or two later,
+as the plugins are loaded — one line per plugin with its version and the steps it serves, one
+naming anything installed and switched off, and one for anything that would not import. Between
+them those answer the questions every report used to begin with, including *why does this step
+say needs a plugin*.
 
 After them comes the session: **every page opened** and the step it was opened at, **which
 podcast and which episode**, **both ends of every task** with how long it took, and **every

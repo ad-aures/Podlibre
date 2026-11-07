@@ -206,7 +206,8 @@ event and your catalogue is reloaded before `retranslate()` is called, so you on
 
 Write the part that thinks separately from the part that draws, and the thinking is testable with
 no Qt, no show file and no network. The bundled folder publisher keeps its whole feed writer in
-a module that imports nothing from Podlibre, and that module has the most tests in the plugin.
+a module whose only import from Podlibre is the field catalogue it writes by, so its tests hand
+it values and read the document back.
 
 ## When it does not load
 

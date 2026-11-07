@@ -549,13 +549,16 @@ for the request shape, which is theirs to change, not Podlibre's.
 
 ## Worked example: downloading
 
-Nothing bundled downloads anything today, so this one is written out rather
-than pointed at. It is the shape an importer takes, and `publish_show` in
-`plugins/local_publish/local_publish_plugin.py` is the same loop over local
-files. The pattern that matters:
+`fetch_files` in `plugins/rss_import/rss_import_plugin.py` is this: the audio,
+the covers, the transcripts and the chapter lists a feed points at, fetched one
+at a time. `publish_show` in `plugins/local_publish/local_publish_plugin.py` is
+the same loop over local files. The pattern that matters:
 
 ```python
-with self.working(self.t("import.downloading"), total=len(episodes)) as work:
+# One session for the lot: `requests.get` opens a connection and closes it
+# again per call, so a back catalogue pays for a TLS handshake per file.
+with self.working(self.t("import.downloading"),
+                  total=len(episodes)) as work, requests.Session() as net:
     for number, episode in enumerate(episodes, 1):
         if work.stopped:
             break
@@ -563,8 +566,8 @@ with self.working(self.t("import.downloading"), total=len(episodes)) as work:
         destination = os.path.join(show.directory, "episodes", name)
         os.makedirs(os.path.dirname(destination), exist_ok=True)
         try:
-            response = requests.get(episode["audio_url"], timeout=120,
-                                    stream=True)
+            response = net.get(episode["audio_url"], timeout=120,
+                               stream=True)
             response.raise_for_status()
             with open(destination, "wb") as handle:
                 # Streamed, not `response.content`: an episode is a hundred
@@ -713,10 +716,11 @@ episodes by the shell, and `publish_show` by the bundled folder publisher,
 which is a plugin's slot like any other. `publish_host` is shipped beside it,
 outside the default, for a plugin that hands the whole podcast to a host.
 
-The application's own workflow has two, both served: `create_show` by the
-shell, and `import_show` by the bundled feed importer — which is a plugin's
-slot like any other, and the one place a plugin is asked to work with no
-podcast open at all.
+The application's own workflow has three, all served: `create_show` and
+`add_show` by the shell — making a podcast, and opening one that is already
+on this machine — and `import_show` by the bundled feed importer, which is a
+plugin's slot like any other and the one place a plugin is asked to work with
+no podcast open at all.
 
 Each is a plugin's slot, already named, already in the right phase, already
 translated. Declaring `Step("chapters", …)` puts you in it.

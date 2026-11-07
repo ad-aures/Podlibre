@@ -5,6 +5,13 @@ database and the audio sits beside it as files. Every path stored is relative to
 that folder, so the whole thing can be copied, moved, backed up or put under
 version control without anything inside it needing to be rewritten.
 
+A field's value is one or the other: a path relative to the folder, or an
+address somewhere else — `transcript` below holds a URL, and an imported
+podcast's cover holds `cover.png`. `podlibre.show.beside()` is the one place
+that rule is written down, and everything that reads a field back through it:
+a value with a scheme in it is left alone, and anything else is joined to the
+show's folder.
+
 This page is about what is in the database, and in particular about the question
 it exists to answer: **how one file holds every field of the iTunes DTD, every
 field of Podcasting 2.0, and whatever fields a plugin invents, without any of

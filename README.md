@@ -49,11 +49,13 @@ Podlibre is under active development, and this is the first milestone: the found
 later one plugs into. What works right now:
 
 - **Make a podcast end to end**, without a hosting account: create a show, describe it, add an
-  episode, import a recording from your disk, and write a folder holding the audio and the feed
+  episode, import a recording from your disk, and write a folder holding the feed and every file
+  it points at, ready to upload as it stands
 - **Import a podcast you already publish**, from its RSS feed: what the channel says about
-  itself, the episodes you choose, and their audio, into a show file of its own
+  itself, the episodes you choose, and its own copy of every file the feed points at — audio,
+  covers, transcripts, chapters
 - **Keep shows as folders** you can move, copy and back up, each with its own database file
-- **Work through the editing workflow** — eighteen activities in eight phases, each one knowing
+- **Work through the editing workflow** — nineteen activities in eight phases, each one knowing
   whether it is done by asking the data rather than by a flag that can lie
 - **Edit a show's and an episode's metadata** — every field in the model, including ones a plugin
   invented, in a form generated from the catalogue rather than written out by hand
