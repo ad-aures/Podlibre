@@ -5831,76 +5831,70 @@ class TestTheBreadcrumb(WindowTestCase):
             "a bookmark points at an episode, whatever page it was made on")
 
 
-class TestTheWayUp(WindowTestCase):
-    """The arrow on the strip: one level out of wherever you are.
+class TestGoingBackToThePodcastsLevel(WindowTestCase):
+    """A step of the podcast closes the open episode on the way to it.
 
-    The workflow is two levels deep and there was no way back up the second
-    of them. Leaving an episode by the trail landed on the podcast's page
-    with the episode's phases still on the strip above it, which is the strip
-    saying you were somewhere you had left. Above the podcast is the home
-    page, so the arrow is on the strip at both levels.
+    The strip carries both levels, so the podcast's own steps are one click
+    away from inside an episode. Clicking one used to leave the episode open
+    underneath: the strip went on carrying its steps and the step you had
+    gone back to, which is the strip saying you are in two places at once.
+
+    There was an arrow on the strip for going up a level, and it has gone
+    with this: both levels are drawn now, so the only thing above the one
+    you are in is already on screen as the steps themselves.
     """
 
-    def click(self, widget) -> None:
-        QTest.mouseClick(widget, Qt.MouseButton.LeftButton)
-        QApplication.processEvents()
-
-    def episode(self) -> MainWindow:
+    def episode(self):
+        """A real podcast with a real episode open, wired as the launcher
+        wires one: what redraws the podcast's level is in the launcher."""
+        from podlibre.__main__ import attach_show, draw_the_episode
+        show = Show.create(os.path.join(self.tmp, "Ondes"), "Ondes")
+        self.addCleanup(show.close)
+        episode = show.add_episode("Pilot")
         window = self.window()
-        window.show_episode("Pilot", "0 of 13", self.workflow_rows(),
-                            show_name="Ondes", episode_id=7)
-        return window
+        attach_show(window, show)
+        draw_the_episode(window, show, episode.id)
+        return window, show, episode
 
-    def test_the_strip_offers_it_inside_an_episode(self):
-        # `isVisibleTo`, not `isVisible`: nothing in a window nobody has
-        # shown is visible, so `isVisible` is False either way here.
-        window = self.episode()
-        self.assertTrue(window.top_bar._up.isVisibleTo(window.top_bar))
+    def steps(self, window) -> list:
+        return [activity.id for _phase, activity in window.top_bar.steps()]
 
-    def test_and_at_the_podcasts_own_level_as_well(self):
-        """Every level has one above it: the podcast's is the home page."""
-        window = self.episode()
-        window.show_the_show("Ondes", self.tmp, [])
-        self.assertTrue(window.top_bar._up.isVisibleTo(window.top_bar))
+    def test_the_strip_has_both_levels_to_begin_with(self):
+        window, _show, _episode = self.episode()
+        self.assertIn("show_metadata", self.steps(window))
+        self.assertIn("metadata", self.steps(window))
 
-    def test_it_asks_for_the_podcast_and_leaves_the_episode(self):
-        """Asks, because the podcast's own workflow is read from the show,
-        which is the one thing the window cannot do for itself."""
-        window = self.episode()
-        asked = []
-        window.up_requested.connect(lambda: asked.append(True))
-        self.click(window.top_bar._up)
-        self.assertEqual(asked, [True])
-        self.assertEqual(window.current_page(), "show")
+    def test_a_podcast_step_takes_the_episodes_steps_off_the_strip(self):
+        window, _show, _episode = self.episode()
+        window.top_bar.step_chosen.emit("show_metadata")
+        self.assertEqual(self.steps(window), ["show_metadata", "episodes"])
+        self.assertEqual(window.current_page(), "show_details")
+
+    def test_and_unselects_the_episode(self):
+        window, _show, _episode = self.episode()
+        window.top_bar.step_chosen.emit("show_metadata")
         self.assertIsNone(window.current_episode)
 
-    def test_and_from_the_podcast_it_goes_home(self):
-        """The podcast is the top of its workflow, so the level above it is
-        the page the podcasts are on."""
-        window = self.episode()
-        window.show_the_show("Ondes", self.tmp, [])
-        self.click(window.top_bar._up)
-        self.assertEqual(window.current_page(), "home")
-
-    def test_and_it_says_which_level_it_goes_to(self):
-        """Nothing else on the strip says it, and a tooltip naming the
-        podcast is wrong at the podcast's own level."""
-        window = self.episode()
-        window.top_bar.offer_workflows([], "", W.SCOPE_EPISODE)
-        self.assertEqual(window.top_bar._up.toolTip(),
-                         i18n.t("workflow.bar.up"))
-        window.top_bar.offer_workflows([], "", W.SCOPE_SHOW)
-        self.assertEqual(window.top_bar._up.toolTip(),
-                         i18n.t("workflow.bar.up_home"))
+    def test_an_episode_step_leaves_the_episode_open(self):
+        """The case this must not break: most of the strip is the episode's
+        own work, and clicking that is not going anywhere."""
+        window, _show, episode = self.episode()
+        window.top_bar.step_chosen.emit("metadata")
+        self.assertEqual(window.current_episode, episode.id)
+        self.assertIn("metadata", self.steps(window))
 
     def test_and_the_plugins_hear_that_the_episode_was_left(self):
-        window = self.episode()
+        window, _show, _episode = self.episode()
         heard = []
-        window.plugin_manager = None
-        window.page_opened.connect(lambda key: None)
         window.emit_event = lambda name, data=None, **kw: heard.append(name)
-        self.click(window.top_bar._up)
+        window.top_bar.step_chosen.emit("show_metadata")
         self.assertIn("episode_closed", heard)
+
+    def test_the_strip_has_no_arrow_on_it(self):
+        """Removed rather than hidden: it is the levels themselves that
+        made it pointless, so there is nothing left for it to do."""
+        window, _show, _episode = self.episode()
+        self.assertFalse(hasattr(window.top_bar, "_up"))
 
 
 class TestTheStripOnTheHomePage(WindowTestCase):

@@ -353,6 +353,12 @@ and shows one level, the application's own workflow: make a podcast, open one, i
 the workflow menu is absent, because the application's workflow is builtin and the same for
 everybody.
 
+**Going back to one of the podcast's steps closes the open episode**, and its steps come off the
+strip with it. Those steps are one click away from inside an episode, and clicking one used to
+leave the episode open underneath: the strip went on carrying its steps under the step you had
+gone back to, which is the strip saying you are in two places at once. The strip is not titled.
+It said `WORKFLOW` before the first step, which is a word spent on what the row of steps under
+it plainly is, on the side the eye starts from.
 
 At the far end of the strip is **the workflow's own menu**:
 it says which workflow this podcast is being made with — *Full*, *Quick*, one a plugin brought,

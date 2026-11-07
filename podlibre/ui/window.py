@@ -2373,7 +2373,15 @@ class MainWindow(QMainWindow):
 
         The workflow is a map; a step is a door. A step nothing serves says so
         in the status line rather than doing nothing, which reads as a bug.
+
+        A step of the podcast's own level closes the open episode on the way
+        -- see `leave_episode` -- so that going back up the strip takes the
+        level below it off.
         """
+        activity = self._activity(activity_id)
+        if (self.current_episode is not None and activity is not None
+                and activity.scope == W.SCOPE_SHOW):
+            self.leave_episode()
         self.open_activity(activity_id, self._shell_doors.get(activity_id))
 
     #: The steps Podlibre serves itself, and the page each one opens. A plugin
@@ -3076,25 +3084,22 @@ class MainWindow(QMainWindow):
         step = self._step_on(page_key)
         return self._activity_title(step) if step else W.readable(page_key)
 
-    def go_up(self) -> None:
-        """One level out: an episode's podcast, or the library above it.
+    def leave_episode(self) -> None:
+        """Close the open episode and draw the podcast's level again.
 
-        The arrow on the strip. Out of an episode the window can close it
-        and go to the podcast's page by itself; what it cannot do is work out
-        the podcast's own workflow, which is read from the show. So it says
-        so first -- whoever opened the show draws the strip and the page
-        again -- and then does the half that needs nothing, which is also
-        what makes it work with no show attached at all.
+        What choosing one of the podcast's own steps means: the strip
+        carries both levels, so those steps are reachable from inside an
+        episode -- and an episode's steps under a podcast step you have
+        gone back to is the strip saying you are somewhere you have left.
 
-        The podcast is the top of a show's workflow, so the level above it is
-        the home page, where every podcast is.
+        What the window cannot do for itself is work out the podcast's
+        workflow, which is read from the show. So it says so -- whoever
+        opened the show draws the strip and the page again -- and then
+        does the half that needs nothing, which is what makes it work
+        with no show attached at all.
         """
-        if self.current_episode is None:
-            self.go_home()
-            return
         self.up_requested.emit()
         self.set_open_episode(None)
-        self.show_page("show")
 
     def _sidebar_remove(self, kind: str, payload) -> None:
         if kind == "show":
