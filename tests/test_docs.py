@@ -331,7 +331,11 @@ class TestNothingTeachesTheArchitectureThatWasReplaced(unittest.TestCase):
             # saying a feature is absent while it ships is the kind of drift
             # a reader cannot tell from a bug.
             "Written, taken out", "RSS feed is not here",
-            "importer was taken out", "nothing bundled does it")
+            "importer was taken out", "nothing bundled does it",
+            # A step nothing can serve was hidden, and is drawn faded
+            # again. Four pages and the README still said it was hidden,
+            # which told the reader the strip in front of them was broken.
+            "drawn nowhere", "is not drawn", "drawn at all")
 
     def pages(self):
         for root, _directories, names in os.walk(DOCS):
@@ -339,18 +343,22 @@ class TestNothingTeachesTheArchitectureThatWasReplaced(unittest.TestCase):
                 if name.endswith(".md"):
                     yield os.path.join(root, name)
 
+    def flat(self, path) -> str:
+        """One line, because a phrase of several words is otherwise only
+        caught when the wrap column happens not to fall inside it."""
+        with open(path, encoding="utf-8") as handle:
+            return " ".join(handle.read().split())
+
     def test_no_page_mentions_what_was_removed(self):
         for path in self.pages():
-            with open(path, encoding="utf-8") as handle:
-                text = handle.read()
+            text = self.flat(path)
             for gone in self.GONE:
                 self.assertNotIn(
                     gone, text,
                     f"{os.path.relpath(path, ROOT)} still teaches {gone!r}")
 
     def test_the_readme_does_not_either(self):
-        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as handle:
-            text = handle.read()
+        text = self.flat(os.path.join(ROOT, "README.md"))
         for gone in self.GONE:
             self.assertNotIn(gone, text, f"README.md still teaches {gone!r}")
 

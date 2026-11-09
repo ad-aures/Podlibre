@@ -412,8 +412,8 @@ class TestPhases(WorkflowTestCase):
         self.assertEqual(rows["prepare"], W.STATE_DONE)
 
     def test_an_unphased_activity_lands_at_the_end(self):
-        # Served, like the rest of this fixture: an unserved step is not
-        # drawn at all now, and this test is about the order of phases.
+        # Served, like the rest of this fixture: an unserved step draws
+        # as `needs_plugin`, and this test is about the order of phases.
         known = W.registry([W.Activity("tag_mood",
                                        provides=("everything",))])
         mine = W.FULL_EPISODE.with_activities(

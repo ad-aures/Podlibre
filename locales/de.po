@@ -58,6 +58,9 @@ msgstr "Dreißig Sekunden zurück"
 msgid "player.forward"
 msgstr "Dreißig Sekunden vor"
 
+msgid "player.position"
+msgstr "Position in der Folge"
+
 msgid "player.speed"
 msgstr "Wiedergabegeschwindigkeit"
 
@@ -252,10 +255,10 @@ msgid "workflow.needs_plugin"
 msgstr "Benötigt eine Erweiterung"
 
 msgid "workflow.plugin_off"
-msgstr "Benötigt das Plugin {plugin}, das ausgeschaltet ist."
+msgstr "Benötigt die Erweiterung {plugin}, die ausgeschaltet ist."
 
 msgid "workflow.plugin_none"
-msgstr "Kein installiertes Plugin erledigt dies."
+msgstr "Keine installierte Erweiterung erledigt dies."
 
 msgid "workflow.plugin_tip"
 msgstr "Klicken Sie, um zu sehen, was sich tun lässt."

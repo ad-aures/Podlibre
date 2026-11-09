@@ -2443,9 +2443,9 @@ class WorkflowEditor(QWidget):
         Shipped and offered are the ones that are not the user's to delete.
         They are kept apart because they say different things: one is shipped
         and always there to go back to, the other arrived with a plugin and
-        leaves with it. *installed* is what decides which steps can be added:
-        a step nothing serves would be a step added to a workflow and then
-        drawn nowhere.
+        leaves with it. *installed* is what decides which steps can be
+        added: a step a workflow already names is drawn faded, but offering
+        a new one here would invite work this machine cannot do.
         """
         self._workflows = list(workflows)
         self._known = dict(known)
@@ -2489,9 +2489,9 @@ class WorkflowEditor(QWidget):
         for activity_id, activity in sorted(self._known.items()):
             # Only steps of this workflow's own level: a show step in an
             # episode workflow would never be reachable. And only the ones
-            # something can serve: a step with no plugin behind it is drawn
-            # nowhere once it is in, so offering it here is offering a step
-            # that disappears when it is added.
+            # something can serve: a step already named by a workflow is
+            # drawn faded, but offering a new one here would invite work
+            # this machine cannot do.
             if (activity_id in inside
                     or activity.scope != self._current.scope
                     or not activity.is_available(self._installed)):

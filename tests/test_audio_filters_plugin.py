@@ -187,6 +187,17 @@ class TestWhichFiltersAreOn(AudioPluginTestCase):
         self.assertTrue(stored["normalise_peak"]["on"])
         self.assertTrue(stored["normalise_loudness"]["on"])
 
+    def test_the_numbers_say_what_they_are_for(self):
+        """Each box carries its filter's hint, as the label beside it does."""
+        from audio_filters.audio_filters_plugin import FILTERS
+
+        for one in FILTERS:
+            said = self.plugin.t(f"filter.{one.id}.hint")
+            for knob in one.knobs:
+                self.assertEqual(
+                    self.plugin.knobs[(one.id, knob.key)].toolTip(), said,
+                    f"{one.id}.{knob.key}")
+
     def test_the_defaults_are_the_filters_own(self):
         from audio_filters import filters
 

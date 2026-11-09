@@ -58,6 +58,9 @@ msgstr "Dertig seconden terug"
 msgid "player.forward"
 msgstr "Dertig seconden vooruit"
 
+msgid "player.position"
+msgstr "Positie in de aflevering"
+
 msgid "player.speed"
 msgstr "Afspeelsnelheid"
 

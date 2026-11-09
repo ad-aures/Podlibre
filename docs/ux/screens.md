@@ -149,9 +149,10 @@ for. The marks say where the work has got to, so the thing to do with one is the
 for, and reading a row of them and then hunting for the step in the strip was two jobs for one
 thought. A card built without the launcher has no step to open and draws them as a picture.
 
-It was the first seven marks, a *+4*, and a line reading *Next: Reduce noise* underneath. Seven
-of eleven is a card that makes you open the podcast to find out what is left, and the state's own
-glyph drawn eleven times says how far the work has got and nothing about what the work **is**.
+It was the first seven marks, a *+4*, and a line reading *Next:* with a step named under it.
+Seven of the eleven the workflow had then is a card that makes you open the podcast to find out
+what is left, and the state's own glyph drawn eleven times says how far the work has got and
+nothing about what the work **is**.
 The marks run under the cover and the words rather than beside them, because that is where there
 is room for all of them.
 
@@ -302,23 +303,24 @@ step's state beside it. Publishing is not among them: one feed covers every epis
 folder the files go in is a field on the show, so it belongs to the podcast — and laying the
 episodes out as files is part of publishing rather than a step before it, so one click does
 both. What an episode's own work ends with is its metadata. A podcaster with six episodes
-recorded wants six files, not six visits to six pages. Finished steps stay visible. Steps that
-no installed plugin can serve are not drawn at all: they cannot be opened, started or finished,
-so a row for one is a row that does nothing. The workflow shows the work you can do, and what
-is installed is the **Plugins** screen's business to say.
+recorded wants six files, not six visits to six pages. Finished steps stay visible, and so do
+the steps no installed plugin can serve: they are drawn faded, each saying which plugin it is
+waiting for. What is installed, and what can be switched on, is the **Plugins** screen's
+business, and clicking such a step offers to take you there.
 
-Every step, wherever it is drawn, says which of five states it is in with a mark before its name.
+Every step, wherever it is drawn, says which of six states it is in with a mark before its name.
 A mark as well as a colour, because colour alone does not say *done* to every reader — and the
 colour is in the mark and nowhere else: a strip of coloured grounds reads as a row of warnings,
 so what varies between steps is the smallest thing on the row rather than the largest.
 
 | State | Colour | Mark | When |
 |---|---|---|---|
-| *Waiting* | grey | an empty ring | something it needs does not exist yet |
+| *Waiting* | faint grey | an empty ring | something it needs does not exist yet |
 | *Ready* | purple | a play triangle | it can be started |
 | *Started* | pink | a pencil | its page is open in front of you, and it is not finished |
 | *Ongoing* | red | a turning arrow | a task is running for it right now |
 | *Done* | green | a check | the data says so, or you said so |
+| *Needs a plugin* | darker grey | a plug | nothing installed, nor the shell, serves it |
 
 The red is the one a studio puts on the door, not the one an error is written in: the step is
 busy, not broken. *Started* is the only state Podlibre cannot read from the show file — the file
@@ -410,12 +412,18 @@ There was an **arrow** on the strip as well, the way out of the level you were o
 with the second level being drawn: what it went up to is now on screen as the steps themselves,
 and clicking one of them is the way back that it was there to be.
 
-The strip once drew the steps nothing could serve as well, greyed, on the argument that a
-workflow hiding what you cannot do is no longer a map of the work. In practice it was a row of
-controls that did nothing, five of eleven on a fresh install, and it taught a first-time
-podcaster that half of this application is broken. The shape of the whole thing is still
-written down — in the workflow, in the roadmap and on the Plugins screen — and the strip is
-now the work in front of you.
+**The steps nothing can serve are drawn**, and that has been round the houses. They were drawn
+greyed, on the argument that a workflow hiding what you cannot do is no longer a map of the
+work; they were taken off, because a row of controls that do nothing — five of eight on a fresh
+install — teaches a first-time podcaster that most of this application is broken; and they are
+drawn again, because a strip that shows three steps of eight is not the shape of making a
+podcast, and `hookspecs` promised they would be there.
+
+What was missing the first time was everything around them. Each is dimmed rather than greyed
+into the background, each says which plugin it is waiting for and whether that plugin is
+switched off or absent, and clicking one opens a box that says so with Plugins to go to. None of
+them counts towards the progress under the strip: a step nobody can serve is not work
+outstanding.
 
 ## One editor, not four
 

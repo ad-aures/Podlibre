@@ -318,7 +318,7 @@ any other plugin. When the system lands, this page will say so.
 
 Transcription is the same shape: `faster-whisper` is in `requirements.txt` so
 you may import it, but nothing in Podlibre wraps it. The transcription step is
-in the shipped workflow and drawn nowhere until somebody writes one.
+in the shipped workflow, drawn faded, until somebody writes one.
 
 ---
 
@@ -703,14 +703,15 @@ editor beside the shipped ones for the user to choose.
 
 Nothing stops such a plugin serving every step itself, and nothing requires it
 to: a workflow is a list of ids, so it can name steps other plugins serve and
-simply arrange them. The ones nobody serves are drawn nowhere until something
-does, so a workflow of ids nothing can serve is not offered at all.
+simply arrange them. The ones nobody serves are drawn faded until something
+does, and a workflow where that is true of every step is not offered at all.
 
 ### The steps the shipped workflow leaves open
 
-The episode workflow names eleven steps. Six are served today — the audio
-importer, the four filters and the metadata editor — and the rest are in the
-workflow and drawn nowhere:
+The episode workflow names eight steps. Three are served today: the audio
+importer, the four filters as one step, and the metadata editor, which is the
+shell's own. The other five are drawn faded, each saying which plugin it is
+waiting for:
 
 `transcribe` · `correct_transcript` · `edit_audio` · `insert_music` ·
 `chapters`

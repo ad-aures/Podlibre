@@ -135,9 +135,10 @@ editor, and the user chooses. Its id is prefixed with your folder name, so offer
 cannot collide with a shipped workflow or with somebody else's.
 
 Name any step id, whether or not anything serves it yet. One nothing serves is kept in the
-workflow and drawn nowhere: it cannot be opened, started or finished, so a row for it would be a
-row that does nothing. Installing the plugin that serves it puts the step back where it was
-named. What is installed and what is not is the **Plugins** screen's business to say.
+workflow and drawn faded: it cannot be opened, started or finished, and it says so — clicking it
+offers the Plugins screen rather than doing nothing. Installing the plugin that serves it, or
+switching that plugin on, wakes the step where it was named. What is installed and what is not
+is the **Plugins** screen's business to say.
 
 ### `uses`
 

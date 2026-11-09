@@ -123,6 +123,12 @@ class TestWhatItIsGiven(PlayerTestCase):
         self.assertEqual(self.player.scrub.maximum(), 15_000)
         self.assertEqual(self.player.total.text(), "0:15")
 
+    def test_every_control_says_what_it_is_from_the_start(self):
+        """Before any change of language, not only after one."""
+        for name in ("play_button", "back_button", "on_button", "speed",
+                     "volume", "scrub"):
+            self.assertTrue(getattr(self.player, name).toolTip(), name)
+
     def test_the_whole_title_is_in_the_tooltip(self):
         """The label is allowed to cut it short rather than widen the
         window, so the whole of it has to be somewhere."""

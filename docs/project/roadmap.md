@@ -33,7 +33,9 @@ and a binary for each platform. **Done.**
 
 ## Milestone 2 — Audio Filter Plugins
 
-Making a recording sound like a broadcast, each step a plugin of its own.
+Making a recording sound like a broadcast: four filters, one step of the workflow, one
+plugin. Four steps meant four whole copies of the episode on disk and an order the user
+had to know — see [Audio](../architecture/audio.md).
 
 | Line item | What it means | |
 |---|---|---|

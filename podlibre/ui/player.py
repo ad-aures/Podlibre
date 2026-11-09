@@ -148,7 +148,7 @@ class Player(QWidget):
         # one at the top of the drawer and the other at the foot of it with
         # two hundred pixels of nothing between them.
         column.addStretch(1)
-        self.title = QLabel(t("player.nothing"))
+        self.title = QLabel()
         self.title.setObjectName("PlayerTitle")
         # Ignored, not Preferred: a label demands room for all of its text,
         # and an episode called something long would widen the whole window
@@ -160,13 +160,11 @@ class Player(QWidget):
 
         controls = QHBoxLayout()
         controls.setSpacing(6)
-        self.play_button = self._button("play", "player.play", self.toggle)
-        self.back_button = self._button(
-            "rewind", "player.back", lambda: self.skip(-SKIP_MS),
-            text=str(SKIP_MS // 1000))
-        self.on_button = self._button(
-            "advance", "player.forward", lambda: self.skip(SKIP_MS),
-            text=str(SKIP_MS // 1000))
+        self.play_button = self._button("play", self.toggle)
+        self.back_button = self._button("rewind", lambda: self.skip(-SKIP_MS),
+                                        text=str(SKIP_MS // 1000))
+        self.on_button = self._button("advance", lambda: self.skip(SKIP_MS),
+                                      text=str(SKIP_MS // 1000))
         controls.addWidget(self.back_button)
         controls.addWidget(self.play_button)
         controls.addWidget(self.on_button)
@@ -193,7 +191,6 @@ class Player(QWidget):
         # speed is one choice out of three, which is what a list is.
         self.speed = QComboBox()
         self.speed.setObjectName("PlayerSpeed")
-        self.speed.setToolTip(t("player.speed"))
         for one in SPEEDS:
             self.speed.addItem(f"×{one:g}", one)
         self.speed.currentIndexChanged.connect(
@@ -217,6 +214,9 @@ class Player(QWidget):
         column.addStretch(1)
         row.addLayout(column, 1)
         self._enable(False)
+        # Every word on this row is said here, at the start as at a change
+        # of language, so none of them is named in two places.
+        self.retranslate()
 
     def resizeEvent(self, event):
         """The cover is as tall as the drawer, whatever height that is."""
@@ -252,12 +252,11 @@ class Player(QWidget):
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation))
 
-    def _button(self, mark: str, key: str, clicked, text: str = "") -> QPushButton:
+    def _button(self, mark: str, clicked, text: str = "") -> QPushButton:
         button = QPushButton(text)
         button.setObjectName("PlayerButton")
         button.setProperty("variant", "flat")
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setToolTip(t(key))
         if mark:
             icons.apply(button, mark, "text")
         if clicked is not None:
@@ -424,6 +423,7 @@ class Player(QWidget):
         if not self._clips:
             self.title.setText(t("player.nothing"))
         self.back_button.setToolTip(t("player.back"))
+        self.scrub.setToolTip(t("player.position"))
         self.on_button.setToolTip(t("player.forward"))
         self.volume.setToolTip(t("player.volume"))
         self.speed.setToolTip(t("player.speed"))

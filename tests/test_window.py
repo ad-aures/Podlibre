@@ -5198,7 +5198,7 @@ class TestTheWorkflowEditor(WindowTestCase):
     def fill(self, in_use="full", known=None, installed=("everything",
                                                          "tagger")):
         """*installed* decides what can be added: a step nothing serves is
-        drawn nowhere once it is in a workflow, so it is not offered."""
+        drawn faded once it is in, so a new one is not offered."""
         self.editor.set_workflows(
             self.show.workflows(),
             known if known is not None else self.everything(),
@@ -5229,8 +5229,8 @@ class TestTheWorkflowEditor(WindowTestCase):
         self.assertNotIn("create_episode", self.offered())
 
     def test_and_only_steps_something_can_serve(self):
-        """A step nothing serves is drawn nowhere once it is in a workflow, so
-        offering it here is offering a step that vanishes when it is added."""
+        """A step nothing serves is drawn faded once it is in a workflow, so
+        offering a new one here is offering work this machine cannot do."""
         mine = W.Activity("tag_mood", W.SCOPE_EPISODE, "enrich",
                           provides=("tagger",))
         self.fill(in_use="quick", known=W.registry([mine]),
@@ -6825,7 +6825,7 @@ class TestTheStripSaysWhereYouAre(WindowTestCase):
         show = Show.create(os.path.join(self.tmp, "S3"), "S3")
         self.addCleanup(show.close)
         # With a publisher installed: publishing is a plugin's step, and
-        # one nothing serves is not drawn.
+        # an unserved one would be drawn as `needs_plugin` instead.
         window.top_bar.show_phases(
             W.phase_progress(W.SHOW_WORKFLOW, self.everything(),
                              W.Context(show, None), {"everything"}))

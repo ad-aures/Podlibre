@@ -58,6 +58,9 @@ msgstr "Back thirty seconds"
 msgid "player.forward"
 msgstr "On thirty seconds"
 
+msgid "player.position"
+msgstr "Where you are in the episode"
+
 msgid "player.speed"
 msgstr "How fast it plays"
 

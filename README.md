@@ -57,6 +57,9 @@ later one plugs into. What works right now:
 - **Keep shows as folders** you can move, copy and back up, each with its own database file
 - **Work through the editing workflow** — sixteen activities in eight phases, each one knowing
   whether it is done by asking the data rather than by a flag that can lie
+- **Listen to an episode while you work** — a player in the drawer at the foot of the window:
+  its artwork, one bar for the whole episode across all its clips, thirty seconds back and on,
+  the speed and the volume
 - **Edit a show's and an episode's metadata** — every field in the model, including ones a plugin
   invented, in a form generated from the catalogue rather than written out by hand
 - **Choose how a podcast is made** — pick a workflow, reorder it, add and remove steps; it is
@@ -83,9 +86,9 @@ And what it does **not** do yet, stated plainly rather than implied:
 | Chapter editing | Milestone 5 |
 | Publishing to a host — Castopod, Funkwhale, Faircamp | Milestone 6 |
 
-Each of those is already a step the workflow knows about. A step nothing can serve yet is not
-drawn — the workflow shows the work you can actually do — so the shape of the whole thing is in
-the code before all of it is built.
+Each of those is already a step the workflow knows about. A step nothing can serve yet is drawn
+faded, saying which plugin it is waiting for, so the shape of the whole thing is in the code
+before all of it is built.
 
 ## 📚 Documentation
 

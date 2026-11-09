@@ -69,9 +69,9 @@ and notarisation — a decision rather than a task.
 ## What it does not deliver
 
 Transcription and language models have their place in the workflow and no implementation at all.
-Their steps are named in it and drawn nowhere until something serves them, rather than appearing
-to work, which is what a stub would mean in practice. Installing the plugin that serves one puts
-the step back where the workflow named it.
+Their steps are named in it and drawn faded, saying which plugin they are waiting for, rather
+than appearing to work — which is what a stub would mean in practice. Installing the plugin that
+serves one wakes the step where the workflow named it.
 
 The engines arrive in Milestone 3 and after, where the project description funds them. Naming
 their seams now is what stops the architecture being rewritten to accommodate them later; writing

@@ -205,6 +205,8 @@ class AudioFiltersPlugin(Plugin):
 
     def _spin(self, one: AFilter, knob: Knob) -> QDoubleSpinBox:
         spin = QDoubleSpinBox()
+        # The box repeats the label's words: it is where the hand goes.
+        spin.setToolTip(self.t(f"filter.{one.id}.hint"))
         spin.setDecimals(knob.decimals)
         spin.setRange(knob.low, knob.high)
         spin.setSingleStep(knob.step)
@@ -221,12 +223,14 @@ class AudioFiltersPlugin(Plugin):
         self.explanation.setText(self.t("screen.explanation"))
         self.run_button.setText(self.t("screen.run"))
         for one in FILTERS:
+            said = self.t(f"filter.{one.id}.hint")
             self.boxes[one.id].setText(self.t(f"filter.{one.id}.title"))
-            self.boxes[one.id].setToolTip(self.t(f"filter.{one.id}.hint"))
+            self.boxes[one.id].setToolTip(said)
             for knob in one.knobs:
                 label = self.labels[(one.id, knob.key)]
                 label.setText(self.t(f"knob.{knob.key}"))
-                label.setToolTip(self.t(f"filter.{one.id}.hint"))
+                label.setToolTip(said)
+                self.knobs[(one.id, knob.key)].setToolTip(said)
         self._describe()
 
     def episode_opened(self, episode_id, values):

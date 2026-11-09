@@ -58,6 +58,9 @@ msgstr "Treinta segundos atrás"
 msgid "player.forward"
 msgstr "Treinta segundos adelante"
 
+msgid "player.position"
+msgstr "Posición en el episodio"
+
 msgid "player.speed"
 msgstr "Velocidad de reproducción"
 
