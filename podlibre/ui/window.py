@@ -1007,6 +1007,64 @@ class _Row(QWidget):
                      super().minimumSizeHint().height())
 
 
+class _Seam(QWidget):
+    """The join between a podcast's steps and the open episode's.
+
+    Two hairlines the height of the row, rather than a mark among the
+    words. It was a `\u00bb` set half again as large as the names around
+    it, which is a lot of ink for a join -- and the tallest thing on the
+    strip, so the strip was as tall as the punctuation.
+
+    Two rather than one because one is a divider like any other, and this
+    is the one place the row stops being about the same thing.
+
+    Painted rather than built from two one-pixel frames. A frame is a
+    whole number of *logical* pixels, and on a screen at 1.25x or 1.5x the
+    two landed on different fractions of a device pixel and were rounded
+    to different widths: one bar came out twice the other.
+    """
+
+    #: The air each side of the pair, and half of it between the two. A
+    #: join wants room around it more than it wants weight: with the row's
+    #: own spacing either side, the steps do not crowd it.
+    SIDE = 8
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("BarLevel")
+        self.setFixedWidth(2 * self.SIDE + self.SIDE // 2 + 2)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed,
+                           QSizePolicy.Policy.Expanding)
+
+    @classmethod
+    def bars(cls, wide: int, tall: int, ratio: float) -> tuple:
+        """Where the two bars go, in whole device pixels.
+
+        Worked out apart from the painting so it can be checked at the
+        ratios no test machine has a screen for.
+        """
+        hair = max(1, round(ratio))
+        gap = max(hair, round(cls.SIDE / 2 * ratio))
+        across, down = round(wide * ratio), round(tall * ratio)
+        left = (across - 2 * hair - gap) // 2
+        return ((left, 0, hair, down),
+                (left + hair + gap, 0, hair, down))
+
+    def paintEvent(self, event):
+        from .theme import in_force
+
+        painter = QPainter(self)
+        ratio = self.devicePixelRatioF()
+        # Into device pixels, where a bar can be a whole one.
+        painter.scale(1 / ratio, 1 / ratio)
+        # The faint text colour rather than the line colour: a join that
+        # has to be looked for is not doing its job, and the lines a window
+        # is divided up with are quieter than anything carrying a meaning.
+        ink = QColor(in_force().colours["text_faint"])
+        for bar in self.bars(self.width(), self.height(), ratio):
+            painter.fillRect(*bar, ink)
+
+
 class _Strip(QScrollArea):
     """The strip's window onto its row: it scrolls sideways, with no bar.
 
@@ -1392,7 +1450,7 @@ class WorkflowBar(QWidget):
                 # Between the levels rather than around them: one strip
                 # reads as one piece of work, and the seam says where the
                 # podcast stops and the episode begins.
-                self._strip.addWidget(self._seam())
+                self._strip.addWidget(_Seam())
             for _phase, _phase_state, entries in rows:
                 for activity, state in entries:
                     chip = self._chip(activity, state)
@@ -1414,36 +1472,6 @@ class WorkflowBar(QWidget):
         # there may be more or less of it to reach than there was.
         self._reveal()
         self._steppers()
-
-    #: The air each side of the seam, and half of it between its two rules.
-    #: A join wants room around it more than it wants weight: with the row's
-    #: own spacing either side, the steps do not crowd it.
-    SEAM = 8
-
-    def _seam(self) -> QWidget:
-        """The join between the podcast's steps and the open episode's.
-
-        Two hairlines the height of the row, rather than a mark among the
-        words. It was a `\u00bb` set half again as large as the names
-        around it, which is a lot of ink for a join -- and the tallest
-        thing on the strip, so the strip was as tall as the punctuation.
-
-        Two rather than one because one is a divider like any other, and
-        this is the one place the row stops being about the same thing.
-        """
-        seam = QWidget()
-        seam.setObjectName("BarLevel")
-        inside = QHBoxLayout(seam)
-        inside.setContentsMargins(self.SEAM, 0, self.SEAM, 0)
-        inside.setSpacing(self.SEAM // 2)
-        for _ in range(2):
-            rule = QFrame()
-            rule.setObjectName("BarRule")
-            rule.setFixedWidth(1)
-            rule.setSizePolicy(QSizePolicy.Policy.Fixed,
-                               QSizePolicy.Policy.Expanding)
-            inside.addWidget(rule)
-        return seam
 
     def _chip(self, activity, state: str):
         said = activity.display_title(t)

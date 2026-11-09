@@ -344,16 +344,6 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
     padding: 1px 6px;
 }}
 #BarToggle:hover {{ background: {c['sunk']}; color: {c['text']}; }}
-/* Between the podcast's steps and the open episode's, on the one strip
-   that carries both: two hairlines the height of the row, with air around
-   them. It was a glyph set half again as large as the names around it,
-   which is a lot of ink for a join, and it made the strip as tall as the
-   punctuation.
-
-   Drawn in the faint text colour rather than the line colour: a join that
-   has to be looked for is not doing its job, and the lines a window is
-   divided up with are quieter than anything that carries a meaning. */
-#BarRule {{ background: {c['text_faint']}; }}
 /* A card's own heading and the dim line under it: the plugin's name, then
    its id, which is what a bug report needs and a reader does not. */
 #CardTitle {{ font-weight: bold; }}

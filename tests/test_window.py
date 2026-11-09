@@ -7141,27 +7141,40 @@ class TestTheStripShowsBothLevels(WindowTestCase):
         """It was a glyph set half again as large as the names around it,
         which is a lot of ink for a join -- and the tallest thing on the
         strip, so the strip was as tall as the punctuation."""
-        from PySide6.QtWidgets import QFrame
-
         from podlibre.ui.window import Chip
 
         window = self.both()
         self.apply_the_sheet(window)
         seam = self.seam(window)
         chip = window.top_bar.findChildren(Chip)[0]
-        rules = [one for one in seam.findChildren(QFrame)
-                 if one.objectName() == "BarRule"]
-        self.assertEqual(len(rules), 2)
-        for rule in rules:
-            self.assertEqual(rule.width(), 1)
-            self.assertGreater(rule.height(), chip.height())
-            self.assertEqual(rule.height(), window.top_bar._inner.height())
+        self.assertGreater(seam.height(), chip.height())
+        self.assertEqual(seam.height(), window.top_bar._inner.height())
+        bars = seam.bars(seam.width(), seam.height(), 1.0)
+        self.assertEqual(len(bars), 2)
+        for _at, _top, wide, tall in bars:
+            self.assertEqual(wide, 1)
+            self.assertEqual(tall, seam.height())
         # Air between them, and more of it on either side: a join wants
         # room around it more than it wants weight.
-        between = rules[1].x() - rules[0].x() - 1
+        (first, _, hair, _), (second, *_) = bars
+        between = second - first - hair
         self.assertGreater(between, 0)
-        self.assertGreater(rules[0].x(), between)
-        self.assertGreater(seam.width() - rules[1].x() - 1, between)
+        self.assertGreater(first, between)
+        self.assertGreater(seam.width() - second - hair, between)
+
+    def test_and_the_two_are_the_same_on_a_screen_at_any_scale(self):
+        """They were two one-pixel frames, and a frame is a whole *logical*
+        pixel: at 1.25x they landed on different fractions of a device
+        pixel and rounded to different widths, so one bar on screen was
+        twice the other."""
+        from podlibre.ui.window import _Seam
+
+        for ratio in (1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0):
+            (first, _, one, tall), (second, _, two, _) = _Seam.bars(
+                22, 28, ratio)
+            self.assertEqual(one, two, f"at {ratio}x")
+            self.assertGreaterEqual(second - first - one, one, f"at {ratio}x")
+            self.assertEqual(tall, round(28 * ratio), f"at {ratio}x")
 
     def test_and_the_strip_is_still_tall_enough_for_it(self):
         """The row has a fixed height, so anything on it taller than the
