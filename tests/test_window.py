@@ -2514,6 +2514,50 @@ class TestThePodcastsCoverInTheSidebar(WindowTestCase):
     the artwork, but it is this podcast rather than a podcast.
     """
 
+    def quartered(self) -> str:
+        """A picture whose four quarters are four colours, so a test can
+        tell the whole of it from a piece of it."""
+        from PySide6.QtGui import QColor, QPainter, QPixmap
+
+        path = os.path.join(self.tmp, "quartered.png")
+        block = QPixmap(400, 400)
+        painter = QPainter(block)
+        for x, y, colour in ((0, 0, "#ff0000"), (200, 0, "#00ff00"),
+                             (0, 200, "#0000ff"), (200, 200, "#ffff00")):
+            painter.fillRect(x, y, 200, 200, QColor(colour))
+        painter.end()
+        self.assertTrue(block.save(path))
+        return path
+
+    def test_a_cover_is_the_whole_picture_on_a_sharp_screen(self):
+        """A painter on a pixmap that has a device pixel ratio works in
+        logical pixels and the image was read in device ones: without the
+        two being told to agree, every cover in Podlibre was its own
+        top-left quarter blown up to fill the square."""
+        from podlibre.ui.window import _cover
+
+        for ratio in (1.0, 2.0):
+            drawn = _cover(self.quartered(), 96, ratio).toImage()
+            edge = drawn.width()
+            corners = [drawn.pixelColor(x, y).name() for x, y in
+                       ((edge // 4, edge // 4), (3 * edge // 4, edge // 4),
+                        (edge // 4, 3 * edge // 4),
+                        (3 * edge // 4, 3 * edge // 4))]
+            self.assertEqual(corners,
+                             ["#ff0000", "#00ff00", "#0000ff", "#ffff00"],
+                             f"at {ratio}x")
+
+    def test_and_its_corners_are_cut(self):
+        """All four of them: three were square, and at fifteen pixels in
+        the sidebar nobody could see which."""
+        from podlibre.ui.window import _cover
+
+        drawn = _cover(self.quartered(), 96, 2.0).toImage()
+        edge = drawn.width() - 1
+        self.assertEqual([drawn.pixelColor(x, y).alpha() for x, y in
+                          ((0, 0), (edge, 0), (0, edge), (edge, edge))],
+                         [0, 0, 0, 0])
+
     def an_image(self, colour, width: int = 400, height: int = 400) -> str:
         from PySide6.QtGui import QImage
 
@@ -2752,6 +2796,120 @@ class TestHowAStateIsShown(WindowTestCase):
         for state in W.STATES:
             self.assertIn(PILL[state].ink, colours, state)
 
+    def test_the_drawer_holds_the_player(self):
+        """Playing is done while you are somewhere else, so it is a tab on
+        the drawer rather than a page you go to."""
+        window = self.window()
+        self.assertIn("player", window.panel._tabs)
+        self.assertIs(window.panel._page("player"), window.player)
+
+    def test_and_a_plugin_can_hand_it_an_episode_to_play(self):
+        """What `Plugin.listen` reaches: a page with a Play button on it
+        does not play the audio itself, it asks for this."""
+        from PySide6.QtCore import QUrl
+
+        import tests.test_player as player_tests
+
+        made = player_tests.a_wav(os.path.join(self.tmp, "take.wav"), 0.2)
+        window = self.window()
+        # Let go of the file before the folder goes, or the decoder says so
+        # over every other test's output.
+        self.addCleanup(window.player.player.setSource, QUrl())
+        self.assertTrue(window.play_episode("Pilot", [(made, 200)]))
+        self.assertEqual(window.panel._open, "player")
+        self.assertEqual(window.player.title.text(), "Pilot")
+        self.assertEqual(window.player.length(), 200)
+
+    def test_the_player_draws_the_episodes_own_artwork(self):
+        """Its own first: an episode that has a picture has it for a reason
+        -- a guest, a series, a one-off."""
+        self.assertEqual(self.artwork(own="#ff0000", shows="#0000ff"),
+                         "#ff0000")
+
+    def test_and_the_podcasts_when_it_has_none(self):
+        """Which is the usual case -- most feeds never fill the episode's
+        picture -- and an empty square beside a podcast that has a cover is
+        the drawer failing to recognise what it is playing."""
+        self.assertEqual(self.artwork(own=None, shows="#0000ff"), "#0000ff")
+
+    def test_and_nothing_when_neither_has_one(self):
+        self.assertIsNone(self.artwork(own=None, shows=None))
+
+    def artwork(self, own, shows):
+        """What the player would draw, as the colour in the middle of it.
+
+        Through the launcher, which is where an episode's picture and a
+        podcast's are told apart.
+        """
+        import podlibre.__main__ as launcher
+
+        show = Show.create(os.path.join(self.tmp, "Artwork"), "Artwork")
+        self.addCleanup(show.close)
+        episode = show.add_episode("Pilot")
+        if shows is not None:
+            show.set_field(F.SHOW, 1, "image", self.a_picture(shows))
+        if own is not None:
+            show.set_field(F.EPISODE, episode.id, "image", self.a_picture(own))
+
+        window = self.window()
+        window.find_cover = lambda folder: Show.glance(folder).image
+        drawn = launcher.artwork(window, show, episode.id)
+        if drawn.isNull():
+            return None
+        middle = drawn.toImage()
+        return middle.pixelColor(middle.width() // 2,
+                                 middle.height() // 2).name()
+
+    def a_picture(self, colour: str) -> str:
+        from PySide6.QtGui import QColor, QPixmap
+
+        path = os.path.join(self.tmp, f"{colour.strip('#')}.png")
+        block = QPixmap(64, 64)
+        block.fill(QColor(colour))
+        self.assertTrue(block.save(path))
+        return path
+
+    def test_but_an_episode_with_nothing_in_it_does_not_open_the_drawer(self):
+        window = self.window()
+        self.assertFalse(window.play_episode("Pilot", []))
+        self.assertEqual(window.panel._open, "")
+
+    def test_and_leaving_an_episode_empties_it(self):
+        """A player going on playing an episode you have left is the drawer
+        saying you are somewhere you are not."""
+        window = self.window()
+        window.set_open_episode(7, "Le son du silence")
+        # No path: what is tested is the length and the name being dropped,
+        # and a real file here would have the decoder read it to find that
+        # out and complain, over every other test's output.
+        window.player.set_episode("Le son du silence", [("", 1_000)])
+        window.set_open_episode(None)
+        self.assertEqual(window.player.length(), 0)
+        self.assertEqual(window.player.title.text(), i18n.t("player.nothing"))
+
+    def test_a_plugins_page_takes_the_themes_ground(self):
+        """Every plugin's page is a styled widget, and a styled widget with
+        no ground named in the stylesheet paints the desktop's rather than
+        the theme's: on the dark theme they came out light."""
+        from PySide6.QtGui import QColor
+        from PySide6.QtWidgets import QWidget
+
+        from podlibre import paths as _paths
+        from podlibre.ui import theme as theming
+
+        for name, found in theming.discover(_paths.THEMES).items():
+            colours = theming.palette(found)
+            page = QWidget()
+            self.addCleanup(page.deleteLater)
+            page.setObjectName("EditorPage")
+            page.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+            page.setStyleSheet(theming.stylesheet(found))
+            page.resize(40, 40)
+            page.show()
+            self.app.processEvents()
+            painted = page.grab().toImage().pixelColor(20, 20)
+            self.assertEqual(painted, QColor(colours["window"]), name)
+
     def test_and_the_six_are_six_different_colours_in_each_theme(self):
         """The colour is the whole of what the mark adds, so two states
         drawn in one colour are two states nobody can tell apart."""
@@ -2883,8 +3041,11 @@ class TestTheWorkflowStrip(WindowTestCase):
         said = [label.text().strip().upper()
                 for label in window.top_bar.findChildren(QLabel)]
         self.assertNotIn("WORKFLOW", said)
-        self.assertIs(widgets_in(window.top_bar._outer)[0],
-                      window.top_bar._scroll)
+        # The arrow back is the only thing before the first step, and it
+        # carries no words: it is a control for the row, not a label on it.
+        drawn = widgets_in(window.top_bar._outer)
+        self.assertEqual(drawn[:drawn.index(window.top_bar._scroll)],
+                         [window.top_bar._back])
 
 
     def test_it_is_shown_on_the_show_page_as_well(self):
@@ -4498,6 +4659,31 @@ class TestWhatTheHomePageKeeps(WindowTestCase):
         window.refresh_sidebar()
         return window
 
+    def test_a_card_leaves_out_the_steps_nothing_can_serve(self):
+        """Where a card and the strip part company. The strip is a map and
+        draws them faded; a card is a glance at one podcast, and marks for
+        work this build cannot do at all answer nothing it is asked.
+
+        Nothing is installed here, so most of an episode's workflow has
+        nobody to do it.
+        """
+        from podlibre.show import Show
+
+        path = os.path.join(self.tmp, "Ondes")
+        self.library.create(path, "Ondes")
+        show = Show.open(path)
+        show.add_episode("Pilot")
+        show.close()
+        window = self.home()
+        # The episode's own card: the podcast's carries the same marks, and
+        # its name is on both.
+        marks = self.marks(self.card_named(window, "Pilot"))
+        self.assertTrue(marks, "nothing drawn at all: the test proves nothing")
+        self.assertLess(len(marks), len(W.FULL_EPISODE.activity_ids),
+                        "every step was drawn, plugin or no plugin")
+        for mark in marks:
+            self.assertNotIn(i18n.t("workflow.needs_plugin"), mark.toolTip())
+
     def test_the_cross_takes_a_podcast_off_the_page(self):
         """Off the page, not out of the library: the sidebar still has it,
         and so does the folder it lives in."""
@@ -5985,7 +6171,10 @@ class TestGoingBackToThePodcastsLevel(WindowTestCase):
     def test_a_podcast_step_takes_the_episodes_steps_off_the_strip(self):
         window, _show, _episode = self.episode()
         window.top_bar.step_chosen.emit("show_metadata")
-        self.assertEqual(self.steps(window), ["show_metadata", "episodes"])
+        # `publish_show` among them, asking for a plugin: nothing serves
+        # publishing here, and the strip draws what it cannot do as well.
+        self.assertEqual(self.steps(window),
+                         ["show_metadata", "episodes", "publish_show"])
         self.assertEqual(window.current_page(), "show_details")
 
     def test_and_unselects_the_episode(self):
@@ -6038,10 +6227,10 @@ class TestTheStripOnTheHomePage(WindowTestCase):
         return [activity.id for _phase, activity in window.top_bar.steps()]
 
     def test_opening_it_draws_the_applications_own_workflow(self):
-        """The two Podlibre serves itself. Importing from a feed is a
-        plugin's work, and a step nothing serves is drawn nowhere."""
+        """All three, including the one a plugin serves: importing from a
+        feed is drawn asking for a plugin rather than left out."""
         window = self.home()
-        self.assertEqual(self.steps(window), ["create_show", "add_show"])
+        self.assertEqual(self.steps(window), list(W.START.activity_ids))
 
     def test_and_importing_joins_them_once_something_serves_it(self):
         window = self.home()
@@ -6057,7 +6246,7 @@ class TestTheStripOnTheHomePage(WindowTestCase):
         window = self.home()
         window.top_bar.show_phases(self.workflow_rows())
         window.show_page("home")
-        self.assertEqual(self.steps(window), ["create_show", "add_show"])
+        self.assertEqual(self.steps(window), list(W.START.activity_ids))
 
     def test_with_no_workflow_menu(self):
         """The application's own workflow is builtin and the same for
@@ -6485,14 +6674,39 @@ class TestTheRibbonsButtons(WindowTestCase):
         self.assertEqual(window.header.trail()[-1], "Chapters")
 
     def test_a_step_nothing_can_serve_yet_says_so(self):
-        """Rather than going quiet, which is how these came to look dead."""
+        """Rather than going quiet, which is how these came to look dead.
+
+        It used to go straight to the Plugins screen, which is the
+        application answering a click with a page nobody asked for: the
+        box says why first, and leaves you where you are.
+        """
+        from PySide6.QtWidgets import QMessageBox
+
         window = self.episode()
         window.remember_activities({})
-        window.open_settings("nav.plugins")
+        window.show_page("shows")
         self.click(self.chip_named(window,
                                    i18n.t("activity.transcribe.title")))
         self.assertEqual(window.status.text(), i18n.t("workflow.needs_plugin"))
-        self.assertEqual(window.current_page(), "settings")
+        self.assertEqual(window.current_page(), "shows")
+        box, = window.findChildren(QMessageBox)
+        self.addCleanup(box.deleteLater)
+        self.assertEqual(box.text(), i18n.t("workflow.needs_plugin"))
+
+    def test_and_its_chip_says_which_plugin_it_wants(self):
+        """The tooltip is where the reason goes: the chip has room for the
+        step's name and nothing else."""
+        from podlibre.ui.window import WorkflowBar
+
+        bar = WorkflowBar()
+        self.addCleanup(bar.deleteLater)
+        bar.explain_block = lambda step: f"nothing serves {step}"
+        bar.show_phases([("prepare", W.STATE_NEEDS_PLUGIN,
+                          [(W.Activity("transcribe"), W.STATE_NEEDS_PLUGIN)])])
+        chip = bar._chips["transcribe"]
+        self.assertIn("nothing serves transcribe", chip.toolTip())
+        self.assertIn(i18n.t("workflow.plugin_tip"), chip.toolTip())
+        self.assertEqual(chip.property("state"), W.STATE_NEEDS_PLUGIN)
 
     def test_with_no_episode_open_it_opens_the_step_itself(self):
         """The strip shows the *show's* steps then -- describing it, its
@@ -6558,30 +6772,45 @@ class TestTheStripSaysWhereYouAre(WindowTestCase):
         self.assertEqual(self.marked(window), ["Import audio"])
 
     def test_a_page_serving_two_steps_marks_the_one_you_opened(self):
-        """The filters are in Prepare and in Edit, so the page alone cannot
+        """One page can serve steps in two phases, so the page alone cannot
         say which of them you went to: the mark stayed on the first."""
         window = self.episode()
-        window.mount_page("filters", QLabel("Filters"))
+        window.mount_page("both", QLabel("Both"))
         window.remember_activities(
-            {"reduce_noise": "filters", "normalise_loudness": "filters"},
-            [W.Activity("reduce_noise", W.SCOPE_EPISODE, "prepare",
-                        provides=("filters",)),
-             W.Activity("normalise_loudness", W.SCOPE_EPISODE, "edit",
-                        provides=("filters",))])
-        window.open_activity("normalise_loudness")
+            {"filter_audio": "both", "chapters": "both"},
+            [W.Activity("filter_audio", W.SCOPE_EPISODE, "prepare",
+                        provides=("both",)),
+             W.Activity("chapters", W.SCOPE_EPISODE, "enrich",
+                        provides=("both",))])
+        window.open_activity("chapters")
         self.assertEqual(self.marked(window),
-                         [i18n.t("activity.normalise_loudness.title")])
+                         [i18n.t("activity.chapters.title")])
 
-    def test_a_step_nothing_serves_leaves_you_where_you_were(self):
-        """It says why in the status line rather than moving you somewhere
-        that cannot show it either."""
+    def test_a_step_nothing_serves_offers_the_plugins(self):
+        """Which is the work that would make it open. Saying "needs a
+        plugin" and staying put left the user to guess where to go -- and
+        going there unasked answered a click with a page nobody wanted."""
+        from PySide6.QtWidgets import QMessageBox
+
         window = self.episode()
         window.remember_activities({})
         window.show_page("shows")
+        window.explain_block = lambda step: f"nothing serves {step}"
         window.open_activity("transcribe")
-        self.assertEqual(window.current_page(), "shows")
         self.assertEqual(window.status.text(), i18n.t("workflow.needs_plugin"))
         self.assertEqual(self.marked(window), [])
+
+        box, = window.findChildren(QMessageBox)
+        self.assertEqual(box.text(), "nothing serves transcribe")
+        self.assertEqual(window.current_page(), "shows")
+        buttons = {box.buttonRole(one): one.text() for one in box.buttons()}
+        self.assertEqual(buttons, {
+            QMessageBox.ButtonRole.RejectRole: i18n.t("window.close"),
+            QMessageBox.ButtonRole.AcceptRole: i18n.t("nav.plugins")})
+        plugins, = [one for one in box.buttons()
+                    if box.buttonRole(one) is QMessageBox.ButtonRole.AcceptRole]
+        plugins.click()
+        self.assertEqual(window.current_page(), "settings")
 
     def test_a_page_that_is_no_part_of_the_workflow_marks_nothing(self):
         """Rather than leaving the last one lit, which would say you were
@@ -6650,11 +6879,14 @@ class TestTheStepsAreDrawnWithTheirIcons(WindowTestCase):
 
 
 class TestWhereTheStripsControlsSit(WindowTestCase):
-    """The steps start the strip; the workflow's own menu is at the far end.
+    """The workflow's own menu is at the far end, and the two arrows that
+    move the row are at the end each of them moves towards.
 
-    Nothing comes before the first step any more -- not a title, not an
-    arrow -- because the side the eye starts from is where the work the
-    strip is about belongs.
+    The arrow back comes before the first step. Nothing used to -- not a
+    title, not an arrow, because the side the eye starts from is where the
+    work belongs -- but an arrow pointing back, parked at the right-hand
+    end, points off the strip at the workflow's name. It is there only when
+    there is something behind the row's left edge to go back to.
     """
 
     def bar(self):
@@ -6670,12 +6902,156 @@ class TestWhereTheStripsControlsSit(WindowTestCase):
         return widgets_in(window.top_bar._outer)
 
     def test_the_steps_come_first(self):
+        """After the arrow back, which is a control for the strip itself
+        rather than anything on it."""
         window = self.bar()
-        self.assertIs(self.order(window)[0], window.top_bar._scroll)
+        self.assertEqual(self.order(window)[:2],
+                         [window.top_bar._back, window.top_bar._scroll])
+
+    def test_and_the_arrow_on_is_past_them(self):
+        window = self.bar()
+        self.assertIs(self.order(window)[-2], window.top_bar._ahead)
 
     def test_edit_is_at_the_far_end(self):
         window = self.bar()
         self.assertIs(self.order(window)[-1], window.top_bar._edit)
+
+
+class TestTheStripMovesWithoutABar(WindowTestCase):
+    """More steps than fit is the ordinary case, and the strip used to say so
+    with a scrollbar under the chips.
+
+    With a row only a little wider than the window its handle was nearly the
+    width of the window: a rule across the header, heavier than the steps
+    above it. The wheel moves the strip instead, and opening a step brings it
+    into view, so what the bar was there for still happens.
+    """
+
+    def strip(self, width: int = 700):
+        window = self.window()
+        window.top_bar.show_phases(self.workflow_rows())
+        window.resize(width, 760)
+        window.show()
+        self.addCleanup(window.hide)
+        QApplication.processEvents()
+        bar = window.top_bar._scroll.horizontalScrollBar()
+        self.assertGreater(bar.maximum(), 0,
+                           "nothing to scroll: these tests prove nothing")
+        return window
+
+    def in_view(self, window, step: str) -> bool:
+        chip = window.top_bar._chips[step]
+        port = window.top_bar._scroll.viewport()
+        left = chip.mapTo(port, QPoint(0, 0)).x()
+        return left >= 0 and left + chip.width() <= port.width()
+
+    def test_there_is_no_bar_under_the_chips(self):
+        window = self.strip()
+        self.assertEqual(window.top_bar._scroll.horizontalScrollBarPolicy(),
+                         Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+    def test_and_the_strip_is_only_as_tall_as_its_row(self):
+        """The height the bar was taking is the header's again."""
+        window = self.strip()
+        row = window.top_bar._inner.sizeHint().height()
+        self.assertLessEqual(window.top_bar._scroll.height(), row + 8)
+
+    def test_but_the_wheel_moves_it_sideways(self):
+        """Qt sends a vertical wheel to the vertical scrollbar, which here
+        has nothing to scroll: without forwarding it the wheel did nothing."""
+        from PySide6.QtCore import QPointF
+        from PySide6.QtGui import QWheelEvent
+
+        window = self.strip()
+        bar = window.top_bar._scroll.horizontalScrollBar()
+        bar.setValue(0)
+        turn = QWheelEvent(QPointF(10, 10), QPointF(10, 10), QPoint(0, 0),
+                           QPoint(0, -120), Qt.MouseButton.NoButton,
+                           Qt.KeyboardModifier.NoModifier,
+                           Qt.ScrollPhase.NoScrollPhase, False)
+        # To the viewport, which is where a real wheel lands: the scroll
+        # area itself does not handle the event, it forwards it from there.
+        QApplication.sendEvent(window.top_bar._scroll.viewport(), turn)
+        self.assertGreater(bar.value(), 0)
+
+    def test_two_arrows_move_it_for_the_mouse_with_no_wheel(self):
+        """A wheel is not the only mouse there is, and nothing on the strip
+        said it could be scrolled at all."""
+        window = self.strip()
+        bar = window.top_bar._scroll.horizontalScrollBar()
+        bar.setValue(0)
+        window.top_bar._ahead.click()
+        moved = bar.value()
+        self.assertGreater(moved, 0)
+        window.top_bar._back.click()
+        self.assertLess(bar.value(), moved)
+
+    def test_and_by_exactly_one_step_at_a_time(self):
+        """Leaving that step flush against the edge. A windowful at a time
+        left a different name cut in half at each end on every press."""
+        window = self.strip()
+        bar = window.top_bar._scroll.horizontalScrollBar()
+        bar.setValue(0)
+        QApplication.processEvents()
+        starts = sorted(chip.x() for chip in window.top_bar._chips.values())
+        window.top_bar._ahead.click()
+        self.assertEqual(bar.value(), starts[1])
+        window.top_bar._ahead.click()
+        self.assertEqual(bar.value(), starts[2])
+        window.top_bar._back.click()
+        self.assertEqual(bar.value(), starts[1])
+
+    def test_and_they_are_there_only_when_there_is_more_than_fits(self):
+        window = self.strip()
+        self.assertTrue(window.top_bar._ahead.isVisible())
+        window.top_bar.show_phases(
+            [("prepare", W.STATE_READY,
+              [(W.Activity("metadata", W.SCOPE_EPISODE, "prepare"),
+                W.STATE_READY)])])
+        QApplication.processEvents()
+        self.assertFalse(window.top_bar._ahead.isVisible())
+
+    def test_and_each_one_goes_when_there_is_nowhere_that_way(self):
+        """At the left-hand end there is no going back, and an arrow that
+        does nothing when it is pressed is furniture nobody can read."""
+        window = self.strip()
+        bar = window.top_bar._scroll.horizontalScrollBar()
+        bar.setValue(bar.minimum())
+        QApplication.processEvents()
+        self.assertFalse(window.top_bar._back.isVisible())
+        self.assertTrue(window.top_bar._ahead.isVisible())
+        bar.setValue(bar.maximum())
+        QApplication.processEvents()
+        self.assertTrue(window.top_bar._back.isVisible())
+        self.assertFalse(window.top_bar._ahead.isVisible())
+
+    def test_but_an_arrow_that_goes_keeps_its_place(self):
+        """Giving the space back widens the row, which lowers how far it
+        can be scrolled, which drags it back from the end it has just
+        reached -- so pressing *on* at the last step would leave the strip
+        short of the end, every time."""
+        window = self.strip()
+        bar = window.top_bar._scroll.horizontalScrollBar()
+        bar.setValue(bar.maximum() // 2)
+        QApplication.processEvents()
+        width, reach = window.top_bar._scroll.width(), bar.maximum()
+        for where in (bar.maximum(), bar.minimum()):
+            bar.setValue(where)
+            QApplication.processEvents()
+            self.assertEqual(window.top_bar._scroll.width(), width)
+            self.assertEqual(bar.maximum(), reach)
+            self.assertEqual(bar.value(), where)
+
+    def test_and_the_step_you_open_is_brought_into_view(self):
+        """The strip's own way of following the work, now that there is no
+        bar to drag: open a step from anywhere and the row moves to it."""
+        window = self.strip()
+        last = window.top_bar.steps()[-1][1].id
+        self.assertFalse(self.in_view(window, last),
+                         "it was on screen already")
+        window.top_bar.mark_current(last)
+        QApplication.processEvents()
+        self.assertTrue(self.in_view(window, last))
 
 
 class TestTheStripShowsBothLevels(WindowTestCase):
@@ -6739,34 +7115,57 @@ class TestTheStripShowsBothLevels(WindowTestCase):
         self.assertEqual(drawn[-1], i18n.t("activity.metadata.title"))
         self.assertIn(i18n.t("activity.import_audio.title"), drawn)
 
-    def test_with_a_mark_between_them(self):
+    def row(self, window) -> list:
+        """What the strip holds, in order. The last item is the stretch
+        that keeps the chips together, and it is not a widget."""
+        return [one for one in widgets_in(window.top_bar._strip)
+                if one is not None]
+
+    def seam(self, window):
+        """The one thing on the row that is not a step."""
+        found, = [one for one in self.row(window)
+                  if one.objectName() == "BarLevel"]
+        return found
+
+    def test_with_a_seam_between_them(self):
         """So the strip says where the podcast stops and the episode begins."""
         window = self.both()
-        drawn = self.drawn(window)
-        self.assertIn("\u00bb", drawn)
-        after = drawn.index("\u00bb")
-        self.assertEqual(drawn[after - 1],
+        row = self.row(window)
+        at = row.index(self.seam(window))
+        self.assertEqual(row[at - 1].text(),
                          i18n.t("activity.publish_show.title"))
-        self.assertEqual(drawn[after + 1],
+        self.assertEqual(row[at + 1].text(),
                          i18n.t("activity.import_audio.title"))
 
-    def test_and_the_mark_is_drawn_larger_than_the_steps(self):
-        """It is the one thing on the strip saying the row is two pieces of
-        work and not one. At the size of the words around it, among eleven
-        chips, it read as a typo rather than as punctuation."""
+    def test_and_it_is_two_hairlines_the_height_of_the_row(self):
+        """It was a glyph set half again as large as the names around it,
+        which is a lot of ink for a join -- and the tallest thing on the
+        strip, so the strip was as tall as the punctuation."""
+        from PySide6.QtWidgets import QFrame
+
         from podlibre.ui.window import Chip
 
         window = self.both()
         self.apply_the_sheet(window)
-        mark, = [label for label in window.top_bar.findChildren(QLabel)
-                 if label.objectName() == "BarLevel"]
+        seam = self.seam(window)
         chip = window.top_bar.findChildren(Chip)[0]
-        self.assertGreaterEqual(mark.font().pointSizeF(),
-                                chip.font().pointSizeF() * 1.5)
+        rules = [one for one in seam.findChildren(QFrame)
+                 if one.objectName() == "BarRule"]
+        self.assertEqual(len(rules), 2)
+        for rule in rules:
+            self.assertEqual(rule.width(), 1)
+            self.assertGreater(rule.height(), chip.height())
+            self.assertEqual(rule.height(), window.top_bar._inner.height())
+        # Air between them, and more of it on either side: a join wants
+        # room around it more than it wants weight.
+        between = rules[1].x() - rules[0].x() - 1
+        self.assertGreater(between, 0)
+        self.assertGreater(rules[0].x(), between)
+        self.assertGreater(seam.width() - rules[1].x() - 1, between)
 
     def test_and_the_strip_is_still_tall_enough_for_it(self):
-        """The row has a fixed height, with room for the scrollbar under
-        the chips: a mark taller than the row would be cut off."""
+        """The row has a fixed height, so anything on it taller than the
+        chips would be cut off."""
         window = self.both()
         self.apply_the_sheet(window)
         self.assertLessEqual(window.top_bar._inner.sizeHint().height(),
@@ -6800,7 +7199,8 @@ class TestTheStripShowsBothLevels(WindowTestCase):
         above, _inside = self.levels()
         window.top_bar.show_phases(above)
         self.assertIn(i18n.t("activity.episodes.title"), self.chips(window))
-        self.assertNotIn("\u00bb", self.drawn(window))
+        self.assertEqual([one for one in self.row(window)
+                          if one.objectName() == "BarLevel"], [])
 
     def test_the_first_step_is_the_episodes_own(self):
         """`open_first_step` walks the strip, and the podcast's steps are on

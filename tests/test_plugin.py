@@ -187,6 +187,12 @@ class Window:
         self.tasks = TaskRegistry()
         self.said = []
         self.events = []
+        #: What was handed to Podlibre's player.
+        self.played = []
+
+    def play_episode(self, title, clips, folder=""):
+        self.played.append((title, list(clips), folder))
+        return bool(clips)
 
     def set_status(self, message):
         self.said.append(message)
@@ -194,6 +200,60 @@ class Window:
     def emit_event(self, name, data=None):
         self.events.append((name, data or {}))
         return data or {}
+
+
+class TestListeningToTheOpenEpisode(PluginTestCase):
+    """`listen` hands the episode to the one player there is, in the drawer.
+
+    A plugin that played audio itself needed a Stop button, a worker thread
+    and a progress bar of its own -- and two of them playing at once is two
+    recordings at once.
+    """
+
+    def plugin(self):
+        one = self.load("mood_plugin", A_WHOLE_PLUGIN)
+        one.episode_id = self.episode.id
+        return one
+
+    def a_clip(self, name: str, length: int) -> None:
+        self.show.add_clip(self.episode.id, name, length)
+
+    def test_it_hands_over_the_episode_and_its_clips(self):
+        self.a_clip("one.wav", 1000)
+        self.a_clip("two.wav", 2000)
+        self.assertTrue(self.plugin().listen())
+        (title, clips, folder), = self.window.played
+        self.assertEqual(title, self.episode.title)
+        self.assertEqual(folder, self.show.directory)
+        self.assertEqual([os.path.basename(path) for path, _ in clips],
+                         ["one.wav", "two.wav"])
+        self.assertEqual([length for _path, length in clips], [1000, 2000])
+
+    def test_and_the_paths_are_where_the_files_really_are(self):
+        """A clip's source is relative to the show's folder, and a player
+        cannot open a relative path."""
+        self.a_clip("one.wav", 1000)
+        self.plugin().listen()
+        (path, _length), = self.window.played[0][1]
+        self.assertTrue(os.path.isabs(path), path)
+        self.assertTrue(path.startswith(self.show.directory), path)
+
+    def test_an_episode_with_no_audio_plays_nothing(self):
+        self.assertFalse(self.plugin().listen())
+        self.assertEqual(self.window.played, [])
+
+    def test_and_so_does_a_shell_with_no_player(self):
+        """A plugin may be loaded by something that is not the window --
+        the Plugins screen describes one by importing it."""
+        class Bare:
+            """A shell with a show open and no player at all."""
+
+            current_show = self.show
+
+        self.a_clip("one.wav", 1000)
+        one = self.plugin()
+        one.window = Bare()
+        self.assertFalse(one.listen())
 
 
 class TestWhatAPluginDoesNotHaveToWrite(PluginTestCase):
@@ -1028,8 +1088,8 @@ class TestTwoPluginsForOneStep(PluginTestCase):
 
     def drawn(self):
         """The state the workflow draws the contested step in, or None
-        when it is not drawn at all -- which is what becomes of a step
-        nothing serves."""
+        when it is not drawn at all -- which no longer happens: a step
+        nothing serves is drawn as `needs_plugin`."""
         import podlibre.workflow as W
 
         context = W.Context(self.show, self.episode.id,
@@ -1071,11 +1131,20 @@ class TestTwoPluginsForOneStep(PluginTestCase):
         self.launcher.switch_plugin(self.real, self.show, held, True)
         self.assertEqual(self.real.plugin_for("transcribe"), held)
 
-    def test_with_both_off_the_step_is_not_drawn_at_all(self):
+    def test_with_both_off_the_step_asks_for_a_plugin(self):
         for plugin_id in ("alpha_plugin", "zeta_plugin"):
             self.launcher.switch_plugin(self.real, self.show, plugin_id, False)
-        self.assertIsNone(self.drawn())
+        self.assertEqual(self.drawn(), W.STATE_NEEDS_PLUGIN)
         self.assertIsNone(self.real.plugin_for("transcribe"))
+
+    def test_and_says_which_plugin_it_is_waiting_for(self):
+        """The choice is kept when a plugin is switched off, which is what
+        lets the strip name it without importing anything."""
+        held = self.real.plugin_for("transcribe")
+        for plugin_id in ("alpha_plugin", "zeta_plugin"):
+            self.launcher.switch_plugin(self.real, self.show, plugin_id, False)
+        said = self.launcher.why_blocked(self.real, "transcribe")
+        self.assertIn(W.readable(held), said)
 
     def test_the_choice_survives_a_relaunch(self):
         """The one thing arrival order could not do.
@@ -1487,14 +1556,15 @@ class TestAPluginOffersAWorkflow(PluginTestCase):
         rows = W.progress(self.show.workflow(offered=self.offered()),
                           W.registry(self.real.plugin_activities()),
                           context, self.real.installed_plugins())
-        # Without `edit_audio`, which nothing serves and nothing draws.
+        # `edit_audio` among them: nothing serves it, so it is drawn
+        # asking for a plugin rather than left out of the map.
         self.assertEqual([activity.id for activity, _state in rows],
-                         ["transcribe", "metadata"])
+                         ["edit_audio", "transcribe", "metadata"])
 
-    def test_a_step_in_it_that_nothing_serves_is_left_out(self):
+    def test_a_step_in_it_that_nothing_serves_asks_for_one(self):
         """It names `edit_audio`, which nothing provides yet. The id stays
-        in the workflow -- installing an editor puts the step back where
-        it was named -- but nothing draws a step that cannot be opened."""
+        in the workflow -- installing an editor puts the step back where it
+        was named -- and the row is drawn meanwhile, saying what it wants."""
         self.show.use_workflow("simple_plugin.simple", offered=self.offered())
         context = W.Context(self.show, self.episode.id,
                             running=self.real.running_plugins)
@@ -1502,7 +1572,7 @@ class TestAPluginOffersAWorkflow(PluginTestCase):
             self.show.workflow(offered=self.offered()),
             W.registry(self.real.plugin_activities()),
             context, self.real.installed_plugins()))
-        self.assertNotIn("edit_audio", states)
+        self.assertEqual(states["edit_audio"], W.STATE_NEEDS_PLUGIN)
         self.assertIn("transcribe", states)
         self.assertIn("edit_audio",
                       self.show.workflow(offered=self.offered()).activity_ids)

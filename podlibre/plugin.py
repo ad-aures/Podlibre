@@ -450,6 +450,24 @@ class Plugin:
         if hasattr(self.window, "emit_event"):
             self.window.emit_event("show_changed", {"source": self.id})
 
+    def listen(self) -> bool:
+        """Play the open episode in Podlibre's player, down in the drawer.
+
+        A plugin does not play audio itself: there is one player in the
+        window, and a page that streams its own needs a Stop button, a task
+        and a progress bar that the drawer already has. Gives back whether
+        there was anything to play.
+        """
+        play = getattr(self.window, "play_episode", None)
+        if play is None or self.show is None or self.episode_id is None:
+            return False
+        clips = [(clip.path, clip.duration_ms)
+                 for clip in self.show.clips(self.episode_id)]
+        if not clips:
+            return False
+        return bool(play(self.show.episode(self.episode_id).title, clips,
+                         self.show.directory))
+
     def start(self, step: str) -> None:
         """Run *step* on a worker thread. Podlibre calls this; you need not.
 

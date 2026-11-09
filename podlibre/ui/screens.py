@@ -176,14 +176,18 @@ class Look(NamedTuple):
     ink: str
 
 
-#: The five states a step can be in, and how each one looks. There is no
-#: sixth for "needs a plugin": such a step is not drawn at all.
+#: The six states a step can be in, and how each one looks.
+#:
+#: `needs_plugin` is the second grey: nothing about it is a warning -- it is
+#: work this build cannot do, which is a state to read past, not a colour to
+#: stop at. It is darker than `not_ready`'s so the two can be told apart.
 PILL = {
     W.STATE_DONE: Look("workflow.done", "check", "ok"),
     W.STATE_ONGOING: Look("workflow.ongoing", "running", "crit"),
     W.STATE_ACTIVE: Look("workflow.active", "pencil", "focus"),
     W.STATE_READY: Look("workflow.ready", "play", "accent"),
     W.STATE_NOT_READY: Look("workflow.not_ready", "waiting", "text_faint"),
+    W.STATE_NEEDS_PLUGIN: Look("workflow.needs_plugin", "plugin", "text_dim"),
 }
 
 
@@ -1825,8 +1829,7 @@ class HomeScreen(QWidget):
         return f"{said} \u00b7 {card.latest}" if card.latest else said
 
     def _steps(self, steps, step_it=None):
-        """Every step of the workflow, a mark apiece, in the workflow's
-        order.
+        """A mark apiece for the steps it is handed, in the workflow's order.
 
         All of them, and each in its own icon: it was the first seven and
         then "+4", under a line naming whichever one came next. Seven marks

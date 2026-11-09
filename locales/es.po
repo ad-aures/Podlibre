@@ -40,6 +40,36 @@ msgstr "Registro"
 msgid "nav.errors"
 msgstr "Errores"
 
+msgid "nav.player"
+msgstr "Reproductor"
+
+msgid "player.nothing"
+msgstr "Nada que reproducir"
+
+msgid "player.play"
+msgstr "Reproducir"
+
+msgid "player.pause"
+msgstr "Pausa"
+
+msgid "player.back"
+msgstr "Treinta segundos atrás"
+
+msgid "player.forward"
+msgstr "Treinta segundos adelante"
+
+msgid "player.speed"
+msgstr "Velocidad de reproducción"
+
+msgid "player.volume"
+msgstr "Volumen"
+
+msgid "player.failed"
+msgstr "Esto no se puede reproducir: {why}"
+
+msgid "player.failed_quietly"
+msgstr "Esto no se puede reproducir."
+
 msgid "nav.settings"
 msgstr "Ajustes"
 
@@ -221,6 +251,15 @@ msgstr "Listo"
 msgid "workflow.needs_plugin"
 msgstr "Necesita una extensión"
 
+msgid "workflow.plugin_off"
+msgstr "Necesita la extensión {plugin}, que está desactivada."
+
+msgid "workflow.plugin_none"
+msgstr "Ninguna extensión instalada hace esto."
+
+msgid "workflow.plugin_tip"
+msgstr "Haga clic para ver qué se puede hacer."
+
 msgid "workflow.steps_done"
 msgstr "{done} de {total} pasos hechos"
 
@@ -314,14 +353,8 @@ msgstr "Describir el programa"
 msgid "activity.import_audio.title"
 msgstr "Importar audio"
 
-msgid "activity.reduce_noise.title"
-msgstr "Reducir el ruido"
-
-msgid "activity.compress_audio.title"
-msgstr "Comprimir"
-
-msgid "activity.normalise_audio.title"
-msgstr "Normalizar"
+msgid "activity.filter_audio.title"
+msgstr "Filtrar el audio"
 
 msgid "activity.transcribe.title"
 msgstr "Transcribir"
@@ -334,9 +367,6 @@ msgstr "Editar el audio"
 
 msgid "activity.insert_music.title"
 msgstr "Insertar música"
-
-msgid "activity.normalise_loudness.title"
-msgstr "Normalizar la sonoridad"
 
 msgid "activity.chapters.title"
 msgstr "Capítulos"
@@ -821,6 +851,12 @@ msgstr "No añade ningún paso ni campo; escucha."
 
 msgid "workflow.bar.choose"
 msgstr "Elegir o editar este flujo de trabajo"
+
+msgid "workflow.bar.back"
+msgstr "Pasos anteriores"
+
+msgid "workflow.bar.ahead"
+msgstr "Pasos siguientes"
 
 msgid "workflow.bar.go"
 msgstr "abrirla abajo"

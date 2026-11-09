@@ -137,10 +137,12 @@ window:
   to, cropped square from the middle and taken in at the corners;
 - its **name**, and the **description** it carries in its own metadata, cut to two lines;
 - **how many episodes** it has and **which was the last of them**;
-- a **mark for every step** of that episode's workflow, in order, across the foot of the card:
-  **the step's own icon in the colour of the state it is in** — green for done, the accent for
-  what can be started now, faint for what cannot start yet. Which step a mark stands for, and how
-  it is going, is on its tooltip.
+- a **mark for every step** of that episode's workflow that something can serve, in order,
+  across the foot of the card: **the step's own icon in the colour of the state it is in** —
+  green for done, the accent for what can be started now, faint for what cannot start yet. Which
+  step a mark stands for, and how it is going, is on its tooltip. The steps nothing installed can
+  do are left off: the strip draws them because it is a map of the work, and a card is a glance
+  at one podcast.
 
 **Pressing a mark opens that step** — that podcast, or that episode, at the work the mark stands
 for. The marks say where the work has got to, so the thing to do with one is the work it stands
@@ -334,7 +336,31 @@ unnecessary.
 The step you have open is ringed in the accent colour and its name set in full-strength bold,
 while its mark goes on saying how the work is going — so *where I am* and *how this is going*
 stay two signals rather than one fighting the other. A step nothing can serve yet says so in the
-status line rather than going quiet, and leaves you where you were.
+status line rather than going quiet, and opens a box naming the plugin it is waiting for, with
+two buttons: **Close**, which leaves you where you were, and **Plugins**, which is where that can
+be put right. The chip's tooltip says the same thing and adds what a click will do; the box does
+not, because a dialog that tells you to click is one you have clicked.
+
+**The strip has no scrollbar.** More steps than fit is the ordinary case — the shipped
+workflow has sixteen — and a bar under the chips drew a line the width of the window across the
+header, with a handle nearly that wide, heavier than the steps above it. It is moved by the
+wheel instead, whichever way the wheel turns, and it brings the step you open into view by
+itself, so the step you are on is on screen however you got to it.
+
+**An arrow at each end**, for the mouse that has no wheel — and because nothing else on the
+strip says it can be scrolled at all. Each sits at the end it moves towards, the one pointing
+back before the first step, and each is there only while there is something that way to reach:
+at the left-hand end of the row there is no going back, so there is no arrow back. Each moves by
+**exactly one step**, leaving that step flush against the edge: a strip that begins with half a
+word reads as a strip that is broken, and a windowful at a time left a different name cut off at
+each end on every press. The far end is the exception, where what is flush is the row's own
+right-hand edge.
+
+An arrow that goes **keeps its place** while the strip still scrolls. Giving the space back
+widens the row, which lowers how far the row can be scrolled, which drags it back from the end it
+has just reached — press *on* at the last step and the strip would come to rest short of it,
+every time. The space reads as the margin the strip would want anyway; a row that shifts under
+the pointer does not. Both leave for good when the whole workflow fits.
 
 The strip is shown and hidden by **a button in the header beside the sidebar's**, because it is
 the same kind of control: furniture of the window rather than anything to do with the podcast on
@@ -345,16 +371,18 @@ a `+` or a `−` on it: it said nothing about what it would fold, and it disagre
 because the strip also hides itself whenever it has no steps and the handle was never told.
 
 The strip shows **both levels of a podcast at once**: the podcast's steps, then the open
-episode's after them, with a `»` between —
+episode's after them, with a **double rule** between —
 
-> ✓ Describe the show | (✓ Episodes) | ▸ Publish locally | **»** | ✎ Import audio | ✓ Metadata
+> ✓ Describe the show | (✓ Episodes) | ▸ Publish locally ‖ ✎ Import audio | ✓ Metadata
 
 Making a podcast *is* working through its episodes, so one level at a time was always half the
 picture: inside an episode there was nothing on screen about the podcast it belonged to. The
 step the episode hangs off — *Episodes* — is drawn in brackets, because it is not a step you
-are in so much as the way you came. The `»` is drawn **much larger than the words around it**:
-it is the one mark on the strip that says the row is two pieces of work rather than one, and at
-the size of the chips, among eleven of them, it read as a typo. The home page is the exception
+are in so much as the way you came. The join is **two hairlines the height of the row, with air
+around them**: it was a `»` set half again as large as the names around it, which is a lot of ink
+for a join — and the tallest thing on the strip, so the strip was as tall as the punctuation. Two
+rules rather than one because one is a divider like any other, and this is the one place the row
+stops being about the same thing. The home page is the exception
 and shows one level, the application's own workflow: make a podcast, open one, import one. There
 the workflow menu is absent, because the application's workflow is builtin and the same for
 everybody.
@@ -584,14 +612,36 @@ it for the things they do constantly.
 
 ## The drawer, and what is in it
 
-What is running, what is wrong and what has been said are not places you go: they are things you
-glance at while you are somewhere else. They live in a **collapsible panel along the foot of the
+What is running, what is wrong, what has been said, and the episode playing are not places you
+go: they are things you glance at, or listen to, while you are somewhere else. They live in a **collapsible panel along the foot of the
 window**, opened and closed without leaving the work and without counting as somewhere you have
 been — the back button does not walk through it. As full screens they took the work off the
 screen to show you a list, and coming back was a navigation step.
 
-Three tabs, and no more: Tasks, Errors and the Log. Settings is not glanced at — it is read and
-changed — so it is a page of its own, behind the cog.
+Four tabs, and no more: Tasks, Errors, the Log and the Player. Settings is not glanced at — it
+is read and changed — so it is a page of its own, behind the cog.
+
+**The Player** is where an episode plays: its artwork, its name, play and pause, thirty seconds
+back and on, the position across the whole episode, the volume and ×1 / ×1.5 / ×2. An episode is
+several clips and a player plays one file, so they are a queue and the next starts when one ends
+— the order the exporter writes them in. One bar for the whole episode, drawn from the lengths
+already in the show file, so nothing is decoded to draw it; when the decoder disagrees with a
+length, its answer replaces the guess. Opening an episode hands it to the player. Leaving one
+empties it, because a player going on playing an episode you have left says you are somewhere
+you are not. A page with a Play button on it — Import audio is the one that ships — hands the
+episode over rather than playing it itself: there is one player in the window, and two of them
+playing at once is two recordings at once.
+
+**The artwork is the episode's own, or the podcast's.** Its own first, because an episode that
+has a picture has it for a reason; the podcast's when it has none, which is the usual case, since
+most feeds never fill the episode's.
+
+It is **as tall as the drawer**, up to 280 pixels, with the name and the controls as one block
+beside it. At 56 it was a bullet point beside the name, with the title at the top of three
+hundred pixels of drawer and the controls at the foot of it — which is what a layout looks like
+when nothing in it was asked to fill the room. The square gives its width up before the window
+does: a label with a picture in it reports that picture as the smallest it can be, and a cover
+this size would otherwise be a width the window could not be dragged below.
 
 Its handle is the status line: the words along the bottom, the progress of whatever is running,
 and a button per tab. Clicking a tab opens the drawer on it; clicking it again shuts it, and so

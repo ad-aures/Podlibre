@@ -245,6 +245,11 @@ QWidget {{
 }}
 QMainWindow, QDialog {{ background: {c['window']}; }}
 #Content {{ background: {c['window']}; }}
+/* Every plugin's page carries this name and asks for a styled background.
+   With no rule naming one, such a widget paints its *palette's* ground --
+   the desktop's, not the theme's -- so on the dark theme every plugin page
+   came out light with the theme's light text on it, and unreadable. */
+#EditorPage {{ background: {c['window']}; }}
 
 /* --- header bar --- */
 #HeaderBar {{
@@ -340,15 +345,15 @@ QMainWindow, QDialog {{ background: {c['window']}; }}
 }}
 #BarToggle:hover {{ background: {c['sunk']}; color: {c['text']}; }}
 /* Between the podcast's steps and the open episode's, on the one strip
-   that carries both. Large, because it is the one mark on the strip that
-   says the row is two things and not one: at the size of the words around
-   it, among eleven chips, it read as a typo. */
-#BarLevel {{
-    color: {c['text']};
-    font-size: {c['pt_title']}pt;
-    font-weight: bold;
-    padding: 0 6px;
-}}
+   that carries both: two hairlines the height of the row, with air around
+   them. It was a glyph set half again as large as the names around it,
+   which is a lot of ink for a join, and it made the strip as tall as the
+   punctuation.
+
+   Drawn in the faint text colour rather than the line colour: a join that
+   has to be looked for is not doing its job, and the lines a window is
+   divided up with are quieter than anything that carries a meaning. */
+#BarRule {{ background: {c['text_faint']}; }}
 /* A card's own heading and the dim line under it: the plugin's name, then
    its id, which is what a bug report needs and a reader does not. */
 #CardTitle {{ font-weight: bold; }}
@@ -413,7 +418,8 @@ QPushButton[variant="flat"] {{ background: transparent; border-color: transparen
 QPushButton[variant="flat"]:hover {{ background: {c['surface']}; border-color: {c['line']}; }}
 
 /* --- inputs --- */
-QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDateEdit {{
+QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox,
+QDateEdit {{
     background: {c['surface']};
     border: 1px solid {c['line']};
     border-radius: 7px;
@@ -422,7 +428,9 @@ QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDateEdit {{
     selection-color: {c['accent_text']};
 }}
 QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus,
-QSpinBox:focus, QDateEdit:focus {{ border-color: {c['accent']}; }}
+QSpinBox:focus, QDoubleSpinBox:focus,
+QDateEdit:focus {{ border-color: {c['accent']}; }}
+QSpinBox:disabled, QDoubleSpinBox:disabled {{ color: {c['text_faint']}; }}
 /* A text box left unstyled keeps the platform's own white, which in the dark
    theme is a white panel with grey-on-white text in it. */
 QPlainTextEdit {{ color: {c['text']}; }}
@@ -686,6 +694,10 @@ QComboBox QAbstractItemView::item:hover {{
    instead of one fighting the other. The strip said how every phase was
    going and nothing about which one you were in, which is the one question
    the control is there to answer. */
+/* A step nothing installed can serve. Drawn, because the workflow is a
+   map and a map with its unreachable parts rubbed out is not one -- but
+   drawn faded, because it cannot be worked on until something serves it. */
+#Chip[state="needs_plugin"] #ChipWord {{ color: {c['text_faint']}; }}
 #Chip[current="true"] {{ border-color: {c['accent']}; }}
 #Chip[current="true"] #ChipWord {{ color: {c['text']}; font-weight: bold; }}
 
@@ -785,9 +797,9 @@ QScrollBar::handle:vertical {{
     margin: 0 2px;
 }}
 QScrollBar::handle:vertical:hover {{ background: {c['text_dim']}; }}
-/* The horizontal one was never styled, so the workflow strip -- the one place
-   that scrolls sideways -- drew the platform's own white bar across a dark
-   theme. */
+/* The horizontal one was never styled, so what scrolls sideways -- the log,
+   which does not wrap its lines -- drew the platform's own white bar across a
+   dark theme. The workflow strip has no bar at all; it is moved by the wheel. */
 QScrollBar:horizontal {{ background: transparent; height: 14px; margin: 2px 4px; }}
 QScrollBar::handle:horizontal {{
     background: {c['text_faint']};
@@ -807,4 +819,41 @@ QProgressBar {{
 }}
 QProgressBar::chunk {{ background: {c['accent']}; border-radius: 3px; }}
 QSplitter::handle {{ background: {c['line']}; }}
+
+/* --- the player in the drawer --- */
+#PlayerTitle {{ font-weight: bold; }}
+#PlayerTime {{ color: {c['text_dim']}; font-size: {c['pt_small']}pt; }}
+/* A square for the artwork that is a square before any artwork arrives:
+   without a ground the row jumps sideways when a cover is set. */
+/* The same corner the cover itself is cut with, so the empty square and
+   the artwork that replaces it are the same shape. */
+#PlayerCover {{ background: {c['sunk']}; border-radius: 9px; }}
+#PlayerMark {{ background: transparent; }}
+/* Narrower than an ordinary button: there are seven of them in a row, and
+   the ordinary padding pushed the position bar out of the window. */
+#PlayerButton {{ padding: 4px 8px; min-width: 0; }}
+#PlayerButton:checked {{
+    background: {c['accent_soft']};
+    border-color: {c['accent']};
+    color: {c['accent']};
+}}
+QSlider::groove:horizontal {{
+    background: {c['sunk']};
+    border-radius: 3px;
+    height: 6px;
+}}
+QSlider::sub-page:horizontal {{
+    background: {c['accent']};
+    border-radius: 3px;
+}}
+QSlider::handle:horizontal {{
+    background: {c['accent']};
+    border-radius: 6px;
+    width: 12px;
+    /* Half the handle's height each side, so it sits on the groove rather
+       than inside it and the groove keeps its six pixels. */
+    margin: -3px 0;
+}}
+QSlider::handle:horizontal:disabled {{ background: {c['text_faint']}; }}
+QSlider::sub-page:horizontal:disabled {{ background: {c['text_faint']}; }}
 """

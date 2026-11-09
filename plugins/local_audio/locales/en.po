@@ -45,17 +45,8 @@ msgstr "Imported {name}"
 msgid "import.unreadable"
 msgstr "{name} is not audio Podlibre can read."
 
-msgid "activity.play.title"
-msgstr "Playing the audio"
-
 msgid "screen.play"
 msgstr "Play"
-
-msgid "screen.stop"
-msgstr "Stop"
-
-msgid "play.unavailable"
-msgstr "This machine has no audio output Podlibre can use: PortAudio is missing."
 
 msgid "screen.forget"
 msgstr "Remove the audio"

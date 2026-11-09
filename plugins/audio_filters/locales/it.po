@@ -1,40 +1,67 @@
 # Italian strings for the Audio Filters plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: audio_filters 1.0.0\n"
+"Project-Id-Version: audio_filters 2.0.0\n"
 "Language: it\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
-msgid "activity.reduce_noise.title"
+msgid "activity.filter_audio.title"
+msgstr "Filtra l'audio"
+
+msgid "activity.filter_audio.hint"
+msgstr "Togliere il rumore, pareggiare il forte e il piano, e fissare il livello — in una sola passata."
+
+msgid "filter.reduce_noise.title"
 msgstr "Ridurre il rumore"
 
-msgid "activity.reduce_noise.hint"
-msgstr "Attenuare il sibilo e il ronzio fra le parole, e il rimbombo sotto."
+msgid "filter.reduce_noise.hint"
+msgstr "Togliere il sibilo e il ronzio sotto la voce e fra le parole, e il rimbombo sotto."
 
-msgid "activity.compress_audio.title"
+msgid "filter.compress.title"
 msgstr "Comprimere"
 
-msgid "activity.compress_audio.hint"
+msgid "filter.compress.hint"
 msgstr "Pareggiare la distanza fra un grido e un inciso."
 
-msgid "activity.normalise_audio.title"
-msgstr "Normalizzare"
+msgid "filter.normalise_peak.title"
+msgstr "Normalizzare il picco"
 
-msgid "activity.normalise_audio.hint"
-msgstr "Portare il momento più forte appena sotto il tetto."
+msgid "filter.normalise_peak.hint"
+msgstr "Portare il momento più forte appena sotto il tetto. Non serve se si normalizza il volume, che finisce allo stesso tetto."
 
-msgid "activity.normalise_loudness.title"
+msgid "filter.normalise_loudness.title"
 msgstr "Normalizzare il volume"
 
-msgid "activity.normalise_loudness.hint"
+msgid "filter.normalise_loudness.hint"
 msgstr "Portare tutto l'episodio al volume che gli hosting si aspettano."
+
+msgid "knob.reduction_db"
+msgstr "Intensità"
+
+msgid "knob.threshold_db"
+msgstr "Soglia"
+
+msgid "knob.ratio"
+msgstr "Rapporto"
+
+msgid "knob.ceiling_dbfs"
+msgstr "Tetto"
+
+msgid "knob.target_lufs"
+msgstr "Obiettivo"
 
 msgid "screen.title"
 msgstr "Audio"
 
 msgid "screen.explanation"
-msgstr "Quattro cose che vale la pena fare prima di pubblicare. Ognuna scrive un file nuovo accanto all'originale, quindi non si perde nulla."
+msgstr "Quali filtri applicare, e con quanta forza. Si applicano nell'ordine qui sotto, in una sola passata, e scrivono un file nuovo accanto all'originale: non si perde nulla."
+
+msgid "screen.run"
+msgstr "Applica i filtri"
+
+msgid "screen.nothing_on"
+msgstr "Nessun filtro è attivo."
 
 msgid "screen.measured"
 msgstr "Attualmente {lufs} LUFS."
@@ -43,4 +70,4 @@ msgid "screen.no_audio"
 msgstr "Questo episodio non ha ancora audio."
 
 msgid "screen.applied"
-msgstr "{step} applicato a {count} file."
+msgstr "Filtri applicati a {count} file."

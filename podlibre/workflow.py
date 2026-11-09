@@ -76,14 +76,14 @@ STATE_ONGOING = "ongoing"             # a task is running for it right now
 STATE_ACTIVE = "active"               # open in front of the user, unfinished
 STATE_NOT_READY = "not_ready"         # something it needs does not exist yet
 STATE_READY = "ready"                 # it can be started
+STATE_NEEDS_PLUGIN = "needs_plugin"   # nothing installed can serve it
 
-# There is no state for "nothing serves this". A step no installed plugin
-# and not the shell can serve is left out of the traversal entirely, so
-# nothing draws it: the strip, the workflow page and the cards on the home
-# page all read these rows. Transcription with no engine installed is a
-# gap in what is installed rather than work waiting to be done, and the
-# place that says so is the Plugins screen.
-STATES = (STATE_DONE, STATE_ONGOING, STATE_ACTIVE,
+# `needs_plugin` is drawn, not hidden. Leaving those rows out made the strip
+# lie about the work: transcription with no engine installed is still part of
+# making a podcast, and a map with the unreachable parts rubbed out is not a
+# map. The row is drawn disabled, says which plugin it wants, and opens the
+# Plugins screen -- which is where the step can be made to work.
+STATES = (STATE_NEEDS_PLUGIN, STATE_DONE, STATE_ONGOING, STATE_ACTIVE,
           STATE_NOT_READY, STATE_READY)
 
 
@@ -431,9 +431,12 @@ BUILTIN_ACTIVITIES: tuple[Activity, ...] = (
 
     Activity("import_audio", SCOPE_EPISODE, "prepare",
              complete=lambda c: c.has_audio, icon="upload"),
-    Activity("reduce_noise", SCOPE_EPISODE, "prepare", icon="wave"),
-    Activity("compress_audio", SCOPE_EPISODE, "prepare", icon="wave"),
-    Activity("normalise_audio", SCOPE_EPISODE, "prepare", icon="wave"),
+    # One step, not one per filter. Noise, dynamics and level are decided
+    # together and applied in one pass over the audio: four steps meant four
+    # files on disk, four buttons to press in the right order, and a strip
+    # that said "prepare" four times. Which filters run, and how hard, is
+    # read on the step's own page.
+    Activity("filter_audio", SCOPE_EPISODE, "prepare", icon="wave"),
 
     Activity("transcribe", SCOPE_EPISODE, "transcribe",
              complete=lambda c: c.has_transcript, icon="text"),
@@ -441,7 +444,6 @@ BUILTIN_ACTIVITIES: tuple[Activity, ...] = (
 
     Activity("edit_audio", SCOPE_EPISODE, "edit", icon="scissors"),
     Activity("insert_music", SCOPE_EPISODE, "edit", icon="music"),
-    Activity("normalise_loudness", SCOPE_EPISODE, "edit", icon="meter"),
 
     Activity("chapters", SCOPE_EPISODE, "enrich",
              complete=lambda c: c.has_chapters, icon="chapters"),
@@ -509,9 +511,8 @@ class Workflow:
 #: The workflow from the project description, whole.
 FULL_EPISODE = Workflow(
     "full", "Full", SCOPE_EPISODE, builtin=True,
-    activity_ids=("import_audio", "reduce_noise", "compress_audio",
-                  "normalise_audio", "transcribe", "correct_transcript",
-                  "edit_audio", "insert_music", "normalise_loudness",
+    activity_ids=("import_audio", "filter_audio", "transcribe",
+                  "correct_transcript", "edit_audio", "insert_music",
                   "chapters", "metadata"))
 
 #: For a podcaster who records clean and publishes fast.
@@ -569,17 +570,18 @@ def progress(workflow: Workflow, known: dict[str, Activity], context: Context,
     runs itself is never marked that way -- nobody is filling it in, and the
     mark would stop it starting, since starting is what `ready` triggers.
 
-    A step nothing can serve is left out. It cannot be opened, started or
-    finished, so a row for it is a row that does nothing on every screen
-    that draws one.
+    A step nothing can serve gets `needs_plugin` rather than being left out.
+    It cannot be started or finished, but it can be drawn and it can be
+    clicked: the click goes to the Plugins screen, which is the work that
+    would make it servable.
     """
     installed = set(installed)
     context.invalidate()
     rows = []
     for activity in workflow.resolve(known):
         if not activity.is_available(installed):
-            continue
-        if activity.is_complete(context):
+            rows.append((activity, STATE_NEEDS_PLUGIN))
+        elif activity.is_complete(context):
             rows.append((activity, STATE_DONE))
         elif activity.is_running(context):
             rows.append((activity, STATE_ONGOING))
@@ -617,8 +619,8 @@ def phase_progress(workflow: Workflow, known: dict[str, Activity],
     A phase takes the state of the most interesting thing in it: ongoing if
     anything in it is running, the one being filled in next, done only if all
     of it is, ready if anything can be started, and waiting otherwise. A
-    phase whose every step needs a plugin has no steps left and so is not
-    returned at all.
+    phase whose every step needs a plugin takes that state, so a whole phase
+    of work nobody can do reads as such instead of as waiting.
     """
     rows = progress(workflow, known, context, installed, active)
     by_phase: dict[str, list[tuple[Activity, str]]] = {}
@@ -642,6 +644,8 @@ def phase_progress(workflow: Workflow, known: dict[str, Activity],
             phase_state = STATE_DONE
         elif STATE_READY in states:
             phase_state = STATE_READY
+        elif states == {STATE_NEEDS_PLUGIN}:
+            phase_state = STATE_NEEDS_PLUGIN
         else:
             phase_state = STATE_NOT_READY
         out.append((phase, phase_state, entries))
@@ -652,8 +656,10 @@ def completion(workflow: Workflow, known: dict[str, Activity], context: Context,
                installed: Iterable[str] = ()) -> tuple[int, int]:
     """``(done, total)`` over the steps that can actually be served.
 
-    Which is every row `progress` gives back: a step nothing serves is not
-    one of them, so counting them is counting work that can be done.
+    `needs_plugin` rows are drawn but not counted: a step nobody can serve is
+    not work outstanding, and counting it means a workflow that can never
+    reach the end of its own progress bar.
     """
     rows = progress(workflow, known, context, installed)
-    return sum(1 for _, s in rows if s == STATE_DONE), len(rows)
+    servable = [state for _, state in rows if state != STATE_NEEDS_PLUGIN]
+    return sum(1 for state in servable if state == STATE_DONE), len(servable)

@@ -41,6 +41,55 @@ def hiss(seconds: float, dbfs: float, channels: int = 1):
         (channels, int(seconds * RATE))).astype(np.float32)
 
 
+def speech(seconds: float, dbfs: float = -12.0, channels: int = 1):
+    """Something shaped like a person talking: words, gaps, a moving pitch.
+
+    A steady tone is the wrong stand-in for speech and flatters a denoiser
+    into looking broken. Real speech is intermittent in time *and* in
+    frequency -- the pitch wanders, the harmonics come and go with the
+    syllables -- and that is exactly what tells it apart from a fan.
+    """
+    samples = int(seconds * RATE)
+    t = np.arange(samples) / RATE
+    pitch = 150 + 40 * np.sin(2 * np.pi * 0.7 * t)
+    phase = 2 * np.pi * np.cumsum(pitch) / RATE
+    voice = sum(np.sin(k * phase) / k for k in (1, 2, 3, 6, 12))
+    voice /= np.max(np.abs(voice))
+    # Words: 550 ms on, 450 ms off, with the edges eased so that the breaks
+    # are the ends of words rather than cuts.
+    said = np.convolve(((t % 1.0) < 0.55).astype(np.float32),
+                       np.ones(int(RATE * 0.01)) / (RATE * 0.01), mode="same")
+    one = (voice * said * 10 ** (dbfs / 20)).astype(np.float32)
+    return np.tile(one, (channels, 1))
+
+
+def when_talking(seconds: float) -> np.ndarray:
+    """The samples :func:`speech` is in the middle of a word for."""
+    t = np.arange(int(seconds * RATE)) / RATE
+    return ((t % 1.0) > 0.1) & ((t % 1.0) < 0.5)
+
+
+def between_words(seconds: float) -> np.ndarray:
+    """The quiet ones, clear of the gate's release."""
+    t = np.arange(int(seconds * RATE)) / RATE
+    return ((t % 1.0) > 0.75) & ((t % 1.0) < 0.98)
+
+
+def above(audio, hz: float = 6000.0) -> float:
+    """The level above *hz* in dB, where :func:`speech` has nothing at all.
+
+    What is up there is the hiss, and measuring it while somebody is talking
+    is the only way to see whether a filter reaches underneath a voice or
+    only works in the gaps.
+    """
+    one = np.asarray(audio, dtype=np.float64).ravel()
+    spectrum = np.fft.rfft(one)
+    freqs = np.fft.rfftfreq(len(one), 1 / RATE)
+    kept = np.abs(spectrum[freqs > hz])
+    value = float(np.sqrt(np.sum(kept ** 2))) / len(one)
+    return -math.inf if value == 0 else 20 * math.log10(value)
+
+
 def peak_db(audio) -> float:
     peak = float(np.max(np.abs(np.asarray(audio)), initial=0.0))
     return -math.inf if peak == 0 else 20 * math.log10(peak)
@@ -53,6 +102,21 @@ def rms_db(audio) -> float:
 
 @unittest.skipUnless(HAVE_AUDIO, "numpy or pedalboard is not installed")
 class TestReducingNoise(unittest.TestCase):
+    """The step somebody opens because their recording has a fan in it.
+
+    Each of these is a recording with a known noise floor under a voice
+    whose level is known too, so that "it got quieter" can be told apart
+    from "it got quieter and took the voice with it".
+    """
+
+    SECONDS = 8.0
+
+    def noisy(self, floor_dbfs: float):
+        """``(recording, voice, hiss)`` at a given noise floor."""
+        voice = speech(self.SECONDS)
+        room = hiss(self.SECONDS, floor_dbfs)
+        return voice + room, voice, room
+
     def test_it_quietens_the_hiss_between_words(self):
         quiet = hiss(2.0, -55.0)
         self.assertLess(rms_db(filters.reduce_noise(quiet, RATE)),
@@ -66,21 +130,152 @@ class TestReducingNoise(unittest.TestCase):
         self.assertGreater(filters.GATE_DB, rms_db(quiet) + 10.0)
 
     def test_it_leaves_the_speech_alone(self):
-        """A gate that chews the ends off words is worse than the noise."""
-        speech = tone(2.0, -20.0)
-        after = filters.reduce_noise(speech, RATE)
-        self.assertAlmostEqual(rms_db(after), rms_db(speech), delta=1.5)
+        """A filter that chews the ends off words is worse than the noise."""
+        voice = speech(2.0)
+        after = filters.reduce_noise(voice, RATE)
+        said = when_talking(2.0)
+        self.assertAlmostEqual(rms_db(np.asarray(after).ravel()[said]),
+                               rms_db(np.asarray(voice).ravel()[said]),
+                               delta=2.0)
+
+    def test_it_quietens_a_noisy_room_as_well_as_a_quiet_one(self):
+        """The recording somebody actually opens this step for.
+
+        A gate at a fixed threshold did nothing whatever to a floor at -45
+        dBFS -- a laptop fan an arm's length from the microphone -- because
+        the hiss sat above the threshold and the gate stood open from the
+        first word to the last.
+        """
+        for floor_dbfs in (-45.0, -55.0, -65.0):
+            with self.subTest(floor=floor_dbfs):
+                noisy, _voice, _room = self.noisy(floor_dbfs)
+                after = np.asarray(
+                    filters.reduce_noise(noisy, RATE)).ravel()
+                gaps = between_words(self.SECONDS)
+                self.assertLess(
+                    rms_db(after[gaps]),
+                    rms_db(np.asarray(noisy).ravel()[gaps]) - 10.0)
+
+    def test_it_reaches_under_the_voice_and_not_only_between_words(self):
+        """What a gate cannot do at all: a gate is one number for the whole
+        spectrum, so while somebody is talking it passes the hiss with
+        them. Measured above six kilohertz, where this voice has nothing
+        and the hiss has everything."""
+        noisy, _voice, _room = self.noisy(-45.0)
+        after = np.asarray(filters.reduce_noise(noisy, RATE)).ravel()
+        said = when_talking(self.SECONDS)
+        self.assertLess(above(after[said]),
+                        above(np.asarray(noisy).ravel()[said]) - 4.0)
+
+    def test_the_voice_itself_is_left_where_it_was(self):
+        """The same recording as the test above, from the other side: the
+        hiss goes and the words stay put."""
+        noisy, voice, _room = self.noisy(-45.0)
+        after = np.asarray(filters.reduce_noise(noisy, RATE)).ravel()
+        said = when_talking(self.SECONDS)
+        self.assertAlmostEqual(rms_db(after[said]),
+                               rms_db(np.asarray(voice).ravel()[said]),
+                               delta=2.5)
+
+    def test_what_it_is_handed_back_when_nothing_counts_as_noise(self):
+        """With the reduction set to nothing, the transform has to give back
+        exactly what it was given. A window is zero at its own edges, so
+        without the padding around the recording the first and last forty
+        milliseconds come back as rubbish -- and that is the one part of a
+        file a listener hears first."""
+        voice = speech(2.0)
+        back = np.asarray(filters.spectral_denoise(
+            voice, RATE, reduction_db=0.0))
+        self.assertEqual(back.shape, np.asarray(voice).shape)
+        self.assertLess(float(np.max(np.abs(back - voice))), 1e-5)
+
+    def test_a_steady_tone_is_treated_as_background(self):
+        """The limit of measuring the background rather than being told it:
+        a sound at one frequency for the whole recording is what a hum is,
+        and nothing in the signal tells it apart from a fan. It is removed,
+        which is right for a hum and is why this is a filter for speech.
+        """
+        hum = tone(4.0, -40.0, hz=120.0)
+        self.assertLess(rms_db(filters.reduce_noise(hum, RATE)),
+                        rms_db(hum) - 8.0)
 
     def test_it_removes_rumble_below_speech(self):
-        """A high-pass goes first: rumble is the loudest thing a gate would
-        otherwise have to make a decision about."""
+        """A high-pass goes first: rumble is the loudest thing the stages
+        after it would otherwise have to make a decision about."""
         rumble = tone(2.0, -20.0, hz=30.0)
         self.assertLess(rms_db(filters.reduce_noise(rumble, RATE)),
                         rms_db(rumble) - 10.0)
 
+    def test_a_short_sound_survives_it(self):
+        """A plosive is ten milliseconds of broadband nothing-in-particular,
+        which is what the background looks like to a measurement. Smoothing
+        the mask over time is what keeps it."""
+        voice, said = speech(self.SECONDS), when_talking(self.SECONDS)
+        burst = np.zeros_like(voice)
+        at = int(RATE * 2.2)
+        burst[:, at:at + int(RATE * 0.01)] = hiss(0.01, -26.0)
+        after = np.asarray(filters.reduce_noise(voice + burst, RATE)).ravel()
+        around = slice(at - 200, at + int(RATE * 0.01) + 200)
+        self.assertGreater(
+            rms_db(after[around]),
+            rms_db(np.asarray(voice + burst).ravel()[around]) - 3.0)
+
+    def test_both_channels_of_a_stereo_recording_are_treated(self):
+        """Each on its own: the hiss in one is not the hiss in the other,
+        and a measurement made across the pair is a measurement of neither.
+        """
+        noisy, _voice, _room = self.noisy(-45.0)
+        pair = np.concatenate([noisy, noisy * 0.5])
+        after = np.asarray(filters.reduce_noise(pair, RATE))
+        self.assertEqual(after.shape[0], 2)
+        self.assertEqual(after.shape[1], pair.shape[1])
+        gaps = between_words(self.SECONDS)
+        for channel in (0, 1):
+            self.assertLess(rms_db(after[channel][gaps]),
+                            rms_db(pair[channel][gaps]) - 10.0)
+
     def test_it_does_not_turn_silence_into_something(self):
         self.assertEqual(peak_db(filters.reduce_noise(
             np.zeros((1, RATE), dtype=np.float32), RATE)), -math.inf)
+
+    def test_audio_shorter_than_a_window_is_handed_straight_back(self):
+        """There is nothing to measure in 40 milliseconds, and a filter that
+        guesses from one window is a filter that invents."""
+        scrap = speech(0.02)
+        self.assertEqual(
+            float(np.max(np.abs(np.asarray(filters.spectral_denoise(
+                scrap, RATE)) - scrap))), 0.0)
+
+
+@unittest.skipUnless(HAVE_AUDIO, "numpy or pedalboard is not installed")
+class TestMeasuringTheNoiseFloor(unittest.TestCase):
+    """What the gate's threshold is set from. Measured, because nobody can
+    tell you the level of their own fan."""
+
+    def test_it_finds_the_floor_under_the_speech(self):
+        for floor_dbfs in (-45.0, -55.0, -65.0):
+            with self.subTest(floor=floor_dbfs):
+                recording = speech(8.0) + hiss(8.0, floor_dbfs)
+                self.assertAlmostEqual(
+                    filters.noise_floor_dbfs(recording, RATE), floor_dbfs,
+                    delta=3.0)
+
+    def test_silence_has_no_floor_to_report(self):
+        self.assertEqual(filters.noise_floor_dbfs(
+            np.zeros((1, RATE), dtype=np.float32), RATE), -math.inf)
+
+    def test_and_neither_has_a_scrap_too_short_to_measure(self):
+        self.assertEqual(filters.noise_floor_dbfs(
+            np.zeros((1, 100), dtype=np.float32), RATE), -math.inf)
+
+    def test_the_gate_follows_the_room_it_is_given(self):
+        """A fixed threshold is the bug this replaces: at -40 dBFS it stood
+        open through a recording with a -45 dBFS floor, which is the one
+        kind of recording the step exists for."""
+        loud = speech(8.0) + hiss(8.0, -45.0)
+        quiet = speech(8.0) + hiss(8.0, -65.0)
+        self.assertGreater(filters.noise_floor_dbfs(loud, RATE),
+                           filters.noise_floor_dbfs(quiet, RATE) + 10.0)
 
 
 @unittest.skipUnless(HAVE_AUDIO, "numpy or pedalboard is not installed")

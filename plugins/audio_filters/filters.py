@@ -44,7 +44,68 @@ RUMBLE_HZ = 80.0
 #: Above the noise floor of an ordinary room recording and well below speech.
 #: A gate measures level, not RMS, and broadband hiss peaks about 13 dB above
 #: its RMS, so a threshold set at the hiss's RMS never engages.
+#:
+#: It is a ceiling rather than the threshold itself: the gate is set from the
+#: noise this recording actually has, and a fixed -40 dBFS did nothing at all
+#: to a room with a fan in it -- which is the recording somebody reaches for
+#: this step to fix.
 GATE_DB = -40.0
+
+#: How far above the measured floor the gate sits. Twelve decibels is clear
+#: of the floor's own peaks and far below speech, which stands thirty to
+#: forty-five decibels above it.
+GATE_HEADROOM_DB = 12.0
+
+#: How far the steady background is pushed down by the spectral stage.
+#: Not to silence: a bed of very quiet hiss is what a recording sounds like,
+#: and a passage cut to digital black between words is the one artefact every
+#: listener notices. Fourteen decibels is most of the way and still sounds
+#: like a room.
+NOISE_DOWN_DB = 14.0
+
+#: How far above the measured background a bin has to be to count as sound.
+#: It reads large because of what it multiplies: the measurement is the mean
+#: of each bin's quiet fifth, which sits about 2.9 times below that bin's own
+#: average, so six puts the line at roughly twice the average noise. Twice,
+#: rather than at it, because noise is noisy: a line drawn at the average
+#: leaves the louder half of it behind, and what is left chirps -- the
+#: "musical noise" that gives spectral subtraction its bad name.
+NOISE_OVER = 6.0
+
+#: How long the window the spectrum is measured over is, in seconds. Forty
+#: three milliseconds is long enough to resolve the harmonics of a voice and
+#: short enough that a plosive is not smeared over the words either side of
+#: it. In seconds rather than samples because a recording is whatever rate it
+#: was made at: 2048 samples is 43 ms at 48 kHz and 93 ms at 22 kHz, and the
+#: second of those smears every consonant in the file.
+WINDOW_SECONDS = 0.043
+
+#: How many windows cover each sample. Four is the overlap a Hann window
+#: needs to add back up to what it started as.
+OVERLAP = 4
+
+#: How far the mask is smoothed before it is applied: three bins across the
+#: spectrum, five frames along the recording. Wider changes nothing
+#: measurable -- it was tried at nine by twenty-five -- and costs the short
+#: sounds, a plosive being ten milliseconds of broadband nothing-in-
+#: particular that looks like background to any measurement.
+SMOOTH_BINS = 3
+SMOOTH_FRAMES = 5
+
+#: How many frames are held at once. The whole of an hour's spectrum is a
+#: gigabyte and a half; this is eleven seconds of it.
+BLOCK = 1024
+
+#: The frames the noise is measured from: the quietest tenth of the
+#: recording, which in speech is the gaps between words. Measured rather
+#: than asked for, because nobody can tell you the spectrum of their own fan.
+QUIETEST = 0.10
+
+#: The share of each frequency's own history that counts as background.
+#: A fifth, read bin by bin: speech moves about the spectrum, so even where
+#: the talking never stops, most of the time any one frequency holds nothing
+#: but the room.
+QUIETEST_PER_BIN = 0.20
 
 
 def _as_board_input(samples) -> np.ndarray:
@@ -57,28 +118,260 @@ def _as_board_input(samples) -> np.ndarray:
     return audio
 
 
-def reduce_noise(samples, rate: int, *, threshold_db: float = GATE_DB,
-                 ratio: float = 4.0) -> np.ndarray:
-    """Quieten what is left between words.
+def window_for(rate: int) -> int:
+    """How many samples 43 ms is at this rate, as a power of two.
 
-    A gate rather than spectral subtraction: a gate cannot invent artefacts in
-    speech it misjudges, and on the hiss and hum a home recording actually has
-    -- a fan, a laptop, a cheap preamp -- it is most of the benefit for none of
-    the risk. A high-pass goes first because rumble is the loudest thing a gate
-    would otherwise have to decide about.
+    A power of two because that is what an FFT is quick at, and the rounding
+    costs a few milliseconds of a figure that was never exact.
+    """
+    wanted = max(256.0, rate * WINDOW_SECONDS)
+    return 1 << int(round(np.log2(wanted)))
 
-    The default threshold is deliberately low. A gate set too high chews the
-    ends off words, which is much worse than leaving some noise.
+
+def noise_floor_dbfs(samples, rate: int, window: int | None = None,
+                     hop: int | None = None,
+                     quietest: float = QUIETEST) -> float:
+    """How loud this recording is when nobody is speaking, in dBFS.
+
+    The quietest tenth of it, measured in windows rather than over the whole
+    file: an average over a recording is an average of speech, and what the
+    filters need to know is what is left when the speech stops.
+
+    ``-inf`` for digital silence, and for audio too short to have a quiet
+    tenth -- both mean "nothing to measure" to every caller here.
+    """
+    window = window or window_for(rate)
+    hop = hop or window // OVERLAP
+    audio = _as_board_input(samples)
+    mono = audio.mean(axis=0)
+    if mono.size < window:
+        return -np.inf
+    frames = _frames(mono, window, hop)
+    power = np.mean(frames.astype(np.float64) ** 2, axis=1)
+    kept = max(1, int(len(power) * quietest))
+    floor = float(np.mean(np.sort(power)[:kept]))
+    return 10 * np.log10(floor) if floor > 0 else -np.inf
+
+
+def _frames(mono: np.ndarray, window: int, hop: int) -> np.ndarray:
+    """*mono* as overlapping windows, without copying it.
+
+    A view rather than an array: an hour of audio cut into 43 ms windows
+    four times over is four copies of the hour.
+    """
+    count = 1 + (len(mono) - window) // hop
+    return np.lib.stride_tricks.as_strided(
+        mono, shape=(count, window),
+        strides=(mono.strides[0] * hop, mono.strides[0]))
+
+
+def _noise_spectrum(frames: np.ndarray, shape: np.ndarray) -> np.ndarray:
+    """One level per frequency: what this room sounds like, bin by bin.
+
+    Read from the quiet fifth of *each bin's own* history rather than from
+    the quietest frames of the recording. A frequency a voice uses is one a
+    voice leaves alone most of the time -- speech moves about the spectrum,
+    syllable by syllable -- so the low end of a bin's own range is the
+    background in that bin even where the talking never stops. Picking whole
+    frames instead needs the recording to have silences in it, and a
+    recording with none had its voice measured as the noise and then
+    subtracted from itself.
+
+    The mean of the quiet fifth, not the single lowest: one frame is a
+    sample of a random process and the lowest of a thousand samples is an
+    outlier, which would put the threshold under the noise and leave it all
+    behind.
+    """
+    # In blocks, because the whole spectrum of an hour does not fit in
+    # memory: each block offers its own quiet fifth and the quietest of
+    # those is what the recording is measured from.
+    low = []
+    for start in range(0, len(frames), BLOCK):
+        spectra = np.abs(np.fft.rfft(frames[start:start + BLOCK] * shape,
+                                     axis=1))
+        take = max(1, int(spectra.shape[0] * QUIETEST_PER_BIN))
+        low.append(np.sort(spectra, axis=0)[:take])
+    offered = np.concatenate(low, axis=0)
+    kept = max(1, min(int(len(frames) * QUIETEST_PER_BIN), len(offered)))
+    return np.mean(np.sort(offered, axis=0)[:kept], axis=0)
+
+
+def _box(values: np.ndarray, across: int, axis: int) -> np.ndarray:
+    """A moving average *across* cells wide, along *axis*.
+
+    The mask is smoothed before it is applied. An unsmoothed one turns a bin
+    on and off between neighbouring frames, and that flicker is audible as
+    the chirping -- "musical noise" -- that makes a denoiser sound worse than
+    the noise it removed.
+    """
+    if across <= 1:
+        return values
+    pad = [(0, 0)] * values.ndim
+    pad[axis] = (across // 2, across - 1 - across // 2)
+    padded = np.pad(values, pad, mode="edge")
+    running = np.cumsum(padded, axis=axis, dtype=np.float64)
+    nothing = np.zeros_like(np.take(running, [0], axis=axis))
+    running = np.concatenate([nothing, running], axis=axis)
+    wide = values.shape[axis]
+    ahead = np.take(running, np.arange(across, across + wide), axis=axis)
+    behind = np.take(running, np.arange(0, wide), axis=axis)
+    return ((ahead - behind) / across).astype(values.dtype)
+
+
+def spectral_denoise(samples, rate: int, *,
+                     reduction_db: float = NOISE_DOWN_DB,
+                     over: float = NOISE_OVER, window: int | None = None,
+                     hop: int | None = None) -> np.ndarray:
+    """Attenuate the steady background, including underneath the speech.
+
+    A gate can only act between words: it is one number for the whole
+    spectrum, so while somebody is talking the hiss under their voice is
+    passed with it. This measures what the room sounds like when nobody is
+    speaking -- one level per frequency -- and turns down the bins that hold
+    nothing louder than that, which works through speech as well as between
+    it.
+
+    What it is not is a learned model of voice and not-voice. A bin that
+    holds only background is quietened by *reduction_db* and no more, so the
+    worst it can do to a misjudged sound is make it quieter; it cannot invent
+    one that was never there.
+
+    The limit of measuring the background rather than being handed it: a
+    sound that holds one frequency for the whole recording is what a hum is,
+    and nothing in the signal tells the two apart. It goes, which is right
+    for a hum and is why this is a filter for speech rather than for music.
+
+    Audio shorter than one window is returned as it came: there is nothing
+    to measure and nothing to subtract.
+    """
+    window = window or window_for(rate)
+    hop = hop or window // OVERLAP
+    audio = _as_board_input(samples)
+    if audio.shape[1] < window:
+        return audio
+    out = np.empty_like(audio)
+    for channel in range(audio.shape[0]):
+        out[channel] = _denoise(np.ascontiguousarray(audio[channel]),
+                                reduction_db, over, window, hop)
+    return out
+
+
+def _denoise(mono: np.ndarray, reduction_db: float, over: float,
+             window: int, hop: int) -> np.ndarray:
+    """One channel, in blocks, so an hour of audio fits in memory.
+
+    The signal is padded by a window at each end before it is cut up. A Hann
+    window is zero at its own edges, so without the padding the first and
+    last forty milliseconds of the recording are divided by almost nothing
+    and come back as noise; with it, every real sample is covered by four
+    windows that add up to the same figure, and what the filter leaves alone
+    it returns untouched to the last bit.
+    """
+    shape = np.hanning(window).astype(np.float32)
+    spare = (hop - (len(mono) + window) % hop) % hop
+    padded = np.concatenate([
+        np.zeros(window, dtype=np.float32),
+        np.asarray(mono, dtype=np.float32),
+        np.zeros(window + spare, dtype=np.float32)])
+    frames = _frames(padded, window, hop)
+    noise = _noise_spectrum(frames, shape) * over
+
+    floor = 10 ** (-abs(reduction_db) / 20)
+    out = np.zeros(len(padded), dtype=np.float32)
+    # Frames either side of each block, for the smoothing to look at and the
+    # block itself to discard: without them the mask steps at every seam.
+    edge = 4
+    apart = window // hop
+    for start in range(0, len(frames), BLOCK):
+        stop = min(start + BLOCK, len(frames))
+        first, last = max(0, start - edge), min(len(frames), stop + edge)
+        spectra = np.fft.rfft(frames[first:last] * shape, axis=1)
+        mask = (np.abs(spectra) > noise).astype(np.float32)
+        mask = _box(_box(mask, SMOOTH_BINS, axis=1), SMOOTH_FRAMES, axis=0)
+        gain = floor + (1.0 - floor) * mask
+        kept = np.fft.irfft(
+            spectra[start - first:stop - first]
+            * gain[start - first:stop - first], n=window, axis=1) * shape
+        # Four passes rather than a loop over every frame: at this overlap
+        # every fourth frame starts exactly where the one before it ended,
+        # so each pass is one contiguous stretch of untouched ground and
+        # numpy lays it down in a single addition.
+        for phase in range(apart):
+            rows = kept[phase::apart]
+            if not rows.size:
+                continue
+            at = (start + phase) * hop
+            laid = np.ascontiguousarray(rows).reshape(-1)
+            room = min(len(out) - at, laid.size)
+            out[at:at + room] += laid[:room]
+
+    _level(out, shape, hop)
+    return out[window:window + len(mono)]
+
+
+def _level(out: np.ndarray, shape: np.ndarray, hop: int) -> None:
+    """Divide out the windows, in place.
+
+    Four Hann windows a quarter apart add up to the same figure at every
+    sample -- a figure that repeats every hop, so it is worked out once and
+    tiled rather than accumulated into an array as long as the audio, which
+    for an hour would be a gigabyte spent on 512 numbers.
+    """
+    window = len(shape)
+    squared = shape.astype(np.float64) ** 2
+    steady = squared.reshape(window // hop, hop).sum(axis=0)
+    tile = np.tile(steady, max(1, 4096 // (window // hop))).astype(np.float32)
+    at = 0
+    while at < len(out):
+        room = min(len(tile), len(out) - at)
+        out[at:at + room] /= tile[:room]
+        at += room
+
+
+def reduce_noise(samples, rate: int, *, threshold_db: float | None = None,
+                 ratio: float = 4.0,
+                 reduction_db: float = NOISE_DOWN_DB) -> np.ndarray:
+    """Take the room out from under the words, then close the gaps.
+
+    Three stages, in the order they have to go in. A high-pass first, because
+    rumble is the loudest thing either of the others would otherwise have to
+    make a decision about. Then :func:`spectral_denoise`, which is the one
+    that works *through* speech. Then a gate, which takes what is left in the
+    gaps the rest of the way down.
+
+    The gate's threshold is measured rather than fixed. At a constant -40
+    dBFS it did nothing whatever to a recording with a fan in it -- the hiss
+    sat above the threshold, so the gate stood open from the first word to
+    the last -- which is exactly the recording somebody opens this step for.
+    It is set from this recording's own floor, and never higher than
+    :data:`GATE_DB`, so a loud room cannot push it up into the speech.
     """
     from pedalboard import HighpassFilter, NoiseGate, Pedalboard
 
+    audio = _as_board_input(samples)
     board = Pedalboard([
         HighpassFilter(cutoff_frequency_hz=RUMBLE_HZ),
         HighpassFilter(cutoff_frequency_hz=RUMBLE_HZ),
+    ])
+    audio = board(audio, rate)
+    # Measured before the spectral stage, not after. The point of the gate
+    # now is to close the gaps completely, and a threshold set against what
+    # is left after the subtraction sits in the middle of that residue: the
+    # gate then opens and closes on the noise's own fluctuations, which is
+    # the pumping a listener hears as "over-processed". Set against the
+    # floor the recording came in with, it has speech far above it and the
+    # treated gaps far below, so it moves at word edges and nowhere else.
+    if threshold_db is None:
+        floor = noise_floor_dbfs(audio, rate)
+        threshold_db = (GATE_DB if floor == -np.inf
+                        else min(GATE_DB, floor + GATE_HEADROOM_DB))
+    audio = spectral_denoise(audio, rate, reduction_db=reduction_db)
+
+    gate = Pedalboard([
         NoiseGate(threshold_db=threshold_db, ratio=ratio,
                   attack_ms=1.0, release_ms=120.0),
     ])
-    return board(_as_board_input(samples), rate)
+    return gate(audio, rate)
 
 
 def compress(samples, rate: int, *, threshold_db: float = -18.0,

@@ -814,6 +814,11 @@ class Show:
     # the first version and was waiting for exactly this, so nothing migrates.
     IN_USE = "workflow.in_use."
     CUSTOM = "workflow.custom"
+    #: What a plugin has stored against a way of working. Keyed by the
+    #: workflow in use as well as by the plugin, because a setting that
+    #: belongs to how this podcast is made belongs to the workflow: choose
+    #: another way of working and its own settings come with it.
+    PLUGIN = "plugin."
 
     def _state(self, key: str, default=None):
         row = self._db.execute(
@@ -829,6 +834,40 @@ class Show:
                     "INSERT INTO workflow_state (key, value) VALUES (?,?) "
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                     (key, value))
+
+    def _plugin_key(self, plugin_id: str, scope: str) -> str:
+        """Where one plugin's settings for the workflow in use are kept.
+
+        The recorded choice rather than a resolved `Workflow`: resolving one
+        needs the workflows the plugins offer, which this module does not
+        know about. Nothing recorded means the fallback `workflow` itself
+        uses, so choosing the default explicitly does not move the settings.
+        """
+        chosen = self._state(self.IN_USE + scope)
+        if not chosen:
+            shipped = W.builtin_workflows(scope)
+            chosen = shipped[0].id if shipped else ""
+        return f"{self.PLUGIN}{plugin_id}.{scope}.{chosen}"
+
+    def plugin_settings(self, plugin_id: str,
+                        scope: str = W.SCOPE_EPISODE) -> dict:
+        """What *plugin_id* has stored for the workflow in use."""
+        stored = json.loads(self._state(self._plugin_key(plugin_id, scope),
+                                        "{}"))
+        if not isinstance(stored, dict):
+            raise ShowError(f"{plugin_id} stored something that is not a "
+                            f"mapping: {type(stored).__name__}")
+        return stored
+
+    def set_plugin_settings(self, plugin_id: str, values: dict,
+                            scope: str = W.SCOPE_EPISODE) -> None:
+        """Store them. The whole mapping, in one row and one write.
+
+        A row per setting is a write, a flush and a rename per keystroke in
+        a spin box.
+        """
+        self._set_state(self._plugin_key(plugin_id, scope),
+                        json.dumps(values, ensure_ascii=False))
 
     def workflows(self, scope: str = W.SCOPE_EPISODE, offered=()) -> list:
         """Every workflow available at *scope*: the shipped ones, what the

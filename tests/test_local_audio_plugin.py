@@ -43,6 +43,12 @@ class Shell:
         self.said = []
         self.events = []
         self.language = "en"
+        #: What was handed to the window's player, in the order it went.
+        self.played = []
+
+    def play_episode(self, title, clips, folder=""):
+        self.played.append((title, list(clips), folder))
+        return bool(clips)
 
     def set_status(self, message):
         self.said.append(message)
@@ -295,7 +301,7 @@ class TestWhenItCannot(ImportTestCase):
 class TestItUnblocksTheFilters(ImportTestCase):
     """The point of the whole thing.
 
-    The four filters require `audio_file`, nothing wrote it, and nothing
+    The filter step requires `audio_file`, nothing wrote it, and nothing
     defined it either -- so they read as waiting, for ever, in a tree where
     the filters themselves were finished and tested.
     """
@@ -308,66 +314,29 @@ class TestItUnblocksTheFilters(ImportTestCase):
                           W.Context(self.show, self.episode.id), installed)
         return {activity.id: state for activity, state in rows}
 
-    def test_before_the_import_they_are_waiting(self):
+    def test_before_the_import_it_is_waiting(self):
         states = self.states()
         self.assertEqual(states["import_audio"], W.STATE_READY)
-        for step in ("reduce_noise", "compress_audio", "normalise_audio"):
-            self.assertEqual(states[step], W.STATE_NOT_READY, step)
+        self.assertEqual(states["filter_audio"], W.STATE_NOT_READY)
 
-    def test_after_it_they_can_be_started(self):
+    def test_after_it_the_filters_can_be_started(self):
         self.import_it(self.a_recording())
         states = self.states()
         self.assertEqual(states["import_audio"], W.STATE_DONE)
-        for step in ("reduce_noise", "compress_audio", "normalise_audio"):
-            self.assertEqual(states[step], W.STATE_READY, step)
-
-
-class FakeStream:
-    """What `sounddevice.OutputStream` gives back, less the sound card."""
-
-    def __init__(self, device, **settings):
-        self.device = device
-        self.settings = settings
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_exception):
-        return False
-
-    def write(self, block):
-        self.device.written.append(block.shape)
-        if self.device.stop_after_a_block is not None:
-            self.device.stop_after_a_block()
-
-
-class FakeDevice:
-    """Stands in for `sounddevice`: a test must not make a noise.
-
-    Only the sound card is pretended. The file is real audio, read by
-    pedalboard, and the loop under test is the real one.
-    """
-
-    def __init__(self):
-        self.written = []
-        self.streams = []
-        self.stop_after_a_block = None
-
-    def OutputStream(self, **settings):                     # noqa: N802
-        self.streams.append(settings)
-        return FakeStream(self, **settings)
-
-    def frames(self) -> int:
-        return sum(shape[0] for shape in self.written)
+        self.assertEqual(states["filter_audio"], W.STATE_READY)
 
 
 class TestPlayingItBack(ImportTestCase):
     """A page that lists a recording and will not let you hear it asks the
-    user to open a file manager to find out whether the right file arrived."""
+    user to open a file manager to find out whether the right file arrived.
+
+    The playing is Podlibre's, not this plugin's. It used to be PortAudio on
+    a worker thread, with a Stop button and a task of its own -- all of it a
+    second player beside the one in the drawer.
+    """
 
     def setUp(self):
         super().setUp()
-        self.device = FakeDevice()
         self.plugin.page.show()
         self.app.processEvents()
 
@@ -376,16 +345,7 @@ class TestPlayingItBack(ImportTestCase):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
 
-        with mock.patch.dict(sys.modules, {"sounddevice": self.device}):
-            QTest.mouseClick(self.plugin.play, Qt.MouseButton.LeftButton)
-            deadline = time.time() + 60
-            while time.time() < deadline:
-                if not any(t.name.startswith("local_audio:")
-                           for t in threading.enumerate()):
-                    break
-                time.sleep(0.01)
-            else:
-                self.fail("the worker thread did not finish")
+        QTest.mouseClick(self.plugin.play, Qt.MouseButton.LeftButton)
         self.app.processEvents()
 
     def test_with_nothing_imported_there_is_nothing_to_play(self):
@@ -395,87 +355,41 @@ class TestPlayingItBack(ImportTestCase):
         self.import_it(self.a_recording())
         self.assertTrue(self.plugin.play.isEnabled())
 
-    def test_pressing_it_plays_the_whole_recording(self):
-        self.import_it(self.a_recording(seconds=3))
+    def test_pressing_it_hands_the_episode_to_the_player(self):
+        self.import_it(self.a_recording("one.wav", seconds=3))
         self.press_play()
-        self.assertEqual(self.device.frames(), 3 * RATE)
+        (title, clips, folder), = self.shell.played
+        self.assertEqual(title, self.episode.title)
+        self.assertEqual(folder, self.show.directory)
+        (path, length), = clips
+        self.assertTrue(os.path.isfile(path), path)
+        self.assertEqual(os.path.basename(path), "one.wav")
+        self.assertAlmostEqual(length, 3000, delta=50)
 
-    def test_through_a_stream_the_file_itself_describes(self):
-        """Not a rate assumed here: a 48 kHz recording played at 44.1 is a
-        recording played slowly."""
-        self.import_it(self.a_recording())
-        self.press_play()
-        self.assertEqual(self.device.streams,
-                         [{"samplerate": RATE, "channels": 1,
-                           "dtype": "float32"}])
-
-    def test_the_blocks_are_frames_first_as_the_stream_wants(self):
-        """pedalboard reads channels first. Handing that over unturned plays
-        one channel of noise."""
-        self.import_it(self.a_recording())
-        self.press_play()
-        self.assertTrue(all(shape[1] == 1 for shape in self.device.written),
-                        self.device.written[:3])
-
-    def test_two_clips_are_both_played(self):
+    def test_the_clips_go_over_in_the_order_the_page_lists_them(self):
+        """In order rather than mixed down: this is the page where a
+        recording arrives, and the question it answers is whether the file
+        that arrived is the right one."""
         self.import_it(self.a_recording("one.wav", seconds=1))
         self.import_it(self.a_recording("two.wav", seconds=2))
         self.press_play()
-        self.assertEqual(self.device.frames(), 3 * RATE)
-        self.assertEqual(len(self.device.streams), 2)
+        _title, clips, _folder = self.shell.played[-1]
+        self.assertEqual([os.path.basename(path) for path, _length in clips],
+                         ["one.wav", "two.wav"])
 
-    def test_stop_stops_inside_the_recording(self):
-        """Cancelled between two blocks, which is what makes Stop immediate
-        on a two-hour interview rather than at the end of it."""
-        self.import_it(self.a_recording(seconds=3))
-        self.device.stop_after_a_block = lambda: self.shell.tasks.cancel(
-            self.shell.tasks.running()[0].id)
+    def test_and_what_goes_over_is_what_the_episode_has_now(self):
+        """Read when the button is pressed, not when the episode was opened:
+        the file imported a moment ago is the one somebody presses Play to
+        hear."""
+        self.import_it(self.a_recording("one.wav"))
         self.press_play()
-        self.assertEqual(len(self.device.written), 1)
+        self.import_it(self.a_recording("two.wav"))
+        self.press_play()
+        self.assertEqual([len(clips) for _t, clips, _f in self.shell.played],
+                         [1, 2])
 
-    def test_it_says_so_when_this_machine_has_no_sound(self):
-        """PortAudio is a system library, and everything else here works
-        without it."""
-        from PySide6.QtCore import Qt
-        from PySide6.QtTest import QTest
-
-        self.import_it(self.a_recording())
+    def test_with_nothing_to_play_it_says_so_and_hands_over_nothing(self):
         self.shell.said.clear()
-        # `None` in `sys.modules` is what the import machinery raises on.
-        with mock.patch.dict(sys.modules, {"sounddevice": None}):
-            QTest.mouseClick(self.plugin.play, Qt.MouseButton.LeftButton)
-            deadline = time.time() + 60
-            while any(t.name.startswith("local_audio:")
-                      for t in threading.enumerate()):
-                if time.time() > deadline:
-                    self.fail("the worker thread did not finish")
-                time.sleep(0.01)
-        self.assertTrue(any("PortAudio" in said for said in self.shell.said),
-                        self.shell.said)
-
-    def test_the_button_says_stop_while_it_plays_and_play_after(self):
-        self.import_it(self.a_recording())
-        self.device.stop_after_a_block = lambda: self.assertEqual(
-            self.plugin.play.text(), "Stop")
-        self.press_play()
-        self.assertEqual(self.plugin.play.text(), "Play")
-
-    def test_and_is_marked_with_whichever_it_says(self):
-        """One button saying two things. The mark went on saying Play while
-        the word said Stop."""
-        self.import_it(self.a_recording())
-        self.device.stop_after_a_block = lambda: self.assertEqual(
-            self.plugin.play.property("icon_name"), "stop")
-        self.press_play()
-        self.assertEqual(self.plugin.play.property("icon_name"), "play")
-
-
-class TestItStaysCheapToDescribe(ImportTestCase):
-    def test_reading_the_plugin_does_not_import_pedalboard(self):
-        """The Plugins screen describes a plugin by importing its module, and
-        a plugin switched off should not cost a user anything at launch."""
-        source = os.path.join(PLUGINS, "local_audio", "local_audio_plugin.py")
-        with open(source, encoding="utf-8") as handle:
-            head = handle.read().split("class LocalAudioPlugin")[0]
-        self.assertNotIn("\nfrom pedalboard", head)
-        self.assertNotIn("\nimport pedalboard", head)
+        self.plugin.listen_to_it()
+        self.assertEqual(self.shell.played, [])
+        self.assertEqual(self.shell.said, [self.plugin.t("screen.nothing")])

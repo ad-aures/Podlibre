@@ -19,9 +19,10 @@ from PySide6.QtGui import (QColor, QFont, QIcon, QImageReader, QKeySequence,
                            QShortcut)
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit,
                               QListWidget, QListWidgetItem, QMainWindow,
-                              QMenu, QProgressBar, QPushButton, QScrollArea,
-                              QSizeGrip, QSizePolicy, QStackedWidget,
-                              QToolButton, QVBoxLayout, QWidget)
+                              QMenu, QMessageBox, QProgressBar, QPushButton,
+                              QScrollArea, QSizeGrip, QSizePolicy,
+                              QStackedWidget, QToolButton, QVBoxLayout,
+                              QWidget)
 
 from .. import workflow as W
 from ..i18n import t
@@ -31,6 +32,8 @@ from ..tasks import RUNNING
 from .. import fields as F
 from .. import log as L
 from .fields_editor import FieldsEditor
+from .player import COVER as PLAYER_COVER
+from .player import Player
 from .recents import LAST_PAGE
 from .screens import (ErrorsPanel, HomeScreen, LogPanel, PILL,
                       PluginsScreen, SettingsScreen, ShowScreen, ShowsScreen,
@@ -82,6 +85,9 @@ class Chip(QWidget):
         # Without this a plain QWidget paints nothing of its own, and the
         # stylesheet's ground is silently ignored.
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        # For the stylesheet: a step nothing can serve is drawn faded,
+        # and the fading cannot live in the mark, which is a pixmap.
+        self.setProperty("state", state)
         self._mark = _state_mark(state)
         self._mark.setObjectName("ChipMark")
         self._word = _label(text, "ChipWord")
@@ -513,15 +519,24 @@ def _cover(path: str, size: int, ratio: float) -> QPixmap:
     drawn.fill(Qt.GlobalColor.transparent)
     painter = QPainter(drawn)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-    # The corners off, as a cover is drawn in every other listing. Two
-    # pixels at fifteen: the home page takes eight off an eighty-eight
-    # pixel cover, and proportionally that is one and a half here, which
-    # at this size does not show at all.
+    # A painter on a pixmap that has a device pixel ratio works in logical
+    # pixels, and the image was read in device ones. Telling the image its
+    # ratio is what makes the two agree: without it, on any screen worth
+    # the name, every cover in Podlibre was its own top-left quarter blown
+    # up to fill the square.
+    image.setDevicePixelRatio(ratio)
+    # The corners off, as a cover is drawn in every other listing, and by
+    # the same proportion: the home page takes eight off an eighty-eight
+    # pixel cover. Never less than two, which is what fifteen pixels in the
+    # sidebar wants -- a proportional radius there does not show at all.
+    corner = max(2.0, size * 8.0 / 88.0)
     rounded = QPainterPath()
-    rounded.addRoundedRect(QRectF(0, 0, box, box), 2.0 * ratio, 2.0 * ratio)
+    rounded.addRoundedRect(QRectF(0, 0, size, size), corner, corner)
     painter.setClipPath(rounded)
-    painter.drawImage(QPointF(-(image.width() - box) / 2,
-                              -(image.height() - box) / 2), image)
+    # The short edge filled the box, so the long one hangs over: half of
+    # the overhang each side is the middle of the picture.
+    painter.drawImage(QPointF(-(image.width() / ratio - size) / 2,
+                              -(image.height() / ratio - size) / 2), image)
     painter.end()
     return drawn
 
@@ -837,8 +852,34 @@ def _step_mark(name: str) -> QLabel:
     return mark
 
 
+def _why_blocked(explain, step: str) -> str:
+    """What to say about a step nothing installed can serve.
+
+    *explain* is set by whoever loaded the plugins, because naming the
+    plugin a step is waiting for means reading what is installed and what
+    is switched off -- which is the launcher's business, not a widget's.
+    Without it the state's own words are all there is to say.
+    """
+    if explain is None:
+        return t("workflow.needs_plugin")
+    return explain(step)
+
+
+def _blocked_tip(explain, step: str) -> str:
+    """The same reason, with what a click will do about it.
+
+    On a tooltip and not in the box the click opens: there the two buttons
+    say it, and a dialog that tells you to click is one you have clicked.
+    """
+    return f"{_why_blocked(explain, step)} {t('workflow.plugin_tip')}"
+
+
 class WorkflowPage(QWidget):
     """An episode's home: the work, grouped by phase, with each step's state."""
+
+    #: Takes a step id and says why nothing can serve it. Set by
+    #: whoever loaded the plugins -- see `_why_blocked`.
+    explain_block = None
 
     activity_chosen = Signal(str)
     #: The empty state's button. A show with no episodes in it is where a new
@@ -906,7 +947,10 @@ class WorkflowPage(QWidget):
             for n, (activity, state) in enumerate(entries):
                 item = QListWidgetItem()
                 item.setData(Qt.ItemDataRole.UserRole, activity.id)
-                if state == W.STATE_NOT_READY:
+                if state == W.STATE_NEEDS_PLUGIN:
+                    item.setToolTip(_blocked_tip(self.explain_block,
+                                                 activity.id))
+                elif state == W.STATE_NOT_READY:
                     # Saying what is missing, rather than only that something
                     # is: "not ready" with no reason is a slower way of no.
                     item.setToolTip(t("workflow.waiting_for",
@@ -963,6 +1007,33 @@ class _Row(QWidget):
                      super().minimumSizeHint().height())
 
 
+class _Strip(QScrollArea):
+    """The strip's window onto its row: it scrolls sideways, with no bar.
+
+    The bar drew a line the width of the window under the chips, and with a
+    row only a little wider than the window its handle was nearly that whole
+    width -- a rule across the header, heavier than the steps above it.
+
+    What it did is done two other ways instead: the wheel, forwarded here,
+    and `WorkflowBar._reveal`, which brings the step you opened into view.
+    """
+
+    def wheelEvent(self, event):
+        """A wheel over the strip moves it sideways, whichever way it turns.
+
+        Qt sends a vertical wheel to the vertical scrollbar, which here has
+        nothing to scroll, so without this the wheel did nothing at all.
+        """
+        moved = event.pixelDelta()
+        by = moved.x() or moved.y()
+        if not by:
+            turned = event.angleDelta()
+            by = turned.x() or turned.y()
+        bar = self.horizontalScrollBar()
+        bar.setValue(bar.value() - by)
+        event.accept()
+
+
 class WorkflowBar(QWidget):
     """The workflow across the top: a chip for every step.
 
@@ -985,6 +1056,10 @@ class WorkflowBar(QWidget):
     now -- so the arrow that went up out of one of them had nowhere left
     to go that the steps themselves did not.
     """
+
+    #: Takes a step id and says why nothing can serve it. Set by
+    #: whoever loaded the plugins -- see `_why_blocked`.
+    explain_block = None
 
     #: The pencil: change the workflow itself.
     edit_requested = Signal()
@@ -1047,24 +1122,108 @@ class WorkflowBar(QWidget):
         self._strip.setContentsMargins(0, 0, 0, 0)
         self._strip.setSpacing(6)
 
-        self._scroll = QScrollArea()
+        self._scroll = _Strip()
         self._scroll.setWidget(self._inner)
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self._scroll.setVerticalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self._scroll.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        # Room for the row and for the scrollbar underneath it, which would
-        # otherwise sit on top of the chips.
-        self._scroll.setFixedHeight(42)
+        for policy in (self._scroll.setVerticalScrollBarPolicy,
+                       self._scroll.setHorizontalScrollBarPolicy):
+            policy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # The row and nothing else: with no bar under the chips there is no
+        # bar to leave room for, and the header is that much shorter.
+        self._scroll.setFixedHeight(self.ROW)
+
+        # For the mouse with no wheel, and for the hand that cannot tell the
+        # strip scrolls at all: an arrow at each end of the row, each there
+        # only while there is something that way to reach.
+        self._back = self._stepper("back", -1, "workflow.bar.back")
+        self._ahead = self._stepper("forward", 1, "workflow.bar.ahead")
+        moving = self._scroll.horizontalScrollBar()
+        moving.valueChanged.connect(self._steppers)
+        moving.rangeChanged.connect(self._steppers)
 
         self._outer = QHBoxLayout(self)
         self._outer.setContentsMargins(12, 6, 12, 6)
         self._outer.setSpacing(8)
+        # Each at the end it moves towards: an arrow pointing back, at the
+        # right-hand end, points off the strip at the workflow's name.
+        self._outer.addWidget(self._back)
         self._outer.addWidget(self._scroll, 1)
+        self._outer.addWidget(self._ahead)
         self._outer.addWidget(self._edit)
         self.retranslate()
+        self._steppers()
+
+    def _stepper(self, mark: str, way: int, said: str) -> QToolButton:
+        """One of the two arrows. *way* is -1 back along the row, 1 on."""
+        button = QToolButton()
+        # The workflow's own button is drawn this way too: both are the
+        # strip's furniture rather than anything to do with a step.
+        button.setObjectName("BarToggle")
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setProperty("mark", mark)
+        button.setProperty("said", said)
+        button.clicked.connect(lambda _checked=False: self._slide(way))
+        return button
+
+    def _stops(self) -> list:
+        """Where each thing on the row begins, from the row's left edge.
+
+        The same numbers the scrollbar counts in: its value is the part of
+        the row left of the window, so setting it to one of these puts that
+        step flush against the left-hand edge.
+        """
+        found = []
+        for n in range(self._strip.count()):
+            widget = self._strip.itemAt(n).widget()
+            if widget is not None:
+                found.append(widget.x())
+        return sorted(found)
+
+    def _slide(self, way: int) -> None:
+        """Move on by exactly one step, not by a windowful.
+
+        So that the row always begins with a whole step: a strip that opens
+        on half a word reads as a strip that is broken, and a windowful at
+        a time left a different word cut off at each end on every press.
+
+        The far end is the exception, where the row is as far along as it
+        goes and what is flush is its right-hand edge.
+        """
+        bar = self._scroll.horizontalScrollBar()
+        at = bar.value()
+        ahead = [x for x in self._stops()
+                 if (x > at if way > 0 else x < at)]
+        if not ahead:
+            bar.setValue(bar.maximum() if way > 0 else bar.minimum())
+            return
+        bar.setValue(min(ahead) if way > 0 else max(ahead))
+
+    def _steppers(self) -> None:
+        """Each arrow is there while there is something that way, and gone
+        when there is not: at the left-hand end there is no going back.
+
+        Gone, but holding its place, while the strip scrolls at all. An
+        arrow that gave its space back would widen the row, which lowers
+        how far the row can be scrolled, which drags it back from the end
+        it has just reached -- and then there is somewhere to go that way
+        again, so the arrow returns. Pressing *on* at the last step would
+        leave the strip short of the end, every time. The space an arrow
+        holds reads as the margin the strip would want anyway; a row that
+        shifts under the pointer does not.
+
+        Both leave for good when the whole workflow fits, which is the one
+        case where neither can be wanted again without the window moving.
+        """
+        bar = self._scroll.horizontalScrollBar()
+        scrolls = bar.maximum() > bar.minimum()
+        for button, further in ((self._back, bar.value() > bar.minimum()),
+                                (self._ahead, bar.value() < bar.maximum())):
+            policy = button.sizePolicy()
+            if policy.retainSizeWhenHidden() != scrolls:
+                policy.setRetainSizeWhenHidden(scrolls)
+                button.setSizePolicy(policy)
+            button.setVisible(scrolls and further)
 
     def fold(self, away: bool) -> None:
         """Put the strip away, or bring it back."""
@@ -1082,6 +1241,10 @@ class WorkflowBar(QWidget):
     #: How much of a workflow's name the button carries. A plugin may call
     #: its own anything at all, and the strip is not the place to find out.
     NAME = 110
+
+    #: How tall the row of chips is. Fixed, because a scroll area asked to
+    #: resize its widget takes whatever height it is given.
+    ROW = 28
 
     def offer_workflows(self, choices, chosen: str, scope: str) -> None:
         """What this podcast could be made with, and what it is being made
@@ -1121,6 +1284,11 @@ class WorkflowBar(QWidget):
         menu.deleteLater()
 
     def retranslate(self) -> None:
+        for button in (self._back, self._ahead):
+            icons.apply(button, button.property("mark"), "text_dim")
+            moving = t(button.property("said"))
+            button.setToolTip(moving)
+            button.setAccessibleName(moving)
         said = t("workflow.bar.choose")
         icons.apply(self._edit, "down", "text_dim")
         name = dict(self._choices).get(self._chosen, "")
@@ -1197,6 +1365,23 @@ class WorkflowBar(QWidget):
                 chip.setProperty("current", wanted)
                 chip.style().unpolish(chip)
                 chip.style().polish(chip)
+        self._reveal()
+
+    #: How much of the strip to keep beyond the step brought into view, so
+    #: it does not land against the edge looking like the last one there is.
+    #: The arrows do not use it: they move from step to step.
+    BESIDE = 40
+
+    def _reveal(self) -> None:
+        """Scroll the step the window is showing into view.
+
+        Without a scrollbar this is the strip's own way of following the
+        work: open a step from anywhere -- the sidebar, the strip's menu,
+        the step before it -- and the row moves to it.
+        """
+        chip = self._chips.get(self._current)
+        if chip is not None:
+            self._scroll.ensureWidgetVisible(chip, self.BESIDE, 0)
 
     def _draw(self) -> None:
         _clear(self._strip)
@@ -1205,9 +1390,9 @@ class WorkflowBar(QWidget):
         for rows in (self._rows, self._inside):
             if rows is self._inside and rows:
                 # Between the levels rather than around them: one strip
-                # reads as one piece of work, and the mark says where the
+                # reads as one piece of work, and the seam says where the
                 # podcast stops and the episode begins.
-                self._strip.addWidget(_label("\u00bb", "BarLevel"))
+                self._strip.addWidget(self._seam())
             for _phase, _phase_state, entries in rows:
                 for activity, state in entries:
                     chip = self._chip(activity, state)
@@ -1225,6 +1410,40 @@ class WorkflowBar(QWidget):
             if widget is not None:
                 widget.show()
         self._strip.activate()
+        # Built from scratch, so the row is back at its left-hand end and
+        # there may be more or less of it to reach than there was.
+        self._reveal()
+        self._steppers()
+
+    #: The air each side of the seam, and half of it between its two rules.
+    #: A join wants room around it more than it wants weight: with the row's
+    #: own spacing either side, the steps do not crowd it.
+    SEAM = 8
+
+    def _seam(self) -> QWidget:
+        """The join between the podcast's steps and the open episode's.
+
+        Two hairlines the height of the row, rather than a mark among the
+        words. It was a `\u00bb` set half again as large as the names
+        around it, which is a lot of ink for a join -- and the tallest
+        thing on the strip, so the strip was as tall as the punctuation.
+
+        Two rather than one because one is a divider like any other, and
+        this is the one place the row stops being about the same thing.
+        """
+        seam = QWidget()
+        seam.setObjectName("BarLevel")
+        inside = QHBoxLayout(seam)
+        inside.setContentsMargins(self.SEAM, 0, self.SEAM, 0)
+        inside.setSpacing(self.SEAM // 2)
+        for _ in range(2):
+            rule = QFrame()
+            rule.setObjectName("BarRule")
+            rule.setFixedWidth(1)
+            rule.setSizePolicy(QSizePolicy.Policy.Fixed,
+                               QSizePolicy.Policy.Expanding)
+            inside.addWidget(rule)
+        return seam
 
     def _chip(self, activity, state: str):
         said = activity.display_title(t)
@@ -1236,7 +1455,12 @@ class WorkflowBar(QWidget):
         # state's mark and the stylesheet adds the emphasis on top, so
         # "where I am" and "how it is going" stay two separate signals.
         chip.setProperty("current", activity.id == self._current)
-        chip.setToolTip(f"{t(PILL[state].key)} — {t('workflow.bar.go')}")
+        if state == W.STATE_NEEDS_PLUGIN:
+            # What is in the way and what to do about it, rather than
+            # "needs a plugin" and no way to find out which.
+            chip.setToolTip(_blocked_tip(self.explain_block, activity.id))
+        else:
+            chip.setToolTip(f"{t(PILL[state].key)} — {t('workflow.bar.go')}")
         chip.clicked.connect(
             lambda step=activity.id: self.step_chosen.emit(step))
         # Its own width, never less: a chip squeezed below its text overlaps
@@ -1278,7 +1502,7 @@ class BottomPanel(QWidget):
     #: of the window, and words in the same type are found by reading; the
     #: mark is what is recognised. Anything else -- the Log, or a tab put
     #: there from outside -- gets the plain one.
-    MARKS = {"tasks": "running", "errors": "warning"}
+    MARKS = {"tasks": "running", "errors": "warning", "player": "play"}
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -1924,6 +2148,12 @@ class MainWindow(QMainWindow):
     read from the model; everything slow it starts becomes a task.
     """
 
+    #: Takes a step id and says why nothing can serve it. Set by whoever
+    #: loaded the plugins -- see `_why_blocked`. The strip and the workflow
+    #: page have their own, for their tooltips; this one is for the box
+    #: that opens when such a step is clicked.
+    explain_block = None
+
     #: A bookmark in the sidebar was clicked. Carries its id; whoever opened the
     #: show decides what that means, because this does not know what a show is.
     bookmark_chosen = Signal(int)
@@ -2115,7 +2345,12 @@ class MainWindow(QMainWindow):
         # reporting a problem is asked for and had no way to give.
         self.log_page = LogPanel()
         self.panel.add_tab("log", t("nav.log"), self.log_page)
-        for panel in (self.errors_page, self.log_page):
+        # Where an episode plays. In the drawer because listening is done
+        # while you are somewhere else -- reading the transcript, filling in
+        # the metadata -- and a page of its own would take the work away.
+        self.player = Player()
+        self.panel.add_tab("player", t("nav.player"), self.player)
+        for panel in (self.errors_page, self.log_page, self.player):
             panel.said.connect(self.set_status)
         # The metadata editors. Podlibre serves `show_metadata` and `metadata`
         # itself -- both are marked `shell=True` -- and before these existed it
@@ -2285,7 +2520,8 @@ class MainWindow(QMainWindow):
                     retranslate()
         self.panel.retranslate({"tasks": t("nav.tasks"),
                                 "errors": t("nav.errors"),
-                                "log": t("nav.log")})
+                                "log": t("nav.log"),
+                                "player": t("nav.player")})
         # The project's own message is a sentence like any other: the file
         # it is read from carries a copy per language. Said here rather
         # than by the home page, which is handed the words and does not
@@ -2303,6 +2539,26 @@ class MainWindow(QMainWindow):
         # The home page lists them too, and a podcast made or forgotten is
         # exactly when both are wrong.
         self.note_library_change()
+
+    def cover_for(self, folder: str, size: int = PLAYER_COVER) -> QPixmap:
+        """One podcast's artwork, drawn at *size*. Null when there is none.
+
+        Where `_covers` answers for a whole list, this answers for the one
+        podcast that is open -- which is what the player draws beside the
+        episode it is playing.
+        """
+        if self.find_cover is None:
+            return QPixmap()
+        return self.cover_at(self.find_cover(folder), size)
+
+    def cover_at(self, path: str, size: int = PLAYER_COVER) -> QPixmap:
+        """The picture at *path*, drawn at *size*. Null when there is none.
+
+        A path rather than a podcast's folder: an episode's own artwork is
+        a field of the episode, and there is nowhere to glance for it.
+        """
+        return (_cover(path, size, self.devicePixelRatioF() or 2.0)
+                if path else QPixmap())
 
     def _covers(self, shows) -> dict:
         """Where each podcast's cover is, for the sidebar to draw it.
@@ -2437,7 +2693,34 @@ class MainWindow(QMainWindow):
         elif fallback is not None:
             fallback()
         else:
+            # The step is a door to the work that would make it open, and
+            # somebody who has just clicked one is not reading a tooltip.
+            # Say why, and offer the screen where it can be put right --
+            # rather than going there unasked, which is the application
+            # answering a question with a page nobody wanted.
             self.set_status(t("workflow.needs_plugin"))
+            self.plugin_box(activity_id).open()
+
+    def plugin_box(self, activity_id: str) -> QMessageBox:
+        """Why a step cannot be opened, and the one place to put it right.
+
+        Built rather than shown, the way the strip's menu is, so that a
+        test can read it without a dialog standing on screen waiting for a
+        click that never comes. `open` rather than `exec` when it is shown:
+        a modal loop inside a click handler stops everything else in the
+        window, including the task that may be about to finish.
+        """
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Information)
+        box.setWindowTitle(t("workflow.needs_plugin"))
+        box.setText(_why_blocked(self.explain_block, activity_id))
+        box.addButton(t("window.close"), QMessageBox.ButtonRole.RejectRole)
+        plugins = box.addButton(t("nav.plugins"),
+                                QMessageBox.ButtonRole.AcceptRole)
+        plugins.clicked.connect(lambda: self.open_settings("nav.plugins"))
+        box.setDefaultButton(plugins)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        return box
 
     def _activity(self, activity_id: str | None):
         """What is known about a step: what a plugin declared, what Podlibre
@@ -2840,6 +3123,24 @@ class MainWindow(QMainWindow):
         raise: it corrupts the heap and crashes somewhere else entirely.
         """
         self._hand_over.emit(job)
+
+    def play_episode(self, title: str, clips, folder: str = "") -> bool:
+        """Play an episode in the drawer's player, and open the drawer on it.
+
+        What a plugin reaches through `Plugin.listen`. The clips are handed
+        in rather than read here: what an episode is made of is in the show
+        file, and the window does not read show files.
+
+        One player, in one place. A page that played its own audio had to
+        grow a Stop button, a task and a progress bar of its own, and two
+        of them playing at once is two recordings at once.
+        """
+        if not clips:
+            return False
+        self.player.set_episode(title, clips,
+                                self.cover_for(folder) if folder else None)
+        self.open_panel("player")
+        return self.player.play()
 
     def open_panel(self, key: str) -> None:
         """Open the drawer at the foot of the window on one of its tabs.
@@ -3340,6 +3641,12 @@ class MainWindow(QMainWindow):
             # No payload: the contract is `episode_closed()` with no arguments,
             # so anything put here would be unreachable from a plugin.
             self.emit_event("episode_closed")
+        if episode_id is None:
+            # Here rather than beside each caller, for the reason everything
+            # else derived from "which episode is open" is here: a player
+            # going on playing an episode the user has left is the drawer
+            # saying they are somewhere they are not.
+            self.player.clear()
 
     def name_the_show(self, name: str) -> None:
         """Which podcast is open, by name.

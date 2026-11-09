@@ -60,16 +60,17 @@ class WorkflowTestCase(unittest.TestCase):
 class TestActivities(unittest.TestCase):
     def test_the_shipped_set_matches_the_project_description(self):
         """The diagram on page 7 draws fifteen activities as an episode's
-        work. Eleven of them are: exporting and publishing both turn out to
+        work. Eight of them are: exporting and publishing both turn out to
         belong to the podcast -- and to be the same step, since one feed
         covers every episode and the files it points at are what exporting
-        writes. The rest is what Podlibre puts around them -- making a show,
-        opening one that already exists, importing one, describing it,
-        listing its episodes."""
+        writes -- and the four filters turn out to be one step, because they
+        are one decision applied in one pass. The rest is what Podlibre puts
+        around them -- making a show, opening one that already exists,
+        importing one, describing it, listing its episodes."""
         episode_steps = [a for a in W.BUILTIN_ACTIVITIES
                          if a.scope == W.SCOPE_EPISODE]
-        self.assertEqual(len(episode_steps), 11)
-        self.assertEqual(len(W.BUILTIN_ACTIVITIES), 19)
+        self.assertEqual(len(episode_steps), 8)
+        self.assertEqual(len(W.BUILTIN_ACTIVITIES), 16)
         added = {a.id for a in W.BUILTIN_ACTIVITIES
                  if a.scope != W.SCOPE_EPISODE}
         self.assertEqual(added, {"create_show", "add_show", "import_show",
@@ -109,18 +110,18 @@ class TestActivities(unittest.TestCase):
         The four bundled filters named none and were drawn with a blank where
         every step around them had its icon."""
         known = W.registry(
-            [W.Activity("reduce_noise", W.SCOPE_EPISODE, "prepare",
+            [W.Activity("filter_audio", W.SCOPE_EPISODE, "prepare",
                         provides=("filters",))])
-        self.assertEqual(known["reduce_noise"].icon,
-                         W.builtin_registry()["reduce_noise"].icon)
+        self.assertEqual(known["filter_audio"].icon,
+                         W.builtin_registry()["filter_audio"].icon)
         # Everything else about it is still the plugin's.
-        self.assertEqual(known["reduce_noise"].provides, ("filters",))
+        self.assertEqual(known["filter_audio"].provides, ("filters",))
 
     def test_but_a_plugin_may_name_its_own(self):
         known = W.registry(
-            [W.Activity("reduce_noise", W.SCOPE_EPISODE, "prepare",
+            [W.Activity("filter_audio", W.SCOPE_EPISODE, "prepare",
                         provides=("filters",), icon="wave")])
-        self.assertEqual(known["reduce_noise"].icon, "wave")
+        self.assertEqual(known["filter_audio"].icon, "wave")
 
     def test_a_step_a_plugin_invented_keeps_having_no_icon(self):
         """Nothing shipped to borrow one from, and a wrong glyph is worse
@@ -211,29 +212,29 @@ class TestDerivedCompletion(WorkflowTestCase):
 
 class TestMarks(WorkflowTestCase):
     def test_a_step_that_leaves_no_trace_has_no_test(self):
-        self.assertIsNone(self.known["reduce_noise"].complete)
+        self.assertIsNone(self.known["filter_audio"].complete)
 
     def test_marking_it_by_hand_completes_it(self):
-        self.assertEqual(self.states()["reduce_noise"], W.STATE_READY)
-        self.ctx.mark(W.SCOPE_EPISODE, "reduce_noise")
-        self.assertEqual(self.states()["reduce_noise"], W.STATE_DONE)
+        self.assertEqual(self.states()["filter_audio"], W.STATE_READY)
+        self.ctx.mark(W.SCOPE_EPISODE, "filter_audio")
+        self.assertEqual(self.states()["filter_audio"], W.STATE_DONE)
 
     def test_a_mark_can_be_taken_back(self):
-        self.ctx.mark(W.SCOPE_EPISODE, "reduce_noise")
-        self.ctx.mark(W.SCOPE_EPISODE, "reduce_noise", done=False)
-        self.assertEqual(self.states()["reduce_noise"], W.STATE_READY)
+        self.ctx.mark(W.SCOPE_EPISODE, "filter_audio")
+        self.ctx.mark(W.SCOPE_EPISODE, "filter_audio", done=False)
+        self.assertEqual(self.states()["filter_audio"], W.STATE_READY)
 
     def test_marks_travel_with_the_show(self):
-        self.ctx.mark(W.SCOPE_EPISODE, "reduce_noise")
+        self.ctx.mark(W.SCOPE_EPISODE, "filter_audio")
         self.show.close()
         reopened = Show.open(os.path.join(self.tmp, "Ondes Courtes"))
         self.addCleanup(reopened.close)
         ctx = W.Context(reopened, self.episode.id)
-        self.assertIn("reduce_noise", ctx.marks(W.SCOPE_EPISODE))
+        self.assertIn("filter_audio", ctx.marks(W.SCOPE_EPISODE))
 
     def test_a_mark_belongs_to_one_episode(self):
         other = self.show.add_episode("Micros de poche")
-        self.ctx.mark(W.SCOPE_EPISODE, "reduce_noise")
+        self.ctx.mark(W.SCOPE_EPISODE, "filter_audio")
         self.assertEqual(W.Context(self.show, other.id).marks(W.SCOPE_EPISODE),
                          set())
 
@@ -258,29 +259,33 @@ class TestProgress(WorkflowTestCase):
         self.assertEqual(changed, ["import_audio"])
         self.assertEqual(after["import_audio"], W.STATE_DONE)
 
-    def test_a_step_with_no_plugin_is_left_out(self):
-        """It cannot be opened, started or finished, so a row for it is a
-        row that does nothing wherever it is drawn: on the strip, on the
-        workflow page, and on every card on the home page. What is not
-        installed is the Plugins screen's business to say."""
+    def test_a_step_with_no_plugin_is_drawn_as_needing_one(self):
+        """Drawn, not hidden: the workflow is a map of making a podcast, and
+        a map with its unreachable parts rubbed out stops being one. The row
+        says what is in the way and leads to the screen that can fix it."""
         known = dict(self.known)
         known["chapters"] = W.Activity("chapters",
                                        provides=("not_installed",))
         rows = dict((a.id, s) for a, s in
                     W.progress(W.FULL_EPISODE, known, self.ctx, self.installed))
-        self.assertNotIn("chapters", rows)
+        self.assertEqual(rows["chapters"], W.STATE_NEEDS_PLUGIN)
         self.assertIn("metadata", rows)
 
-    def test_with_nothing_installed_only_what_the_shell_serves_is_left(self):
+    def test_with_nothing_installed_every_step_is_still_drawn(self):
         """Every shipped activity used to claim to be servable, so the
         workflow drew thirteen steps as ready and then refused to open any
-        of them. Now the ones nobody provides are not drawn, which leaves
-        exactly the steps Podlibre serves itself."""
+        of them. Now they are all drawn and the ones nobody provides say so,
+        which is the whole map with the gaps marked."""
         known = W.registry()
-        rows = [a for a, _s in
-                W.progress(W.FULL_EPISODE, known, self.ctx, installed=())]
-        self.assertTrue(rows, "nothing at all is left, which cannot be right")
-        self.assertEqual([a.id for a in rows if not a.shell], [])
+        rows = dict((a.id, s) for a, s in
+                    W.progress(W.FULL_EPISODE, known, self.ctx, installed=()))
+        self.assertEqual(len(rows), len(W.FULL_EPISODE.activity_ids))
+        unservable = {a.id for a in known.values() if not a.shell}
+        for step, state in rows.items():
+            if step in unservable:
+                self.assertEqual(state, W.STATE_NEEDS_PLUGIN, step)
+            else:
+                self.assertNotEqual(state, W.STATE_NEEDS_PLUGIN, step)
 
     def test_and_the_ones_it_serves_itself_are_offered(self):
         """`metadata` is one: Podlibre edits an episode's fields itself."""
@@ -292,14 +297,14 @@ class TestProgress(WorkflowTestCase):
     def test_what_the_application_itself_does_never_needs_a_plugin(self):
         """Describing a podcast and listing its episodes are Podlibre's own
         work. Publishing is not: it is in the podcast's workflow because
-        publishing is part of making one, and with nothing to serve it
-        there is nothing to draw."""
+        publishing is part of making one, so with nothing to serve it the
+        row is drawn asking for a plugin."""
         rows = dict((a.id, s) for a, s in
                     W.progress(W.SHOW_WORKFLOW, W.registry(), self.ctx,
                                installed=()))
-        self.assertIn("show_metadata", rows)
-        self.assertIn("episodes", rows)
-        self.assertNotIn("publish_show", rows)
+        self.assertNotEqual(rows["show_metadata"], W.STATE_NEEDS_PLUGIN)
+        self.assertNotEqual(rows["episodes"], W.STATE_NEEDS_PLUGIN)
+        self.assertEqual(rows["publish_show"], W.STATE_NEEDS_PLUGIN)
 
     def test_an_unservable_step_does_not_hold_up_the_others(self):
         known = dict(self.known)
@@ -307,8 +312,8 @@ class TestProgress(WorkflowTestCase):
                                            provides=("not_installed",))
         rows = dict((a.id, s) for a, s in
                     W.progress(W.FULL_EPISODE, known, self.ctx, self.installed))
-        self.assertNotIn("import_audio", rows)
-        self.assertEqual(rows["reduce_noise"], W.STATE_READY)
+        self.assertEqual(rows["import_audio"], W.STATE_NEEDS_PLUGIN)
+        self.assertEqual(rows["filter_audio"], W.STATE_READY)
 
     def test_completion_ignores_what_cannot_be_served(self):
         """Counting a step nobody can do against you is discouraging and wrong."""
@@ -399,7 +404,7 @@ class TestPhases(WorkflowTestCase):
 
     def test_a_phase_is_done_when_all_of_it_is(self):
         self.add_clip()
-        for step in ("reduce_noise", "compress_audio", "normalise_audio"):
+        for step in ("import_audio", "filter_audio"):
             self.ctx.mark(W.SCOPE_EPISODE, step)
         rows = dict((p, s) for p, s, _ in
                     W.phase_progress(W.FULL_EPISODE, self.known, self.ctx,
@@ -465,10 +470,10 @@ class TestAskingTheDataAgain(WorkflowTestCase):
         self.assertNotEqual(self.states()["transcribe"], W.STATE_DONE)
 
     def test_a_reused_context_notices_a_mark_being_taken_back(self):
-        self.ctx.mark(W.SCOPE_EPISODE, "reduce_noise")
-        self.assertEqual(self.states()["reduce_noise"], W.STATE_DONE)
-        self.ctx.mark(W.SCOPE_EPISODE, "reduce_noise", done=False)
-        self.assertEqual(self.states()["reduce_noise"], W.STATE_READY)
+        self.ctx.mark(W.SCOPE_EPISODE, "filter_audio")
+        self.assertEqual(self.states()["filter_audio"], W.STATE_DONE)
+        self.ctx.mark(W.SCOPE_EPISODE, "filter_audio", done=False)
+        self.assertEqual(self.states()["filter_audio"], W.STATE_READY)
 
 
 class TestWaitingOnSomething(WorkflowTestCase):

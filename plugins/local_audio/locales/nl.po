@@ -45,17 +45,8 @@ msgstr "{name} geïmporteerd"
 msgid "import.unreadable"
 msgstr "{name} is geen audio die Podlibre kan lezen."
 
-msgid "activity.play.title"
-msgstr "De audio speelt"
-
 msgid "screen.play"
 msgstr "Afspelen"
-
-msgid "screen.stop"
-msgstr "Stoppen"
-
-msgid "play.unavailable"
-msgstr "Deze machine heeft geen audio-uitvoer die Podlibre kan gebruiken: PortAudio ontbreekt."
 
 msgid "screen.forget"
 msgstr "Audio verwijderen"

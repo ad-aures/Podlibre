@@ -40,6 +40,36 @@ msgstr "Registro"
 msgid "nav.errors"
 msgstr "Errori"
 
+msgid "nav.player"
+msgstr "Lettore"
+
+msgid "player.nothing"
+msgstr "Niente da riprodurre"
+
+msgid "player.play"
+msgstr "Riproduci"
+
+msgid "player.pause"
+msgstr "Pausa"
+
+msgid "player.back"
+msgstr "Trenta secondi indietro"
+
+msgid "player.forward"
+msgstr "Trenta secondi avanti"
+
+msgid "player.speed"
+msgstr "Velocità di riproduzione"
+
+msgid "player.volume"
+msgstr "Volume"
+
+msgid "player.failed"
+msgstr "Questo non si riproduce: {why}"
+
+msgid "player.failed_quietly"
+msgstr "Questo non si riproduce."
+
 msgid "nav.settings"
 msgstr "Impostazioni"
 
@@ -221,6 +251,15 @@ msgstr "Pronto"
 msgid "workflow.needs_plugin"
 msgstr "Richiede un'estensione"
 
+msgid "workflow.plugin_off"
+msgstr "Richiede l'estensione {plugin}, che è disattivata."
+
+msgid "workflow.plugin_none"
+msgstr "Nessuna estensione installata fa questo."
+
+msgid "workflow.plugin_tip"
+msgstr "Fai clic per vedere cosa si può fare."
+
 msgid "workflow.steps_done"
 msgstr "{done} di {total} passi fatti"
 
@@ -314,14 +353,8 @@ msgstr "Descrivere il programma"
 msgid "activity.import_audio.title"
 msgstr "Importare l'audio"
 
-msgid "activity.reduce_noise.title"
-msgstr "Ridurre il rumore"
-
-msgid "activity.compress_audio.title"
-msgstr "Comprimere"
-
-msgid "activity.normalise_audio.title"
-msgstr "Normalizzare"
+msgid "activity.filter_audio.title"
+msgstr "Filtra l'audio"
 
 msgid "activity.transcribe.title"
 msgstr "Trascrivere"
@@ -334,9 +367,6 @@ msgstr "Montare l'audio"
 
 msgid "activity.insert_music.title"
 msgstr "Inserire musica"
-
-msgid "activity.normalise_loudness.title"
-msgstr "Normalizzare il volume"
 
 msgid "activity.chapters.title"
 msgstr "Capitoli"
@@ -821,6 +851,12 @@ msgstr "Non aggiunge né passi né campi; ascolta."
 
 msgid "workflow.bar.choose"
 msgstr "Scegli o modifica questo flusso di lavoro"
+
+msgid "workflow.bar.back"
+msgstr "Passi precedenti"
+
+msgid "workflow.bar.ahead"
+msgstr "Passi successivi"
 
 msgid "workflow.bar.go"
 msgstr "aprirla sotto"

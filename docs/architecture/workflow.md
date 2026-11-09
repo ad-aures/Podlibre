@@ -32,15 +32,29 @@ Every step is judged on its own, in this order. The order is the whole definitio
 
 | State | When |
 |---|---|
+| `needs_plugin` | Nothing installed, and not the shell, can serve it. |
 | `done` | The data says so, or the user did. |
 | `ongoing` | A task is running for it right now. |
 | `active` | Its page is open in front of the user, and it is not finished. |
 | `not_ready` | Something it requires does not exist yet. |
 | `ready` | It can be started. |
 
-A step nothing can serve has no state: it is left out of the traversal, so nothing draws it.
-It cannot be opened, started or finished, and a row for it is a row that does nothing. What is
-installed and what is not is the Plugins screen's business to say.
+A `needs_plugin` step is drawn, not hidden, **wherever the workflow is drawn as a map** — the
+strip across the top and the workflow page. A map with its unreachable parts rubbed out stops
+being one. The row is drawn faded and grey, its tooltip names the plugin it is waiting for —
+switched off, or not installed at all — and clicking it opens **a box that says why**, with two
+buttons: Close, and Plugins. It used to go straight to the Plugins screen, which is an
+application answering a click with a page nobody asked for; now the user is told what is in the
+way and chooses. Grey rather than the warning colour: it is not a fault, it is work this
+build cannot do.
+
+**The home page's cards leave those steps out.** A card is not a map, it is a glance at how far
+one podcast has got, and a row of marks for work that cannot be done at all answers a question
+nobody asked of it. `read_steps` is where that happens, so the two readings come from one
+traversal.
+
+It is not counted by `completion`: a step nobody can serve is not work outstanding, and counting
+it means a progress bar that can never reach its own end.
 
 There is still no *where was I* step. Work on a podcast is not a queue: several steps are commonly
 under way at once, and several can be waiting on different things. Singling out one place as the

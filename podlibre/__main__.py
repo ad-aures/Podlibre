@@ -30,7 +30,7 @@ from . import hookspecs, loader, plugin
 from .settings import Settings
 from .library import Library
 from .tasks import TaskRegistry
-from .show import Show
+from .show import Show, beside
 from .ui import icons, theme as theming
 from .ui.recents import (LAST_PAGE, OPEN_ON, TEXT_SIZE, Recents,
                          key as recents_key)
@@ -344,6 +344,23 @@ def open_episode(window: MainWindow, show, episode_id: int,
         window.open_first_step()
 
 
+def artwork(window: MainWindow, show, episode_id: int):
+    """The episode's own picture, or the podcast's.
+
+    Its own first, because an episode that has one has it for a reason --
+    a guest, a series, a one-off. The podcast's when it has none, which is
+    the usual case: most feeds never fill the episode field, and a player
+    drawing an empty square beside a podcast that has a cover is the drawer
+    failing to recognise what it is playing.
+    """
+    own = show.field(F.EPISODE, episode_id, "image")
+    if own:
+        drawn = window.cover_at(beside(show.directory, own))
+        if not drawn.isNull():
+            return drawn
+    return window.cover_for(show.directory)
+
+
 def draw_the_episode(window: MainWindow, show, episode_id: int,
                      announce: bool = True) -> bool:
     """One episode's workflow on screen, without moving the page.
@@ -404,6 +421,13 @@ def draw_the_episode(window: MainWindow, show, episode_id: int,
                  for activity, state in steps
                  if state == W.STATE_NOT_READY},
         show_rows=show_rows)
+    # The drawer's player: the clips in the order they play, with the
+    # lengths the show file already holds, so nothing is decoded to draw the
+    # bar.
+    window.player.set_episode(
+        episode.title,
+        [(clip.path, clip.duration_ms) for clip in show.clips(episode.id)],
+        artwork(window, show, episode.id))
     # Plugins learn which episode is open the way they learn everything else.
     if announce:
         window.emit_event("current_info",
@@ -1188,10 +1212,18 @@ def read_steps(window: MainWindow, show, known: dict, installed,
     and the window agree about what is done. The registry and the installed
     plugins are handed in: they are the same for every card on a page, and
     building them per card built them a dozen times over.
+
+    The steps nothing can serve are left out, which is where a card and the
+    strip part company. The strip is a map and says so; a card is a glance
+    at how far one podcast has got, and a row of marks for work this build
+    cannot do at all answers a question nobody asked of it.
     """
-    rows = W.progress(show.workflow(offered=window.plugin_workflows()), known,
-                      W.Context(show, episode_id, running=window.running_plugins),
-                      installed)
+    rows = [(activity, state) for activity, state in
+            W.progress(show.workflow(offered=window.plugin_workflows()), known,
+                       W.Context(show, episode_id,
+                                 running=window.running_plugins),
+                       installed)
+            if state != W.STATE_NEEDS_PLUGIN]
     # The icon and the activity as well as the name: a card draws the whole
     # workflow as a row of marks, a step's own icon says which step it is,
     # and pressing one opens it.
@@ -1283,6 +1315,11 @@ def load_plugins(window: MainWindow, show, extra=(),
     # The window dispatches events, so it holds the bus the plugins are on.
     window.plugin_manager = window.plugins.manager
     window.plugins.load(window)
+    # Why a step cannot be opened. Injected rather than worked out in the
+    # widget, which would mean a widget reading what is installed.
+    window.top_bar.explain_block = lambda step: why_blocked(window, step)
+    window.workflow_page.explain_block = window.top_bar.explain_block
+    window.explain_block = window.top_bar.explain_block
 
     if window.plugins_page is not None:
         window.plugins_page.switched.connect(
@@ -1294,6 +1331,27 @@ def load_plugins(window: MainWindow, show, extra=(),
         window.plugins_page.rows_from = lambda: plugin_rows(window)
 
     apply_plugins(window, show)
+
+
+def why_blocked(window: MainWindow, step: str) -> str:
+    """What is in the way of a step nothing installed serves.
+
+    Which plugin a step waits for is read from the choice `settings` keeps --
+    deliberately kept when a plugin is switched off, so the answer survives
+    switching one off. The alternative is reading the plugin's own class for
+    its name, which imports it: the cost the Plugins screen defers until it
+    is opened, and not one to pay on every launch for a tooltip.
+
+    The plugin's id rather than its name, for the same reason.
+    """
+    plugins = getattr(window, "plugins", None)
+    held = (plugins.settings.holder(step)
+            if plugins is not None and plugins.settings is not None else None)
+    # Held and installed means switched off; held and gone means uninstalled,
+    # which from here is the same as never having had it.
+    if held and plugins is not None and held in plugins.found():
+        return i18n.t("workflow.plugin_off", plugin=W.readable(held))
+    return i18n.t("workflow.plugin_none")
 
 
 def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
@@ -1330,7 +1388,13 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
     # Ordered once, here, and handed on ordered: every later reader runs it
     # through `W.registry` again, and they must all land on the same winner.
     activities = _winner_last(window, activities)
-    window.remember_activities(_serving(window, activities), activities)
+    serving = _serving(window, activities)
+    # Written down as well as held in the window, so that a step whose plugin
+    # is later switched off can still name what it is waiting for -- see
+    # `why_blocked`. Only where nothing is recorded yet: the user's choice
+    # between two plugins is made by switching one on, not by launching.
+    window.settings.set_holders(serving, only_new=True)
+    window.remember_activities(serving, activities)
     window.remember_workflows([w for declared in manager.hook.podlibre_workflows()
                                for w in (declared or [])])
     if window.tasks_page is not None:

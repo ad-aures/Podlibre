@@ -87,8 +87,13 @@ class Settings:
         plugin_id = held.get(step_id)
         return plugin_id if isinstance(plugin_id, str) else None
 
-    def set_holders(self, holders: dict) -> None:
+    def set_holders(self, holders: dict, *, only_new: bool = False) -> None:
         """Record who serves each of these steps from now on.
+
+        *only_new* writes nothing over a step that already has a holder. That
+        is for the record kept at load time, which must not quietly reverse
+        the user's choice between two plugins every time they launch -- while
+        still leaving a name the strip can show for a step that has one.
 
         Takes the whole mapping because a plugin is switched on as one act and
         may declare several steps: a write per step is a write, a flush and a
@@ -105,6 +110,11 @@ class Settings:
         held = self._data.get(self.HOLDERS)
         if not isinstance(held, dict):
             held = self._data[self.HOLDERS] = {}
+        if only_new:
+            holders = {step: who for step, who in holders.items()
+                       if step not in held}
+            if not holders:
+                return
         held.update(holders)
         self.save()
 

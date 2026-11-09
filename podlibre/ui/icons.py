@@ -64,6 +64,10 @@ DESKTOP_NAMES = {
     "restore": "window-restore-symbolic",
     "close": "window-close-symbolic",
     "history": "document-open-recent-symbolic",
+    "pause": "media-playback-pause-symbolic",
+    "rewind": "media-seek-backward-symbolic",
+    "advance": "media-seek-forward-symbolic",
+    "volume": "audio-volume-high-symbolic",
     "remove": "edit-delete-symbolic",
     "expand": "list-add-symbolic",
     "collapse": "list-remove-symbolic",
@@ -370,6 +374,45 @@ def _pixmap(name: str, colour: str, size: int, ratio: float) -> QPixmap:
         # from the font, which has every mark podcasting needs and no empty
         # circle: the one shape that says "this exists and is still empty".
         painter.drawEllipse(QPointF(9, 9), 4.5, 4.5)
+    elif name in ("rewind", "advance"):
+        # Two triangles, filled like the play and pause beside them. Drawn
+        # pointing right and mirrored for the other, so the pair cannot
+        # drift apart.
+        arrows = QPainterPath()
+        arrows.moveTo(2.0, 4.0)
+        arrows.lineTo(8.0, 9.0)
+        arrows.lineTo(2.0, 14.0)
+        arrows.closeSubpath()
+        arrows.moveTo(9.0, 4.0)
+        arrows.lineTo(15.0, 9.0)
+        arrows.lineTo(9.0, 14.0)
+        arrows.closeSubpath()
+        if name == "rewind":
+            painter.save()
+            painter.translate(18.0, 0.0)
+            painter.scale(-1.0, 1.0)
+        painter.fillPath(arrows, QColor(colour))
+        if name == "rewind":
+            painter.restore()
+    elif name == "pause":
+        # Two bars. Drawn filled, because the play triangle beside it comes
+        # from the font filled, and an outlined pause next to a solid play
+        # reads as two buttons from different sets.
+        painter.fillRect(QRectF(5.0, 4.0, 2.8, 10.0), QColor(colour))
+        painter.fillRect(QRectF(10.2, 4.0, 2.8, 10.0), QColor(colour))
+    elif name == "volume":
+        # A speaker and one arc. Two arcs is the desktop's drawing and needs
+        # more room than fifteen pixels gives before they merge into a blur.
+        speaker = QPainterPath()
+        speaker.moveTo(3.0, 7.0)
+        speaker.lineTo(5.5, 7.0)
+        speaker.lineTo(9.0, 4.0)
+        speaker.lineTo(9.0, 14.0)
+        speaker.lineTo(5.5, 11.0)
+        speaker.lineTo(3.0, 11.0)
+        speaker.closeSubpath()
+        painter.fillPath(speaker, QColor(colour))
+        painter.drawArc(QRectF(8.0, 5.5, 6.0, 7.0), -60 * 16, 120 * 16)
     elif name == "link":
         painter.drawPolyline([QPointF(10, 4), QPointF(14, 4), QPointF(14, 8)])
         painter.drawLine(14, 4, 9, 9)

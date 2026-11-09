@@ -1,40 +1,67 @@
 # English strings for the Audio Filters plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: audio_filters 1.0.0\n"
+"Project-Id-Version: audio_filters 2.0.0\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
-msgid "activity.reduce_noise.title"
+msgid "activity.filter_audio.title"
+msgstr "Filter audio"
+
+msgid "activity.filter_audio.hint"
+msgstr "Take out the noise, even out the loud and the quiet, and set the level — in one pass."
+
+msgid "filter.reduce_noise.title"
 msgstr "Reduce noise"
 
-msgid "activity.reduce_noise.hint"
-msgstr "Quieten the hiss and hum between words, and the rumble under them."
+msgid "filter.reduce_noise.hint"
+msgstr "Take the hiss and hum out from under the voice as well as between the words, and the rumble under both."
 
-msgid "activity.compress_audio.title"
+msgid "filter.compress.title"
 msgstr "Compress"
 
-msgid "activity.compress_audio.hint"
+msgid "filter.compress.hint"
 msgstr "Even out the difference between a shout and an aside."
 
-msgid "activity.normalise_audio.title"
-msgstr "Normalise"
+msgid "filter.normalise_peak.title"
+msgstr "Normalise peak"
 
-msgid "activity.normalise_audio.hint"
-msgstr "Bring the loudest moment up to just below the ceiling."
+msgid "filter.normalise_peak.hint"
+msgstr "Bring the loudest moment up to just below the ceiling. Not needed when the loudness is normalised, which ends at the same ceiling."
 
-msgid "activity.normalise_loudness.title"
+msgid "filter.normalise_loudness.title"
 msgstr "Normalise loudness"
 
-msgid "activity.normalise_loudness.hint"
+msgid "filter.normalise_loudness.hint"
 msgstr "Bring the whole episode to the loudness podcast hosts expect."
+
+msgid "knob.reduction_db"
+msgstr "Strength"
+
+msgid "knob.threshold_db"
+msgstr "Threshold"
+
+msgid "knob.ratio"
+msgstr "Ratio"
+
+msgid "knob.ceiling_dbfs"
+msgstr "Ceiling"
+
+msgid "knob.target_lufs"
+msgstr "Target"
 
 msgid "screen.title"
 msgstr "Audio"
 
 msgid "screen.explanation"
-msgstr "Four things worth doing to a recording before it is published. Each one writes a new file beside the original, so nothing you had is lost."
+msgstr "Which filters run, and how hard. They run in the order below, in one pass, and write one new file beside the original — so nothing you had is lost."
+
+msgid "screen.run"
+msgstr "Run filters"
+
+msgid "screen.nothing_on"
+msgstr "No filter is switched on."
 
 msgid "screen.measured"
 msgstr "Currently {lufs} LUFS."
@@ -43,4 +70,4 @@ msgid "screen.no_audio"
 msgstr "This episode has no audio yet."
 
 msgid "screen.applied"
-msgstr "{step} applied to {count} files."
+msgstr "Filters applied to {count} files."

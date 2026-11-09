@@ -123,6 +123,7 @@ On `self`, from the base class:
 | `self.say(message)` | the status line; safe from a worker thread |
 | `self.mark(button, name)` | one of Podlibre's icons on a button of yours |
 | `self.working(title, total)` | a task with progress and a Stop button |
+| `self.listen()` | play the open episode in Podlibre's player, in the drawer |
 | `self.start(step)` | run one of your steps yourself, on a thread |
 | `self.id` | your folder name |
 | `self.directory` | where your files are |
@@ -257,8 +258,8 @@ it.
 
 Scopes `SCOPE_APP`, `SCOPE_SHOW`, `SCOPE_EPISODE`. `PHASES` — `start`, `show`,
 `episodes`, `prepare`, `transcribe`, `edit`, `enrich`, `export`, `publish`. States
-`STATE_DONE`, `STATE_ONGOING`, `STATE_ACTIVE`, `STATE_NOT_READY`,
-`STATE_READY`, in the order they are decided. Types
+`STATE_NEEDS_PLUGIN`, `STATE_DONE`, `STATE_ONGOING`, `STATE_ACTIVE`,
+`STATE_NOT_READY`, `STATE_READY`, in the order they are decided. Types
 `Activity`, `Workflow`, `Context`; `readable(id)`.
 
 You normally meet these through `Step` and `Flow`, which fill in the parts

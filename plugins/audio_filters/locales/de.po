@@ -1,40 +1,67 @@
 # German strings for the Audio Filters plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: audio_filters 1.0.0\n"
+"Project-Id-Version: audio_filters 2.0.0\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 
-msgid "activity.reduce_noise.title"
+msgid "activity.filter_audio.title"
+msgstr "Audio filtern"
+
+msgid "activity.filter_audio.hint"
+msgstr "Das Rauschen entfernen, Laut und Leise ausgleichen und den Pegel setzen — in einem Durchgang."
+
+msgid "filter.reduce_noise.title"
 msgstr "Rauschen verringern"
 
-msgid "activity.reduce_noise.hint"
-msgstr "Zischen und Brummen zwischen den Wörtern dämpfen, und das Rumpeln darunter."
+msgid "filter.reduce_noise.hint"
+msgstr "Zischen und Brummen unter der Stimme wie zwischen den Wörtern entfernen, und das Rumpeln darunter."
 
-msgid "activity.compress_audio.title"
+msgid "filter.compress.title"
 msgstr "Komprimieren"
 
-msgid "activity.compress_audio.hint"
+msgid "filter.compress.hint"
 msgstr "Den Abstand zwischen Rufen und Flüstern ausgleichen."
 
-msgid "activity.normalise_audio.title"
-msgstr "Normalisieren"
+msgid "filter.normalise_peak.title"
+msgstr "Spitze normalisieren"
 
-msgid "activity.normalise_audio.hint"
-msgstr "Die lauteste Stelle knapp unter die Obergrenze bringen."
+msgid "filter.normalise_peak.hint"
+msgstr "Die lauteste Stelle knapp unter die Obergrenze bringen. Nicht nötig, wenn die Lautheit normalisiert wird, die an derselben Obergrenze endet."
 
-msgid "activity.normalise_loudness.title"
+msgid "filter.normalise_loudness.title"
 msgstr "Lautheit normalisieren"
 
-msgid "activity.normalise_loudness.hint"
+msgid "filter.normalise_loudness.hint"
 msgstr "Die ganze Episode auf die Lautheit bringen, die Hoster erwarten."
+
+msgid "knob.reduction_db"
+msgstr "Stärke"
+
+msgid "knob.threshold_db"
+msgstr "Schwelle"
+
+msgid "knob.ratio"
+msgstr "Verhältnis"
+
+msgid "knob.ceiling_dbfs"
+msgstr "Obergrenze"
+
+msgid "knob.target_lufs"
+msgstr "Ziel"
 
 msgid "screen.title"
 msgstr "Audio"
 
 msgid "screen.explanation"
-msgstr "Vier Dinge, die sich vor der Veröffentlichung lohnen. Jedes schreibt eine neue Datei neben das Original, es geht also nichts verloren."
+msgstr "Welche Filter laufen, und wie stark. Sie laufen in der Reihenfolge unten, in einem Durchgang, und schreiben eine neue Datei neben das Original — es geht also nichts verloren."
+
+msgid "screen.run"
+msgstr "Filter anwenden"
+
+msgid "screen.nothing_on"
+msgstr "Kein Filter ist eingeschaltet."
 
 msgid "screen.measured"
 msgstr "Derzeit {lufs} LUFS."
@@ -43,4 +70,4 @@ msgid "screen.no_audio"
 msgstr "Diese Episode hat noch kein Audio."
 
 msgid "screen.applied"
-msgstr "{step} auf {count} Dateien angewendet."
+msgstr "Filter auf {count} Dateien angewendet."

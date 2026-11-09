@@ -40,6 +40,36 @@ msgstr "Log"
 msgid "nav.errors"
 msgstr "Errors"
 
+msgid "nav.player"
+msgstr "Player"
+
+msgid "player.nothing"
+msgstr "Nothing to play"
+
+msgid "player.play"
+msgstr "Play"
+
+msgid "player.pause"
+msgstr "Pause"
+
+msgid "player.back"
+msgstr "Back thirty seconds"
+
+msgid "player.forward"
+msgstr "On thirty seconds"
+
+msgid "player.speed"
+msgstr "How fast it plays"
+
+msgid "player.volume"
+msgstr "Volume"
+
+msgid "player.failed"
+msgstr "This will not play: {why}"
+
+msgid "player.failed_quietly"
+msgstr "This will not play."
+
 msgid "nav.settings"
 msgstr "Settings"
 
@@ -221,6 +251,15 @@ msgstr "Ready"
 msgid "workflow.needs_plugin"
 msgstr "Needs a plugin"
 
+msgid "workflow.plugin_off"
+msgstr "Needs the {plugin} plugin, which is switched off."
+
+msgid "workflow.plugin_none"
+msgstr "No installed plugin does this."
+
+msgid "workflow.plugin_tip"
+msgstr "Click to see what can be done about it."
+
 msgid "workflow.steps_done"
 msgstr "{done} of {total} steps done"
 
@@ -314,14 +353,8 @@ msgstr "Describe the show"
 msgid "activity.import_audio.title"
 msgstr "Import audio"
 
-msgid "activity.reduce_noise.title"
-msgstr "Reduce noise"
-
-msgid "activity.compress_audio.title"
-msgstr "Compress"
-
-msgid "activity.normalise_audio.title"
-msgstr "Normalise"
+msgid "activity.filter_audio.title"
+msgstr "Filter audio"
 
 msgid "activity.transcribe.title"
 msgstr "Transcribe"
@@ -334,9 +367,6 @@ msgstr "Edit audio"
 
 msgid "activity.insert_music.title"
 msgstr "Insert music"
-
-msgid "activity.normalise_loudness.title"
-msgstr "Normalise loudness"
 
 msgid "activity.chapters.title"
 msgstr "Chapters"
@@ -821,6 +851,12 @@ msgstr "Adds no step and no field; it listens."
 
 msgid "workflow.bar.choose"
 msgstr "Choose or edit this workflow"
+
+msgid "workflow.bar.back"
+msgstr "Earlier steps"
+
+msgid "workflow.bar.ahead"
+msgstr "Later steps"
 
 msgid "workflow.bar.go"
 msgstr "open it below"

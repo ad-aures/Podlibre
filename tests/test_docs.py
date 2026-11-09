@@ -397,14 +397,15 @@ class TestTheAudioPageMatchesTheCode(unittest.TestCase):
             self.skipTest("pedalboard is not installed")
         self.assertIn(f"{filters.GATE_DB:.0f} dB", self.page)
 
-    def test_every_step_the_plugin_declares_is_described(self):
+    def test_every_suffix_the_plugin_writes_is_described(self):
+        """Not skipped when the import fails: the plugin's own module needs
+        no audio library, so a failure here is a name that has gone -- which
+        is the drift this file exists to catch, and a skip would hide it."""
         import sys
         sys.path.insert(0, os.path.join(ROOT, "plugins"))
-        try:
-            from audio_filters.audio_filters_plugin import STEPS
-        except ImportError:
-            self.skipTest("pedalboard is not installed")
-        for _step, (_how, suffix) in STEPS.items():
+        from audio_filters.audio_filters_plugin import ALONE, TOGETHER
+
+        for suffix in (*ALONE.values(), TOGETHER):
             # The suffix is what a user sees in their folder.
             self.assertIn(suffix, self.page, f"{suffix} files are undocumented")
 

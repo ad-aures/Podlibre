@@ -55,7 +55,7 @@ later one plugs into. What works right now:
   itself, the episodes you choose, and its own copy of every file the feed points at — audio,
   covers, transcripts, chapters
 - **Keep shows as folders** you can move, copy and back up, each with its own database file
-- **Work through the editing workflow** — nineteen activities in eight phases, each one knowing
+- **Work through the editing workflow** — sixteen activities in eight phases, each one knowing
   whether it is done by asking the data rather than by a flag that can lie
 - **Edit a show's and an episode's metadata** — every field in the model, including ones a plugin
   invented, in a form generated from the catalogue rather than written out by hand

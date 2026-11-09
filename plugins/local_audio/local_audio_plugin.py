@@ -12,10 +12,14 @@ Nothing is re-encoded on the way in. What you recorded is what the filters
 read and what the exporter mixes, which is the only way to keep the original
 on disk and the work undoable.
 
-It also plays back what it imported. A page that lists a recording and will
-not let you hear it is asking the user to open a file manager to find out
-whether the right file arrived, and every step after this one is about audio
-nobody has listened to.
+It also plays back what it imported -- in Podlibre's own player, down in the
+drawer. A page that lists a recording and will not let you hear it is asking
+the user to open a file manager to find out whether the right file arrived,
+and every step after this one is about audio nobody has listened to.
+
+The playing is not done here. It was: PortAudio, a block at a time, on a
+worker thread, with a Stop button and a task of its own. There is one player
+in the window now, and two of them playing at once is two recordings at once.
 """
 import os
 
@@ -31,11 +35,6 @@ READABLE = (".wav", ".mp3", ".m4a", ".aiff", ".aif", ".flac", ".ogg")
 
 #: Copied a block at a time so that Stop means stop on a two-hour interview.
 BLOCK = 1 << 20
-
-#: Played a block at a time, for the same reason -- and because a recording
-#: is as long as the interview was, which is not a thing to read into memory.
-#: At 44.1 kHz this is about a fifth of a second, so Stop is immediate.
-FRAMES = 8192
 
 
 def duration_ms(path: str) -> int:
@@ -77,10 +76,6 @@ class LocalAudioPlugin(Plugin):
     #: as "not ready" for ever.
     fields = [Field("audio_file", on="episode", type="text")]
 
-    #: The play task while one is running, so the button can stop what it
-    #: started. An int, set on the worker and read on the thread that draws.
-    _playing = None
-
     def build(self):
         page = QWidget()
         page.setObjectName("EditorPage")
@@ -105,7 +100,8 @@ class LocalAudioPlugin(Plugin):
         self.choose.clicked.connect(self.ask_for_a_file)
         self.mark(self.choose, "file")
         self.play = QPushButton(self.t("screen.play"))
-        self.play.clicked.connect(self.play_or_stop)
+        self.play.clicked.connect(self.listen_to_it)
+        self.mark(self.play, "play")
         # Importing was a one-way door: a second recording joins the first,
         # so the wrong file could be added to and never taken away.
         self.forget = QPushButton(self.t("screen.forget"))
@@ -149,25 +145,18 @@ class LocalAudioPlugin(Plugin):
         self.heading.setText(self.t("screen.title"))
         self.explanation.setText(self.t("screen.explanation"))
         self.choose.setText(self.t("screen.choose"))
+        self.play.setText(self.t("screen.play"))
         self.forget.setText(self.t("screen.forget"))
         self._describe()
 
-    def play_or_stop(self) -> None:
-        """Listen to what the episode has, or stop listening.
+    def listen_to_it(self) -> None:
+        """Hand the episode to Podlibre's player and open the drawer on it.
 
-        One button, because it is one thing. The task also has a Stop on the
-        Tasks screen, but somebody who pressed Play here looks here.
+        Pausing, skipping and the rest are there, which is why this page no
+        longer has a Stop button: it had one because it did the playing.
         """
-        if self._playing is not None:
-            if self.tasks is not None:
-                self.tasks.cancel(self._playing)
-            return
-        if not self._clips():
+        if not self.listen():
             self.say(self.t("screen.nothing"))
-            return
-        self.play.setText(self.t("screen.stop"))
-        self.mark(self.play, "stop")
-        self.start("play")
 
     def forget_the_audio(self) -> None:
         """Take the recording off the episode, and delete the copy it made.
@@ -208,10 +197,6 @@ class LocalAudioPlugin(Plugin):
         clips = self._clips()
         self.play.setEnabled(bool(clips))
         self.forget.setEnabled(bool(clips))
-        self.play.setText(self.t("screen.stop") if self._playing is not None
-                          else self.t("screen.play"))
-        # One button saying two things, so it is marked with the one it says.
-        self.mark(self.play, "stop" if self._playing is not None else "play")
         if not clips:
             self.state.setText(self.t("screen.nothing"))
             return
@@ -230,11 +215,8 @@ class LocalAudioPlugin(Plugin):
 
     # ---- the work ---------------------------------------------------------
     def run(self, step):
-        """**On a worker thread**: both of these are as long as the audio is."""
-        if step == "play":
-            self.play_the_audio()
-        else:
-            self.import_the_file()
+        """**On a worker thread**: a recording is as long as the interview."""
+        self.import_the_file()
 
     def import_the_file(self) -> None:
         """Copy the chosen file in, and put it on the episode.
@@ -279,67 +261,6 @@ class LocalAudioPlugin(Plugin):
                 "audio_file": relative,
                 "duration": round(length / 1000)})
         self.say(self.t("import.done", name=name))
-
-    def play_the_audio(self) -> None:
-        """Play the episode's clips, in the order the page lists them.
-
-        **On a worker thread.** In order rather than mixed down: this is the
-        page where a recording arrives, and the question it answers is
-        whether the file that arrived is the right one. Laying clips out
-        against the clock is the exporter's job.
-        """
-        try:
-            import sounddevice
-        except (ImportError, OSError) as exc:
-            # PortAudio is a system library. A machine without it can still
-            # do everything else here, so this is a sentence rather than a
-            # plugin that refuses to load.
-            raise RuntimeError(self.t("play.unavailable")) from exc
-
-        clips = self._clips()
-        task = self.tasks.current() if self.tasks is not None else None
-        self._playing = task.id if task is not None else None
-        try:
-            # The same string Podlibre already named the task with when it
-            # started the thread, rather than a second one saying it again.
-            with self.working(self.t("activity.play.title"),
-                              total=sum(c.duration_ms for c in clips)) as work:
-                played = 0
-                for clip in clips:
-                    if work.stopped:
-                        break
-                    played = self._play_one(sounddevice, clip, work, played)
-        finally:
-            # Whatever happened, the button must stop saying Stop. Written
-            # from this thread for the same reason `say` is: a label is the
-            # only thing touched, and the alternative is a plugin that needs
-            # its own signal to put a word back.
-            self._playing = None
-            self._describe()
-
-    def _play_one(self, sounddevice, clip, work, played: int) -> int:
-        """One clip, a block at a time. Gives back the milliseconds so far."""
-        from pedalboard.io import AudioFile
-
-        # `clip.path` rather than the show folder joined to `clip.source`:
-        # where a clip really is, is the model's answer to give.
-        name = os.path.basename(clip.source)
-        with AudioFile(clip.path) as handle:
-            with sounddevice.OutputStream(samplerate=handle.samplerate,
-                                          channels=handle.num_channels,
-                                          dtype="float32") as stream:
-                while not work.stopped:
-                    block = handle.read(FRAMES)
-                    frames = block.shape[1]
-                    if not frames:
-                        break
-                    # pedalboard reads channels first and sounddevice writes
-                    # frames first; a transposed view is not contiguous, and
-                    # a copy of a fifth of a second is nothing.
-                    stream.write(block.T.copy())
-                    played += round(frames * 1000 / handle.samplerate)
-                    work.step(played, name)
-        return played
 
     def _measure(self, path: str, name: str) -> int:
         """How long the copy is -- and no copy at all if it is not audio.

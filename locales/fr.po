@@ -40,6 +40,36 @@ msgstr "Journal"
 msgid "nav.errors"
 msgstr "Erreurs"
 
+msgid "nav.player"
+msgstr "Lecteur"
+
+msgid "player.nothing"
+msgstr "Rien à lire"
+
+msgid "player.play"
+msgstr "Lire"
+
+msgid "player.pause"
+msgstr "Pause"
+
+msgid "player.back"
+msgstr "Trente secondes en arrière"
+
+msgid "player.forward"
+msgstr "Trente secondes en avant"
+
+msgid "player.speed"
+msgstr "Vitesse de lecture"
+
+msgid "player.volume"
+msgstr "Volume"
+
+msgid "player.failed"
+msgstr "Impossible de lire ceci : {why}"
+
+msgid "player.failed_quietly"
+msgstr "Impossible de lire ceci."
+
 msgid "nav.settings"
 msgstr "Réglages"
 
@@ -221,6 +251,15 @@ msgstr "Prêt"
 msgid "workflow.needs_plugin"
 msgstr "Nécessite une extension"
 
+msgid "workflow.plugin_off"
+msgstr "Nécessite l'extension {plugin}, qui est désactivée."
+
+msgid "workflow.plugin_none"
+msgstr "Aucune extension installée ne fait cela."
+
+msgid "workflow.plugin_tip"
+msgstr "Cliquez pour voir ce qu'il est possible de faire."
+
 msgid "workflow.steps_done"
 msgstr "{done} étapes sur {total}"
 
@@ -314,14 +353,8 @@ msgstr "Décrire l'émission"
 msgid "activity.import_audio.title"
 msgstr "Importer l'audio"
 
-msgid "activity.reduce_noise.title"
-msgstr "Réduire le bruit"
-
-msgid "activity.compress_audio.title"
-msgstr "Compresser"
-
-msgid "activity.normalise_audio.title"
-msgstr "Normaliser"
+msgid "activity.filter_audio.title"
+msgstr "Filtrer l'audio"
 
 msgid "activity.transcribe.title"
 msgstr "Transcrire"
@@ -334,9 +367,6 @@ msgstr "Monter l'audio"
 
 msgid "activity.insert_music.title"
 msgstr "Insérer de la musique"
-
-msgid "activity.normalise_loudness.title"
-msgstr "Normaliser le volume"
 
 msgid "activity.chapters.title"
 msgstr "Chapitres"
@@ -821,6 +851,12 @@ msgstr "N'ajoute ni étape ni champ ; elle écoute."
 
 msgid "workflow.bar.choose"
 msgstr "Choisir ou modifier ce workflow"
+
+msgid "workflow.bar.back"
+msgstr "Étapes précédentes"
+
+msgid "workflow.bar.ahead"
+msgstr "Étapes suivantes"
 
 msgid "workflow.bar.go"
 msgstr "l'ouvrir ci-dessous"

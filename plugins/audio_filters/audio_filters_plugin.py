@@ -1,71 +1,130 @@
-"""
-The four audio steps of an episode's workflow.
+"""The audio filters, as one step of an episode's workflow.
 
-One plugin, four activities. They are separate steps because a podcaster does
-them separately and may not want all of them, and because the workflow is where
-people look for work to do.
+One step and one page. Noise, dynamics and level are decided together and
+applied in one pass: four separate steps meant four files on disk, four
+buttons to press in the right order, and a workflow strip that said
+"prepare" four times for one decision.
 
-Nothing here does any signal processing: that is in :mod:`filters`, which knows
-nothing about Podlibre. What this module does is the part that has to know --
-finding the episode's audio and writing the result beside the original rather
-than over it.
+The page is four filters with a checkbox each and their own numbers, and one
+button that runs the ones that are on. What is on, and how hard, is stored
+in the show file against the workflow in use -- the way this podcast is made
+travels with the folder, and so should the settings that go with it.
+
+Nothing here does any signal processing: that is in :mod:`filters`, which
+knows nothing about Podlibre. What this module does is the part that has to
+know -- finding the episode's audio, and writing the result beside the
+original rather than over it.
 """
 import os
+from dataclasses import dataclass
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
+from PySide6.QtWidgets import (QCheckBox, QDoubleSpinBox, QGridLayout,
+                               QHBoxLayout, QLabel, QPushButton, QVBoxLayout,
                                QWidget)
 
 from podlibre import fields as F
 from podlibre.plugin import Field, Plugin, Step
 
-#: ``activity id -> (the filter that does it, what it adds to a filename)``.
-#: Keeping them in one table is what makes the four steps one plugin rather
-#: than four copies of the same plumbing.
-#:
-#: Named rather than referenced, so that this module can be imported -- which
-#: is what listing a plugin on the Plugins screen does -- without pulling in
-#: numpy and pedalboard. They are loaded when a step is actually run.
-STEPS = {
-    "reduce_noise": ("reduce_noise", "denoised"),
-    "compress_audio": ("compress", "compressed"),
-    "normalise_audio": ("normalise_peak", "normalised"),
-    "normalise_loudness": ("normalise_loudness", "levelled"),
-}
+#: The one step all four filters are part of. It matches the step Podlibre
+#: ships, so this plugin takes it over rather than adding a fifth thing.
+STEP = "filter_audio"
 
-#: The one filter that does not want the sample rate.
-WITHOUT_RATE = {"normalise_peak"}
+#: What each filter writes into a filename, when it is the only one chosen.
+#: Several at once write `.filtered`, because a chain of five suffixes names
+#: nothing anybody can read.
+ALONE = {"reduce_noise": "denoised", "compress": "compressed",
+         "normalise_peak": "normalised", "normalise_loudness": "levelled"}
+TOGETHER = "filtered"
+
+
+@dataclass(frozen=True)
+class Knob:
+    """One number a filter takes, and what it is allowed to be.
+
+    The bounds are the filter's, not the spin box's: a ratio below 1 inverts
+    a compressor and a target above -9 LUFS is louder than any host accepts,
+    and a number nobody should enter should not be enterable.
+    """
+
+    key: str
+    default: float
+    low: float
+    high: float
+    step: float
+    suffix: str = ""
+    decimals: int = 1
+
+
+@dataclass(frozen=True)
+class AFilter:
+    """One filter: what to call it, what runs it, and what it takes."""
+
+    id: str
+    #: The function in :mod:`filters`.
+    runs: str
+    knobs: tuple = ()
+    #: Whether it is on until somebody says otherwise.
+    on: bool = True
+    #: The one filter that does not want the sample rate.
+    wants_rate: bool = True
+    #: The glyph beside it, matching the mark the workflow draws.
+    mark: str = "wave"
+
+
+#: In the order they have to run, which is not a choice. Rumble and hiss come
+#: out before anything decides how loud the words are; the level is set last,
+#: because compressing after it would undo it.
+#:
+#: `reduce_noise` is the one that is off to begin with. It is the only filter
+#: here that changes what the recording sounds like rather than how loud it
+#: is, and on a clean recording it has something to take away and should not.
+FILTERS = (
+    AFilter("reduce_noise", "reduce_noise",
+            (Knob("reduction_db", 14.0, 0.0, 30.0, 1.0, " dB", 0),),
+            on=False),
+    AFilter("compress", "compress",
+            (Knob("threshold_db", -18.0, -60.0, 0.0, 1.0, " dBFS", 0),
+             Knob("ratio", 3.0, 1.0, 20.0, 0.5, ":1"))),
+    AFilter("normalise_peak", "normalise_peak",
+            (Knob("ceiling_dbfs", -1.0, -12.0, 0.0, 0.5, " dBFS"),),
+            wants_rate=False),
+    AFilter("normalise_loudness", "normalise_loudness",
+            (Knob("target_lufs", -16.0, -31.0, -9.0, 0.5, " LUFS"),
+             Knob("ceiling_dbfs", -1.0, -12.0, 0.0, 0.5, " dBFS")),
+            mark="meter"),
+)
+
+#: The most numbers one filter takes, which is how wide the page's grid is:
+#: a name, then a label and a box for each.
+MOST = max(len(one.knobs) for one in FILTERS)
 
 
 class AudioFiltersPlugin(Plugin):
-    """Noise, dynamics and level, as four steps of the workflow."""
+    """Noise, dynamics and level, as one step of the workflow."""
 
     name = "Audio filters"
     identifier = "org.podlibre.audio_filters"
     author = "Podlibre"
-    version = "1.0.0"
-    date = "2026-10-05"
+    version = "2.0.0"
+    date = "2026-11-08"
 
     #: Where to read more about it. Shown on the Plugins screen.
     homepage = "https://codeberg.org/adaures/Podlibre"
     uses = ["audio"]
 
-    #: Each id matches one Podlibre ships, so these replace those steps rather
-    #: than appearing beside them -- which is what turns four rows reading
-    #: "needs a plugin" into four rows that can be opened. All four need audio
-    #: before they can start, so they read as waiting until some arrives.
-    steps = [Step(step,
-                  phase="edit" if step == "normalise_loudness" else "prepare",
-                  requires=["audio_file"])
-             for step in STEPS]
+    #: The id matches the one Podlibre ships, so this replaces that step
+    #: rather than appearing beside it. It needs audio before it can start,
+    #: so it reads as waiting until some arrives.
+    steps = [Step(STEP, phase="prepare", requires=["audio_file"])]
 
     #: How loud it turned out. Shared, so an exporter can check an episode is
     #: at the level a host wants without knowing this plugin exists.
     #:
-    #: `audio_file`, which these steps require, is declared by whatever
-    #: imports audio -- the plugin that sets a field is the one that should
-    #: define it. Without such a plugin the field does not exist, and a step
-    #: requiring a field nothing defines reads as "not ready", which is true.
+    #: `audio_file`, which the step requires, is declared by whatever imports
+    #: audio -- the plugin that sets a field is the one that should define it.
+    #: Without such a plugin the field does not exist, and a step requiring a
+    #: field nothing defines reads as "not ready", which is true.
     fields = [Field("loudness_lufs", on="episode", type="number")]
 
     # ---- the page --------------------------------------------------------
@@ -87,29 +146,87 @@ class AudioFiltersPlugin(Plugin):
         column.addWidget(self.heading)
         column.addWidget(self.explanation)
         column.addWidget(self.measured)
+        column.addSpacing(6)
 
-        self.buttons = {}
-        for step in STEPS:
-            button = QPushButton(self.t(f"activity.{step}.title"))
-            button.clicked.connect(lambda _checked=False, which=step:
-                                   self.start(which))
-            # The mark the workflow draws beside the step, so the button and
-            # the row that led to it are the same thing.
-            self.mark(button, "meter" if step == "normalise_loudness"
-                      else "wave")
-            row = QHBoxLayout()
-            row.addWidget(button)
-            row.addStretch(1)
-            column.addLayout(row)
-            self.buttons[step] = button
+        #: ``filter id -> its checkbox``, and ``(filter id, knob) -> spin box``.
+        self.boxes = {}
+        self.knobs = {}
+        #: The word before each spin box, greyed with it when it is off.
+        self.labels = {}
+        # A grid rather than a row each: a filter's first number sits under
+        # the one above it, so the page reads down its columns as well as
+        # across. A row each puts every box at a different place on the page.
+        right = (Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(8)
+        for line, one in enumerate(FILTERS):
+            box = QCheckBox(self.t(f"filter.{one.id}.title"))
+            box.setToolTip(self.t(f"filter.{one.id}.hint"))
+            # The mark the workflow draws beside the step, so the row and
+            # the strip above it say the same thing.
+            self.mark(box, one.mark)
+            box.toggled.connect(lambda _on, which=one.id: self._remember(which))
+            self.boxes[one.id] = box
+            grid.addWidget(box, line, 0)
+            for place, knob in enumerate(one.knobs):
+                label = self._knob_label(one, knob)
+                self.labels[(one.id, knob.key)] = label
+                # Against its own box rather than against the column's edge:
+                # "Target" and "Ceiling" are not the same length.
+                grid.addWidget(label, line, 1 + place * 2, right)
+                spin = self._spin(one, knob)
+                self.knobs[(one.id, knob.key)] = spin
+                grid.addWidget(spin, line, 2 + place * 2)
+        # The empty column past the last box takes the leftover width, so the
+        # boxes stay beside their names instead of spreading across the page.
+        grid.setColumnStretch(1 + MOST * 2, 1)
+        column.addLayout(grid)
+
+        column.addSpacing(10)
+        self.run_button = QPushButton(self.t("screen.run"))
+        self.run_button.setProperty("variant", "primary")
+        self.run_button.clicked.connect(lambda: self.start(STEP))
+        self.mark(self.run_button, "wave")
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.run_button)
+        buttons.addStretch(1)
+        column.addLayout(buttons)
         column.addStretch(1)
+
+        self._fill()
         return page
+
+    def _knob_label(self, one: AFilter, knob: Knob) -> QLabel:
+        label = QLabel(self.t(f"knob.{knob.key}"))
+        label.setObjectName("FieldLabel")
+        label.setToolTip(self.t(f"filter.{one.id}.hint"))
+        return label
+
+    def _spin(self, one: AFilter, knob: Knob) -> QDoubleSpinBox:
+        spin = QDoubleSpinBox()
+        spin.setDecimals(knob.decimals)
+        spin.setRange(knob.low, knob.high)
+        spin.setSingleStep(knob.step)
+        spin.setSuffix(knob.suffix)
+        spin.setValue(knob.default)
+        # On leaving the box rather than on every digit: each change is a
+        # write to the show file, and typing "-18" through a spin box passes
+        # through "-1" on the way.
+        spin.editingFinished.connect(lambda which=one.id: self._remember(which))
+        return spin
 
     def retranslate(self):
         self.heading.setText(self.t("screen.title"))
         self.explanation.setText(self.t("screen.explanation"))
-        for step, button in self.buttons.items():
-            button.setText(self.t(f"activity.{step}.title"))
+        self.run_button.setText(self.t("screen.run"))
+        for one in FILTERS:
+            self.boxes[one.id].setText(self.t(f"filter.{one.id}.title"))
+            self.boxes[one.id].setToolTip(self.t(f"filter.{one.id}.hint"))
+            for knob in one.knobs:
+                label = self.labels[(one.id, knob.key)]
+                label.setText(self.t(f"knob.{knob.key}"))
+                label.setToolTip(self.t(f"filter.{one.id}.hint"))
         self._describe()
 
     def episode_opened(self, episode_id, values):
@@ -118,7 +235,80 @@ class AudioFiltersPlugin(Plugin):
     def episode_closed(self):
         self.measured.setText("")
 
-    def _describe(self):
+    def show_changed(self):
+        """Another podcast: its own settings, which may be another workflow's."""
+        self._fill()
+        self._describe()
+
+    # ---- what is on, and how hard ----------------------------------------
+    def stored(self) -> dict:
+        """What the show has against the workflow in use, defaults filled in.
+
+        Defaults rather than an empty page when nothing is stored: the four
+        numbers below are what these filters are for, and a page of blanks
+        asks the reader to know what a compressor's ratio should be.
+        """
+        kept = self.show.plugin_settings(self.id) if self.show else {}
+        out = {}
+        for one in FILTERS:
+            mine = kept.get(one.id) or {}
+            out[one.id] = {"on": bool(mine.get("on", one.on))}
+            for knob in one.knobs:
+                value = mine.get(knob.key, knob.default)
+                # Clamped, because a show file written by an older version --
+                # or by hand -- can hold a number this filter would refuse.
+                out[one.id][knob.key] = min(max(float(value), knob.low),
+                                            knob.high)
+        return out
+
+    def _fill(self) -> None:
+        """Put what is stored on the page, without writing it back."""
+        values = self.stored()
+        for one in FILTERS:
+            mine = values[one.id]
+            box = self.boxes[one.id]
+            was = box.blockSignals(True)
+            box.setChecked(mine["on"])
+            box.blockSignals(was)
+            for knob in one.knobs:
+                spin = self.knobs[(one.id, knob.key)]
+                was = spin.blockSignals(True)
+                spin.setValue(mine[knob.key])
+                spin.blockSignals(was)
+            self._enable(one)
+
+    def _enable(self, one: AFilter) -> None:
+        """A filter that is off does not take numbers."""
+        on = self.boxes[one.id].isChecked()
+        for knob in one.knobs:
+            self.knobs[(one.id, knob.key)].setEnabled(on)
+            self.labels[(one.id, knob.key)].setEnabled(on)
+
+    def _remember(self, filter_id: str) -> None:
+        """Store this filter's row. One row changed, the whole mapping written.
+
+        With no podcast open there is nowhere to write: the page still works,
+        and what is on it is what the defaults say.
+        """
+        one = next(f for f in FILTERS if f.id == filter_id)
+        self._enable(one)
+        if self.show is None:
+            return
+        values = self.stored()
+        values[filter_id] = {"on": self.boxes[filter_id].isChecked()}
+        for knob in one.knobs:
+            values[filter_id][knob.key] = self.knobs[(filter_id,
+                                                      knob.key)].value()
+        self.show.set_plugin_settings(self.id, values)
+
+    def chosen(self) -> list:
+        """``[(filter, {knob: value}), …]`` for the ones that are on."""
+        values = self.stored()
+        return [(one, {knob.key: values[one.id][knob.key]
+                       for knob in one.knobs})
+                for one in FILTERS if values[one.id]["on"]]
+
+    def _describe(self) -> None:
         """Say how loud the episode currently is, if anyone has measured it."""
         if self.show is None or self.episode_id is None:
             self.measured.setText("")
@@ -129,51 +319,54 @@ class AudioFiltersPlugin(Plugin):
 
     # ---- the work --------------------------------------------------------
     def run(self, step):
-        """Apply one step to every clip of the open episode.
+        """Apply the chosen filters to every clip of the open episode.
 
-        Each clip is read, processed and written to a new file beside the
-        original; the clip is pointed at the new one. The original stays, so
+        One pass and one new file per clip, whatever is on: four passes meant
+        four whole copies of the episode on disk, each one read back from the
+        last. The clip is pointed at the new file and the original stays, so
         the step can be undone by hand and a mistake costs nothing.
         """
         show = self.show
-        if show is None or self.episode_id is None or step not in STEPS:
+        if show is None or self.episode_id is None or step != STEP:
             return
         clips = show.clips(self.episode_id)
         if not clips:
             self.say(self.t("screen.no_audio"))
             return
+        wanted = self.chosen()
+        if not wanted:
+            self.say(self.t("screen.nothing_on"))
+            return
 
         from . import filters            # numpy and pedalboard, when needed
 
-        name, suffix = STEPS[step]
-        work_on = getattr(filters, name)
-        process = ((lambda audio, _rate: work_on(audio))
-                   if name in WITHOUT_RATE else work_on)
+        suffix = (ALONE[wanted[0][0].id] if len(wanted) == 1 else TOGETHER)
         measured = None
-        with self.working(self.t(f"activity.{step}.title"),
+        with self.working(self.t(f"activity.{STEP}.title"),
                           total=len(clips)) as work:
             for number, clip in enumerate(clips, start=1):
                 if work.stopped:
                     break
                 samples, rate = filters.read(clip.path)
-                result = process(samples, rate)
+                for one, numbers in wanted:
+                    run = getattr(filters, one.runs)
+                    samples = (run(samples, rate, **numbers) if one.wants_rate
+                               else run(samples, **numbers))
 
                 root, extension = os.path.splitext(clip.source)
                 written = f"{root}.{suffix}{extension}"
-                filters.write(os.path.join(show.directory, written), result, rate)
+                filters.write(os.path.join(show.directory, written), samples,
+                              rate)
                 show.set_clip_source(clip.id, written)
 
-                measured = result, rate      # the last clip's, for the label
+                measured = samples, rate      # the last clip's, for the label
                 work.step(number, os.path.basename(written))
 
         # Measured from what is already in memory. Reading the file back to
-        # measure it decoded the whole episode a second time, and for
-        # normalise_loudness it was the third full pass over the same audio.
+        # measure it decoded the whole episode a second time.
         if measured is not None:
             self._record_loudness(show, *measured)
-            self.say(self.t("screen.applied",
-                            step=self.t(f"activity.{step}.title"),
-                            count=len(clips)))
+            self.say(self.t("screen.applied", count=len(clips)))
 
     def _record_loudness(self, show, samples, rate: int) -> None:
         """Write down how loud the audio now is, so anything else can read it."""

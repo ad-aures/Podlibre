@@ -40,6 +40,36 @@ msgstr "Protokoll"
 msgid "nav.errors"
 msgstr "Fehler"
 
+msgid "nav.player"
+msgstr "Wiedergabe"
+
+msgid "player.nothing"
+msgstr "Nichts abzuspielen"
+
+msgid "player.play"
+msgstr "Abspielen"
+
+msgid "player.pause"
+msgstr "Pause"
+
+msgid "player.back"
+msgstr "Dreißig Sekunden zurück"
+
+msgid "player.forward"
+msgstr "Dreißig Sekunden vor"
+
+msgid "player.speed"
+msgstr "Wiedergabegeschwindigkeit"
+
+msgid "player.volume"
+msgstr "Lautstärke"
+
+msgid "player.failed"
+msgstr "Das lässt sich nicht abspielen: {why}"
+
+msgid "player.failed_quietly"
+msgstr "Das lässt sich nicht abspielen."
+
 msgid "nav.settings"
 msgstr "Einstellungen"
 
@@ -221,6 +251,15 @@ msgstr "Bereit"
 msgid "workflow.needs_plugin"
 msgstr "Benötigt eine Erweiterung"
 
+msgid "workflow.plugin_off"
+msgstr "Benötigt das Plugin {plugin}, das ausgeschaltet ist."
+
+msgid "workflow.plugin_none"
+msgstr "Kein installiertes Plugin erledigt dies."
+
+msgid "workflow.plugin_tip"
+msgstr "Klicken Sie, um zu sehen, was sich tun lässt."
+
 msgid "workflow.steps_done"
 msgstr "{done} von {total} Schritten erledigt"
 
@@ -314,14 +353,8 @@ msgstr "Sendung beschreiben"
 msgid "activity.import_audio.title"
 msgstr "Audio importieren"
 
-msgid "activity.reduce_noise.title"
-msgstr "Rauschen mindern"
-
-msgid "activity.compress_audio.title"
-msgstr "Komprimieren"
-
-msgid "activity.normalise_audio.title"
-msgstr "Normalisieren"
+msgid "activity.filter_audio.title"
+msgstr "Audio filtern"
 
 msgid "activity.transcribe.title"
 msgstr "Transkribieren"
@@ -334,9 +367,6 @@ msgstr "Audio bearbeiten"
 
 msgid "activity.insert_music.title"
 msgstr "Musik einfügen"
-
-msgid "activity.normalise_loudness.title"
-msgstr "Lautheit normalisieren"
 
 msgid "activity.chapters.title"
 msgstr "Kapitel"
@@ -821,6 +851,12 @@ msgstr "Fügt weder Schritt noch Feld hinzu; es hört zu."
 
 msgid "workflow.bar.choose"
 msgstr "Workflow wählen oder bearbeiten"
+
+msgid "workflow.bar.back"
+msgstr "Frühere Schritte"
+
+msgid "workflow.bar.ahead"
+msgstr "Spätere Schritte"
 
 msgid "workflow.bar.go"
 msgstr "unten öffnen"

@@ -40,6 +40,36 @@ msgstr "Logboek"
 msgid "nav.errors"
 msgstr "Fouten"
 
+msgid "nav.player"
+msgstr "Speler"
+
+msgid "player.nothing"
+msgstr "Niets om af te spelen"
+
+msgid "player.play"
+msgstr "Afspelen"
+
+msgid "player.pause"
+msgstr "Pauze"
+
+msgid "player.back"
+msgstr "Dertig seconden terug"
+
+msgid "player.forward"
+msgstr "Dertig seconden vooruit"
+
+msgid "player.speed"
+msgstr "Afspeelsnelheid"
+
+msgid "player.volume"
+msgstr "Volume"
+
+msgid "player.failed"
+msgstr "Dit speelt niet af: {why}"
+
+msgid "player.failed_quietly"
+msgstr "Dit speelt niet af."
+
 msgid "nav.settings"
 msgstr "Instellingen"
 
@@ -221,6 +251,15 @@ msgstr "Gereed"
 msgid "workflow.needs_plugin"
 msgstr "Vereist een extensie"
 
+msgid "workflow.plugin_off"
+msgstr "Vereist de extensie {plugin}, die uitgeschakeld is."
+
+msgid "workflow.plugin_none"
+msgstr "Geen enkele geïnstalleerde extensie doet dit."
+
+msgid "workflow.plugin_tip"
+msgstr "Klik om te zien wat eraan te doen is."
+
 msgid "workflow.steps_done"
 msgstr "{done} van {total} stappen klaar"
 
@@ -314,14 +353,8 @@ msgstr "Het programma beschrijven"
 msgid "activity.import_audio.title"
 msgstr "Audio importeren"
 
-msgid "activity.reduce_noise.title"
-msgstr "Ruis verminderen"
-
-msgid "activity.compress_audio.title"
-msgstr "Comprimeren"
-
-msgid "activity.normalise_audio.title"
-msgstr "Normaliseren"
+msgid "activity.filter_audio.title"
+msgstr "Audio filteren"
 
 msgid "activity.transcribe.title"
 msgstr "Transcriberen"
@@ -334,9 +367,6 @@ msgstr "Audio monteren"
 
 msgid "activity.insert_music.title"
 msgstr "Muziek invoegen"
-
-msgid "activity.normalise_loudness.title"
-msgstr "Luidheid normaliseren"
 
 msgid "activity.chapters.title"
 msgstr "Hoofdstukken"
@@ -821,6 +851,12 @@ msgstr "Voegt geen stap en geen veld toe; ze luistert."
 
 msgid "workflow.bar.choose"
 msgstr "Werkwijze kiezen of bewerken"
+
+msgid "workflow.bar.back"
+msgstr "Eerdere stappen"
+
+msgid "workflow.bar.ahead"
+msgstr "Latere stappen"
 
 msgid "workflow.bar.go"
 msgstr "hieronder openen"
