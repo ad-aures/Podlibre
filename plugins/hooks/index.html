@@ -1,0 +1,1647 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="An open-source desktop app for making podcasts, built so that every part of it is a plugin.">
+      
+      
+        <meta name="author" content="Ad Aures">
+      
+      
+        <link rel="canonical" href="https://docs.podlibre.org/plugins/hooks/">
+      
+      
+        <link rel="prev" href="../what-a-plugin-can-do/">
+      
+      
+        <link rel="next" href="../../project/roadmap/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/podlibre.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Plugin reference - Podlibre</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#plugin-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Podlibre" class="md-header__button md-logo" aria-label="Podlibre" data-md-component="logo">
+      
+  <img src="../../assets/podlibre.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Podlibre
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Plugin reference
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="deep-purple"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="deep-purple"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://codeberg.org/adaures/Podlibre" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    adaures/Podlibre
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Podlibre" class="md-nav__button md-logo" aria-label="Podlibre" data-md-component="logo">
+      
+  <img src="../../assets/podlibre.svg" alt="logo">
+
+    </a>
+    Podlibre
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://codeberg.org/adaures/Podlibre" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    adaures/Podlibre
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ux/screens/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What it looks like
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/show-file/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The show file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The workflow engine
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Language models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/audio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/transcription/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Transcription
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing plugins
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Writing plugins
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-a-plugin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../what-a-plugin-can-do/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What a plugin can do
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plugin reference
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plugin reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-whole-of-a-plugin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The whole of a plugin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-declare" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you declare
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What you declare">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#workflows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        workflows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#uses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        uses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#who-you-are" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who you are
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-are-given" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you are given
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-podlibre-tells-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What Podlibre tells you
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#underneath-the-hooks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Underneath: the hooks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Underneath: the hooks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#answering-a-question" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Answering a question
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#translating-yourself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Translating yourself
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-may-import" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you may import
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-it-does-not-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When it does not load
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/milestone-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Milestone 1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-whole-of-a-plugin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The whole of a plugin
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-declare" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you declare
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What you declare">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#workflows" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        workflows
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#uses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        uses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#who-you-are" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who you are
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-are-given" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you are given
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-podlibre-tells-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What Podlibre tells you
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#underneath-the-hooks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Underneath: the hooks
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Underneath: the hooks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#answering-a-question" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Answering a question
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#translating-yourself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Translating yourself
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-may-import" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you may import
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-it-does-not-load" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When it does not load
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://codeberg.org/adaures/Podlibre/_edit/main/docs/plugins/hooks.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="plugin-reference">Plugin reference<a class="headerlink" href="#plugin-reference" title="Permanent link">&para;</a></h1>
+<p>A plugin is a folder of Python. Two rules are the whole of how Podlibre finds one:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The folder name</td>
+<td>your plugin's id</td>
+</tr>
+<tr>
+<td>A class whose name ends in <code>Plugin</code></td>
+<td>the plugin</td>
+</tr>
+</tbody>
+</table>
+<p>The folder is imported as a Python package, so its name must be one Python can import: lowercase
+letters, digits and underscores, not starting with a digit. <code>my-plugin</code> is refused, by name, with
+the reason. You do <strong>not</strong> need an <code>__init__.py</code>.</p>
+<p>Every <code>.py</code> file not starting with <code>__</code> is imported, each inside its own <code>try</code>. A file that fails
+is reported and skipped and the rest of your plugin still loads. A plugin folder in the user's
+plugin directory replaces a bundled one of the same name.</p>
+<p>There is no manifest. Everything you contribute, you declare in code.</p>
+<hr />
+<h2 id="the-whole-of-a-plugin">The whole of a plugin<a class="headerlink" href="#the-whole-of-a-plugin" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">podlibre.plugin</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plugin</span><span class="p">,</span> <span class="n">Step</span><span class="p">,</span> <span class="n">Field</span><span class="p">,</span> <span class="n">Flow</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="k">class</span><span class="w"> </span><span class="nc">TranscribePlugin</span><span class="p">(</span><span class="n">Plugin</span><span class="p">):</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">    </span><span class="sd">"""Turns an episode's audio into a transcript."""</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">name</span>   <span class="o">=</span> <span class="s2">"Transcribe"</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">uses</span>   <span class="o">=</span> <span class="p">[</span><span class="s2">"models"</span><span class="p">]</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">steps</span>  <span class="o">=</span> <span class="p">[</span><span class="n">Step</span><span class="p">(</span><span class="s2">"transcribe"</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s2">"transcribe"</span><span class="p">,</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>                   <span class="n">requires</span><span class="o">=</span><span class="p">[</span><span class="s2">"audio_file"</span><span class="p">],</span> <span class="n">produces</span><span class="o">=</span><span class="p">[</span><span class="s2">"transcript"</span><span class="p">],</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>                   <span class="n">automatic</span><span class="o">=</span><span class="kc">True</span><span class="p">)]</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">fields</span> <span class="o">=</span> <span class="p">[</span><span class="n">Field</span><span class="p">(</span><span class="s2">"transcript"</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"episode"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="s2">"url"</span><span class="p">)]</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>        <span class="k">return</span> <span class="n">my_widget</span>                       <span class="c1"># or nothing at all</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">step</span><span class="p">):</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">working</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">t</span><span class="p">(</span><span class="s2">"working"</span><span class="p">),</span> <span class="n">total</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">chunks</span><span class="p">))</span> <span class="k">as</span> <span class="n">w</span><span class="p">:</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>            <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">chunks</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>                <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">stopped</span><span class="p">:</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>                    <span class="k">break</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>                <span class="o">...</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>                <span class="n">w</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+</code></pre></div>
+<p>Three rules remove most of the decisions:</p>
+<ul>
+<li><strong><code>build()</code> is the only method called on the thread that draws.</strong> Return a widget and Podlibre
+  makes it a page of its own, reachable from your step and from the Prompt.</li>
+<li><strong><code>run()</code> is always called on a worker thread.</strong> You never write threading code, and you cannot
+  freeze the window by accident. Do not touch a widget from it — use <code>say()</code>, or do it in a
+  method the UI calls.</li>
+<li><strong>You never name yourself.</strong> Your id is your folder name; Podlibre fills it into everything you
+  declare.</li>
+</ul>
+<p>A plugin with <strong>no page at all is a complete plugin</strong> — opening its step runs it. That is what an
+uploader or a converter wants to be: a <code>Step</code>, a <code>run()</code>, and nothing else.</p>
+<h2 id="what-you-declare">What you declare<a class="headerlink" href="#what-you-declare" title="Permanent link">&para;</a></h2>
+<h3 id="steps"><code>steps</code><a class="headerlink" href="#steps" title="Permanent link">&para;</a></h3>
+<p>A list of <code>Step</code>. Each is a step in the workflow, which is where people look for work to do.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">Step</span><span class="p">(</span><span class="s2">"transcribe"</span><span class="p">,</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>     <span class="n">scope</span><span class="o">=</span><span class="s2">"episode"</span><span class="p">,</span>          <span class="c1"># "application" | "show" | "episode"</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>     <span class="n">phase</span><span class="o">=</span><span class="s2">"transcribe"</span><span class="p">,</span>       <span class="c1"># start show episodes prepare transcribe</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>                               <span class="c1"># edit enrich export publish</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>     <span class="n">requires</span><span class="o">=</span><span class="p">[</span><span class="s2">"audio_file"</span><span class="p">],</span>  <span class="c1"># fields you need before you can start</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>     <span class="n">produces</span><span class="o">=</span><span class="p">[</span><span class="s2">"transcript"</span><span class="p">],</span>  <span class="c1"># fields you leave behind</span>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>     <span class="n">automatic</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>           <span class="c1"># start by yourself once `requires` is met</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>     <span class="n">icon</span><span class="o">=</span><span class="s2">"text"</span><span class="p">,</span>              <span class="c1"># optional glyph</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>     <span class="n">complete</span><span class="o">=</span><span class="k">lambda</span> <span class="n">ctx</span><span class="p">:</span> <span class="o">...</span><span class="p">)</span> <span class="c1"># how to tell it is already done</span>
+</code></pre></div>
+<p>An id matching one Podlibre ships <strong>replaces</strong> that step rather than appearing beside it. That is
+how you take over transcription with your own engine. A replacement that names no <code>icon</code> keeps
+the one the shipped step has, and a step of your own that names none is drawn with a generic
+mark: every step on screen carries one, so you never have to go looking for the name of a glyph
+to be drawn like everything around you.</p>
+<p><code>requires</code> is what turns <em>ready</em> into <em>waiting</em>, and it lets Podlibre tell the user <strong>which</strong>
+field is missing rather than only that something is. An <code>automatic</code> step with no <code>requires</code> would
+start the instant the workflow was drawn, for ever.</p>
+<p><code>complete</code> is <code>(Context) -&gt; bool</code>, for a step that can tell whether it is done by looking. Leave it
+out and the step is done when the user ticks it. Deriving it is better wherever you can: a tick is
+a second record of something the show already knows, and the two drift apart — a file deleted
+outside Podlibre leaves a step still ticked. A step that <code>produces</code> fields is already derived from
+those, so <code>complete</code> is for a step whose evidence is something else.</p>
+<p>Your step's name and hint come from your own catalogue, as <code>activity.&lt;id&gt;.title</code> and
+<code>activity.&lt;id&gt;.hint</code>.</p>
+<h3 id="fields"><code>fields</code><a class="headerlink" href="#fields" title="Permanent link">&para;</a></h3>
+<p>A list of <code>Field</code>. Yours sit beside the iTunes and Podcasting 2.0 fields and are read and written
+through the same calls — see <a href="../../architecture/data-model/">the data model</a>.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">Field</span><span class="p">(</span><span class="s2">"mood"</span><span class="p">,</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>      <span class="n">on</span><span class="o">=</span><span class="s2">"episode"</span><span class="p">,</span>            <span class="c1"># "show" | "episode"</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>      <span class="nb">type</span><span class="o">=</span><span class="s2">"choice"</span><span class="p">,</span>           <span class="c1"># one of the twelve</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>      <span class="n">choices</span><span class="o">=</span><span class="p">(</span><span class="s2">"calm"</span><span class="p">,</span> <span class="s2">"tense"</span><span class="p">),</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>      <span class="n">rss</span><span class="o">=</span><span class="s2">"podcast:person"</span><span class="p">,</span>    <span class="c1"># where it goes on the way out, if anywhere</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>      <span class="n">id3</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>      <span class="n">shared</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>             <span class="c1"># may other plugins read it</span>
+</code></pre></div>
+<p><code>shared=True</code> is how a field becomes useful beyond you: an exporter can put it in the feed
+without ever having heard of your plugin. You may not redefine a field another layer already
+owns — use your own key.</p>
+<h3 id="workflows"><code>workflows</code><a class="headerlink" href="#workflows" title="Permanent link">&para;</a></h3>
+<p>A list of <code>Flow</code>, for when you serve several steps and know the order they go in. Podlibre is
+organised around the workflow, so this is how a plugin says how its steps fit into the work
+rather than leaving the user to assemble them.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">Flow</span><span class="p">(</span><span class="s2">"simple"</span><span class="p">,</span> <span class="s2">"Simple"</span><span class="p">,</span>          <span class="c1"># your id, and the name shown in the editor</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>     <span class="n">scope</span><span class="o">=</span><span class="s2">"episode"</span><span class="p">,</span>             <span class="c1"># "application" | "show" | "episode"</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>     <span class="n">steps</span><span class="o">=</span><span class="p">[</span><span class="s2">"import_audio"</span><span class="p">,</span>       <span class="c1"># ids in the order they should be done —</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>            <span class="s2">"transcribe"</span><span class="p">,</span>         <span class="c1"># yours and Podlibre's alike</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>            <span class="s2">"metadata"</span><span class="p">])</span>
+</code></pre></div>
+<p>It is <strong>offered, not imposed</strong>: it joins the shipped workflows and the user's own in the workflow
+editor, and the user chooses. Its id is prefixed with your folder name, so offering a <code>simple</code>
+cannot collide with a shipped workflow or with somebody else's.</p>
+<p>Name any step id, whether or not anything serves it yet. One nothing serves is kept in the
+workflow and drawn faded: it cannot be opened, started or finished, and it says so — clicking it
+offers the Plugins screen rather than doing nothing. Installing the plugin that serves it, or
+switching that plugin on, wakes the step where it was named. What is installed and what is not
+is the <strong>Plugins</strong> screen's business to say.</p>
+<h3 id="uses"><code>uses</code><a class="headerlink" href="#uses" title="Permanent link">&para;</a></h3>
+<p>What your plugin does, from a fixed vocabulary: <code>network</code>, <code>files</code>, <code>audio</code>, <code>models</code>,
+<code>processes</code>. Fixed rather than free-form, so two plugins describing the same thing use the same
+word; anything outside it is dropped.</p>
+<p><strong>This is a claim, not a permission.</strong> Podlibre does not enforce it and cannot: your plugin shares
+this process and can do anything the person running Podlibre can do. The Plugins screen says so,
+in full, above the list.</p>
+<h3 id="who-you-are">Who you are<a class="headerlink" href="#who-you-are" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">TranscribePlugin</span><span class="p">(</span><span class="n">Plugin</span><span class="p">):</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    <span class="n">name</span>       <span class="o">=</span> <span class="s2">"Transcribe"</span>                  <span class="c1"># what Podlibre calls you on screen</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="n">identifier</span> <span class="o">=</span> <span class="s2">"org.example.transcribe"</span>      <span class="c1"># reverse-DNS, and yours alone</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>    <span class="n">author</span>     <span class="o">=</span> <span class="s2">"Your name"</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    <span class="n">version</span>    <span class="o">=</span> <span class="s2">"1.0.0"</span>                       <span class="c1"># major.minor.patch</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="n">date</span>       <span class="o">=</span> <span class="s2">"2026-10-05"</span>                  <span class="c1"># when this version was made</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>    <span class="n">homepage</span>   <span class="o">=</span> <span class="s2">"https://example.org/t"</span>       <span class="c1"># optional; a link on your card</span>
+</code></pre></div>
+<p>Without <code>name</code>, your folder name is made readable, which gives "Rss import".</p>
+<p><code>identifier</code> is the name that cannot collide. Your folder name is only how Podlibre imports you,
+and two people may both reasonably call a folder <code>transcribe</code>; reverse-DNS from a domain you
+control does not have that problem.</p>
+<p>A plugin missing any of these still loads — somebody halfway through writing one should not be
+stopped by a missing date. The Plugins screen lists what is missing, on the card where a user
+decides whether to trust you.</p>
+<h2 id="what-you-are-given">What you are given<a class="headerlink" href="#what-you-are-given" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>self.show</code></td>
+<td>the open show, or <code>None</code> — check it</td>
+</tr>
+<tr>
+<td><code>self.episode_id</code></td>
+<td>the open episode, kept current for you</td>
+</tr>
+<tr>
+<td><code>self.t(key, **kw)</code></td>
+<td>your own strings, from your <code>locales/</code></td>
+</tr>
+<tr>
+<td><code>self.say(message)</code></td>
+<td>the status line; safe from a worker thread</td>
+</tr>
+<tr>
+<td><code>self.mark(button, name)</code></td>
+<td>one of Podlibre's icons on a button of yours</td>
+</tr>
+<tr>
+<td><code>self.working(title, total)</code></td>
+<td>a task in the Tasks tab, with progress and Stop</td>
+</tr>
+<tr>
+<td><code>self.start(step)</code></td>
+<td>run a step yourself, on a thread</td>
+</tr>
+<tr>
+<td><code>self.settings</code></td>
+<td>your own settings, kept between runs — or <code>None</code></td>
+</tr>
+<tr>
+<td><code>self.id</code>, <code>self.directory</code></td>
+<td>your folder name, and where your files are</td>
+</tr>
+</tbody>
+</table>
+<p><code>self.settings</code> is <code>get(key, default)</code> and <code>set(key, value)</code>, in a section of Podlibre's settings
+file keyed by your plugin's id — so a chosen model or a server address survives a restart and no
+other plugin can read it by accident. <strong>Not for secrets.</strong> It is a readable file in the user's
+state directory; an API key belongs in their environment.</p>
+<p><code>working()</code> is the one to read twice:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">working</span><span class="p">(</span><span class="s2">"Tagging"</span><span class="p">,</span> <span class="n">total</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">episodes</span><span class="p">))</span> <span class="k">as</span> <span class="n">w</span><span class="p">:</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">episode</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">episodes</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>        <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">stopped</span><span class="p">:</span>          <span class="c1"># the user pressed Stop</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>            <span class="k">break</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>        <span class="o">...</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>        <span class="n">w</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">episode</span><span class="o">.</span><span class="n">title</span><span class="p">)</span>
+</code></pre></div>
+<p>It registers the task, reports progress, and finishes it <strong>even if the body raises</strong> — a task
+left running for ever is worse than the error. <code>w.stopped</code> is the only way the Stop button
+reaches your loop; a long loop that never reads it is a task the user cannot interrupt.</p>
+<h2 id="what-podlibre-tells-you">What Podlibre tells you<a class="headerlink" href="#what-podlibre-tells-you" title="Permanent link">&para;</a></h2>
+<p>Override the ones you care about. You never match on an event name.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>episode_opened(episode_id, values)</code></td>
+<td>an episode was opened; <code>self.episode_id</code> is already set</td>
+</tr>
+<tr>
+<td><code>episode_closed()</code></td>
+<td>it was closed</td>
+</tr>
+<tr>
+<td><code>show_changed()</code></td>
+<td>something worth redrawing was written — by another plugin, or by your own step finishing</td>
+</tr>
+<tr>
+<td><code>retranslate()</code></td>
+<td>the language changed; <code>self.t</code> already answers in the new one</td>
+</tr>
+</tbody>
+</table>
+<p>Underneath, this is one hook — <code>on_event(event_name, event_data)</code> — that every plugin receives.
+A plugin that wants it raw can implement it directly; the base class is a convenience, not a
+second architecture. The events are <code>current_info</code>, <code>episode_closed</code>, <code>show_changed</code>,
+<code>language_changed</code> and <code>start_activity</code>.</p>
+<h2 id="underneath-the-hooks">Underneath: the hooks<a class="headerlink" href="#underneath-the-hooks" title="Permanent link">&para;</a></h2>
+<p>The base class is a convenience, not a second architecture. It implements five
+<a href="https://pluggy.readthedocs.io/">pluggy</a> hooks from the attributes above, and a plugin that wants
+them raw can implement them itself with <code>@hookimpl</code> from <code>podlibre.loader</code> and inherit nothing:</p>
+<table>
+<thead>
+<tr>
+<th>Hook</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>podlibre_activities()</code></td>
+<td>a list of <code>workflow.Activity</code> — what <code>steps</code> becomes</td>
+</tr>
+<tr>
+<td><code>podlibre_fields()</code></td>
+<td>a list of <code>fields.FieldDef</code> — what <code>fields</code> becomes</td>
+</tr>
+<tr>
+<td><code>podlibre_workflows()</code></td>
+<td>a list of <code>workflow.Workflow</code> — what <code>workflows</code> becomes</td>
+</tr>
+<tr>
+<td><code>podlibre_uses()</code></td>
+<td>a list of words — what <code>uses</code> becomes</td>
+</tr>
+<tr>
+<td><code>podlibre_answer(question)</code></td>
+<td>an answer, or <code>None</code> — see below</td>
+</tr>
+<tr>
+<td><code>on_event(event_name, event_data)</code></td>
+<td>the data, so the next plugin sees your change</td>
+</tr>
+</tbody>
+</table>
+<p>Doing that means filling in <code>provides</code> and <code>owner</code> yourself, and matching event names by hand.
+There is no advantage unless you are doing something the base class does not allow.</p>
+<h3 id="answering-a-question">Answering a question<a class="headerlink" href="#answering-a-question" title="Permanent link">&para;</a></h3>
+<p><code>podlibre_answer(question)</code> is the one hook with no attribute behind it, because it is not
+something you declare — it is something you do. The field in the header is a command line and a
+question box at once: what is typed is matched against the commands and the open show's episodes,
+and the row at the bottom of the list offers to <strong>ask</strong> it instead.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">podlibre.loader</span><span class="w"> </span><span class="kn">import</span> <span class="n">hookimpl</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="k">class</span><span class="w"> </span><span class="nc">OraclePlugin</span><span class="p">:</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>    <span class="nd">@hookimpl</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">podlibre_answer</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">question</span><span class="p">):</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">question</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"?"</span><span class="p">):</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>            <span class="k">return</span> <span class="kc">None</span>                 <span class="c1"># not mine</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>        <span class="k">return</span> <span class="n">my_model</span><span class="o">.</span><span class="n">answer</span><span class="p">(</span><span class="n">question</span><span class="p">)</span>
+</code></pre></div>
+<p><strong>The first answer wins</strong>: the user asked once, so this is the only hook that stops at the first
+plugin to return something. Return <code>None</code> to say "not mine", which is what every plugin that is
+not an assistant does by not implementing it at all.</p>
+<p><strong>It is called on a worker thread</strong>, as a task with its own row in Tasks, because a model on this
+machine takes seconds and the window must not stop. Answer with text; the shell puts it under the
+field. Podlibre ships nothing that answers — the models arrive with the milestone that funds them
+— so until a plugin implements this, the Prompt says what would make it work rather than
+pretending to offer it.</p>
+<h2 id="translating-yourself">Translating yourself<a class="headerlink" href="#translating-yourself" title="Permanent link">&para;</a></h2>
+<p>Your strings live in <code>locales/&lt;code&gt;.po</code> beside your code, read through <code>self.t()</code>. Podlibre's
+own catalogue holds no keys for an extension it has never heard of. The language travels with the
+<code>language_changed</code> event, and your catalogue is reloaded before <code>retranslate()</code> is called.</p>
+<p>Podlibre reads <code>.po</code> directly — there is no build step.</p>
+<h2 id="what-you-may-import">What you may import<a class="headerlink" href="#what-you-may-import" title="Permanent link">&para;</a></h2>
+<p>Podlibre's own dependencies — everything in its <code>requirements.txt</code> — and the standard library.
+You <strong>cannot</strong> bring a dependency of your own: there is no per-plugin environment and no install
+step, so a plugin needing something new is a change to Podlibre's requirements and a conversation.</p>
+<h2 id="when-it-does-not-load">When it does not load<a class="headerlink" href="#when-it-does-not-load" title="Permanent link">&para;</a></h2>
+<p>A plugin that fails to import is reported and skipped so that Podlibre still starts — which means
+it fails quietly. It is listed on the <strong>Plugins</strong> screen with the file and the reason, and
+<strong>run Podlibre from a terminal</strong> while you are working on one.</p>
+<p>Each plugin has a switch on that screen. Switching one off unregisters it and takes its page
+away at once; its steps leave the workflow with it. The choice is remembered in
+<code>settings.json</code> beside your library, alongside anything the plugin itself keeps.</p>
+<p>If two plugins declare the same step — which is supported, and is how one replaces another —
+<strong>the one switched on most recently serves it</strong>, and that choice is remembered too, so it is
+still yours after a restart. Both keep their pages, and each of their cards names the plugin
+currently serving the step. See
+<a href="../../architecture/workflow/#when-two-plugins-serve-one-step">the workflow engine</a>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Ad Aures — documentation under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, application under <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPLv3</a>
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "content.code.copy", "content.action.edit", "search.highlight", "toc.follow"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>

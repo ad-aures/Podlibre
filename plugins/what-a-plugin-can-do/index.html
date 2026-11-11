@@ -1,0 +1,2872 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="An open-source desktop app for making podcasts, built so that every part of it is a plugin.">
+      
+      
+        <meta name="author" content="Ad Aures">
+      
+      
+        <link rel="canonical" href="https://docs.podlibre.org/plugins/what-a-plugin-can-do/">
+      
+      
+        <link rel="prev" href="../writing-a-plugin/">
+      
+      
+        <link rel="next" href="../hooks/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/podlibre.svg">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>What a plugin can do - Podlibre</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="deep-purple">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#what-a-plugin-can-and-cannot-do" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Podlibre" class="md-header__button md-logo" aria-label="Podlibre" data-md-component="logo">
+      
+  <img src="../../assets/podlibre.svg" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Podlibre
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              What a plugin can do
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="deep-purple"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="deep-purple"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://codeberg.org/adaures/Podlibre" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    adaures/Podlibre
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Podlibre" class="md-nav__button md-logo" aria-label="Podlibre" data-md-component="logo">
+      
+  <img src="../../assets/podlibre.svg" alt="logo">
+
+    </a>
+    Podlibre
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://codeberg.org/adaures/Podlibre" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    adaures/Podlibre
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ux/screens/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What it looks like
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/show-file/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The show file
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The data model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The workflow engine
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Language models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/audio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/transcription/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Transcription
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing plugins
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Writing plugins
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-a-plugin/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Writing a plugin
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What a plugin can do
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What a plugin can do
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-one-sentence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In one sentence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-can-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you can do
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-cannot-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you cannot do
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What you cannot do">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#you-cannot-bring-your-own-dependencies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You cannot bring your own dependencies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#you-cannot-touch-a-widget-from-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You cannot touch a widget from run()
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#you-are-not-sandboxed-and-uses-is-not-a-permission" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You are not sandboxed, and uses is not a permission
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#you-cannot-redefine-another-layers-field" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You cannot redefine another layer's field
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#you-cannot-name-yourself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You cannot name yourself
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#you-cannot-store-a-secret" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You cannot store a secret
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-things-that-are-simply-not-built" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other things that are simply not built
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-are-given" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you are given
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What you are given">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#working-the-one-to-read-twice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        working() — the one to read twice
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#podlibre-may-refuse-a-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Podlibre may refuse a step
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-core-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The core API
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The core API">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-show-selfshow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The show — self.show
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fields-podlibrefields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fields — podlibre.fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#workflow-podlibreworkflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Workflow — podlibre.workflow
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tasks-podlibretasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks — podlibre.tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#translation-podlibrei18n" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Translation — podlibre.i18n
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-hooks-podlibrehookspecs-podlibreloader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The hooks — podlibre.hookspecs, podlibre.loader
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-this-means-for-the-obvious-plugins" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this means for the obvious plugins
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-example-publishing-to-a-castopod-instance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked example: publishing to a Castopod instance
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked example: publishing to a Castopod instance">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-same-shape-for-any-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The same shape, for any host
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-example-transcription" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked example: transcription
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-example-asking-a-language-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked example: asking a language model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-example-downloading" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked example: downloading
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#replacing-something-podlibre-already-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replacing something Podlibre already does
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Replacing something Podlibre already does">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-this-exists" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why this exists
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#taking-over-a-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Taking over a step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-plugins-for-the-same-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two plugins for the same step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#replacing-a-whole-shipped-plugin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replacing a whole shipped plugin
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-you-cannot-replace" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you cannot replace
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-else-this-makes-possible" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What else this makes possible
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What else this makes possible">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-way-of-working-in-one-plugin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A way of working, in one plugin
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-steps-the-shipped-workflow-leaves-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The steps the shipped workflow leaves open
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#podcasting-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Podcasting 2.0
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#with-a-language-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        With a language model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reaching-other-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reaching other services
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#things-that-are-simply-useful" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Things that are simply useful
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-podlibre-finds-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How Podlibre finds you
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-it-goes-wrong" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When it goes wrong
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plugin reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/milestone-1/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Milestone 1
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#in-one-sentence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In one sentence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-can-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you can do
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-cannot-do" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you cannot do
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What you cannot do">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#you-cannot-bring-your-own-dependencies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You cannot bring your own dependencies
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#you-cannot-touch-a-widget-from-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You cannot touch a widget from run()
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#you-are-not-sandboxed-and-uses-is-not-a-permission" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You are not sandboxed, and uses is not a permission
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#you-cannot-redefine-another-layers-field" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You cannot redefine another layer's field
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#you-cannot-name-yourself" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You cannot name yourself
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#you-cannot-store-a-secret" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        You cannot store a secret
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#other-things-that-are-simply-not-built" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other things that are simply not built
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-you-are-given" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you are given
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What you are given">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#working-the-one-to-read-twice" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        working() — the one to read twice
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#podlibre-may-refuse-a-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Podlibre may refuse a step
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-core-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The core API
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The core API">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-show-selfshow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The show — self.show
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fields-podlibrefields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fields — podlibre.fields
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#workflow-podlibreworkflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Workflow — podlibre.workflow
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tasks-podlibretasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks — podlibre.tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#translation-podlibrei18n" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Translation — podlibre.i18n
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-hooks-podlibrehookspecs-podlibreloader" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The hooks — podlibre.hookspecs, podlibre.loader
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-this-means-for-the-obvious-plugins" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this means for the obvious plugins
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-example-publishing-to-a-castopod-instance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked example: publishing to a Castopod instance
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked example: publishing to a Castopod instance">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-same-shape-for-any-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The same shape, for any host
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-example-transcription" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked example: transcription
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-example-asking-a-language-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked example: asking a language model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-example-downloading" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked example: downloading
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#replacing-something-podlibre-already-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replacing something Podlibre already does
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Replacing something Podlibre already does">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#why-this-exists" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why this exists
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#taking-over-a-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Taking over a step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#two-plugins-for-the-same-step" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Two plugins for the same step
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#replacing-a-whole-shipped-plugin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replacing a whole shipped plugin
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-you-cannot-replace" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What you cannot replace
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-else-this-makes-possible" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What else this makes possible
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What else this makes possible">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-way-of-working-in-one-plugin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A way of working, in one plugin
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-steps-the-shipped-workflow-leaves-open" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The steps the shipped workflow leaves open
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#podcasting-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Podcasting 2.0
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#with-a-language-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        With a language model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reaching-other-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reaching other services
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#things-that-are-simply-useful" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Things that are simply useful
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-podlibre-finds-you" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How Podlibre finds you
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-it-goes-wrong" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When it goes wrong
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://codeberg.org/adaures/Podlibre/_edit/main/docs/plugins/what-a-plugin-can-do.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="what-a-plugin-can-and-cannot-do">What a plugin can and cannot do<a class="headerlink" href="#what-a-plugin-can-and-cannot-do" title="Permanent link">&para;</a></h1>
+<p>Every feature in Podlibre is a plugin, including the ones it ships with. This
+page is the boundary: what the application hands you, what you may call, and
+what is deliberately not possible.</p>
+<p>For how to write one, see <a href="../writing-a-plugin/">Writing a plugin</a>. For the
+exact signatures, see the <a href="../hooks/">Plugin reference</a>. This page is about the
+limits.</p>
+<hr />
+<h2 id="in-one-sentence">In one sentence<a class="headerlink" href="#in-one-sentence" title="Permanent link">&para;</a></h2>
+<p>A plugin is a folder of Python that Podlibre imports into <strong>the same process
+it runs in</strong>, registers with <a href="https://pluggy.readthedocs.io/">pluggy</a>, and
+gives a page, a place in the workflow, and a handful of its own objects to work
+with.</p>
+<p>There is no separate process, no sandbox and no isolation of any kind.
+Everything below follows from that.</p>
+<hr />
+<h2 id="what-you-can-do">What you can do<a class="headerlink" href="#what-you-can-do" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add steps to the workflow</td>
+<td><code>steps = [Step(…)]</code> — yours sit beside the shipped ones</td>
+</tr>
+<tr>
+<td>Offer a whole workflow</td>
+<td><code>workflows = [Flow(…)]</code> — steps in an order, under a name, for the user to choose</td>
+</tr>
+<tr>
+<td>Replace a step, or a whole shipped plugin</td>
+<td>see <a href="#replacing-something-podlibre-already-does">Replacing something Podlibre already does</a></td>
+</tr>
+<tr>
+<td>Add fields to a show or episode</td>
+<td><code>fields = [Field(…)]</code> — stored, exported and edited exactly like the iTunes ones</td>
+</tr>
+<tr>
+<td>Add a page</td>
+<td>return a widget from <code>build()</code>; it is mounted and reachable from your step and the Prompt</td>
+</tr>
+<tr>
+<td>Do slow work</td>
+<td><code>run(step)</code> is always called on a worker thread, with a task and a Stop button</td>
+</tr>
+<tr>
+<td>Read and write the open show</td>
+<td><code>self.show</code>, the full <code>Show</code> API below</td>
+</tr>
+<tr>
+<td>Keep your own settings</td>
+<td><code>self.settings</code> — <code>get</code>/<code>set</code>, in your own section of the settings file</td>
+</tr>
+<tr>
+<td>Speak the user's language</td>
+<td><code>self.t(key)</code>, from your own <code>locales/*.po</code></td>
+</tr>
+<tr>
+<td>Hear what happens</td>
+<td>override <code>episode_opened</code>, <code>episode_closed</code>, <code>show_changed</code>, <code>retranslate</code></td>
+</tr>
+<tr>
+<td>Answer what is typed into the Prompt</td>
+<td>implement <code>podlibre_answer(question)</code> — the first answer wins</td>
+</tr>
+<tr>
+<td>Read another plugin's fields</td>
+<td>if that plugin declared them <code>shared=True</code></td>
+</tr>
+</tbody>
+</table>
+<p>A plugin with <strong>no page at all is a complete plugin</strong>: a <code>Step</code>, a <code>run()</code>, and
+nothing else. That is what an uploader or a converter wants to be.</p>
+<hr />
+<h2 id="what-you-cannot-do">What you cannot do<a class="headerlink" href="#what-you-cannot-do" title="Permanent link">&para;</a></h2>
+<h3 id="you-cannot-bring-your-own-dependencies">You cannot bring your own dependencies<a class="headerlink" href="#you-cannot-bring-your-own-dependencies" title="Permanent link">&para;</a></h3>
+<p>There is no per-plugin environment and no install step. You may import
+Podlibre's own dependencies and the standard library, and nothing else:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>PySide6   pluggy   requests   numpy   pedalboard   sounddevice   faster-whisper
+</code></pre></div>
+<p>A plugin that needs something new is a change to Podlibre's <code>requirements.txt</code>
+and a conversation. This is the single hardest limit on the list, and it is
+deliberate: a plugin directory is a folder you copy, not a package you install.</p>
+<h3 id="you-cannot-touch-a-widget-from-run">You cannot touch a widget from <code>run()</code><a class="headerlink" href="#you-cannot-touch-a-widget-from-run" title="Permanent link">&para;</a></h3>
+<p><code>run()</code> is on a worker thread. Qt widgets may only be touched on the thread
+that drew them. Use <code>self.say(message)</code> for the status line — that one is safe
+from any thread — or do the UI part in a method the interface calls.</p>
+<p><code>build()</code> is the only method called on the drawing thread.</p>
+<h3 id="you-are-not-sandboxed-and-uses-is-not-a-permission">You are not sandboxed, and <code>uses</code> is not a permission<a class="headerlink" href="#you-are-not-sandboxed-and-uses-is-not-a-permission" title="Permanent link">&para;</a></h3>
+<p><code>uses = ["network"]</code> is a <strong>claim</strong>, from a fixed vocabulary. Podlibre does not
+enforce it and cannot: your code runs in the same process as everything else
+and can do anything the person running Podlibre can do. The Plugins screen says
+so, in full, above the list.</p>
+<p>The vocabulary is <code>network</code>, <code>files</code>, <code>audio</code>, <code>models</code>, <code>processes</code>. Anything
+outside it is dropped rather than shown, so one plugin cannot invent a
+reassuring phrase of its own.</p>
+<h3 id="you-cannot-redefine-another-layers-field">You cannot redefine another layer's field<a class="headerlink" href="#you-cannot-redefine-another-layers-field" title="Permanent link">&para;</a></h3>
+<p><code>register_fields</code> refuses to shadow a field another owner already defines. Use
+your own key. One extension silently changing another's data is worse than a
+failed install.</p>
+<h3 id="you-cannot-name-yourself">You cannot name yourself<a class="headerlink" href="#you-cannot-name-yourself" title="Permanent link">&para;</a></h3>
+<p>Your id is your folder name, and Podlibre fills it into everything you declare
+— <code>provides</code> on your steps, <code>owner</code> on your fields. There is no attribute for
+it. A stringly-typed back-reference that can be silently wrong is a bug waiting
+to happen.</p>
+<h3 id="you-cannot-store-a-secret">You cannot store a secret<a class="headerlink" href="#you-cannot-store-a-secret" title="Permanent link">&para;</a></h3>
+<p><code>self.settings</code> is a readable JSON file in the user's state directory. An API
+key belongs in their environment, not there.</p>
+<h3 id="other-things-that-are-simply-not-built">Other things that are simply not built<a class="headerlink" href="#other-things-that-are-simply-not-built" title="Permanent link">&para;</a></h3>
+<ul>
+<li>No way to install a plugin from inside the application — drop a folder in the
+  plugin directory, or run with <code>--plugin-dir PATH</code>.</li>
+<li>No plugin ordering or priority. Event order is pluggy's own.</li>
+<li>No way for one plugin to call another directly. They meet through fields and
+  the event bus, which is what lets any of them be removed.</li>
+<li>No scheduler, and no way to be woken up when Podlibre is not running.</li>
+<li>Nothing stops you starting your own thread, but work started outside <code>run()</code>
+  is work the Tasks tab cannot show and the user cannot stop. Use
+  <code>self.start(step)</code> and it is a task by construction.</li>
+</ul>
+<hr />
+<h2 id="what-you-are-given">What you are given<a class="headerlink" href="#what-you-are-given" title="Permanent link">&para;</a></h2>
+<p>On <code>self</code>, from the base class:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>self.show</code></td>
+<td>the open <code>Show</code>, or <code>None</code> — <strong>check it</strong></td>
+</tr>
+<tr>
+<td><code>self.episode_id</code></td>
+<td>the open episode's id, kept current for you, or <code>None</code></td>
+</tr>
+<tr>
+<td><code>self.settings</code></td>
+<td>your own settings (<code>get(key, default)</code>, <code>set(key, value)</code>), or <code>None</code></td>
+</tr>
+<tr>
+<td><code>self.t(key, **kw)</code></td>
+<td>your own strings</td>
+</tr>
+<tr>
+<td><code>self.say(message)</code></td>
+<td>the status line; safe from a worker thread</td>
+</tr>
+<tr>
+<td><code>self.mark(button, name)</code></td>
+<td>one of Podlibre's icons on a button of yours</td>
+</tr>
+<tr>
+<td><code>self.working(title, total)</code></td>
+<td>a task with progress and a Stop button</td>
+</tr>
+<tr>
+<td><code>self.listen()</code></td>
+<td>play the open episode in Podlibre's player, in the drawer</td>
+</tr>
+<tr>
+<td><code>self.start(step)</code></td>
+<td>run one of your steps yourself, on a thread</td>
+</tr>
+<tr>
+<td><code>self.id</code></td>
+<td>your folder name</td>
+</tr>
+<tr>
+<td><code>self.directory</code></td>
+<td>where your files are</td>
+</tr>
+<tr>
+<td><code>self.window</code></td>
+<td>the shell — <strong>not</strong> a supported surface; see below</td>
+</tr>
+</tbody>
+</table>
+<p><code>self.window</code> is how the base class does its work, and it is a real
+<code>MainWindow</code>. Nothing stops you using it, and nothing promises it will look the
+same next version. Everything on the table above is the supported way.</p>
+<p><code>mark()</code> is worth using on every button you draw. Every button the shell draws
+carries an icon, so a page of bare words looks like a page from another
+application. The names are the ones a step names its icon with — <code>wave</code>,
+<code>upload</code>, <code>rss</code>, <code>folder</code>, <code>play</code>, <code>stop</code>, <code>plus</code> — and they are drawn from the
+desktop's theme, from the bundled PodcastFont, or painted, whichever that
+machine has. The colour is not yours to choose: it follows the theme, and the
+theme can change while your page is on screen.</p>
+<h3 id="working-the-one-to-read-twice"><code>working()</code> — the one to read twice<a class="headerlink" href="#working-the-one-to-read-twice" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">working</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">t</span><span class="p">(</span><span class="s2">"working"</span><span class="p">),</span> <span class="n">total</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">items</span><span class="p">))</span> <span class="k">as</span> <span class="n">w</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">item</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>        <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">stopped</span><span class="p">:</span>        <span class="c1"># the user pressed Stop</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>            <span class="k">break</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>        <span class="o">...</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>        <span class="n">w</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+</code></pre></div>
+<p>It finishes its task <strong>even if the body raises</strong>, and <code>w.stopped</code> is the only
+way the Stop button reaches your loop. A long loop that never reads it is a
+task the user cannot interrupt.</p>
+<p>Podlibre starts a task for every <code>run()</code> whether or not you open a block, so
+your work is always visible and always stoppable; <code>working()</code> names it and
+gives it progress.</p>
+<p><strong>Give it a <code>total</code>, and choose the unit carefully.</strong> The percentage on the
+status bar and under your page is <code>done / total</code>; without a <code>total</code> the bar
+sweeps and says no number, which is the truth for work nobody has measured
+but not much use to whoever is waiting. Count something that advances
+smoothly: the folder publisher counts milliseconds of audio rather than
+episodes, because counting episodes meant a podcast with one episode sat at
+0% for half a minute and then jumped to 100%. If your <code>run()</code> does two
+different kinds of work, open a block for each — a second <code>working()</code> names
+the task again and starts the count from nought.</p>
+<p>Podlibre draws the tasks you started in the Tasks tab, in the drawer at the
+foot of the window, with their progress and their Stop. You do not have to
+draw any of that, and you should not draw it again on your own page: the
+same work in two places is two numbers to keep in step.</p>
+<h3 id="podlibre-may-refuse-a-step">Podlibre may refuse a step<a class="headerlink" href="#podlibre-may-refuse-a-step" title="Permanent link">&para;</a></h3>
+<p><code>self.start(step)</code> can come back having done nothing: a step may be refused
+while the podcast is not ready for it — a publishing step is, while a field
+a directory demands is empty — and whoever refused tells the user why and
+what to fill in. Do not work around it by calling <code>run()</code> yourself; a step
+that publishes a feed no directory will accept has not helped anybody.</p>
+<hr />
+<h2 id="the-core-api">The core API<a class="headerlink" href="#the-core-api" title="Permanent link">&para;</a></h2>
+<p>Everything here is importable and stable. Anything not listed is internal.</p>
+<h3 id="the-show-selfshow">The show — <code>self.show</code><a class="headerlink" href="#the-show-selfshow" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">podlibre</span><span class="w"> </span><span class="kn">import</span> <span class="n">fields</span> <span class="k">as</span> <span class="n">F</span>
+</code></pre></div>
+<p><strong>Episodes</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>add_episode(title, *, slug=None)</code></td>
+<td>→ <code>Episode</code></td>
+</tr>
+<tr>
+<td><code>episode(episode_id)</code></td>
+<td>→ <code>Episode</code>, raises if absent</td>
+</tr>
+<tr>
+<td><code>episodes()</code></td>
+<td>→ <code>list[Episode]</code></td>
+</tr>
+<tr>
+<td><code>find_episodes(query, limit=6)</code></td>
+<td>→ <code>list[Episode]</code></td>
+</tr>
+<tr>
+<td><code>remove_episode(episode_id)</code></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Fields</strong> — <code>target</code> is <code>F.SHOW</code> or <code>F.EPISODE</code></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>field(target, target_id, key)</code></td>
+<td>one value, typed</td>
+</tr>
+<tr>
+<td><code>set_field(target, target_id, key, value)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>all_fields(target, target_id)</code></td>
+<td>→ <code>dict</code></td>
+</tr>
+<tr>
+<td><code>set_fields(target, target_id, values)</code></td>
+<td>several at once</td>
+</tr>
+<tr>
+<td><code>show_field(key)</code> / <code>set_show_field(key, value)</code></td>
+<td>the show's own, without the ids</td>
+</tr>
+<tr>
+<td><code>register_fields(defs)</code></td>
+<td>normally done for you from <code>fields = [...]</code></td>
+</tr>
+<tr>
+<td><code>catalogue</code></td>
+<td>the <code>Catalogue</code>: <code>get</code>, <code>require</code>, <code>for_target</code>, <code>exportable</code></td>
+</tr>
+</tbody>
+</table>
+<p>Your own fields are registered on a podcast when the shell <strong>opens</strong> one, and a
+page is built before that has happened for a podcast already open: <code>field()</code>
+raises for a field that podcast has never heard of. Ask
+<code>show.catalogue.get(target, key)</code> first, which answers <code>None</code> instead of
+raising.</p>
+<p><strong>Audio and files</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>clips(episode_id)</code></td>
+<td>→ the episode's clips</td>
+</tr>
+<tr>
+<td><code>add_clip(episode_id, source, duration_ms, …)</code></td>
+<td>→ the clip's id. The only way audio becomes part of an episode</td>
+</tr>
+<tr>
+<td><code>remove_clip(clip_id)</code></td>
+<td>take one off again. The file is yours to delete or keep</td>
+</tr>
+<tr>
+<td><code>set_clip_source(clip_id, source)</code></td>
+<td>point a clip at a new file</td>
+</tr>
+<tr>
+<td><code>counts(episode_id)</code></td>
+<td>what the episode holds</td>
+</tr>
+<tr>
+<td><code>has_export(episode_id)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>directory</code></td>
+<td>the show's folder on disk</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Workflow and marks</strong></p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>workflow(scope=…)</code> / <code>workflows(scope=…)</code></td>
+<td>the one in use, and all of them</td>
+</tr>
+<tr>
+<td><code>use_workflow(id, scope=…)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>save_workflow(workflow)</code> / <code>delete_workflow(id)</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>marks(scope, target_id)</code></td>
+<td>which steps are ticked</td>
+</tr>
+<tr>
+<td><code>mark(scope, target_id, activity, …)</code></td>
+<td>tick one</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Bookmarks</strong>: <code>bookmarks()</code>, <code>add_bookmark(episode_id, label, …)</code>,
+<code>remove_bookmark(bookmark_id)</code>.</p>
+<h3 id="fields-podlibrefields">Fields — <code>podlibre.fields</code><a class="headerlink" href="#fields-podlibrefields" title="Permanent link">&para;</a></h3>
+<p><code>SHOW</code>, <code>EPISODE</code>; <code>OWNER_ITUNES</code>, <code>OWNER_PODCAST2</code>; <code>shipped_fields()</code>;
+<code>FieldDef</code>, <code>Catalogue</code>.</p>
+<p>The twelve types: <code>text</code>, <code>longtext</code>, <code>html</code>, <code>url</code>, <code>email</code>, <code>number</code>,
+<code>duration</code>, <code>date</code>, <code>bool</code>, <code>choice</code>, <code>list</code>, <code>image</code>. The metadata editor
+builds a control for each, so a field you declare is editable with no UI
+written for it — except <code>duration</code>, which is drawn as a value and not as a
+box: a length is a fact about the audio, and whatever writes the audio writes
+it.</p>
+<h3 id="workflow-podlibreworkflow">Workflow — <code>podlibre.workflow</code><a class="headerlink" href="#workflow-podlibreworkflow" title="Permanent link">&para;</a></h3>
+<p>Scopes <code>SCOPE_APP</code>, <code>SCOPE_SHOW</code>, <code>SCOPE_EPISODE</code>. <code>PHASES</code> — <code>start</code>, <code>show</code>,
+<code>episodes</code>, <code>prepare</code>, <code>transcribe</code>, <code>edit</code>, <code>enrich</code>, <code>export</code>, <code>publish</code>. States
+<code>STATE_NEEDS_PLUGIN</code>, <code>STATE_DONE</code>, <code>STATE_ONGOING</code>, <code>STATE_ACTIVE</code>,
+<code>STATE_NOT_READY</code>, <code>STATE_READY</code>, in the order they are decided. Types
+<code>Activity</code>, <code>Workflow</code>, <code>Context</code>; <code>readable(id)</code>.</p>
+<p>You normally meet these through <code>Step</code> and <code>Flow</code>, which fill in the parts
+that are Podlibre's business rather than yours.</p>
+<p>A <code>Workflow</code> is a name and an ordered list of step ids, and nothing else: which
+workflows exist is the user's business, not the engine's. A show keeps the one
+it uses in its own file, so copying the show carries the way of working with
+it. Offer one with <code>workflows = [Flow("simple", "Simple", steps=[…])]</code> — it
+joins the shipped workflows and the user's own in the editor, and the user
+chooses. Yours is prefixed with your folder name, so it cannot collide.</p>
+<h3 id="tasks-podlibretasks">Tasks — <code>podlibre.tasks</code><a class="headerlink" href="#tasks-podlibretasks" title="Permanent link">&para;</a></h3>
+<p><code>self.working()</code> is the way in. Underneath: <code>TaskRegistry.run(title, work, …)</code>
+owns the thread, and <code>start</code>, <code>progress</code>, <code>finish</code>, <code>cancel</code>, <code>running</code>, <code>all</code>,
+<code>wait</code> are the rest. States <code>RUNNING</code>, <code>DONE</code>, <code>FAILED</code>, <code>CANCELLED</code>.</p>
+<h3 id="translation-podlibrei18n">Translation — <code>podlibre.i18n</code><a class="headerlink" href="#translation-podlibrei18n" title="Permanent link">&para;</a></h3>
+<p><code>t(key, **kw)</code> for Podlibre's own strings, <code>load(directory, language)</code> for a
+catalogue, <code>DEFAULT</code>. Use <code>self.t()</code> rather than <code>t()</code>: Podlibre's catalogue
+holds no keys for an extension it has never heard of. Podlibre reads <code>.po</code>
+directly — there is no build step.</p>
+<h3 id="the-hooks-podlibrehookspecs-podlibreloader">The hooks — <code>podlibre.hookspecs</code>, <code>podlibre.loader</code><a class="headerlink" href="#the-hooks-podlibrehookspecs-podlibreloader" title="Permanent link">&para;</a></h3>
+<p><code>EVENTS</code> is the whole event vocabulary: <code>current_info</code>, <code>episode_closed</code>,
+<code>show_changed</code>, <code>language_changed</code>, <code>start_activity</code>. <code>USES</code> is the claims
+vocabulary. <code>@hookimpl</code> from <code>podlibre.loader</code> is there if you want to
+implement <code>podlibre_activities</code>, <code>podlibre_fields</code>, <code>podlibre_workflows</code>,
+<code>podlibre_uses</code> or <code>on_event</code> raw and inherit nothing — the base class is a convenience, not a
+second architecture. <code>podlibre_answer</code> is only ever written that way: it is the
+one hook with no attribute behind it, because answering is something a plugin
+does rather than something it declares.</p>
+<hr />
+<h2 id="what-this-means-for-the-obvious-plugins">What this means for the obvious plugins<a class="headerlink" href="#what-this-means-for-the-obvious-plugins" title="Permanent link">&para;</a></h2>
+<p>Four things people reach for first. Each is possible today; the differences are
+in what Podlibre already does for you and what you do yourself.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Possible today</th>
+<th>What you call</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Download from the network</td>
+<td>yes</td>
+<td><code>requests</code></td>
+</tr>
+<tr>
+<td>Upload to a hosting platform</td>
+<td>yes</td>
+<td><code>requests</code></td>
+</tr>
+<tr>
+<td>Transcription</td>
+<td>yes</td>
+<td><code>faster_whisper</code>, in the dependency list</td>
+</tr>
+<tr>
+<td>A language model</td>
+<td>yes, <strong>but you call it yourself</strong></td>
+<td><code>requests</code> to Ollama, or a provider's HTTP API</td>
+</tr>
+</tbody>
+</table>
+<p>On the last one, read <a href="../../architecture/models/">Language models</a> and then
+read this: <strong>that page describes a planned capability system that does not
+exist yet.</strong> There is no <code>self.model</code>, no capability request, no cost
+accounting, no installer. Today a plugin that wants a model opens a socket like
+any other plugin. When the system lands, this page will say so.</p>
+<p>Transcription is the same shape: <code>faster-whisper</code> is in <code>requirements.txt</code> so
+you may import it, but nothing in Podlibre wraps it. The transcription step is
+in the shipped workflow, drawn faded, until somebody writes one.</p>
+<hr />
+<h2 id="worked-example-publishing-to-a-castopod-instance">Worked example: publishing to a Castopod instance<a class="headerlink" href="#worked-example-publishing-to-a-castopod-instance" title="Permanent link">&para;</a></h2>
+<p>The example worth having, because it exercises nearly everything: settings,
+credentials, <code>requires</code>/<code>produces</code>, a long upload with a Stop button, two
+chained HTTP calls, and writing the result back as fields another plugin can
+read.</p>
+<p>Castopod's REST API is <strong>off by default</strong> — the instance owner enables it in
+<code>.env</code> with <code>restapi.enabled</code>, <code>restapi.basicAuth</code> and a username and password.
+Adding an episode is <code>POST /episodes</code>, <code>multipart/form-data</code>, requiring
+<code>user_id</code>, <code>updated_by</code>, <code>title</code>, <code>slug</code>, <code>podcast_id</code> and a binary
+<code>audio_file</code>; publishing it is <code>POST /episodes/{id}/publish</code> with a
+<code>publication_method</code> of <code>now</code>, <code>schedule</code> or <code>with_podcast</code>. The base path is
+not given in the documentation — installs report <code>api/rest/v1/</code>, so make it a
+setting rather than a constant.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">requests</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">podlibre</span><span class="w"> </span><span class="kn">import</span> <span class="n">fields</span> <span class="k">as</span> <span class="n">F</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">podlibre.plugin</span><span class="w"> </span><span class="kn">import</span> <span class="n">Field</span><span class="p">,</span> <span class="n">Plugin</span><span class="p">,</span> <span class="n">Step</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="k">class</span><span class="w"> </span><span class="nc">CastopodPlugin</span><span class="p">(</span><span class="n">Plugin</span><span class="p">):</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="sd">"""Publishes a finished episode to a Castopod instance."""</span>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="n">name</span>       <span class="o">=</span> <span class="s2">"Castopod"</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="n">identifier</span> <span class="o">=</span> <span class="s2">"org.podlibre.castopod"</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>    <span class="n">author</span>     <span class="o">=</span> <span class="s2">"Your name"</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>    <span class="n">version</span>    <span class="o">=</span> <span class="s2">"1.0.0"</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>    <span class="n">date</span>       <span class="o">=</span> <span class="s2">"2026-10-11"</span>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a>    <span class="n">homepage</span>   <span class="o">=</span> <span class="s2">"https://castopod.org"</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>    <span class="n">uses</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"network"</span><span class="p">,</span> <span class="s2">"files"</span><span class="p">]</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>    <span class="c1"># `requires` is what turns *ready* into *waiting*: without audio there is</span>
+<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>    <span class="c1"># nothing to upload, and Podlibre says which field is missing rather than</span>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a>    <span class="c1"># letting the user press a button that cannot work.</span>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>    <span class="c1"># Its own id, not the shipped `publish_host`: that one is the podcast</span>
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a>    <span class="c1"># handed to a host whole, and this uploads one episode. A step a plugin</span>
+<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>    <span class="c1"># invents is in the workflow like any other.</span>
+<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a>    <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span><span class="n">Step</span><span class="p">(</span><span class="s2">"castopod_upload"</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s2">"export"</span><span class="p">,</span>
+<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a>                  <span class="n">requires</span><span class="o">=</span><span class="p">[</span><span class="s2">"audio_file"</span><span class="p">,</span> <span class="s2">"title"</span><span class="p">],</span>
+<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>                  <span class="n">produces</span><span class="o">=</span><span class="p">[</span><span class="s2">"castopod_url"</span><span class="p">],</span>
+<a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a>                  <span class="n">complete</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">episode_field</span><span class="p">(</span><span class="s2">"castopod_url"</span><span class="p">)))]</span>
+<a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a>
+<a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a>    <span class="c1"># Declared, so they are stored, editable and exportable like any other</span>
+<a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a>    <span class="c1"># field -- and `shared=True` lets an exporter put the address in the feed</span>
+<a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a>    <span class="c1"># without ever having heard of this plugin.</span>
+<a id="__codelineno-3-35" name="__codelineno-3-35" href="#__codelineno-3-35"></a>    <span class="n">fields</span> <span class="o">=</span> <span class="p">[</span><span class="n">Field</span><span class="p">(</span><span class="s2">"castopod_id"</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"episode"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="s2">"number"</span><span class="p">),</span>
+<a id="__codelineno-3-36" name="__codelineno-3-36" href="#__codelineno-3-36"></a>              <span class="n">Field</span><span class="p">(</span><span class="s2">"castopod_url"</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"episode"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="s2">"url"</span><span class="p">,</span> <span class="n">shared</span><span class="o">=</span><span class="kc">True</span><span class="p">)]</span>
+<a id="__codelineno-3-37" name="__codelineno-3-37" href="#__codelineno-3-37"></a>
+<a id="__codelineno-3-38" name="__codelineno-3-38" href="#__codelineno-3-38"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">step</span><span class="p">):</span>
+<a id="__codelineno-3-39" name="__codelineno-3-39" href="#__codelineno-3-39"></a>        <span class="n">show</span><span class="p">,</span> <span class="n">episode_id</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">show</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">episode_id</span>
+<a id="__codelineno-3-40" name="__codelineno-3-40" href="#__codelineno-3-40"></a>        <span class="k">if</span> <span class="n">show</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">episode_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-3-41" name="__codelineno-3-41" href="#__codelineno-3-41"></a>            <span class="k">return</span>
+<a id="__codelineno-3-42" name="__codelineno-3-42" href="#__codelineno-3-42"></a>
+<a id="__codelineno-3-43" name="__codelineno-3-43" href="#__codelineno-3-43"></a>        <span class="n">site</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"site"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+<a id="__codelineno-3-44" name="__codelineno-3-44" href="#__codelineno-3-44"></a>        <span class="n">path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"api_path"</span><span class="p">,</span> <span class="s2">"api/rest/v1"</span><span class="p">)</span>
+<a id="__codelineno-3-45" name="__codelineno-3-45" href="#__codelineno-3-45"></a>        <span class="n">podcast_id</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"podcast_id"</span><span class="p">)</span>
+<a id="__codelineno-3-46" name="__codelineno-3-46" href="#__codelineno-3-46"></a>        <span class="n">user_id</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user_id"</span><span class="p">)</span>
+<a id="__codelineno-3-47" name="__codelineno-3-47" href="#__codelineno-3-47"></a>        <span class="c1"># NOT in settings: that file is readable and is not for secrets.</span>
+<a id="__codelineno-3-48" name="__codelineno-3-48" href="#__codelineno-3-48"></a>        <span class="n">password</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"CASTOPOD_PASSWORD"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+<a id="__codelineno-3-49" name="__codelineno-3-49" href="#__codelineno-3-49"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">site</span> <span class="ow">and</span> <span class="n">podcast_id</span> <span class="ow">and</span> <span class="n">user_id</span> <span class="ow">and</span> <span class="n">password</span><span class="p">):</span>
+<a id="__codelineno-3-50" name="__codelineno-3-50" href="#__codelineno-3-50"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">say</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">t</span><span class="p">(</span><span class="s2">"castopod.not_configured"</span><span class="p">))</span>
+<a id="__codelineno-3-51" name="__codelineno-3-51" href="#__codelineno-3-51"></a>            <span class="k">return</span>
+<a id="__codelineno-3-52" name="__codelineno-3-52" href="#__codelineno-3-52"></a>
+<a id="__codelineno-3-53" name="__codelineno-3-53" href="#__codelineno-3-53"></a>        <span class="n">values</span> <span class="o">=</span> <span class="n">show</span><span class="o">.</span><span class="n">all_fields</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">EPISODE</span><span class="p">,</span> <span class="n">episode_id</span><span class="p">)</span>
+<a id="__codelineno-3-54" name="__codelineno-3-54" href="#__codelineno-3-54"></a>        <span class="n">audio</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"audio_file"</span><span class="p">)</span>
+<a id="__codelineno-3-55" name="__codelineno-3-55" href="#__codelineno-3-55"></a>        <span class="k">if</span> <span class="ow">not</span> <span class="n">audio</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isfile</span><span class="p">(</span><span class="n">audio</span><span class="p">):</span>
+<a id="__codelineno-3-56" name="__codelineno-3-56" href="#__codelineno-3-56"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">say</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">t</span><span class="p">(</span><span class="s2">"castopod.no_audio"</span><span class="p">))</span>
+<a id="__codelineno-3-57" name="__codelineno-3-57" href="#__codelineno-3-57"></a>            <span class="k">return</span>
+<a id="__codelineno-3-58" name="__codelineno-3-58" href="#__codelineno-3-58"></a>
+<a id="__codelineno-3-59" name="__codelineno-3-59" href="#__codelineno-3-59"></a>        <span class="n">episode</span> <span class="o">=</span> <span class="n">show</span><span class="o">.</span><span class="n">episode</span><span class="p">(</span><span class="n">episode_id</span><span class="p">)</span>
+<a id="__codelineno-3-60" name="__codelineno-3-60" href="#__codelineno-3-60"></a>        <span class="n">form</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-3-61" name="__codelineno-3-61" href="#__codelineno-3-61"></a>            <span class="s2">"user_id"</span><span class="p">:</span> <span class="n">user_id</span><span class="p">,</span>
+<a id="__codelineno-3-62" name="__codelineno-3-62" href="#__codelineno-3-62"></a>            <span class="s2">"updated_by"</span><span class="p">:</span> <span class="n">user_id</span><span class="p">,</span>
+<a id="__codelineno-3-63" name="__codelineno-3-63" href="#__codelineno-3-63"></a>            <span class="s2">"podcast_id"</span><span class="p">:</span> <span class="n">podcast_id</span><span class="p">,</span>
+<a id="__codelineno-3-64" name="__codelineno-3-64" href="#__codelineno-3-64"></a>            <span class="s2">"title"</span><span class="p">:</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">episode</span><span class="o">.</span><span class="n">title</span><span class="p">,</span>
+<a id="__codelineno-3-65" name="__codelineno-3-65" href="#__codelineno-3-65"></a>            <span class="s2">"slug"</span><span class="p">:</span> <span class="n">episode</span><span class="o">.</span><span class="n">slug</span><span class="p">,</span>
+<a id="__codelineno-3-66" name="__codelineno-3-66" href="#__codelineno-3-66"></a>            <span class="s2">"description"</span><span class="p">:</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+<a id="__codelineno-3-67" name="__codelineno-3-67" href="#__codelineno-3-67"></a>            <span class="s2">"parental_advisory"</span><span class="p">:</span> <span class="s2">"explicit"</span> <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"explicit"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"clean"</span><span class="p">,</span>
+<a id="__codelineno-3-68" name="__codelineno-3-68" href="#__codelineno-3-68"></a>        <span class="p">}</span>
+<a id="__codelineno-3-69" name="__codelineno-3-69" href="#__codelineno-3-69"></a>        <span class="c1"># Only what the episode actually has: Castopod rejects an empty</span>
+<a id="__codelineno-3-70" name="__codelineno-3-70" href="#__codelineno-3-70"></a>        <span class="c1"># integer, and sending "" for a season nobody set is a 400 that reads</span>
+<a id="__codelineno-3-71" name="__codelineno-3-71" href="#__codelineno-3-71"></a>        <span class="c1"># like a bug in Podlibre.</span>
+<a id="__codelineno-3-72" name="__codelineno-3-72" href="#__codelineno-3-72"></a>        <span class="k">for</span> <span class="n">ours</span><span class="p">,</span> <span class="n">theirs</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"episode_number"</span><span class="p">,</span> <span class="s2">"episode_number"</span><span class="p">),</span>
+<a id="__codelineno-3-73" name="__codelineno-3-73" href="#__codelineno-3-73"></a>                             <span class="p">(</span><span class="s2">"season"</span><span class="p">,</span> <span class="s2">"season_number"</span><span class="p">),</span>
+<a id="__codelineno-3-74" name="__codelineno-3-74" href="#__codelineno-3-74"></a>                             <span class="p">(</span><span class="s2">"episode_type"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">)):</span>
+<a id="__codelineno-3-75" name="__codelineno-3-75" href="#__codelineno-3-75"></a>            <span class="k">if</span> <span class="n">values</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ours</span><span class="p">):</span>
+<a id="__codelineno-3-76" name="__codelineno-3-76" href="#__codelineno-3-76"></a>                <span class="n">form</span><span class="p">[</span><span class="n">theirs</span><span class="p">]</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="n">ours</span><span class="p">]</span>
+<a id="__codelineno-3-77" name="__codelineno-3-77" href="#__codelineno-3-77"></a>
+<a id="__codelineno-3-78" name="__codelineno-3-78" href="#__codelineno-3-78"></a>        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">working</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">t</span><span class="p">(</span><span class="s2">"castopod.uploading"</span><span class="p">),</span> <span class="n">total</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="k">as</span> <span class="n">work</span><span class="p">:</span>
+<a id="__codelineno-3-79" name="__codelineno-3-79" href="#__codelineno-3-79"></a>            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">audio</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+<a id="__codelineno-3-80" name="__codelineno-3-80" href="#__codelineno-3-80"></a>                <span class="n">made</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">post</span><span class="p">(</span>
+<a id="__codelineno-3-81" name="__codelineno-3-81" href="#__codelineno-3-81"></a>                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">site</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">/episodes"</span><span class="p">,</span>
+<a id="__codelineno-3-82" name="__codelineno-3-82" href="#__codelineno-3-82"></a>                    <span class="n">auth</span><span class="o">=</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"username"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="n">password</span><span class="p">),</span>
+<a id="__codelineno-3-83" name="__codelineno-3-83" href="#__codelineno-3-83"></a>                    <span class="n">data</span><span class="o">=</span><span class="n">form</span><span class="p">,</span>
+<a id="__codelineno-3-84" name="__codelineno-3-84" href="#__codelineno-3-84"></a>                    <span class="n">files</span><span class="o">=</span><span class="p">{</span><span class="s2">"audio_file"</span><span class="p">:</span> <span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">basename</span><span class="p">(</span><span class="n">audio</span><span class="p">),</span> <span class="n">handle</span><span class="p">)},</span>
+<a id="__codelineno-3-85" name="__codelineno-3-85" href="#__codelineno-3-85"></a>                    <span class="n">timeout</span><span class="o">=</span><span class="mi">600</span><span class="p">)</span>
+<a id="__codelineno-3-86" name="__codelineno-3-86" href="#__codelineno-3-86"></a>            <span class="c1"># Not swallowed: the task is marked failed, the reason reaches the</span>
+<a id="__codelineno-3-87" name="__codelineno-3-87" href="#__codelineno-3-87"></a>            <span class="c1"># status line, and it is in the Tasks tab afterwards.</span>
+<a id="__codelineno-3-88" name="__codelineno-3-88" href="#__codelineno-3-88"></a>            <span class="n">made</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
+<a id="__codelineno-3-89" name="__codelineno-3-89" href="#__codelineno-3-89"></a>            <span class="n">created</span> <span class="o">=</span> <span class="n">made</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
+<a id="__codelineno-3-90" name="__codelineno-3-90" href="#__codelineno-3-90"></a>            <span class="n">work</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">created</span><span class="p">[</span><span class="s2">"slug"</span><span class="p">])</span>
+<a id="__codelineno-3-91" name="__codelineno-3-91" href="#__codelineno-3-91"></a>
+<a id="__codelineno-3-92" name="__codelineno-3-92" href="#__codelineno-3-92"></a>            <span class="k">if</span> <span class="n">work</span><span class="o">.</span><span class="n">stopped</span><span class="p">:</span>          <span class="c1"># uploaded but not published; still useful</span>
+<a id="__codelineno-3-93" name="__codelineno-3-93" href="#__codelineno-3-93"></a>                <span class="n">show</span><span class="o">.</span><span class="n">set_field</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">EPISODE</span><span class="p">,</span> <span class="n">episode_id</span><span class="p">,</span> <span class="s2">"castopod_id"</span><span class="p">,</span> <span class="n">created</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
+<a id="__codelineno-3-94" name="__codelineno-3-94" href="#__codelineno-3-94"></a>                <span class="k">return</span>
+<a id="__codelineno-3-95" name="__codelineno-3-95" href="#__codelineno-3-95"></a>
+<a id="__codelineno-3-96" name="__codelineno-3-96" href="#__codelineno-3-96"></a>            <span class="n">published</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">post</span><span class="p">(</span>
+<a id="__codelineno-3-97" name="__codelineno-3-97" href="#__codelineno-3-97"></a>                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">site</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">/episodes/</span><span class="si">{</span><span class="n">created</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="si">}</span><span class="s2">/publish"</span><span class="p">,</span>
+<a id="__codelineno-3-98" name="__codelineno-3-98" href="#__codelineno-3-98"></a>                <span class="n">auth</span><span class="o">=</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"username"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="n">password</span><span class="p">),</span>
+<a id="__codelineno-3-99" name="__codelineno-3-99" href="#__codelineno-3-99"></a>                <span class="n">data</span><span class="o">=</span><span class="p">{</span><span class="s2">"publication_method"</span><span class="p">:</span> <span class="s2">"now"</span><span class="p">},</span>
+<a id="__codelineno-3-100" name="__codelineno-3-100" href="#__codelineno-3-100"></a>                <span class="n">timeout</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
+<a id="__codelineno-3-101" name="__codelineno-3-101" href="#__codelineno-3-101"></a>            <span class="n">published</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
+<a id="__codelineno-3-102" name="__codelineno-3-102" href="#__codelineno-3-102"></a>            <span class="n">work</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<a id="__codelineno-3-103" name="__codelineno-3-103" href="#__codelineno-3-103"></a>
+<a id="__codelineno-3-104" name="__codelineno-3-104" href="#__codelineno-3-104"></a>        <span class="n">show</span><span class="o">.</span><span class="n">set_fields</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">EPISODE</span><span class="p">,</span> <span class="n">episode_id</span><span class="p">,</span> <span class="p">{</span>
+<a id="__codelineno-3-105" name="__codelineno-3-105" href="#__codelineno-3-105"></a>            <span class="s2">"castopod_id"</span><span class="p">:</span> <span class="n">created</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span>
+<a id="__codelineno-3-106" name="__codelineno-3-106" href="#__codelineno-3-106"></a>            <span class="s2">"castopod_url"</span><span class="p">:</span> <span class="n">published</span><span class="o">.</span><span class="n">json</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"audio_url"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)})</span>
+</code></pre></div>
+<p>What Podlibre did for you here: put the step in the workflow, refused to offer
+it until there was audio, ran it off the drawing thread, gave it a progress bar
+and a Stop button, finished the task when it raised, and made the two new
+fields editable and exportable. What you wrote: the HTTP.</p>
+<h3 id="the-same-shape-for-any-host">The same shape, for any host<a class="headerlink" href="#the-same-shape-for-any-host" title="Permanent link">&para;</a></h3>
+<p>Nothing above is Castopod-specific except the field names and the two paths.
+An uploader for another platform differs in its form keys and its auth. If the
+host uses a token rather than Basic auth, it is still
+<code>os.environ</code> for the secret and <code>self.settings</code> for everything else.</p>
+<hr />
+<h2 id="worked-example-transcription">Worked example: transcription<a class="headerlink" href="#worked-example-transcription" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">faster_whisper</span><span class="w"> </span><span class="kn">import</span> <span class="n">WhisperModel</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">podlibre</span><span class="w"> </span><span class="kn">import</span> <span class="n">fields</span> <span class="k">as</span> <span class="n">F</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">podlibre.plugin</span><span class="w"> </span><span class="kn">import</span> <span class="n">Field</span><span class="p">,</span> <span class="n">Plugin</span><span class="p">,</span> <span class="n">Step</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="k">class</span><span class="w"> </span><span class="nc">WhisperPlugin</span><span class="p">(</span><span class="n">Plugin</span><span class="p">):</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="sd">"""Turns an episode's audio into a transcript, on this machine."""</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>    <span class="n">name</span> <span class="o">=</span> <span class="s2">"Whisper"</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>    <span class="n">uses</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"models"</span><span class="p">,</span> <span class="s2">"files"</span><span class="p">]</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>    <span class="c1"># `automatic` starts it the moment its requirement is met -- the import</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a>    <span class="c1"># finishes and transcription begins without being asked.</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a>    <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span><span class="n">Step</span><span class="p">(</span><span class="s2">"transcribe"</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s2">"transcribe"</span><span class="p">,</span>
+<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>                  <span class="n">requires</span><span class="o">=</span><span class="p">[</span><span class="s2">"audio_file"</span><span class="p">],</span> <span class="n">produces</span><span class="o">=</span><span class="p">[</span><span class="s2">"transcript"</span><span class="p">],</span>
+<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a>                  <span class="n">automatic</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a>                  <span class="n">complete</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">episode_field</span><span class="p">(</span><span class="s2">"transcript"</span><span class="p">)))]</span>
+<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a>    <span class="n">fields</span> <span class="o">=</span> <span class="p">[</span><span class="n">Field</span><span class="p">(</span><span class="s2">"transcript"</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"episode"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="s2">"url"</span><span class="p">,</span> <span class="n">shared</span><span class="o">=</span><span class="kc">True</span><span class="p">)]</span>
+<a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a>
+<a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">step</span><span class="p">):</span>
+<a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a>        <span class="n">show</span><span class="p">,</span> <span class="n">episode_id</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">show</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">episode_id</span>
+<a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a>        <span class="n">audio</span> <span class="o">=</span> <span class="n">show</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">EPISODE</span><span class="p">,</span> <span class="n">episode_id</span><span class="p">,</span> <span class="s2">"audio_file"</span><span class="p">)</span>
+<a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a>
+<a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a>        <span class="n">model</span> <span class="o">=</span> <span class="n">WhisperModel</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"model"</span><span class="p">,</span> <span class="s2">"small"</span><span class="p">),</span>
+<a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a>                             <span class="n">device</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span> <span class="n">compute_type</span><span class="o">=</span><span class="s2">"int8"</span><span class="p">)</span>
+<a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a>        <span class="n">segments</span><span class="p">,</span> <span class="n">about</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">transcribe</span><span class="p">(</span><span class="n">audio</span><span class="p">)</span>
+<a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a>
+<a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a>        <span class="n">written</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">show</span><span class="o">.</span><span class="n">directory</span><span class="p">,</span> <span class="s2">"episodes"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">episode_id</span><span class="si">}</span><span class="s2">.vtt"</span><span class="p">)</span>
+<a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a>        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">working</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">t</span><span class="p">(</span><span class="s2">"whisper.working"</span><span class="p">),</span>
+<a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a>                          <span class="n">total</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">about</span><span class="o">.</span><span class="n">duration</span><span class="p">))</span> <span class="k">as</span> <span class="n">work</span><span class="p">:</span>
+<a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a>            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">written</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+<a id="__codelineno-4-35" name="__codelineno-4-35" href="#__codelineno-4-35"></a>                <span class="n">handle</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="s2">"WEBVTT</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-4-36" name="__codelineno-4-36" href="#__codelineno-4-36"></a>                <span class="k">for</span> <span class="n">segment</span> <span class="ow">in</span> <span class="n">segments</span><span class="p">:</span>
+<a id="__codelineno-4-37" name="__codelineno-4-37" href="#__codelineno-4-37"></a>                    <span class="c1"># An hour of audio is minutes of work: a loop this long</span>
+<a id="__codelineno-4-38" name="__codelineno-4-38" href="#__codelineno-4-38"></a>                    <span class="c1"># that never reads `stopped` is one the user cannot escape.</span>
+<a id="__codelineno-4-39" name="__codelineno-4-39" href="#__codelineno-4-39"></a>                    <span class="k">if</span> <span class="n">work</span><span class="o">.</span><span class="n">stopped</span><span class="p">:</span>
+<a id="__codelineno-4-40" name="__codelineno-4-40" href="#__codelineno-4-40"></a>                        <span class="k">return</span>
+<a id="__codelineno-4-41" name="__codelineno-4-41" href="#__codelineno-4-41"></a>                    <span class="n">handle</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">segment</span><span class="o">.</span><span class="n">start</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> --&gt; </span><span class="si">{</span><span class="n">segment</span><span class="o">.</span><span class="n">end</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="se">\n</span><span class="s2">"</span>
+<a id="__codelineno-4-42" name="__codelineno-4-42" href="#__codelineno-4-42"></a>                                 <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">segment</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-4-43" name="__codelineno-4-43" href="#__codelineno-4-43"></a>                    <span class="n">work</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">segment</span><span class="o">.</span><span class="n">end</span><span class="p">),</span> <span class="n">segment</span><span class="o">.</span><span class="n">text</span><span class="p">[:</span><span class="mi">40</span><span class="p">])</span>
+<a id="__codelineno-4-44" name="__codelineno-4-44" href="#__codelineno-4-44"></a>
+<a id="__codelineno-4-45" name="__codelineno-4-45" href="#__codelineno-4-45"></a>        <span class="n">show</span><span class="o">.</span><span class="n">set_field</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">EPISODE</span><span class="p">,</span> <span class="n">episode_id</span><span class="p">,</span> <span class="s2">"transcript"</span><span class="p">,</span> <span class="n">written</span><span class="p">)</span>
+</code></pre></div>
+<p><code>produces=["transcript"]</code> is what makes the next step possible: anything
+declaring <code>requires=["transcript"]</code> goes from <em>waiting</em> to <em>ready</em> the moment
+this finishes, with no plugin knowing the other exists.</p>
+<hr />
+<h2 id="worked-example-asking-a-language-model">Worked example: asking a language model<a class="headerlink" href="#worked-example-asking-a-language-model" title="Permanent link">&para;</a></h2>
+<p>There is no model API yet, so you make the call. Ollama on the user's own
+machine is the path Podlibre intends to support first:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">step</span><span class="p">):</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>        <span class="n">transcript</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">show</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">EPISODE</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">episode_id</span><span class="p">,</span> <span class="s2">"transcript"</span><span class="p">)</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">transcript</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>            <span class="n">text</span> <span class="o">=</span> <span class="n">handle</span><span class="o">.</span><span class="n">read</span><span class="p">()</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">working</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">t</span><span class="p">(</span><span class="s2">"notes.writing"</span><span class="p">)):</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>            <span class="n">answer</span> <span class="o">=</span> <span class="n">requests</span><span class="o">.</span><span class="n">post</span><span class="p">(</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'ollama'</span><span class="p">,</span><span class="w"> </span><span class="s1">'http://localhost:11434'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>                <span class="s2">"/api/generate"</span><span class="p">,</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>                <span class="n">json</span><span class="o">=</span><span class="p">{</span><span class="s2">"model"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"model"</span><span class="p">,</span> <span class="s2">"llama3.1:8b"</span><span class="p">),</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>                      <span class="s2">"prompt"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Write show notes for this episode.</span><span class="se">\n\n</span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>                      <span class="s2">"stream"</span><span class="p">:</span> <span class="kc">False</span><span class="p">},</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>                <span class="n">timeout</span><span class="o">=</span><span class="mi">300</span><span class="p">)</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>            <span class="n">answer</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">show</span><span class="o">.</span><span class="n">set_field</span><span class="p">(</span><span class="n">F</span><span class="o">.</span><span class="n">EPISODE</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">episode_id</span><span class="p">,</span> <span class="s2">"description"</span><span class="p">,</span>
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>                            <span class="n">answer</span><span class="o">.</span><span class="n">json</span><span class="p">()[</span><span class="s2">"response"</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+</code></pre></div>
+<p>Two things to be honest about. <strong>Nothing meters this</strong> — the budget ceilings
+and per-plugin costs in <a href="../../architecture/models/">Language models</a> are not
+built, so a plugin calling a paid provider spends the user's money with no
+warning; say so in your description. And <strong>check Ollama's own documentation</strong>
+for the request shape, which is theirs to change, not Podlibre's.</p>
+<hr />
+<h2 id="worked-example-downloading">Worked example: downloading<a class="headerlink" href="#worked-example-downloading" title="Permanent link">&para;</a></h2>
+<p><code>fetch_all</code> in <code>plugins/rss_import/rss_import_plugin.py</code> is this: the audio,
+the covers, the transcripts and the chapter lists a feed points at, fetched one
+at a time. <code>publish_show</code> in <code>plugins/local_publish/local_publish_plugin.py</code> is
+the same loop over local files. The pattern that matters:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># One session for the lot: `requests.get` opens a connection and closes it</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="c1"># again per call, so a back catalogue pays for a TLS handshake per file.</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">working</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">t</span><span class="p">(</span><span class="s2">"import.downloading"</span><span class="p">),</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>                  <span class="n">total</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">episodes</span><span class="p">))</span> <span class="k">as</span> <span class="n">work</span><span class="p">,</span> <span class="n">requests</span><span class="o">.</span><span class="n">Session</span><span class="p">()</span> <span class="k">as</span> <span class="n">net</span><span class="p">:</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>    <span class="k">for</span> <span class="n">number</span><span class="p">,</span> <span class="n">episode</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">episodes</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>        <span class="k">if</span> <span class="n">work</span><span class="o">.</span><span class="n">stopped</span><span class="p">:</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>            <span class="k">break</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>        <span class="n">name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">episode</span><span class="p">[</span><span class="s1">'slug'</span><span class="p">]</span><span class="si">}</span><span class="s2">.mp3"</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>        <span class="n">destination</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">show</span><span class="o">.</span><span class="n">directory</span><span class="p">,</span> <span class="s2">"episodes"</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>        <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">destination</span><span class="p">),</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a>        <span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a>            <span class="n">response</span> <span class="o">=</span> <span class="n">net</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">episode</span><span class="p">[</span><span class="s2">"audio_url"</span><span class="p">],</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">120</span><span class="p">,</span>
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a>                               <span class="n">stream</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a>            <span class="n">response</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
+<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a>            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">destination</span><span class="p">,</span> <span class="s2">"wb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+<a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a>                <span class="c1"># Streamed, not `response.content`: an episode is a hundred</span>
+<a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a>                <span class="c1"># megabytes and the user is watching a progress bar.</span>
+<a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a>                <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">response</span><span class="o">.</span><span class="n">iter_content</span><span class="p">(</span><span class="n">chunk_size</span><span class="o">=</span><span class="mi">65536</span><span class="p">):</span>
+<a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a>                    <span class="n">handle</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+<a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a>        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>                        <span class="c1"># noqa: BLE001</span>
+<a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a>            <span class="c1"># One dead enclosure is ordinary: feeds outlive their hosting.</span>
+<a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a>            <span class="c1"># The episode is imported without its audio, and the rest proceed.</span>
+<a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a>            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">episode</span><span class="p">[</span><span class="s1">'slug'</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-6-24" name="__codelineno-6-24" href="#__codelineno-6-24"></a>            <span class="k">continue</span>
+<a id="__codelineno-6-25" name="__codelineno-6-25" href="#__codelineno-6-25"></a>        <span class="n">work</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
+</code></pre></div>
+<p>Note the one place a bare <code>except</code> is right: a loop over many remote things,
+where one failing must not take the other ninety-nine with it. Everywhere else,
+let it raise — <code>run()</code> reports it and the task carries the reason.</p>
+<p>Always pass a <code>timeout</code>. A request without one hangs for ever on a worker
+thread, and the task sits at the same percentage until the user quits.</p>
+<hr />
+<h2 id="replacing-something-podlibre-already-does">Replacing something Podlibre already does<a class="headerlink" href="#replacing-something-podlibre-already-does" title="Permanent link">&para;</a></h2>
+<p>A plugin does not only add. It can take over a step Podlibre or another plugin
+already serves, and it can replace a shipped plugin outright. Both are
+supported paths, not loopholes.</p>
+<h3 id="why-this-exists">Why this exists<a class="headerlink" href="#why-this-exists" title="Permanent link">&para;</a></h3>
+<p>The alternative is a fork. Somebody who wants a different transcription engine,
+an audio chain built on <code>ffmpeg</code> rather than <code>pedalboard</code>, or a metadata editor
+with their newsroom's own required fields should not have to maintain a copy of
+Podlibre to get it. Nor should they wait for a release: if the shipped
+publisher writes a feed their host chokes on, they can ship a fixed one
+themselves on the same afternoon.</p>
+<p>It is also what keeps the shipped features honest. Podlibre's own metadata
+editor is served through the same mechanism a plugin uses, so it enjoys no
+privilege a third party cannot have.</p>
+<h3 id="taking-over-a-step">Taking over a step<a class="headerlink" href="#taking-over-a-step" title="Permanent link">&para;</a></h3>
+<p>Declare a <code>Step</code> with the same id. That is the whole of it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">class</span><span class="w"> </span><span class="nc">FancyMetaPlugin</span><span class="p">(</span><span class="n">Plugin</span><span class="p">):</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span><span class="sd">"""A metadata editor with our own house fields."""</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>    <span class="n">name</span>  <span class="o">=</span> <span class="s2">"Fancy metadata"</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span><span class="n">Step</span><span class="p">(</span><span class="s2">"metadata"</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s2">"enrich"</span><span class="p">)]</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>        <span class="k">return</span> <span class="n">my_own_editor</span>
+</code></pre></div>
+<p><code>workflow.registry()</code> starts from the built-ins and lets a declared activity of
+the same id replace one, so the workflow now holds <strong>your</strong> definition of the
+step — your <code>requires</code>, your <code>produces</code>, your <code>complete</code> test — and the step
+opens your page instead of the shipped editor.</p>
+<p>This works against shell-served steps too. <code>metadata</code> and <code>show_metadata</code> are
+marked <code>shell=True</code> and open Podlibre's own field editors; a plugin declaring
+either takes it, and the shell stands aside.</p>
+<p><strong>The original is not deleted, only outranked.</strong> Switch your plugin off on the
+Plugins screen and the step goes back to whatever served it before — the shipped
+editor, or out of the workflow altogether if nothing did. That is the test to
+run before shipping a replacement: turn it off, and check the user is left
+somewhere sane.</p>
+<h3 id="two-plugins-for-the-same-step">Two plugins for the same step<a class="headerlink" href="#two-plugins-for-the-same-step" title="Permanent link">&para;</a></h3>
+<p>Podlibre is a workflow, so a step must be swappable between plugins that do the
+same job. Installing a second transcription plugin must not break the first,
+and choosing between them must not mean uninstalling one.</p>
+<p><strong>The one switched on most recently serves the step, and that is remembered.</strong>
+Switch the one in use off and the other takes over at once; switch it back on
+and it takes the step again. No reinstall, no ordering file, no restart — and
+the choice is written to <code>settings.json</code>, so it is still yours at the next
+launch. It has to be written down: plugins load in alphabetical order, so a
+rule that lived only in that order handed the step back to whichever plugin
+sorts last every time Podlibre started.</p>
+<p>Switching a plugin off does not forget that it was chosen. Switching it off is
+how you try the other one; switching it back on is how you say you meant it.</p>
+<p>Both remain installed, both keep their pages, and the Plugins screen names the
+plugin serving the step on <strong>both</strong> cards — so with two transcription plugins
+listed, you can see which one is live without switching anything. Say in your
+description which step you take over, so somebody reading the list can work out
+why their editor looks different.</p>
+<h3 id="replacing-a-whole-shipped-plugin">Replacing a whole shipped plugin<a class="headerlink" href="#replacing-a-whole-shipped-plugin" title="Permanent link">&para;</a></h3>
+<p><code>loader.discover()</code> reads the plugin directories in order and <strong>later ones
+win</strong>, with the user's own directory read after the bundled one. A folder named
+<code>local_audio</code> in the user's plugin directory replaces the shipped <code>local_audio</code>
+entirely — its steps, its fields, its page.</p>
+<p>This is the supported way to swap out stock behaviour without patching the
+application. Keep the id, change the contents.</p>
+<h3 id="what-you-cannot-replace">What you cannot replace<a class="headerlink" href="#what-you-cannot-replace" title="Permanent link">&para;</a></h3>
+<p><strong>Another owner's field.</strong> <code>register_fields</code> refuses to shadow a field defined
+by a different owner, and the install fails loudly rather than quietly changing
+whose data is whose. Take over the <em>step</em> that writes a field if you want it
+written differently; do not try to redefine the field itself.</p>
+<hr />
+<h2 id="what-else-this-makes-possible">What else this makes possible<a class="headerlink" href="#what-else-this-makes-possible" title="Permanent link">&para;</a></h2>
+<p><strong>A menu, not a plan.</strong> Nothing in this section is scheduled, promised or
+required, and none of it is needed for Podlibre to be finished — the
+<a href="../../project/roadmap/">roadmap</a> says what is. It is here because the quickest
+way to understand what a plugin surface allows is to see what could be built on
+it.</p>
+<h3 id="a-way-of-working-in-one-plugin">A way of working, in one plugin<a class="headerlink" href="#a-way-of-working-in-one-plugin" title="Permanent link">&para;</a></h3>
+<p>A plugin can offer a <strong>workflow</strong> as well as steps, so one folder can carry a
+whole way of working: the steps it needs, and the <code>Flow</code> that puts them in order
+under a name. <em>Interview show</em>, <em>solo recording published the same day</em>, <em>audio
+drama</em> — each a plugin somebody switches on, which then appears in the workflow
+editor beside the shipped ones for the user to choose.</p>
+<p>Nothing stops such a plugin serving every step itself, and nothing requires it
+to: a workflow is a list of ids, so it can name steps other plugins serve and
+simply arrange them. The ones nobody serves are drawn faded until something
+does, and a workflow where that is true of every step is not offered at all.</p>
+<h3 id="the-steps-the-shipped-workflow-leaves-open">The steps the shipped workflow leaves open<a class="headerlink" href="#the-steps-the-shipped-workflow-leaves-open" title="Permanent link">&para;</a></h3>
+<p>The episode workflow names eight steps. Three are served today: the audio
+importer, the four filters as one step, and the metadata editor, which is the
+shell's own. The other five are drawn faded, each saying which plugin it is
+waiting for:</p>
+<p><code>transcribe</code> · <code>correct_transcript</code> · <code>edit_audio</code> · <code>insert_music</code> ·
+<code>chapters</code></p>
+<p>The podcast's own workflow has three, all served: its metadata and its
+episodes by the shell, and <code>publish_show</code> by the bundled folder publisher,
+which is a plugin's slot like any other. <code>publish_host</code> is shipped beside it,
+outside the default, for a plugin that hands the whole podcast to a host.</p>
+<p>The application's own workflow has three, all served: <code>create_show</code> and
+<code>add_show</code> by the shell — making a podcast, and opening one that is already
+on this machine — and <code>import_show</code> by the bundled feed importer, which is a
+plugin's slot like any other and the one place a plugin is asked to work with
+no podcast open at all.</p>
+<p>Each is a plugin's slot, already named, already in the right phase, already
+translated. Declaring <code>Step("chapters", …)</code> puts you in it.</p>
+<p>Worth reading as a lesson in how <code>requires</code>/<code>produces</code> chain: the four audio
+filters all require <code>audio_file</code>, and for a long time <strong>nothing produced it</strong>,
+so they stayed at <em>waiting</em> — finished, tested, and unreachable. One plugin
+that writes that one field turned all four on. That is the mechanism working
+as designed, and it is why <code>produces</code> is worth declaring even when nothing
+consumes it yet.</p>
+<h3 id="podcasting-20">Podcasting 2.0<a class="headerlink" href="#podcasting-20" title="Permanent link">&para;</a></h3>
+<p>The case the field system was built for: a plugin declares a field, and an
+exporter puts it in the feed without having heard of the plugin.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chapters</td>
+<td>a waveform with markers → <code>podcast:chapters</code></td>
+</tr>
+<tr>
+<td>Transcript correction</td>
+<td>transcript beside audio; click a line to hear it</td>
+</tr>
+<tr>
+<td>Soundbites</td>
+<td>select a passage → <code>podcast:soundbite</code></td>
+</tr>
+<tr>
+<td>Persons</td>
+<td><code>podcast:person</code> with roles, and a reusable address book per show</td>
+</tr>
+<tr>
+<td>Value splits</td>
+<td><code>podcast:value</code> recipients</td>
+</tr>
+<tr>
+<td>Podroll, remote items</td>
+<td>cross-promotion between shows</td>
+</tr>
+</tbody>
+</table>
+<h3 id="with-a-language-model">With a language model<a class="headerlink" href="#with-a-language-model" title="Permanent link">&para;</a></h3>
+<p>Once a plugin has a model to call, by whatever means:</p>
+<ul>
+<li>show notes and summaries from the transcript</li>
+<li>proposed chapter marks, which a human accepts or rejects faster than placing</li>
+<li>finding quotable passages and turning them into soundbites</li>
+<li>alternative titles and descriptions to choose between</li>
+<li>translating a transcript, which with per-language <code>podcast:transcript</code> is a
+  real accessibility gain</li>
+</ul>
+<h3 id="reaching-other-services">Reaching other services<a class="headerlink" href="#reaching-other-services" title="Permanent link">&para;</a></h3>
+<p>Uploading to a host, mirroring an episode as a <code>podcast:alternateEnclosure</code>,
+announcing a release on a social network, pinging an index, or generating a
+static feed and page for somebody self-hosting from a bucket. All of them are
+the Castopod example above with different form keys.</p>
+<h3 id="things-that-are-simply-useful">Things that are simply useful<a class="headerlink" href="#things-that-are-simply-useful" title="Permanent link">&para;</a></h3>
+<p>A loudness report explaining <em>why</em> an episode misses −16 LUFS, given Podlibre
+already measures it. A silence and filler trimmer with a preview of what it
+would cut. A feed validator that says which directories would reject this show
+and why.</p>
+<hr />
+<h2 id="how-podlibre-finds-you">How Podlibre finds you<a class="headerlink" href="#how-podlibre-finds-you" title="Permanent link">&para;</a></h2>
+<p>Two rules, and no manifest:</p>
+<ol>
+<li><strong>The folder name is your id.</strong> It must be importable by Python: lowercase
+   letters, digits and underscores, not starting with a digit. <code>my-plugin</code> is
+   refused, by name, with the reason. You do <strong>not</strong> need an <code>__init__.py</code>.</li>
+<li><strong>A class whose name ends in <code>Plugin</code> is the plugin.</strong></li>
+</ol>
+<p>Every <code>.py</code> file not starting with <code>__</code> is imported, each inside its own <code>try</code>.
+A file that fails is reported and skipped, and the rest of your plugin still
+loads. A folder in the user's plugin directory replaces a bundled one of the
+same name.</p>
+<p>Say who you are, or the Plugins screen will say you did not:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">name</span>       <span class="o">=</span> <span class="s2">"Transcribe"</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">identifier</span> <span class="o">=</span> <span class="s2">"org.example.transcribe"</span>   <span class="c1"># reverse-DNS, and yours alone</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">author</span>     <span class="o">=</span> <span class="s2">"Your name"</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">version</span>    <span class="o">=</span> <span class="s2">"1.0.0"</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="n">date</span>       <span class="o">=</span> <span class="s2">"2026-10-11"</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="n">homepage</span>   <span class="o">=</span> <span class="s2">"https://example.org/transcribe"</span>   <span class="c1"># optional</span>
+</code></pre></div>
+<p>Missing ones are reported on the card, never refused — somebody halfway
+through writing a plugin should still be able to run it.</p>
+<hr />
+<h2 id="when-it-goes-wrong">When it goes wrong<a class="headerlink" href="#when-it-goes-wrong" title="Permanent link">&para;</a></h2>
+<p>A plugin that will not import is reported and skipped so that Podlibre still
+starts, which means it fails <strong>quietly</strong>. It is listed on the Plugins screen
+with the file and the reason. While you are working on one, <strong>run Podlibre from
+a terminal</strong>.</p>
+<p>Each plugin has a switch on that screen. Switching one off unregisters it and
+takes its page away at once; its steps leave the workflow with it. A plugin
+that is off is still described, so you can see what you would get back.
+The choice is remembered in <code>settings.json</code> beside your library.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 Ad Aures — documentation under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, application under <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPLv3</a>
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "content.code.copy", "content.action.edit", "search.highlight", "toc.follow"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+    
+  </body>
+</html>
