@@ -881,6 +881,11 @@ things only podcasting has — the Podcasting 2.0 tags, a chapter, a transcript;
 macOS take, since neither ships an icon theme. Symbolic icons are tinted to the current text
 colour, because a theme that changes the background does not recolour them by itself.
 
+One mark comes from neither: **Podlibre's own squid**, drawn from `ico.svg` — the logo simplified
+to a single shape with no colour in it, so it is filled with whatever ink it is asked for and
+reads at the size an icon is drawn at. It used to be a glyph in PodcastFont, which is somebody
+else's drawing of this project's own mark.
+
 Every workflow step carries its own glyph on its row, drawn quietly beside its name. They come
 from PodcastFont rather than from the desktop even where the desktop has something close: a
 column of steps drawn half in Adwaita and half in PodcastFont is a column in two different

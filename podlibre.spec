@@ -81,6 +81,8 @@ datas += present('fonts')        # PodcastFont: every workflow step's glyph,
                                  # and the licence that must travel with it
 datas += present('podlibre.svg')  # the window and taskbar icon, drawn at any size
 datas += present('squid.svg')    # the logo, drawn by the welcome and About screens
+datas += present('ico.svg')      # the same squid as one shape, drawn wherever
+                                 # Podlibre's own mark goes as an icon
 datas += present('notice.json')  # what the project says about this build,
                                  # until the repository is reached for a newer one
 

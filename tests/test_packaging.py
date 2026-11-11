@@ -227,6 +227,14 @@ class TestTheIcons(unittest.TestCase):
         with open(SPEC, encoding="utf-8") as handle:
             self.assertIn("present('podlibre.svg')", handle.read())
 
+    def test_the_mark_is_bundled_so_it_can_be_drawn_as_an_icon(self):
+        """Podlibre's own icon is drawn from this file at run time, in the
+        theme's own ink. A build without it draws nothing where the mark
+        goes, which is the quietest kind of missing."""
+        with open(SPEC, encoding="utf-8") as handle:
+            self.assertIn("present('ico.svg')", handle.read())
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "ico.svg")))
+
 
 class TestTheMacBuild(unittest.TestCase):
     """A bare executable has no icon in Finder, opens Terminal when double-

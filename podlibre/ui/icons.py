@@ -108,7 +108,6 @@ PODCAST_NAMES = {
     "value": "tag-value",
     "season": "tag-season",
     "location": "tag-location",
-    "podlibre": "podlibre",
 
     "plus": "add",
     "upload": "upload",
@@ -446,6 +445,41 @@ def _tinted(source: QIcon, colour: str, size: int, ratio: float) -> QPixmap:
     return pixmap
 
 
+#: Podlibre's own mark, which comes from Podlibre's own file rather than
+#: from the desktop or from a font: it is this project's squid, simplified
+#: to one shape so that it reads at the size an icon is drawn at.
+MARK = "podlibre"
+
+
+def mark(colour: str, size: int = SIZE, ratio: float = 2.0) -> QPixmap:
+    """The squid, as an icon, in *colour*.
+
+    One path with no colour of its own, so it is filled with the ink it is
+    asked for -- the same treatment a symbolic icon from the desktop gets,
+    and what lets the mark sit in a row of them without looking pasted in.
+
+    A null pixmap when the file is missing, which is what a build that
+    forgot to bundle it looks like: the caller draws nothing rather than a
+    broken image.
+    """
+    renderer = QSvgRenderer(paths.MARK)
+    if not renderer.isValid():
+        return QPixmap()
+    drawn = QPixmap(int(size * ratio), int(size * ratio))
+    drawn.setDevicePixelRatio(ratio)
+    drawn.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(drawn)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    renderer.render(painter, QRectF(0, 0, size, size))
+    # The shape is the mask and the colour is the ink, which is how every
+    # icon here is coloured.
+    painter.setCompositionMode(
+        QPainter.CompositionMode.CompositionMode_SourceIn)
+    painter.fillRect(drawn.rect(), QColor(colour))
+    painter.end()
+    return drawn
+
+
 def pixmap(name: str, colour: str, size: int = SIZE,
            ratio: float = 2.0) -> QPixmap:
     """An icon, from the desktop if it has one and from here if it does not.
@@ -459,6 +493,10 @@ def pixmap(name: str, colour: str, size: int = SIZE,
     asked for and forgets the device pixel ratio -- which is a blurred icon on
     every screen that has one.
     """
+    if name == MARK:
+        drawn = mark(colour, size, ratio)
+        if not drawn.isNull():
+            return drawn
     wanted = DESKTOP_NAMES.get(name)
     if wanted:
         from_desktop = QIcon.fromTheme(wanted)

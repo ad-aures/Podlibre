@@ -626,6 +626,60 @@ class TestWhatColourAnIconIsDrawnIn(unittest.TestCase):
         self.assertFalse(label.pixmap().isNull())
 
 
+class TestPodlibresOwnMark(unittest.TestCase):
+    """The squid, as an icon.
+
+    It used to come from a glyph in PodcastFont -- somebody else's drawing
+    of this project's mark, at whatever that font had. It is the project's
+    own file now: one path, no colour of its own, filled with the ink the
+    caller asks for like every other icon here.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def drawn(self, colour: str = "#ff0066"):
+        from podlibre.ui import icons
+
+        return icons.pixmap(icons.MARK, colour, 32, 2.0)
+
+    def test_there_is_a_mark_to_draw(self):
+        from podlibre import paths
+
+        self.assertTrue(os.path.isfile(paths.MARK))
+        self.assertFalse(self.drawn().isNull())
+
+    def test_it_is_drawn_in_the_ink_it_is_asked_for(self):
+        """What makes it sit in a row of symbolic icons rather than look
+        pasted in: the shape is the mask and the colour is the ink."""
+        image = self.drawn("#ff0066").toImage()
+        inked = {image.pixelColor(x, y).name()
+                 for y in range(image.height()) for x in range(image.width())
+                 if image.pixelColor(x, y).alpha() > 250}
+        self.assertEqual(inked, {"#ff0066"})
+
+    def test_and_from_the_projects_own_file_rather_than_the_desktops(self):
+        """Windows and macOS have no icon theme to ask, and no desktop has
+        an icon for this squid in any case."""
+        from unittest import mock
+
+        from PySide6.QtGui import QIcon
+
+        with mock.patch.object(QIcon, "fromTheme", return_value=QIcon()):
+            self.assertFalse(self.drawn().isNull())
+
+    def test_a_build_that_forgot_it_draws_nothing_rather_than_breaking(self):
+        from unittest import mock
+
+        from podlibre import paths
+        from podlibre.ui import icons
+
+        with mock.patch.object(paths, "MARK", "/nowhere/ico.svg"):
+            self.assertTrue(icons.mark("#ff0066").isNull())
+
+
 class TestTheLogo(unittest.TestCase):
     """Drawn from the vector at whatever size it is wanted, like the icon."""
 
