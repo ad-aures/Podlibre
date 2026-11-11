@@ -238,6 +238,13 @@ There is more than one way in:
 [CONTRIBUTING.md](CONTRIBUTING.md) has the house rules, how to run the tests, and where things
 live. Issues and discussion are on [Codeberg](https://codeberg.org/adaures/Podlibre/issues).
 
+## 🦑 Ondine
+
+Ondine is Podlibre's mascot, and there is one on your desk in about five minutes:
+**[print the sheet](docs/assets/ondine-print.pdf)** double-sided at 100 %, flipping on the long
+edge, cut along the marks and follow the five folds at the foot of the page. Four to a sheet,
+because the first one is practice.
+
 ## 💜 Who pays for this
 
 - [**NLnet Foundation**](https://nlnet.nl/project/Podlibre/) — funding the work across six
