@@ -162,9 +162,10 @@ inherit nothing. The base class is a convenience, not a second architecture.
 
 ## ⚙️ Running from source
 
-Podlibre needs Python 3.14 or newer. Its dependencies are listed, with the reason for each,
-in `requirements.txt`: Qt for the window, pluggy for the plugin system, an HTTP client for the
-plugins that fetch things, and the audio and transcription libraries the audio work needs.
+Running from source needs Python 3.14 or newer. A ready-made build needs nothing at all: it
+carries its own Python and every library with it. The dependencies are listed, with the reason for
+each, in `requirements.txt`: Qt for the window, pluggy for the plugin system, an HTTP client for
+the plugins that fetch things, and the audio and transcription libraries the audio work needs.
 Everything else — the model, the workflow engine, translation, the show file — is the standard
 library, and every one of those is tested with nothing installed.
 

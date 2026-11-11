@@ -5,8 +5,10 @@ without freezing the window.
 
 ## Before you start
 
-You need Podlibre installed, Python 3.14 or newer, and about twenty minutes. You will write
-PySide6 widgets — a little Qt, not much — because a plugin builds its own page.
+You need Podlibre and about twenty minutes. You will write PySide6 widgets — a little Qt, not
+much — because a plugin builds its own page. Your plugin runs on Podlibre's own interpreter, so a
+ready-made build is enough; running Podlibre from source, which is the easier way to watch a
+plugin fail, needs Python 3.14 or newer.
 
 Two rules are the whole of how Podlibre finds you:
 
