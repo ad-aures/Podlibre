@@ -280,6 +280,172 @@ class TestTheSidebar(WindowTestCase):
         self.assertIsNone(QSettings().value("ui/sidebar"))
 
 
+class TestTheWindowsOwnCorners(WindowTestCase):
+    """Cut round, and cut smoothly.
+
+    They were cut with a mask, which is one bit per pixel: the curve came
+    out as a staircase, and at 1.25x or 1.5x a staircase is what you see.
+    The wedges are rubbed out with an antialiased brush instead, so the
+    half-covered pixels along the edge keep half their alpha -- which is the
+    whole of what makes a curve look like one.
+    """
+
+    def drawn(self, window) -> "QImage":
+        from PySide6.QtGui import QImage
+        from podlibre import paths as _paths
+        from podlibre.ui import theme as theming
+
+        # The sheet is what paints a background at all: with none, every
+        # pixel of the window is transparent and its corners say nothing.
+        self.addCleanup(self.app.setStyleSheet, self.app.styleSheet())
+        self.app.setStyleSheet(theming.stylesheet(
+            theming.discover(_paths.THEMES)["light"], 10.0))
+        window.resize(900, 600)
+        window.round_the_corners()
+        # Premultiplied alpha, because what is asked of it is how much of
+        # each pixel survived the erasing.
+        image = QImage(window.size(),
+                       QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(0)
+        window.render(image)
+        return image
+
+    def corners(self, image) -> list:
+        """The alpha of the outermost pixel of each corner."""
+        right, bottom = image.width() - 1, image.height() - 1
+        return [image.pixelColor(x, y).alpha() for x, y in
+                ((0, 0), (right, 0), (0, bottom), (right, bottom))]
+
+    def edge(self, image) -> list:
+        """The alpha down the left-hand side of the top-left corner."""
+        return [image.pixelColor(0, y).alpha()
+                for y in range(MainWindow.CORNER + 1)]
+
+    def test_all_four_are_cut_away(self):
+        self.assertEqual(self.corners(self.drawn(self.window())),
+                         [0, 0, 0, 0])
+
+    def test_and_the_edge_is_antialiased_rather_than_a_staircase(self):
+        """A mask could only answer 0 or 255. Anything in between is a
+        pixel the curve passes through."""
+        between = [a for a in self.edge(self.drawn(self.window()))
+                   if 0 < a < 255]
+        self.assertGreaterEqual(len(between), 3, self.edge(
+            self.drawn(self.window())))
+
+    def test_the_alpha_climbs_towards_the_straight_edge(self):
+        """Down the side of the curve and not in and out of it, which is
+        what a polygon approximation gave."""
+        alphas = self.edge(self.drawn(self.window()))
+        self.assertEqual(alphas, sorted(alphas))
+        self.assertEqual(alphas[-1], 255)
+
+
+
+class TestTheGripInTheCorner(WindowTestCase):
+    """A window with no frame has no corner to pull, so it is given one.
+
+    Qt's own grip is three diagonal scratches drawn by the style, in ink no
+    theme chose. These are the window's own dots, and they are pinned to the
+    corner rather than carried at the end of the status row -- the row is
+    twelve pixels in from the edge and five up from the foot, which left
+    them floating inside the corner rather than sitting in it.
+    """
+
+    def shown(self) -> MainWindow:
+        window = self.window()
+        window.show()
+        self.addCleanup(window.hide)
+        QApplication.processEvents()
+        return window
+
+    def inset(self, window) -> tuple:
+        """How far the grip is from the two edges it belongs to."""
+        grip, handle = window.panel._grip, window.panel.handle
+        return (handle.width() - grip.geometry().right() - 1,
+                handle.height() - grip.geometry().bottom() - 1)
+
+    def test_it_sits_in_the_corner_of_the_window(self):
+        window = self.shown()
+        edge = window.panel.GRIP_EDGE
+        self.assertEqual(self.inset(window), (edge, edge))
+
+    def test_and_stays_there_when_the_window_is_resized(self):
+        window = self.shown()
+        window.resize(700, 520)
+        QApplication.processEvents()
+        edge = window.panel.GRIP_EDGE
+        self.assertEqual(self.inset(window), (edge, edge))
+
+    def test_the_row_keeps_its_room_so_nothing_runs_under_it(self):
+        """It is not in the row any more, and a status line that ran under
+        the dots would be worse than one that stops short of them."""
+        window = self.shown()
+        row = window.panel._along
+        last = row.itemAt(row.count() - 1)
+        self.assertIsNone(last.widget())
+        self.assertEqual(last.sizeHint().width(), window.panel._grip.width())
+
+    def test_and_gives_it_back_when_the_drawer_takes_the_grip_away(self):
+        window = self.shown()
+        window.open_panel("errors")
+        row = window.panel._along
+        last = row.itemAt(row.count() - 1)
+        self.assertIs(last.widget(), window.panel._close)
+
+    def painted(self, grip):
+        from PySide6.QtGui import QImage
+
+        image = QImage(grip.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(0)
+        grip.render(image)
+        return image
+
+    def test_the_dots_are_the_themes_own_quietest_ink(self):
+        """Qt's grip is drawn by the style, in whatever the palette says,
+        which on the dark theme is a scratch nobody can see -- and text ink
+        in the corner of every window is a smudge the eye goes back to."""
+        from podlibre.ui import theme as theming
+
+        window = self.shown()
+        grip = window.panel._grip
+        drawn = self.painted(grip)
+        corner = drawn.pixelColor(grip.width() - grip.INSET - 2,
+                                  grip.height() - grip.INSET - 2)
+        self.assertEqual(corner.name(), theming.in_force().colours["line"])
+
+    def test_and_there_are_six_of_them_in_a_triangle(self):
+        """Three along the bottom, then two, then one: the shape every grip
+        has had, without the scratches."""
+        from podlibre.ui import theme as theming
+
+        window = self.shown()
+        grip = window.panel._grip
+        drawn = self.painted(grip)
+        quiet = theming.in_force().colours["line"]
+        rows = [sum(1 for x in range(drawn.width())
+                    if drawn.pixelColor(x, y).name() == quiet)
+                for y in range(drawn.height())]
+        # Counted by the rows that have any ink in them at all: a dot is a
+        # few pixels across, so the count per row is the dots in it.
+        inked = [count for count in rows if count]
+        self.assertEqual(len(inked), grip.DEEP * 2, rows)
+
+    def test_a_shade_stronger_under_the_pointer(self):
+        """It is a handle, not a thing to read: quiet until it is wanted."""
+        from PySide6.QtCore import QEvent, QPointF
+        from PySide6.QtGui import QEnterEvent
+
+        window = self.shown()
+        grip = window.panel._grip
+        faint = grip.ink().name()
+        QApplication.sendEvent(grip, QEnterEvent(QPointF(5, 5), QPointF(5, 5),
+                                                 QPointF(5, 5)))
+        self.assertNotEqual(grip.ink().name(), faint)
+        QApplication.sendEvent(grip, QEvent(QEvent.Type.Leave))
+        self.assertEqual(grip.ink().name(), faint)
+
+
 class TestThePalette(WindowTestCase):
     def filled(self) -> MainWindow:
         window = self.window()
@@ -1929,15 +2095,18 @@ class TestTheDrawerAtTheFoot(WindowTestCase):
         window.panel.close_panel()
         self.assertFalse(window.panel._close.isVisibleTo(window.panel))
 
-    def test_the_cross_and_the_grip_stay_at_the_end_of_the_row(self):
+    def test_the_cross_stays_at_the_end_of_the_row(self):
         """Tabs arrive as plugins do, and each of them would otherwise land
-        to the right of them -- which is how the grip for resizing the
-        window came to sit in the middle of the strip."""
+        to the right of it -- which is how the grip for resizing the window
+        came to sit in the middle of the strip. The grip itself is not in
+        the row any more: it is pinned to the corner, which is the one place
+        a late tab cannot push it out of."""
         window = self.window()
         window.open_panel("errors")
         window.panel.add_tab("late", "Late", QWidget())
-        row = widgets_in(window.panel.handle.layout())
-        self.assertEqual(row[-2:], [window.panel._close, window.panel._grip])
+        row = [one for one in widgets_in(window.panel.handle.layout())
+               if one is not None]
+        self.assertEqual(row[-1], window.panel._close)
 
     def test_the_grip_is_only_there_when_the_strip_is_the_foot(self):
         """Open, the strip is the drawer's lid, and a corner to pull that
@@ -3353,25 +3522,34 @@ class TestTheWindowDrawsItsOwnFrame(WindowTestCase):
 
     def test_the_corners_are_cut_round(self):
         """A bare rectangle among the desktop's rounded windows reads as a
-        window that has lost its frame."""
+        window that has lost its frame.
+
+        Asked of the shape that is rubbed out, which is what the cut is
+        now: it used to be a mask, and a mask is one bit per pixel -- the
+        curve came out as a staircase. How smooth the edge is belongs to
+        `TestTheWindowsOwnCorners`, which counts the alpha along it.
+        """
+        from PySide6.QtCore import QPointF
+
         window = self.shown()
         inside = window.centralWidget()
-        self.assertFalse(inside.mask().contains(QPoint(0, 0)),
-                         "the top left corner is square")
-        self.assertFalse(inside.mask().contains(
-            QPoint(inside.width() - 1, inside.height() - 1)),
+        wedges = window._corners.wedges()
+        self.assertTrue(wedges.contains(QPointF(0, 0)),
+                        "the top left corner is square")
+        self.assertTrue(wedges.contains(
+            QPointF(inside.width() - 1, inside.height() - 1)),
             "the bottom right corner is square")
-        self.assertTrue(inside.mask().contains(
-            QPoint(inside.width() // 2, inside.height() // 2)))
+        self.assertFalse(wedges.contains(
+            QPointF(inside.width() / 2, inside.height() / 2)))
 
     def test_and_the_cut_is_the_size_of_the_window(self):
-        """The mask is made from the central widget's own rectangle, which
-        is the thing that has to have been laid out first."""
+        """It is made from the central widget's own rectangle, which is the
+        thing that has to have been laid out first."""
         window = self.shown()
         window.resize(1000, 640)
         QApplication.processEvents()
         inside = window.centralWidget()
-        self.assertEqual(inside.mask().boundingRect(), inside.rect())
+        self.assertEqual(window._corners.geometry(), inside.rect())
 
     def test_and_what_is_cut_away_is_see_through(self):
         """A cut corner on an opaque window would show the window's own
@@ -3385,10 +3563,10 @@ class TestTheWindowDrawsItsOwnFrame(WindowTestCase):
         window = self.shown()
         window.showMaximized()
         QApplication.processEvents()
-        self.assertTrue(window.centralWidget().mask().isEmpty())
+        self.assertFalse(window._corners.isVisible())
         window.showNormal()
         QApplication.processEvents()
-        self.assertFalse(window.centralWidget().mask().isEmpty())
+        self.assertTrue(window._corners.isVisible())
 
     def test_the_edges_are_for_resizing(self):
         """A press five pixels in is the window's, not the page's."""

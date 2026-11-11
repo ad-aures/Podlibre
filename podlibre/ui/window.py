@@ -15,12 +15,13 @@ from PySide6.QtCore import (QEasingCurve, QEvent, QPoint, QPointF,
                            QPropertyAnimation, QRectF, QSettings, QSize, Qt,
                            Signal)
 from PySide6.QtGui import (QColor, QFont, QIcon, QImageReader, QKeySequence,
-                           QPainter, QPainterPath, QPixmap, QRegion,
+                           QPainter, QPainterPath, QPixmap,
                            QShortcut)
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit,
                               QListWidget, QListWidgetItem, QMainWindow,
                               QMenu, QMessageBox, QProgressBar, QPushButton,
                               QScrollArea, QSizeGrip, QSizePolicy,
+                              QSpacerItem,
                               QStackedWidget, QToolButton, QVBoxLayout,
                               QWidget)
 
@@ -1580,7 +1581,17 @@ class BottomPanel(QWidget):
         # A window with no frame has no corner to pull, so it is given one.
         # The edges answer to a press as well, but a grip is the one that
         # can be seen.
-        self._grip = QSizeGrip(self.handle)
+        #
+        # Pinned to the handle's corner rather than carried at the end of
+        # its row: the row is inset twelve pixels from the window's edge and
+        # five from its foot, which left the dots floating inside the corner
+        # rather than sitting in it. The row is given the room anyway, so
+        # the words never run under them.
+        self._grip = _Grip(self.handle)
+        self._room = QSpacerItem(self._grip.width(), 0,
+                                 QSizePolicy.Policy.Fixed,
+                                 QSizePolicy.Policy.Minimum)
+        self.handle.installEventFilter(self)
         self._sign()
 
         self._column = QVBoxLayout(self)
@@ -1636,9 +1647,33 @@ class BottomPanel(QWidget):
         self._close.setVisible(bool(self._open))
         self._close.setToolTip(t("panel.hide"))
         self._grip.setVisible(not self._open)
-        for control in (self._close, self._grip):
-            self._along.removeWidget(control)
-            self._along.addWidget(control, 0, Qt.AlignmentFlag.AlignBottom)
+        self._along.removeWidget(self._close)
+        self._along.addWidget(self._close, 0, Qt.AlignmentFlag.AlignBottom)
+        # The grip is not in the row, so the row is given its width back as
+        # empty space -- and only while the grip is there to fill it.
+        self._along.removeItem(self._room)
+        if not self._open:
+            self._along.addItem(self._room)
+        self._place_grip()
+
+    #: How far the grip sits from the window's two edges. The same both
+    #: ways: a corner ornament nearer one edge than the other reads as a
+    #: mistake rather than as a corner.
+    GRIP_EDGE = 5
+
+    def _place_grip(self) -> None:
+        """In the window's own corner, which is the handle's corner while
+        the handle is the foot of the window."""
+        self._grip.move(
+            self.handle.width() - self._grip.width() - self.GRIP_EDGE,
+            self.handle.height() - self._grip.height() - self.GRIP_EDGE)
+        self._grip.raise_()
+
+    def eventFilter(self, watched, event):
+        """The handle changed size, so the corner moved."""
+        if watched is self.handle and event.type() == QEvent.Type.Resize:
+            self._place_grip()
+        return super().eventFilter(watched, event)
 
     def add_tab(self, key: str, title: str, widget: QWidget) -> None:
         """Put *widget* in the drawer, with a button on the handle."""
@@ -2169,6 +2204,116 @@ class CommandPalette(QFrame):
         super().keyPressEvent(event)
 
 
+class _Grip(QSizeGrip):
+    """The corner to pull the window bigger by.
+
+    Qt's own is three diagonal scratches drawn by the style: ink the theme
+    never chose, in a corner the window has just cut round. These are six
+    dots in the faint text colour, lit a shade brighter while the pointer is
+    on them, and painted rather than clipped so they keep their edges on a
+    screen at any scale.
+
+    A `QSizeGrip` still, because the resizing underneath it is the window
+    manager's and worth nothing of ours.
+    """
+
+    #: A triangle three deep, the gap between the centres, and how big a dot
+    #: is. Three along the bottom, then two, then one: the shape every grip
+    #: has had since the first one, without the scratches.
+    DEEP = 3
+    STEP = 5
+    DOT = 1.6
+    #: Clear of the widget's own edge, so no dot is half a dot.
+    INSET = 2
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        side = self.INSET + self.DEEP * self.STEP
+        self.setFixedSize(side, side)
+        self._lit = False
+
+    def enterEvent(self, event):
+        super().enterEvent(event)
+        self._lit = True
+        self.update()
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self._lit = False
+        self.update()
+
+    def ink(self) -> QColor:
+        """The quietest mark the theme has, and a step up under the pointer.
+
+        The line colour rather than the faint text colour: this is a handle
+        and not a thing to read, and text ink in the corner of every window
+        was a smudge the eye kept going back to. It still shows in both
+        themes -- the line is darker than the strip in the light one and
+        lighter in the dark one.
+        """
+        from .theme import in_force
+
+        colours = in_force().colours
+        return QColor(colours["text_faint" if self._lit else "line"])
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self.ink())
+        right = self.width() - self.INSET - self.DOT
+        bottom = self.height() - self.INSET - self.DOT
+        for row in range(self.DEEP):
+            for column in range(self.DEEP - row):
+                painter.drawEllipse(
+                    QPointF(right - column * self.STEP,
+                            bottom - row * self.STEP), self.DOT, self.DOT)
+
+
+class _Corners(QWidget):
+    """The window's rounded corners, rubbed out rather than masked.
+
+    A widget mask is one bit per pixel, so a cut corner is a staircase. This
+    sits over everything and erases what falls outside the rounded rectangle
+    with antialiasing on, so the edge keeps the half-covered pixels that
+    make it look like a curve -- and the window is translucent underneath,
+    so what is erased shows the desktop.
+
+    Qt repaints every widget touching a dirty region from the bottom up, so
+    this one is painted after whatever was redrawn beneath it and the
+    corners survive a hover, a theme change or a page.
+    """
+
+    def __init__(self, radius: int, parent=None):
+        super().__init__(parent)
+        self._radius = radius
+        # It lies over the whole window: it must take no click, and it must
+        # not fill itself before erasing, or it would erase its own paint.
+        for attribute in (Qt.WidgetAttribute.WA_TransparentForMouseEvents,
+                          Qt.WidgetAttribute.WA_NoSystemBackground,
+                          Qt.WidgetAttribute.WA_TranslucentBackground):
+            self.setAttribute(attribute, True)
+
+    def wedges(self) -> QPainterPath:
+        """What is outside the rounded rectangle: the four corner wedges."""
+        whole = QPainterPath()
+        whole.addRect(QRectF(self.rect()))
+        rounded = QPainterPath()
+        rounded.addRoundedRect(QRectF(self.rect()), self._radius,
+                               self._radius)
+        return whole.subtracted(rounded)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        # Erasing, not painting: the colour is thrown away and the coverage
+        # is kept, which is what takes the alpha of a half-covered pixel
+        # half way down rather than all the way.
+        painter.setCompositionMode(
+            QPainter.CompositionMode.CompositionMode_DestinationOut)
+        painter.fillPath(self.wedges(), Qt.GlobalColor.black)
+
+
 class MainWindow(QMainWindow):
     """Podlibre's window.
 
@@ -2266,6 +2411,8 @@ class MainWindow(QMainWindow):
         #: The open show, set by the launcher. A workflow belongs to a podcast,
         #: so the editor needs to know which one is in hand.
         self.current_show = None
+        #: The widget that rubs the corners out, made with the central widget.
+        self._corners = None
         #: What the header says for each page. Filled for the shell's own
         #: pages at the end of __init__, and by mount_plugin_screen for others.
         self._page_titles: dict[str, str] = {}
@@ -3309,14 +3456,13 @@ class MainWindow(QMainWindow):
         among rounded ones reads as a window whose decorations have gone
         missing.
 
-        The cut is a mask because anything at all can be in a corner -- the
-        header, the status strip, a plugin's panel in the open drawer -- and
-        a mask cuts whatever is there without each of them having to know.
-        It goes on the central widget rather than on the window: a mask on a
-        window is the window manager's to honour, and Wayland has nothing to
-        honour it with, while a mask on a widget is Qt's own clipping and
-        works everywhere. What is cut away shows the window beneath, which
-        paints nothing there because it is translucent.
+        The cut is an erasure rather than a mask. A mask is one bit per
+        pixel -- in or out -- so the corner came out as a visible staircase;
+        `_Corners` rubs the four wedges out with an antialiased brush
+        instead, which leaves a smooth edge. It covers the whole window
+        because anything at all can be in a corner -- the header, the status
+        strip, a plugin's panel in the open drawer -- and rubbing out
+        whatever is there asks nothing of any of them.
 
         Square again when the window is maximised: there is no desktop in
         the corner for the cut to show, and the desktop squares its own
@@ -3325,12 +3471,12 @@ class MainWindow(QMainWindow):
         inside = self.centralWidget()
         if inside is None:
             return
-        if self.isMaximized() or self.isFullScreen():
-            inside.clearMask()
-            return
-        shape = QPainterPath()
-        shape.addRoundedRect(QRectF(inside.rect()), self.CORNER, self.CORNER)
-        inside.setMask(QRegion(shape.toFillPolygon().toPolygon()))
+        if self._corners is None:
+            self._corners = _Corners(self.CORNER, inside)
+        self._corners.setGeometry(inside.rect())
+        self._corners.raise_()
+        self._corners.setVisible(not (self.isMaximized()
+                                      or self.isFullScreen()))
 
     def changeEvent(self, event):
         """Maximised or restored: the corners follow the window's state."""

@@ -9,14 +9,16 @@ below are the result.
 
 ## The header bar
 
-**There is no title bar.** It said the name of the application above a header that says where
-you are, which is a row of pixels spent on something the task switcher already knows. The window
-draws its own frame instead: minimise, maximise and close sit at the right end of the header,
-dragging the bar moves the window and a double-click on it maximises, a press at any edge
-resizes, and the status strip carries a grip in its corner for the hand that wants something to
-pull. The move and the resize are handed to the window manager rather than followed by hand,
-which is what keeps snapping, tiling and the shadow under the window working; where a platform
-refuses to take the drag, the bar moves the window itself, so there is never no way to move it.
+**There is no title bar.** It said the name of the application above a header that says where you
+are, which is a row of pixels spent on something the task switcher already knows. The window draws
+its own frame instead: minimise, maximise and close sit at the right end of the header, dragging
+the bar moves the window and a double-click on it maximises, a press at any edge resizes, and the
+status strip carries a grip in its corner for the hand that wants something to pull — six dots in
+the line colour, the quietest ink the theme has, pinned to the corner itself and brightening under
+the pointer, rather than the diagonal scratches Qt's own grip draws in ink no theme chose. The move and the resize are
+handed to the window manager rather than followed by hand, which is what keeps snapping, tiling
+and the shadow under the window working; where a platform refuses to take the drag, the bar moves
+the window itself, so there is never no way to move it.
 
 **How wide the window is, is yours.** It opens at 1100 by 720 or at whatever the screen has
 room for, whichever is smaller — a window born wider than the screen puts one of its edges out
@@ -28,10 +30,14 @@ in the status line, grew the window past the edge of the screen and left it ther
 
 **The corners are cut round**, twelve pixels, which is what the desktop cuts its own windows by.
 A frameless window is a bare rectangle, and a bare rectangle among rounded ones reads as a window
-whose decorations have gone missing. The cut is a mask on the central widget rather than a shape
-painted behind it: anything at all can be in a corner — the header, the status strip, a plugin's
-panel in the open drawer — and a mask cuts whatever is there without each of them having to know.
-A maximised window is square again; there is no desktop in its corner for the cut to show.
+whose decorations have gone missing. The cut is an **erasure over the whole window** rather than a
+shape painted behind it: anything at all can be in a corner — the header, the status strip, a
+plugin's panel in the open drawer — and rubbing out whatever is there asks nothing of any of them.
+It was a mask, which is one bit per pixel: in or out, so the curve came out as a staircase, and on
+a screen at 1.25x or 1.5x a staircase is what you saw. The wedges are rubbed out with an
+antialiased brush instead, so a pixel the curve half covers keeps half its alpha, which is the
+whole of what makes a curve look like one. A maximised window is square again; there is no desktop
+in its corner for the cut to show.
 
 Minimise, maximise and close are **three circles**, as they are in GNOME's own windows.
 
@@ -676,13 +682,16 @@ does **the cross at the end of the strip**, which is there only while there is a
 A tab is what opens one — the row of them says what is in there — so the sign that opened
 *whichever was last* was a second way in with nothing of its own to say.
 
-**The handle rides on top of the drawer when it is open** and goes back to the foot of the
-window when it shuts. A tab belongs above what it opens: with the row left underneath, the eye
-went down past a page of tasks to find the word *Tasks* below it. The line the strip carries
-moves with it — above when it is the floor, below when it is the lid. **The grip for resizing
-the window is on it only while it is the floor**, and last on the row: a corner to pull that is
-not in the corner is a corner to pull by mistake, and it had been sitting in the middle of the
-strip with the tabs to the right of it.
+**The handle rides on top of the drawer when it is open** and goes back to the foot of the window
+when it shuts. A tab belongs above what it opens: with the row left underneath, the eye went down
+past a page of tasks to find the word *Tasks* below it. The line the strip carries moves with it —
+above when it is the floor, below when it is the lid. **The grip for resizing the window is on it
+only while it is the floor**, and it is pinned to the corner rather than carried at the end of the
+row: a corner to pull that is not in the corner is a corner to pull by mistake, and it had been
+sitting in the middle of the strip with the tabs to the right of it. Carried in the row it was
+tidy but wrong — the row is twelve pixels in from the window's edge and five up from its foot,
+which left the dots floating inside the corner rather than sitting in it. The row keeps the width
+anyway, so the status line never runs under them.
 
 **Tasks.** Everything slow is listed, with its progress and a Stop button. Each card says when
 the work started and how long it has been going — *Started 14:32:05 · 1:32 so far*, and *took
