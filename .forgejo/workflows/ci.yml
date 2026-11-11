@@ -38,7 +38,7 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends \
             libgl1 libegl1 libxcb1 libxkbcommon0 libdbus-1-3 \
-            libfontconfig1 libfreetype6 libglib2.0-0
+            libfontconfig1 libfreetype6 libglib2.0-0 libpulse0
 
       - name: Dependencies
         run: pip install --no-cache-dir -r requirements.txt
@@ -71,7 +71,7 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends \
             libgl1 libegl1 libxcb1 libxkbcommon0 libdbus-1-3 \
-            libfontconfig1 libfreetype6 libglib2.0-0
+            libfontconfig1 libfreetype6 libglib2.0-0 libpulse0
 
       - name: Dependencies
         run: pip install --no-cache-dir -r requirements-build.txt
