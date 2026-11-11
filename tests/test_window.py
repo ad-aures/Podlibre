@@ -446,6 +446,93 @@ class TestTheGripInTheCorner(WindowTestCase):
         self.assertEqual(grip.ink().name(), faint)
 
 
+class TestHowLargeTheWindowWasLeft(WindowTestCase):
+    """A window dragged to the size somebody wants it should be that size
+    the next time they open it.
+
+    Qt's own blob rather than a width and a height: it carries where the
+    window was and which screen it was on, and half an answer -- the right
+    size on the wrong monitor -- is worse than none.
+    """
+
+    def asked_for(self) -> int:
+        """The width a first run opens at on this machine: the screen may
+        have less room than Podlibre asks for, and the offscreen platform
+        reports 800."""
+        screen = QApplication.primaryScreen()
+        if screen is None:
+            return MainWindow.WANTED[0]
+        return min(MainWindow.WANTED[0], screen.availableGeometry().width())
+
+    def test_a_first_run_opens_at_the_size_podlibre_asks_for(self):
+        self.assertEqual(self.window().size().width(), self.asked_for())
+
+    def test_closing_writes_down_how_it_was_left(self):
+        from podlibre.ui.recents import GEOMETRY
+
+        window = self.window()
+        window.resize(640, 480)
+        window.close()
+        self.assertTrue(QSettings().value(GEOMETRY))
+
+    def test_and_the_next_one_opens_at_it(self):
+        window = self.window()
+        window.resize(640, 480)
+        window.close()
+        self.assertEqual(self.window().size(), window.size())
+
+    def test_quitting_writes_it_down_too(self):
+        """`QApplication.quit` sends no close event, so Ctrl+Q, the Prompt
+        and the menu -- every way out but the window manager's -- would
+        each have thrown the size away on the way past."""
+        from podlibre.ui.recents import GEOMETRY
+
+        window = self.window()
+        window.resize(640, 480)
+        with mock.patch.object(QApplication, "quit") as quit_called:
+            window.quit()
+        self.assertTrue(quit_called.called)
+        self.assertTrue(QSettings().value(GEOMETRY))
+
+    def test_and_every_way_out_goes_through_it(self):
+        """Three call sites used to quit the application directly."""
+        window = self.window()
+        quits = [action for action in window.menu().actions()
+                 if action.text() == i18n.t("command.quit")]
+        self.assertEqual(len(quits), 1)
+        with mock.patch.object(window, "quit") as asked:
+            quits[0].trigger()
+        self.assertTrue(asked.called)
+
+    def test_a_settings_file_full_of_nonsense_opens_at_the_usual_size(self):
+        """It is a text file somebody can edit, and a window that refuses to
+        open is worse than one that forgot where it was."""
+        from podlibre.ui.recents import GEOMETRY
+
+        QSettings().setValue(GEOMETRY, "not a geometry at all")
+        self.assertEqual(self.window().size().width(), self.asked_for())
+
+    def test_the_default_size_is_what_a_reset_goes_back_to(self):
+        window = self.window()
+        window.resize(640, 480)
+        window.default_size()
+        self.assertEqual(window.size().width(), self.asked_for())
+
+    def test_and_a_maximised_window_is_let_go_first(self):
+        """Resizing a maximised window does nothing at all: the window
+        manager is holding it."""
+        window = self.window()
+        window.show()
+        self.addCleanup(window.hide)
+        window.showMaximized()
+        QApplication.processEvents()
+        if not window.isMaximized():
+            self.skipTest("this platform does not maximise")
+        window.default_size()
+        QApplication.processEvents()
+        self.assertFalse(window.isMaximized())
+
+
 class TestThePalette(WindowTestCase):
     def filled(self) -> MainWindow:
         window = self.window()

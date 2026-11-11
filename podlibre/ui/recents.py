@@ -40,6 +40,10 @@ TEXT_SIZE = "ui/text_size"
 #: Which theme is drawn, by its id, and which language it is drawn in.
 THEME = "ui/theme"
 LANGUAGE = "ui/language"
+#: How large the window was, and where. Qt's own blob: it carries the size,
+#: the place, which screen and whether the window was maximised, and it is
+#: the only thing that can put all four back.
+GEOMETRY = "ui/geometry"
 
 #: How many openings are remembered. Longer than any home page is, so that
 #: pinning something a fortnight old still finds it in the order; short

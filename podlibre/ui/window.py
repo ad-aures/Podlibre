@@ -11,7 +11,7 @@ holds places rather than actions, boxed lists, and one accent used sparingly.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import (QEasingCurve, QEvent, QPoint, QPointF,
+from PySide6.QtCore import (QByteArray, QEasingCurve, QEvent, QPoint, QPointF,
                            QPropertyAnimation, QRectF, QSettings, QSize, Qt,
                            Signal)
 from PySide6.QtGui import (QColor, QFont, QIcon, QImageReader, QKeySequence,
@@ -35,7 +35,7 @@ from .. import log as L
 from .fields_editor import FieldsEditor
 from .player import COVER as PLAYER_COVER
 from .player import Player
-from .recents import LAST_PAGE
+from .recents import GEOMETRY, LAST_PAGE
 from .screens import (ErrorsPanel, HomeScreen, LogPanel, PILL,
                       PluginsScreen, SettingsScreen, ShowScreen, ShowsScreen,
                       TasksScreen, _clear, _label, _Lines, _state_mark)
@@ -2389,7 +2389,7 @@ class MainWindow(QMainWindow):
         # So that the corners cut away by `round_the_corners` show the
         # desktop rather than a square of the window's own colour.
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self._open_at(*self.WANTED)
+        self._open_at_remembered()
         self.registry = registry or Registry()
         self._serving: dict[str, str] = {}
         #: Set by the launcher: how to build the shell's commands again after
@@ -2625,7 +2625,7 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+D"), self, self.bookmark_requested.emit)
         # Standard on every desktop Podlibre runs on, and the command for it
         # already existed with no way to reach it from the keyboard.
-        QShortcut(QKeySequence("Ctrl+Q"), self, QApplication.quit)
+        QShortcut(QKeySequence("Ctrl+Q"), self, self.quit)
         QShortcut(QKeySequence("Ctrl+K"), self, self.open_palette)
         QShortcut(QKeySequence("Ctrl+Shift+P"), self, self.open_palette)
         # The two function keys every application on this desktop answers
@@ -3449,6 +3449,54 @@ class MainWindow(QMainWindow):
             height = min(height, room.height())
         self.resize(width, height)
 
+    def _open_at_remembered(self) -> None:
+        """However large the window was left, or the size a first run opens
+        at.
+
+        Qt's own blob rather than a width and a height: it carries where the
+        window was and which screen it was on as well, and somebody who
+        works on a second monitor is owed the whole answer.
+
+        A blob Qt will not read -- a settings file edited by hand, or one
+        written by a Qt that stored it differently -- is no reason to refuse
+        to open: it falls back to the size a first run has.
+        """
+        self._open_at(*self.WANTED)
+        kept = self._settings.value(GEOMETRY)
+        if isinstance(kept, (QByteArray, bytes)) and len(kept):
+            self.restoreGeometry(QByteArray(kept))
+
+    def remember_geometry(self) -> None:
+        """Keep the size and the place for the next launch."""
+        self._settings.setValue(GEOMETRY, self.saveGeometry())
+
+    def default_size(self) -> None:
+        """Back to the size a first run opens at, and nothing remembered.
+
+        What the Settings page's reset calls: forgetting how large the
+        window was while leaving it that large is a file that disagrees with
+        what is on screen.
+        """
+        if self.isMaximized() or self.isFullScreen():
+            self.showNormal()
+        self._open_at(*self.WANTED)
+
+    def closeEvent(self, event):
+        """On the way out, write down how the window was left."""
+        self.remember_geometry()
+        super().closeEvent(event)
+
+    def quit(self) -> None:
+        """Leave, having written down how the window was left.
+
+        Every way out goes through here. `QApplication.quit` sends no close
+        event, so Ctrl+Q, the Prompt and the menu -- which is to say every
+        way out but the window manager's -- would each have thrown the size
+        away on the way past.
+        """
+        self.remember_geometry()
+        QApplication.quit()
+
     def round_the_corners(self) -> None:
         """Cut the corners off, the way the desktop cuts every other window.
 
@@ -3559,7 +3607,7 @@ class MainWindow(QMainWindow):
         menu.addAction(t("nav.log"), lambda: self.open_panel("log"))
         menu.addSeparator()
         menu.addAction(t("menu.about"), self.about_requested.emit)
-        menu.addAction(t("command.quit"), QApplication.quit)
+        menu.addAction(t("command.quit"), self.quit)
         return menu
 
     def open_menu(self) -> None:

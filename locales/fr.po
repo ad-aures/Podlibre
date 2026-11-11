@@ -327,7 +327,7 @@ msgid "prefs.reset_button"
 msgstr "Réinitialiser"
 
 msgid "prefs.reset_confirm"
-msgstr "Tous les réglages seront oubliés : le thème, la langue, la taille du texte, le point de départ de Podlibre, l'ordre et les épingles de la page d'accueil, les extensions désactivées, et ce que chaque extension a gardé pour elle — une adresse ou une clé comprise. Podlibre oublie aussi où sont vos podcasts, et la page d'accueil repart donc vide : aucun dossier n'est touché, rien n'est supprimé, et un podcast revient en désignant son dossier. C'est irréversible."
+msgstr "Tous les réglages seront oubliés : le thème, la langue, la taille du texte, la taille de la fenêtre, le point de départ de Podlibre, l'ordre et les épingles de la page d'accueil, les extensions désactivées, et ce que chaque extension a gardé pour elle — une adresse ou une clé comprise. Podlibre oublie aussi où sont vos podcasts, et la page d'accueil repart donc vide : aucun dossier n'est touché, rien n'est supprimé, et un podcast revient en désignant son dossier. C'est irréversible."
 
 msgid "prefs.reset_done"
 msgstr "Tous les réglages ont été oubliés."

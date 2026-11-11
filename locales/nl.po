@@ -327,7 +327,7 @@ msgid "prefs.reset_button"
 msgstr "Wissen"
 
 msgid "prefs.reset_confirm"
-msgstr "Elke instelling wordt vergeten: het thema, de taal, de tekstgrootte, waar Podlibre opent, de volgorde en wat op de startpagina is vastgezet, welke extensies uitgeschakeld zijn en wat elke extensie voor zichzelf bewaarde — een adres of een sleutel daarbij. Podlibre vergeet ook waar uw podcasts staan, dus de startpagina begint leeg: geen map wordt aangeraakt, niets wordt verwijderd, en een podcast komt terug door opnieuw naar zijn map te wijzen. Dit kan niet ongedaan worden gemaakt."
+msgstr "Elke instelling wordt vergeten: het thema, de taal, de tekstgrootte, de venstergrootte, waar Podlibre opent, de volgorde en wat op de startpagina is vastgezet, welke extensies uitgeschakeld zijn en wat elke extensie voor zichzelf bewaarde — een adres of een sleutel daarbij. Podlibre vergeet ook waar uw podcasts staan, dus de startpagina begint leeg: geen map wordt aangeraakt, niets wordt verwijderd, en een podcast komt terug door opnieuw naar zijn map te wijzen. Dit kan niet ongedaan worden gemaakt."
 
 msgid "prefs.reset_done"
 msgstr "Alle instellingen vergeten."

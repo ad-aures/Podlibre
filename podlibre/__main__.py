@@ -153,7 +153,7 @@ def build_registry(window: MainWindow) -> Registry:
             ("app.about", "menu.about", "Podlibre", "",
              window.about_requested.emit),
             ("app.quit", "command.quit", "Podlibre", "Ctrl+Q",
-             QApplication.quit)):
+             window.quit)):
         registry.register(command_id, i18n.t(title_key), run, where=where,
                           shortcut=key)
     # Reading more, which the field could not reach at all: the home page
@@ -769,6 +769,9 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         use_theme(default_theme(themes), remember=False)
         use_language(i18n.DEFAULT, remember=False)
         use_text_size(DEFAULT_TEXT_SIZE, remember=False)
+        # How large the window is was remembered too, and a window left at
+        # the size it was says the reset did not take.
+        window.default_size()
         window.home_page.note_change()      # it has no podcasts to draw now
         window.refresh_sidebar()
         window.restore_layout()

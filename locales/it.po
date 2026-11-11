@@ -327,7 +327,7 @@ msgid "prefs.reset_button"
 msgstr "Azzera"
 
 msgid "prefs.reset_confirm"
-msgstr "Ogni impostazione sarà dimenticata: il tema, la lingua, la dimensione del testo, da dove parte Podlibre, l'ordine e quello che è fissato nella pagina iniziale, quali estensioni sono disattivate e quello che ogni estensione ha tenuto per sé — un indirizzo o una chiave compresi. Podlibre dimentica anche dove sono i tuoi podcast, quindi la pagina iniziale riparte vuota: nessuna cartella viene toccata, niente viene cancellato, e un podcast torna indicando di nuovo la sua cartella. Non si può annullare."
+msgstr "Ogni impostazione sarà dimenticata: il tema, la lingua, la dimensione del testo, la dimensione della finestra, da dove parte Podlibre, l'ordine e quello che è fissato nella pagina iniziale, quali estensioni sono disattivate e quello che ogni estensione ha tenuto per sé — un indirizzo o una chiave compresi. Podlibre dimentica anche dove sono i tuoi podcast, quindi la pagina iniziale riparte vuota: nessuna cartella viene toccata, niente viene cancellato, e un podcast torna indicando di nuovo la sua cartella. Non si può annullare."
 
 msgid "prefs.reset_done"
 msgstr "Tutte le impostazioni dimenticate."

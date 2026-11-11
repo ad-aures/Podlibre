@@ -519,9 +519,9 @@ built — and the way a browser puts its extensions behind the same list. **Appe
 language** is four cards and, at the foot, the one button that forgets them; **Plugins** is a
 screenful on its own, which is why they are sections rather than one long column.
 
-**Resetting every setting** is a first run again: the theme, the language, the text size, where
-Podlibre opens, the home page's order and its pins, the sidebar, which plugins are switched off,
-and whatever each plugin kept for itself — an address or a key among it. The question names all of
+**Resetting every setting** is a first run again: the theme, the language, the text size, how
+large the window is, where Podlibre opens, the home page's order and its pins, the sidebar, which
+plugins are switched off, and whatever each plugin kept for itself — an address or a key among it. The question names all of
 that rather than saying "settings", because a plugin's own section is in the same file and nobody
 expects a key to go with a preference. **The library goes with them**, so the home page starts
 empty, as it did on the first run — and removing is not deleting: no folder is opened, let alone
@@ -529,8 +529,8 @@ written, and a podcast comes back by pointing at its folder again. Everything a 
 something Podlibre remembers; the recordings are the work.
 
 It takes effect where you are standing rather than at the next launch — the light theme in
-English, the sheet drawn again at the default size, the sidebar back and empty, a plugin that was
-switched off loaded on the spot. A reset that emptied a file while the window went on drawing what
+English, the sheet drawn again at the default size, the window back to the size a first run opens
+at, the sidebar back and empty, a plugin that was switched off loaded on the spot. A reset that emptied a file while the window went on drawing what
 was in it would be the kind of setting people stop trusting.
 
 **There is one sidebar.** The list of sections is not a second column beside the podcasts: it is
@@ -824,6 +824,12 @@ in: it is one choice, not two switches, so choosing the other option takes the f
 Whichever is chosen is where a launch lands, however full the library is: it used to land on All
 shows the moment there was anything in it at all, and the setting only chose whether a podcast
 was then opened on top of that — so choosing the home page did nothing.
+
+**The window opens as large as it was left**, and where it was left, which on a second monitor
+is half the answer missing if only the size comes back. Qt's own record of the geometry is what
+is kept, because it carries the size, the place, the screen and whether the window was maximised,
+and nothing shorter puts all four back. A record Qt will not read — a settings file edited by
+hand — opens the window at the size a first run has rather than refusing to open it.
 
 Where you left off means the podcast or the episode you last opened, and the page you were on
 inside it. Anything that has gone since — a folder deleted, a drive not plugged in this morning,
