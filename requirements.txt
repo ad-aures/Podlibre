@@ -22,7 +22,8 @@
 # Qt 6 under the LGPL, from the Qt Company. Chosen over PyQt6 so that a GPLv3
 # application does not force the licence on everything that might reuse a part
 # of it later.
-PySide6>=6.6
+# Pinned: the suite crashes under 6.12.0 in CI and passes under 6.11.2.
+PySide6==6.11.2
 
 # --- the plugin system ------------------------------------------------------
 # pluggy, the hook mechanism pytest, tox and devpi are built on. Podlibre's
