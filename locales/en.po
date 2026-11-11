@@ -317,6 +317,21 @@ msgstr "Large"
 msgid "prefs.text_larger"
 msgstr "Larger"
 
+msgid "prefs.reset"
+msgstr "Reset all settings"
+
+msgid "prefs.reset_hint"
+msgstr "Forgets every preference here, which plugins are switched off, whatever each plugin kept for itself, and where your podcasts are. No recording is deleted."
+
+msgid "prefs.reset_button"
+msgstr "Reset"
+
+msgid "prefs.reset_confirm"
+msgstr "Every setting will be forgotten: the theme, the language, the text size, where Podlibre opens, the order and what is pinned on the home page, which plugins are switched off, and whatever each plugin kept for itself — an address or a key among it. Podlibre also forgets where your podcasts are, so the home page starts empty: no folder is touched and nothing is deleted, and a podcast comes back by pointing at its folder again. This cannot be undone."
+
+msgid "prefs.reset_done"
+msgstr "Every setting forgotten."
+
 msgid "plugins.title"
 msgstr "Plugins"
 

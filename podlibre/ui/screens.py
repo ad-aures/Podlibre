@@ -798,6 +798,9 @@ class PreferencesScreen(QWidget):
     start_chosen = Signal(str)
     #: How large the interface is drawn: a name from `theme.TEXT_SIZES`.
     text_chosen = Signal(str)
+    #: Throw every preference away. Asked rather than done here: what it
+    #: takes with it is the launcher's to know and to spell out.
+    reset_asked = Signal()
 
     def __init__(self, themes: dict, languages: dict, *, theme: str = "light",
                  language: str = "en", start: str = "home",
@@ -886,7 +889,30 @@ class PreferencesScreen(QWidget):
             [(named, t(f"prefs.text_{named}"))
              for named in sorted(_TEXT_SIZES, key=_TEXT_SIZES.get)],
             "_text", self.text_chosen))
+        # Last, and after the choices it undoes.
+        self._groups.addWidget(self._reset_card())
         self._mark()
+
+    def _reset_card(self) -> QWidget:
+        """Back to a first run. Not a `_group`: there is nothing to choose.
+
+        One button rather than a switch, because this is an act and not a
+        setting -- and not a `primary` one: the loudest button on a page of
+        preferences should not be the one that throws them away.
+        """
+        card = _card_frame(margins=(16, 12, 16, 14), spacing=4)
+        layout = card.layout()
+        layout.addWidget(_label(t("prefs.reset")))
+        layout.addWidget(_label(t("prefs.reset_hint"), "ScreenSubtitle",
+                                wrap=True))
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 8, 0, 0)
+        button = QPushButton(t("prefs.reset_button"))
+        button.clicked.connect(self.reset_asked.emit)
+        row.addWidget(button)
+        row.addStretch(1)
+        layout.addLayout(row)
+        return card
 
     def _group(self, title: str, hint: str, options, held: str,
                signal) -> QWidget:

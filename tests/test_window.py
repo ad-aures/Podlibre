@@ -4478,6 +4478,295 @@ class TestHowLargeTheTextIsIsASetting(WindowTestCase):
         self.assertEqual(self.launcher().text_size(), "normal")
 
 
+class TestTheThemeAndTheLanguageAreRemembered(WindowTestCase):
+    """Both were applied and then forgotten: a window opened in French came
+    back in English, and a dark theme came back light.
+
+    The choice is read ahead of the default and behind the command line,
+    which is for one run and must not overwrite what the user chose.
+    """
+
+    def launcher(self):
+        import podlibre.__main__ as launcher
+
+        return launcher
+
+    def shipped(self) -> dict:
+        from podlibre import paths as _paths
+        from podlibre.ui import theme as theming
+
+        return theming.discover(_paths.THEMES)
+
+    def settings(self) -> MainWindow:
+        """The real Settings page, wired by the launcher.
+
+        The font, the sheet, the theme and the language belong to the
+        process, so they are put back: a test that leaves the application in
+        Italian leaves every test after it reading Italian, and one that
+        leaves it dark leaves the next one unable to tell a theme change from
+        no change at all.
+        """
+        from PySide6.QtGui import QFont
+        from podlibre.ui import theme as theming
+
+        was = QFont(self.app.font()), self.app.styleSheet()
+        self.addCleanup(self.app.setStyleSheet, was[1])
+        self.addCleanup(self.app.setFont, was[0])
+        self.addCleanup(i18n.set_language, LOCALES, "en")
+        self.addCleanup(theming.use, theming.in_force())
+        window = self.window()
+        self.launcher().add_settings(self.app, window, self.shipped(), "light")
+        return window
+
+    def button(self, window, text: str):
+        found, = [b for b in window.settings_page.findChildren(QPushButton)
+                  if b.text() == text]
+        return found
+
+    def test_choosing_a_theme_is_remembered(self):
+        from podlibre.ui.recents import THEME
+
+        window = self.settings()
+        self.button(window, self.shipped()["dark"].name).click()
+        self.assertEqual(QSettings().value(THEME), "dark")
+        self.assertEqual(self.launcher().chosen_theme(self.shipped()), "dark")
+
+    def test_nothing_chosen_is_the_light_one(self):
+        self.assertEqual(self.launcher().chosen_theme(self.shipped()), "")
+        self.assertEqual(self.launcher().default_theme(self.shipped()),
+                         "light")
+
+    def test_a_theme_that_is_no_longer_there_is_not_drawn(self):
+        """A theme is a file in a folder the user can edit, and a window with
+        no stylesheet at all is not the answer to one being deleted."""
+        from podlibre.ui.recents import THEME
+
+        QSettings().setValue(THEME, "solarized")
+        self.assertEqual(self.launcher().chosen_theme(self.shipped()), "")
+
+    def test_choosing_a_language_is_remembered(self):
+        from podlibre.ui.recents import LANGUAGE
+
+        window = self.settings()
+        self.button(window, i18n.LANGUAGES["fr"]).click()
+        self.assertEqual(QSettings().value(LANGUAGE), "fr")
+        self.assertEqual(self.launcher().chosen_language(), "fr")
+
+    def test_a_language_podlibre_does_not_ship_is_not_set(self):
+        from podlibre.ui.recents import LANGUAGE
+
+        QSettings().setValue(LANGUAGE, "br")
+        self.assertEqual(self.launcher().chosen_language(), "")
+
+    def test_the_page_opens_on_the_language_in_force(self):
+        """It was built with English marked whatever Podlibre was speaking,
+        so a window in French showed English as the chosen one."""
+        window = self.window()
+        window.language = "it"
+        self.addCleanup(i18n.set_language, LOCALES, "en")
+        self.launcher().add_settings(self.app, window, self.shipped(),
+                                    "light")
+        self.assertTrue(self.button(window, i18n.LANGUAGES["it"]).isChecked())
+
+
+class TestResettingEverySetting(WindowTestCase):
+    """One button for a first run again.
+
+    Worth testing at this depth because the preferences live in two files --
+    Qt's own for what the window remembers, `settings.json` for the plugins --
+    and because a reset that clears a file while the window goes on drawing
+    what was in it is the kind of setting people stop trusting.
+    """
+
+    def launcher(self):
+        import podlibre.__main__ as launcher
+
+        return launcher
+
+    def page(self) -> MainWindow:
+        """The real Settings page, wired by the launcher, with somewhere of
+        its own for both kinds of setting.
+
+        The font, the sheet, the theme and the language belong to the
+        process, so they are put back: a test that leaves them larger leaves
+        every test after it measuring a different window.
+        """
+        from PySide6.QtGui import QFont
+        from podlibre import paths as _paths
+        from podlibre.settings import Settings
+        from podlibre.ui import theme as theming
+        from podlibre.ui.recents import Recents
+
+        was = QFont(self.app.font()), self.app.styleSheet()
+        self.addCleanup(self.app.setStyleSheet, was[1])
+        self.addCleanup(self.app.setFont, was[0])
+        self.addCleanup(i18n.set_language, LOCALES, "en")
+        self.addCleanup(theming.use, theming.in_force())
+        window = self.window()
+        window.settings = Settings(os.path.join(self.tmp, "settings.json"))
+        window.recents = Recents(QSettings())
+        self.launcher().add_settings(self.app, window,
+                                    theming.discover(_paths.THEMES), "light")
+        return window
+
+    def button(self, window, key: str):
+        return self.named(window, i18n.t(key))
+
+    def named(self, window, text: str):
+        found, = [b for b in window.settings_page.findChildren(QPushButton)
+                  if b.text() == text]
+        return found
+
+    def used(self, window) -> None:
+        """Podlibre as somebody has been using it: a setting of every kind.
+
+        Nothing switched off, because switching a plugin back on means
+        loading it: that half is tested where the loader is, in
+        `tests/test_plugin.py`.
+        """
+        from podlibre import paths as _paths
+        from podlibre.ui import theme as theming
+
+        self.button(window, "prefs.text_large").click()
+        self.button(window, "prefs.start_last").click()
+        self.named(window, theming.discover(_paths.THEMES)["dark"].name).click()
+        self.named(window, i18n.LANGUAGES["fr"]).click()
+        window.toggle_sidebar()
+        window.recents.pin("/somewhere/ondes")
+        window.settings.plugin("rss_import").set("key", "secret")
+
+    def answer(self, window, said):
+        """Press Reset and answer the question with *said*."""
+        from PySide6.QtWidgets import QMessageBox
+
+        with mock.patch.object(QMessageBox, "question",
+                               return_value=said) as asked:
+            self.button(window, "prefs.reset_button").click()
+        return asked
+
+    def yes(self, window):
+        from PySide6.QtWidgets import QMessageBox
+
+        return self.answer(window, QMessageBox.StandardButton.Yes)
+
+    def no(self, window):
+        from PySide6.QtWidgets import QMessageBox
+
+        return self.answer(window, QMessageBox.StandardButton.Cancel)
+
+    def test_the_settings_page_offers_it(self):
+        window = self.page()
+        self.assertTrue(self.button(window, "prefs.reset_button").isEnabled())
+        said = [label.text() for label in
+                window.settings_page.findChildren(QLabel)]
+        self.assertIn(i18n.t("prefs.reset"), said)
+        self.assertIn(i18n.t("prefs.reset_hint"), said)
+
+    def test_it_asks_before_doing_anything(self):
+        """And the question says what will go: "settings" on its own does
+        not tell anybody that a key a plugin kept goes with them."""
+        window = self.page()
+        asked = self.no(window)
+        self.assertEqual(asked.call_args.args[2],
+                         i18n.t("prefs.reset_confirm"))
+
+    def test_and_takes_no_for_an_answer(self):
+        from podlibre.ui.recents import TEXT_SIZE
+
+        window = self.page()
+        self.used(window)
+        self.no(window)
+        self.assertEqual(QSettings().value(TEXT_SIZE), "large")
+        self.assertTrue(window.recents.is_pinned("/somewhere/ondes"))
+        self.assertEqual(window.settings.plugin("rss_import").get("key"),
+                         "secret")
+
+    def test_yes_forgets_what_the_window_remembers(self):
+        from podlibre.ui.recents import LANGUAGE, OPEN_ON, TEXT_SIZE, THEME
+
+        window = self.page()
+        self.used(window)
+        self.yes(window)
+        self.assertIsNone(QSettings().value(TEXT_SIZE))
+        self.assertIsNone(QSettings().value(OPEN_ON))
+        self.assertIsNone(QSettings().value(THEME))
+        self.assertIsNone(QSettings().value(LANGUAGE))
+        self.assertIsNone(QSettings().value("ui/sidebar"))
+        self.assertEqual(self.launcher().text_size(), "normal")
+        self.assertEqual(self.launcher().where_to_open(), "home")
+
+    def test_and_draws_the_theme_and_the_language_it_starts_with(self):
+        """Forgetting the theme and leaving the window dark is a file that
+        disagrees with the screen."""
+        from podlibre.ui import theme as theming
+
+        window = self.page()
+        self.used(window)
+        self.yes(window)
+        self.assertEqual(theming.in_force().id, "light")
+        self.assertEqual(window.language, "en")
+        self.assertEqual(i18n.t("prefs.title"), "Appearance and language")
+
+    def test_and_what_the_plugins_keep(self):
+        """A plugin's own section is in that file too, which is why the
+        question says so: an address or a key goes with the rest."""
+        window = self.page()
+        self.used(window)
+        self.yes(window)
+        self.assertIsNone(window.settings.plugin("rss_import").get("key"))
+
+    def test_and_the_home_page(self):
+        window = self.page()
+        self.used(window)
+        self.yes(window)
+        self.assertFalse(window.recents.is_pinned("/somewhere/ondes"))
+        self.assertIsNone(QSettings().value("home/recents"))
+
+    def test_the_interface_is_drawn_at_the_default_size_again(self):
+        """Forgetting the size and leaving the window large is a file that
+        disagrees with the screen."""
+        window = self.page()
+        self.used(window)
+        self.assertEqual(self.app.font().pointSizeF(), 12.0)
+        self.yes(window)
+        self.assertEqual(self.app.font().pointSizeF(), 10.0)
+        self.assertIn("font-size: 17.0pt", self.app.styleSheet())
+
+    def test_and_this_screen_shows_the_defaults_as_chosen(self):
+        window = self.page()
+        self.used(window)
+        self.yes(window)
+        self.assertTrue(self.button(window, "prefs.text_normal").isChecked())
+        self.assertTrue(self.button(window, "prefs.start_home").isChecked())
+
+    def test_and_the_sidebar_comes_back(self):
+        window = self.page()
+        self.used(window)
+        self.yes(window)
+        self.assertEqual(window.sidebars.maximumWidth(),
+                         MainWindow.SIDEBAR_WIDTH)
+        self.assertTrue(window.header.sidebar_button.isChecked())
+
+    def test_the_home_page_has_no_podcasts_left_on_it(self):
+        """The library is the list of where podcasts are, and a first run has
+        none: forgetting the home page's order while keeping the podcasts it
+        is an order of would be half a reset."""
+        window = self.page()
+        self.library.create(os.path.join(self.tmp, "Ondes"), "Ondes")
+        self.yes(window)
+        self.assertEqual(self.library.all(), [])
+        self.assertEqual(window.home_page.shows_from(), [])
+
+    def test_but_not_one_file_of_theirs(self):
+        """Removing is not deleting. The folder, the show file and every
+        recording in it are exactly where they were."""
+        window = self.page()
+        folder = os.path.join(self.tmp, "Ondes")
+        self.library.create(folder, "Ondes")
+        self.yes(window)
+        self.assertIsNotNone(Show.find_file(folder))
+
+
 class TestTheWorkflowMenu(WindowTestCase):
     """The far end of the strip says which workflow this podcast is being
     made with, and offers the others.

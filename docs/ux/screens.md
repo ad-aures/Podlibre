@@ -510,8 +510,22 @@ are always there to go back to.
 What Podlibre itself looks like, what language it speaks, and what is plugged into it: a list of
 sections down the left and a pane beside it, the way every settings screen on every desktop is
 built — and the way a browser puts its extensions behind the same list. **Appearance and
-language** is four cards; **Plugins** is a screenful on its own, which is why they are sections
-rather than one long column.
+language** is four cards and, at the foot, the one button that forgets them; **Plugins** is a
+screenful on its own, which is why they are sections rather than one long column.
+
+**Resetting every setting** is a first run again: the theme, the language, the text size, where
+Podlibre opens, the home page's order and its pins, the sidebar, which plugins are switched off,
+and whatever each plugin kept for itself — an address or a key among it. The question names all of
+that rather than saying "settings", because a plugin's own section is in the same file and nobody
+expects a key to go with a preference. **The library goes with them**, so the home page starts
+empty, as it did on the first run — and removing is not deleting: no folder is opened, let alone
+written, and a podcast comes back by pointing at its folder again. Everything a reset touches is
+something Podlibre remembers; the recordings are the work.
+
+It takes effect where you are standing rather than at the next launch — the light theme in
+English, the sheet drawn again at the default size, the sidebar back and empty, a plugin that was
+switched off loaded on the spot. A reset that emptied a file while the window went on drawing what
+was in it would be the kind of setting people stop trusting.
 
 **There is one sidebar.** The list of sections is not a second column beside the podcasts: it is
 drawn in the sidebar while Settings is open, and the podcasts come back when you leave. Two
@@ -791,8 +805,14 @@ that one.
 
 ## Themes and language
 
-One light theme and one dark, following the system by default. Six languages at launch: English,
-French, German, Dutch, Italian and Spanish.
+One light theme and one dark, the light one unless somebody chooses otherwise; following the
+desktop's own preference is not written yet. Six languages at launch: English, French, German,
+Dutch, Italian and Spanish.
+
+**Both are remembered**, like the text size and where Podlibre opens: chosen on the Settings
+page, applied on the spot, and drawn the same way at the next launch. `--theme` and `--language`
+on the command line are for one run — they are read ahead of the remembered choice and do not
+overwrite it.
 
 **How large the text is, is a setting**: Small, Normal, Large or Larger — nine, ten, twelve or
 fourteen points. Ten is what the rest of the design is drawn against and too small for some

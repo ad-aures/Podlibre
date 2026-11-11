@@ -179,6 +179,40 @@ class TestItSurvivesARestart(RecentsTestCase):
         self.assertEqual(self.chosen(self.recents(), ["a", "b"]), ["a", "b"])
 
 
+class TestForgettingThePageAltogether(RecentsTestCase):
+    """What a reset of the settings calls."""
+
+    def test_the_order_the_pins_and_the_removals_all_go(self):
+        recents = self.recents()
+        recents.opened("b")
+        recents.pin("c")
+        recents.forget("a")
+        recents.clear()
+        self.assertEqual(self.chosen(recents, ["a", "b", "c"]),
+                         ["a", "b", "c"])
+        self.assertFalse(recents.is_pinned("c"))
+        self.assertIsNone(recents.last())
+
+    def test_the_key_is_gone_from_the_settings_rather_than_emptied(self):
+        """A reset should leave nothing behind to read."""
+        recents = self.recents()
+        recents.opened("b")
+        recents.clear()
+        settings = QSettings(self.file, QSettings.Format.IniFormat)
+        self.assertIsNone(settings.value("home/recents"))
+
+    def test_what_is_held_in_memory_goes_too(self):
+        """It writes the whole of itself back on the next opening, so a copy
+        left in memory would bring the pins and the removals straight back."""
+        recents = self.recents()
+        recents.pin("c")
+        recents.forget("a")
+        recents.clear()
+        recents.opened("b")
+        self.assertEqual(self.chosen(self.recents(), ["a", "b", "c"]),
+                         ["b", "a", "c"])
+
+
 class TestItDoesNotGrowForever(RecentsTestCase):
     def test_only_so_many_openings_are_remembered(self):
         recents = self.recents()

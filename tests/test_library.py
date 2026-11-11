@@ -71,6 +71,30 @@ class TestKeepingTheList(LibraryTestCase):
                           if n.endswith(".tmp")], [])
 
 
+class TestForgettingTheWholeList(LibraryTestCase):
+    """What the Settings page's reset calls."""
+
+    def test_every_show_goes(self):
+        self.make("Ondes Courtes")
+        self.make("Grandes Ondes")
+        self.library.clear()
+        self.assertEqual(self.library.all(), [])
+        self.assertEqual(Library(self.path).all(), [])
+
+    def test_but_not_one_file_of_theirs(self):
+        """Forgetting is not deleting here either: the list is a list of
+        where podcasts are, and the recordings are the work."""
+        folder = self.make()
+        self.library.clear()
+        self.assertIsNotNone(Show.find_file(folder))
+
+    def test_and_a_show_can_be_added_back(self):
+        folder = self.make()
+        self.library.clear()
+        self.assertEqual(self.library.add(folder).path,
+                         os.path.abspath(folder))
+
+
 class TestWhatMustNotHappen(LibraryTestCase):
     def test_removing_a_show_deletes_nothing(self):
         folder = self.make()

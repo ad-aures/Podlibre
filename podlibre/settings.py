@@ -55,6 +55,16 @@ class Settings:
     def save(self) -> None:
         jsonstore.write(self.path, self._data)
 
+    def clear(self) -> None:
+        """Forget the lot: every preference, and every plugin's own section.
+
+        Written empty rather than deleted, so that the file on disk says what
+        happened. A plugin reading its section finds nothing, which is what it
+        found the first time it ran.
+        """
+        self._data = {}
+        self.save()
+
     # ---- the application's own ------------------------------------------
     def get(self, key: str, default=None):
         """A preference Podlibre itself keeps."""

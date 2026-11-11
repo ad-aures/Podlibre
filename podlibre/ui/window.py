@@ -2506,8 +2506,7 @@ class MainWindow(QMainWindow):
             "settings": t("nav.settings"),
         })
 
-        self._restore_sidebar()
-        self._restore_workflow_bar()
+        self.restore_layout()
         self.refresh_sidebar()
         # An empty library has nothing to list, and a list of nothing is a worse
         # first impression than a sentence saying where to start.
@@ -2903,6 +2902,16 @@ class MainWindow(QMainWindow):
         self._sidebar_animation.setEndValue(target)
         self._sidebar_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._sidebar_animation.start()
+
+    def restore_layout(self) -> None:
+        """The sidebar and the strip as the settings now say.
+
+        At startup, and again when the settings are forgotten: both are the
+        same question -- how was this left? -- asked of a file that has just
+        changed under the window.
+        """
+        self._restore_sidebar()
+        self._restore_workflow_bar()
 
     def _restore_workflow_bar(self) -> None:
         """However it was left last time, like the sidebar beside it."""

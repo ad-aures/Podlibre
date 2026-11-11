@@ -317,6 +317,21 @@ msgstr "Grande"
 msgid "prefs.text_larger"
 msgstr "Très grande"
 
+msgid "prefs.reset"
+msgstr "Réinitialiser tous les réglages"
+
+msgid "prefs.reset_hint"
+msgstr "Oublie tous les réglages de cette page, les extensions désactivées, ce que chaque extension a gardé pour elle, et où sont vos podcasts. Aucun enregistrement n'est supprimé."
+
+msgid "prefs.reset_button"
+msgstr "Réinitialiser"
+
+msgid "prefs.reset_confirm"
+msgstr "Tous les réglages seront oubliés : le thème, la langue, la taille du texte, le point de départ de Podlibre, l'ordre et les épingles de la page d'accueil, les extensions désactivées, et ce que chaque extension a gardé pour elle — une adresse ou une clé comprise. Podlibre oublie aussi où sont vos podcasts, et la page d'accueil repart donc vide : aucun dossier n'est touché, rien n'est supprimé, et un podcast revient en désignant son dossier. C'est irréversible."
+
+msgid "prefs.reset_done"
+msgstr "Tous les réglages ont été oubliés."
+
 msgid "plugins.title"
 msgstr "Extensions"
 

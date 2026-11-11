@@ -30,13 +30,16 @@ from PySide6.QtCore import QSettings
 #: half-written set of them is a home page that contradicts itself.
 SETTING = "home/recents"
 
-#: The other two things a window remembers between runs, named here beside
-#: this one because they are the same kind of thing and because a settings
-#: key spelled out in two modules is a key that can be renamed in one.
+#: The other things a window remembers between runs, named here beside this
+#: one because they are the same kind of thing and because a settings key
+#: spelled out in two modules is a key that can be renamed in one.
 LAST_PAGE = "ui/last_page"
 OPEN_ON = "ui/open_on"
 #: Which of `theme.TEXT_SIZES` the interface is drawn at.
 TEXT_SIZE = "ui/text_size"
+#: Which theme is drawn, by its id, and which language it is drawn in.
+THEME = "ui/theme"
+LANGUAGE = "ui/language"
 
 #: How many openings are remembered. Longer than any home page is, so that
 #: pinning something a fortnight old still finds it in the order; short
@@ -125,6 +128,17 @@ class Recents:
             self._removed.append(name)
         self._pinned = [one for one in self._pinned if one != name]
         self._write()
+
+    def clear(self) -> None:
+        """Forget the page: the order, the pins and what was taken off it.
+
+        The key is removed rather than written empty, because this is what a
+        reset of the settings calls and a reset should leave nothing behind.
+        The copy held here goes with it: it is written back whole on the next
+        opening, which would otherwise bring all three lists straight back.
+        """
+        self._opened, self._pinned, self._removed = [], [], []
+        self._settings.remove(SETTING)
 
     # -- what to draw ------------------------------------------------------
     def is_pinned(self, path: str, episode_id: int | None = None) -> bool:

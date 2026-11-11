@@ -108,6 +108,16 @@ class Library:
         self._entries = [e for e in self._entries if not _same(e.path, path)]
         self.save()
 
+    def clear(self) -> None:
+        """Forget every show. Every file stays exactly where it is.
+
+        What the Settings page's reset calls: this list is the only thing
+        that says a show is yours, so forgetting everything Podlibre
+        remembers leaves it as empty as a first run.
+        """
+        self._entries = []
+        self.save()
+
     def rename(self, path: str, name: str) -> None:
         path = os.path.abspath(path)
         self._entries = [Entry(name, e.path) if _same(e.path, path) else e

@@ -187,6 +187,43 @@ class TestTheApplicationsOwn(unittest.TestCase):
         self.assertEqual(Settings(self.path).get("theme", "light"), "light")
 
 
+class TestForgettingEverything(unittest.TestCase):
+    """What the Settings page's reset calls: back to a first run."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="podlibre-reset-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.path = os.path.join(self.tmp, "settings.json")
+
+    def filled(self) -> Settings:
+        settings = Settings(self.path)
+        settings.set("theme", "dark")
+        settings.set_enabled("noisy", False)
+        settings.set_holders({"import_show": "rss_import"})
+        settings.plugin("rss_import").set("key", "secret")
+        return settings
+
+    def test_every_kind_of_setting_goes(self):
+        settings = self.filled()
+        settings.clear()
+        self.assertIsNone(settings.get("theme"))
+        self.assertTrue(settings.is_enabled("noisy"))
+        self.assertIsNone(settings.holder("import_show"))
+        self.assertIsNone(settings.plugin("rss_import").get("key"))
+
+    def test_and_the_next_launch_reads_the_same(self):
+        """In the file, not only in memory: the point is the next run."""
+        self.filled().clear()
+        settings = Settings(self.path)
+        self.assertEqual(list(settings), [])
+        self.assertIsNone(settings.plugin("rss_import").get("key"))
+
+    def test_the_file_is_there_and_empty_rather_than_gone(self):
+        self.filled().clear()
+        with open(self.path, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "{}")
+
+
 class TestReadingTheFileThisReplaced(unittest.TestCase):
     """The old shape was ``{"disabled": [...]}`` in plugins.json."""
 

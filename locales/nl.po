@@ -317,6 +317,21 @@ msgstr "Groot"
 msgid "prefs.text_larger"
 msgstr "Groter"
 
+msgid "prefs.reset"
+msgstr "Alle instellingen wissen"
+
+msgid "prefs.reset_hint"
+msgstr "Vergeet elke instelling op deze pagina, welke extensies uitgeschakeld zijn, wat elke extensie voor zichzelf bewaarde en waar uw podcasts staan. Geen enkele opname wordt verwijderd."
+
+msgid "prefs.reset_button"
+msgstr "Wissen"
+
+msgid "prefs.reset_confirm"
+msgstr "Elke instelling wordt vergeten: het thema, de taal, de tekstgrootte, waar Podlibre opent, de volgorde en wat op de startpagina is vastgezet, welke extensies uitgeschakeld zijn en wat elke extensie voor zichzelf bewaarde — een adres of een sleutel daarbij. Podlibre vergeet ook waar uw podcasts staan, dus de startpagina begint leeg: geen map wordt aangeraakt, niets wordt verwijderd, en een podcast komt terug door opnieuw naar zijn map te wijzen. Dit kan niet ongedaan worden gemaakt."
+
+msgid "prefs.reset_done"
+msgstr "Alle instellingen vergeten."
+
 msgid "plugins.title"
 msgstr "Extensies"
 

@@ -32,8 +32,8 @@ from .library import Library
 from .tasks import TaskRegistry
 from .show import Show, beside
 from .ui import icons, theme as theming
-from .ui.recents import (LAST_PAGE, OPEN_ON, TEXT_SIZE, Recents,
-                         key as recents_key)
+from .ui.recents import (LANGUAGE, LAST_PAGE, OPEN_ON, TEXT_SIZE, THEME,
+                         Recents, key as recents_key)
 from .ui.screens import (DOCUMENTATION, HomeCard, HomeEpisode, HomeScreen,
                          Step)
 from .ui.fields_editor import in_declared_order, label_for
@@ -541,11 +541,46 @@ def add_about(window: MainWindow) -> None:
     window.about_requested.connect(show_it)
 
 
+#: The size the interface was designed against, and what a launch with
+#: nothing chosen draws at.
+DEFAULT_TEXT_SIZE = "normal"
+
+
 def text_size() -> str:
     """The name of the size the interface is drawn at: one of
     `theme.TEXT_SIZES`, and the middle one unless somebody chose."""
-    said = QSettings().value(TEXT_SIZE, "normal")
-    return said if said in theming.TEXT_SIZES else "normal"
+    said = QSettings().value(TEXT_SIZE, DEFAULT_TEXT_SIZE)
+    return said if said in theming.TEXT_SIZES else DEFAULT_TEXT_SIZE
+
+
+#: The theme a launch with nothing chosen draws.
+DEFAULT_THEME = "light"
+
+
+def default_theme(themes: dict) -> str:
+    """The id to fall back to: the light one, or whatever else is there.
+
+    A theme is a file in a folder somebody can edit, so even the shipped one
+    is not certain to be present.
+    """
+    return DEFAULT_THEME if DEFAULT_THEME in themes else next(iter(themes))
+
+
+def chosen_theme(themes: dict) -> str:
+    """The theme chosen last time, if it is still on disk.
+
+    Checked against what was found rather than trusted: the name remembered
+    here may belong to a theme that has since been taken out of the folder,
+    and a window with no stylesheet at all is not the answer to that.
+    """
+    said = QSettings().value(THEME, "")
+    return said if said in themes else ""
+
+
+def chosen_language() -> str:
+    """The language chosen last time, if it is one Podlibre still ships."""
+    said = QSettings().value(LANGUAGE, "")
+    return said if said in i18n.LANGUAGES else ""
 
 
 def where_to_open() -> str:
@@ -601,6 +636,42 @@ def resume(window: MainWindow) -> None:
         window.show_page(page, remember=False)
 
 
+def forget_settings(window: MainWindow) -> None:
+    """Everything the user chose, forgotten: back to a first run.
+
+    Two files, because the preferences live in two places. Qt's own holds what
+    the window remembers -- the theme, the language, the text size, where
+    Podlibre opens, the home page's order and its pins, the sidebar and the
+    strip -- and `settings.json` holds which plugins are switched off,
+    whatever each plugin kept for itself, and which plugin serves a step two
+    of them declare.
+
+    The library goes with them, so the home page is as empty as it was on
+    the first run -- but removing is not deleting: no folder is opened, let
+    alone written, and a podcast comes back by pointing at its folder. The
+    recordings are the work; all of this is only what Podlibre remembers
+    about itself.
+    """
+    # Switched off is a setting like any other, so they come back on -- and
+    # they are loaded here and now rather than at the next launch, because a
+    # Plugins screen reading "on" over a plugin that is not running would be a
+    # worse answer than the one it replaced. Before the clearing, not after:
+    # switching one on writes that down, and the file is to be left empty.
+    for plugin_id in list(window.settings):
+        switch_plugin(window, window.current_show, plugin_id, True)
+    # The home page's own record before the file it lives in. `Recents` keeps
+    # a copy in memory and writes the whole of it back the next time anything
+    # is opened, so clearing the file alone would bring the pins and the
+    # removals straight back.
+    if window.recents is not None:
+        window.recents.clear()
+    QSettings().clear()
+    window.settings.clear()
+    # The list of where podcasts are. Forgetting the home page's order while
+    # keeping the podcasts it is an order of would be half a reset.
+    window.library.clear()
+
+
 def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
     """The Settings page, and what choosing something on it does.
 
@@ -613,8 +684,8 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
     from .ui.screens import PreferencesScreen
 
     screen = PreferencesScreen(themes, i18n.LANGUAGES, theme=theme_id,
-                               language="en", start=where_to_open(),
-                               text=text_size())
+                               language=window.language,
+                               start=where_to_open(), text=text_size())
     window.settings_page.add_pane("prefs.title", screen, first=True)
 
     #: Which theme is applied, so a change of text size can draw the sheet
@@ -632,7 +703,12 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         app.setStyleSheet(theming.stylesheet(themes[applied["theme"]],
                                              points))
 
-    def use_theme(key: str) -> None:
+    # `remember=False` applies a choice without writing it down, which is
+    # what the reset below needs: it has just emptied the file, and the
+    # defaults it then draws are what an empty file already means.
+    def use_theme(key: str, *, remember: bool = True) -> None:
+        if remember:
+            QSettings().setValue(THEME, key)
         applied["theme"] = key
         redraw()
         theming.use(themes[key])
@@ -642,7 +718,9 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         window.refresh_sidebar()
         screen.chose(theme=key)
 
-    def use_language(code: str) -> None:
+    def use_language(code: str, *, remember: bool = True) -> None:
+        if remember:
+            QSettings().setValue(LANGUAGE, code)
         i18n.set_language(paths.LOCALES, code)
         screen.chose(language=code)
         # Remembered so retranslate can tell the plugins, which keep their own
@@ -655,13 +733,14 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         QSettings().setValue(OPEN_ON, where)
         screen.chose(start=where)
 
-    def use_text_size(named: str) -> None:
+    def use_text_size(named: str, *, remember: bool = True) -> None:
         """Draw everything at the new size, and remember it.
 
         The icons as well: each is a pixmap painted at the size it was
         asked for, and they are drawn beside the words.
         """
-        QSettings().setValue(TEXT_SIZE, named)
+        if remember:
+            QSettings().setValue(TEXT_SIZE, named)
         redraw()
         icons.repaint(window)
         # Three sentences on the home page are given the height their
@@ -669,10 +748,39 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         window.home_page.refit()
         screen.chose(text=named)
 
+    def reset_everything() -> None:
+        """Forget every preference, after asking, and draw the defaults.
+
+        The question spells out what goes rather than leaving it to the word
+        "settings": a plugin's own section is in that file too, so an address
+        or a key it kept goes with the rest, and none of it comes back.
+        """
+        from PySide6.QtWidgets import QMessageBox
+
+        answer = QMessageBox.question(
+            window, i18n.t("prefs.reset"), i18n.t("prefs.reset_confirm"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        forget_settings(window)
+        # A first run again, drawn here rather than at the next launch: what
+        # is on screen came from what has just been forgotten.
+        use_theme(default_theme(themes), remember=False)
+        use_language(i18n.DEFAULT, remember=False)
+        use_text_size(DEFAULT_TEXT_SIZE, remember=False)
+        window.home_page.note_change()      # it has no podcasts to draw now
+        window.refresh_sidebar()
+        window.restore_layout()
+        screen.chose(start=where_to_open())
+        # Last, so it is said in the language the reset went back to.
+        window.set_status(i18n.t("prefs.reset_done"))
+
     screen.theme_chosen.connect(use_theme)
     screen.language_chosen.connect(use_language)
     screen.start_chosen.connect(use_start)
     screen.text_chosen.connect(use_text_size)
+    screen.reset_asked.connect(reset_everything)
 
 
 def attach_show(window: MainWindow, show) -> None:
@@ -1808,15 +1916,19 @@ def main(argv: list[str] | None = None) -> int:
         print(USAGE)
         return 0
 
-    language = (options["language"]
-                or os.environ.get("PODLIBRE_LANGUAGE", "en"))
+    # Asked for, then the environment, then what was chosen last time, then
+    # the default. A name on the command line is for this run only, so it is
+    # read ahead of the remembered choice and does not overwrite it.
+    language = (options["language"] or os.environ.get("PODLIBRE_LANGUAGE")
+                or chosen_language() or i18n.DEFAULT)
     i18n.set_language(paths.LOCALES, language)
     points = theming.point_size(text_size())
     _use_interface_font(app, points)
     themes = theming.discover(paths.THEMES)
     chosen = themes.get(options["theme"]
-                        or os.environ.get("PODLIBRE_THEME", "light")) or next(
-        iter(themes.values()))
+                        or os.environ.get("PODLIBRE_THEME")
+                        or chosen_theme(themes)) or themes[
+        default_theme(themes)]
     app.setStyleSheet(theming.stylesheet(chosen, points))
     theming.use(chosen)
 
@@ -1832,6 +1944,10 @@ def main(argv: list[str] | None = None) -> int:
         return glance.image if glance is not None else ""
 
     window = MainWindow(library=library, tasks=tasks, find_cover=cover_of)
+    # Whatever cannot ask `i18n` reads it here: the plugins, which keep their
+    # own catalogues, and the notice, which is fetched in one language. It
+    # used to be left at English, so a launch in French told them English.
+    window.language = language
     # What the home page keeps, and in what order. Kept in the settings
     # rather than in the library, because it is about this person's window
     # and not about the podcasts: copying a show folder to another machine
