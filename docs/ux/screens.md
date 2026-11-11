@@ -260,6 +260,11 @@ the one above every podcast. A podcaster with an existing feed is working inside
 is the whole argument for the bundled **RSS import** — and switching that plugin off takes its
 step off the strip rather than leaving a control that cannot do anything.
 
+**An import that stopped is finished from the same page.** A back catalogue is gigabytes, so
+stopping one is ordinary: the import page says how many episodes of the open podcast have no
+audio yet and offers to fetch the rest. It names the podcast, because the page is reached from
+the home page and is about whichever podcast is open rather than anything on screen there.
+
 **Opening one** is pointing at its folder, because a show *is* a folder — copied from another
 machine, restored from a backup, or taken off the home page. Nothing is imported: the library is
 a list of where podcasts are and nothing else.

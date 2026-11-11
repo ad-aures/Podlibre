@@ -217,6 +217,12 @@ from podlibre import fields as F
 | `register_fields(defs)` | normally done for you from `fields = [...]` |
 | `catalogue` | the `Catalogue`: `get`, `require`, `for_target`, `exportable` |
 
+Your own fields are registered on a podcast when the shell **opens** one, and a
+page is built before that has happened for a podcast already open: `field()`
+raises for a field that podcast has never heard of. Ask
+`show.catalogue.get(target, key)` first, which answers `None` instead of
+raising.
+
 **Audio and files**
 
 | | |
@@ -552,7 +558,7 @@ for the request shape, which is theirs to change, not Podlibre's.
 
 ## Worked example: downloading
 
-`fetch_files` in `plugins/rss_import/rss_import_plugin.py` is this: the audio,
+`fetch_all` in `plugins/rss_import/rss_import_plugin.py` is this: the audio,
 the covers, the transcripts and the chapter lists a feed points at, fetched one
 at a time. `publish_show` in `plugins/local_publish/local_publish_plugin.py` is
 the same loop over local files. The pattern that matters:

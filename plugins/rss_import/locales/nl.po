@@ -17,6 +17,9 @@ msgstr "Maak een podcast van een feed die u al publiceert."
 msgid "activity.read.title"
 msgstr "Feed wordt gelezen"
 
+msgid "activity.fetch_missing.title"
+msgstr "Ontbrekende bestanden ophalen"
+
 msgid "import.heading"
 msgstr "Importeren uit een RSS-feed"
 
@@ -46,3 +49,18 @@ msgstr "{count} afleveringen in deze feed."
 
 msgid "import.done"
 msgstr "{count} afleveringen en {files} bestanden geïmporteerd."
+
+msgid "import.missing"
+msgstr "{show} komt uit een feed. Afleveringen zonder audio: {count}."
+
+msgid "import.missing_none"
+msgstr "{show} komt uit een feed en elke aflevering heeft haar audio."
+
+msgid "import.fetch_missing"
+msgstr "Ophalen wat ontbreekt"
+
+msgid "import.fetched"
+msgstr "Opgehaalde bestanden: {count}."
+
+msgid "import.nothing_to_fetch"
+msgstr "Er ontbrak niets."

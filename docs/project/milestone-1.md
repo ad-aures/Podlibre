@@ -17,16 +17,17 @@ internationalisation, packaging for three platforms, and documentation.
 | **Documentation** | This site, written before the code |
 
 Plus four plugins written end to end against the public API: **RSS import**, which makes a
-podcast out of a feed somebody already publishes and keeps its own copy of every file that feed
-points at; **Local audio**, which brings a recording into an episode and plays it back; **Audio
-filters**, milestone 2's four filters; and **Publish to a folder**, which mixes an episode down
-and writes the whole podcast as a folder: the feed and every file it points at, addressed for
-wherever it is uploaded. None is in milestone 1's own description. They earn their place by proving the plugin API carries
-real work — between them they make the smallest thing that is actually a podcast: bring one in or
-start one, import audio, describe it, publish it. The importer proves two things the other three
-do not: that a plugin can serve a step of the *application's* workflow, where there is no podcast
-open yet and making one is the point, and that the `network` claim is more than a word on the
-Plugins screen.
+podcast out of a feed somebody already publishes, keeps its own copy of every file that feed
+points at, and goes back for whatever an import that was stopped did not finish; **Local
+audio**, which brings a recording into an episode and plays it back; **Audio filters**,
+milestone 2's four filters; and **Publish to a folder**, which mixes an episode down and writes
+the whole podcast as a folder: the feed and every file it points at, addressed for wherever it
+is uploaded. None is in milestone 1's own description. They earn their place by proving the
+plugin API carries real work — between them they make the smallest thing that is actually a
+podcast: bring one in or start one, import audio, describe it, publish it. The importer proves
+two things the other three do not: that a plugin can serve a step of the *application's*
+workflow, where there is no podcast open yet and making one is the point, and that the
+`network` claim is more than a word on the Plugins screen.
 
 ### Where packaging actually stands
 

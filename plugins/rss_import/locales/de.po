@@ -17,6 +17,9 @@ msgstr "Erstellen Sie einen Podcast aus einem Feed, den Sie bereits veröffentli
 msgid "activity.read.title"
 msgstr "Feed wird gelesen"
 
+msgid "activity.fetch_missing.title"
+msgstr "Fehlendes wird geholt"
+
 msgid "import.heading"
 msgstr "Aus einem RSS-Feed importieren"
 
@@ -46,3 +49,18 @@ msgstr "{count} Episoden in diesem Feed."
 
 msgid "import.done"
 msgstr "{count} Episoden und {files} Dateien importiert."
+
+msgid "import.missing"
+msgstr "{show} stammt aus einem Feed. Folgen ohne Audio: {count}."
+
+msgid "import.missing_none"
+msgstr "{show} stammt aus einem Feed, und jede Folge hat ihr Audio."
+
+msgid "import.fetch_missing"
+msgstr "Fehlendes holen"
+
+msgid "import.fetched"
+msgstr "Geholte Dateien: {count}."
+
+msgid "import.nothing_to_fetch"
+msgstr "Es fehlte nichts."

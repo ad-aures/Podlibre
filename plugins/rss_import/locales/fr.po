@@ -17,6 +17,9 @@ msgstr "Créez un podcast à partir d'un flux que vous publiez déjà."
 msgid "activity.read.title"
 msgstr "Lecture du flux"
 
+msgid "activity.fetch_missing.title"
+msgstr "Récupération de ce qui manque"
+
 msgid "import.heading"
 msgstr "Importer depuis un flux RSS"
 
@@ -46,3 +49,18 @@ msgstr "{count} épisodes dans ce flux."
 
 msgid "import.done"
 msgstr "{count} épisodes et {files} fichiers importés."
+
+msgid "import.missing"
+msgstr "{show} vient d'un flux. Épisodes sans audio pour l'instant : {count}."
+
+msgid "import.missing_none"
+msgstr "{show} vient d'un flux, et chaque épisode a son audio."
+
+msgid "import.fetch_missing"
+msgstr "Récupérer ce qui manque"
+
+msgid "import.fetched"
+msgstr "Fichiers récupérés : {count}."
+
+msgid "import.nothing_to_fetch"
+msgstr "Il ne manquait rien."

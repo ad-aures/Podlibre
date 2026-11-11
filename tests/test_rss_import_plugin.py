@@ -627,5 +627,127 @@ class TestTheAudio(RssImportTestCase):
                         self.shell.said)
 
 
+@unittest.skipUnless(HAVE_AUDIO, "pedalboard is not installed")
+class TestFinishingAnImportThatStopped(RssImportTestCase):
+    """A back catalogue is gigabytes, so an import that stops partway is
+    ordinary rather than exceptional.
+
+    What it did not finish is finished from the same page: reading the feed
+    again would make a second podcast, and the one on disk would keep its
+    episodes and never get their audio. This is the half that was missing --
+    a real import left 77 episodes with four recordings between them and no
+    way at all to ask for the rest.
+    """
+
+    def setUp(self):
+        super().setUp()
+        #: URLs the other end has stopped serving, which is how an import is
+        #: made to stop where a real one did.
+        self.dead = set()
+
+    def fetch(self, url, **kw):
+        if url in self.dead:
+            raise OSError("the connection went away")
+        return super().fetch(url, **kw)
+
+    def a_stopped_import(self):
+        """One episode imported with its audio never arriving."""
+        self.dead = {"https://ondescourtes.fr/audio/14.wav"}
+        show, episode = self.imported()
+        self.dead = set()
+        self.requested.clear()
+        self.shell.current_show = show
+        return show, episode
+
+    def test_the_episode_is_there_and_its_audio_is_not(self):
+        """The state this exists to put right, and the state the user sees:
+        the page reads the show file, so an episode with no clip says it has
+        no audio however many bytes are in its folder."""
+        show, episode = self.a_stopped_import()
+        self.assertEqual(show.episodes()[0].title, "Le son du silence")
+        self.assertEqual(show.clips(episode.id), [])
+
+    def test_and_fetching_what_is_missing_brings_it_in(self):
+        show, episode = self.a_stopped_import()
+        self.plugin.fetch_missing()
+        clip, = show.clips(episode.id)
+        self.assertEqual(clip.duration_ms, 250)
+        self.assertEqual(clip.source,
+                         os.path.join(episode.directory, "14.wav"))
+
+    def test_and_the_feed_is_read_again_to_find_the_enclosure(self):
+        """An enclosure is not a field: what it pointed at is either a clip
+        on the episode or nothing, so the address is only in the feed."""
+        self.a_stopped_import()
+        self.plugin.fetch_missing()
+        self.assertIn(FEED_URL, self.requested)
+
+    def test_and_what_is_already_there_is_not_fetched_twice(self):
+        show, episode = self.imported()
+        self.shell.current_show = show
+        self.requested.clear()
+        self.plugin.fetch_missing()
+        self.assertNotIn("https://ondescourtes.fr/audio/14.wav",
+                         self.requested)
+        self.assertEqual(len(show.clips(episode.id)), 1)
+
+    def test_and_a_file_that_never_arrived_is_asked_of_its_own_field(self):
+        """Every other URL stays in its field until the copy is there, so
+        the podcast knows what is missing without being told."""
+        show, episode = self.a_stopped_import()
+        show.set_field(F.EPISODE, episode.id, "transcript",
+                       "https://ondescourtes.fr/14.vtt")
+        self.plugin.fetch_missing()
+        self.assertEqual(show.field(F.EPISODE, episode.id, "transcript"),
+                         os.path.join(episode.directory, "14.vtt"))
+
+    def test_but_an_episode_published_since_is_not_brought_in(self):
+        """Finishing a download is not refreshing a feed. The feed holds two
+        episodes and one was imported; the other stays where it is."""
+        show, _episode = self.a_stopped_import()
+        self.plugin.fetch_missing()
+        self.assertEqual([one.title for one in show.episodes()],
+                         ["Le son du silence"])
+
+    def test_a_podcast_that_came_from_no_feed_is_left_alone(self):
+        made = Show.create(os.path.join(self.tmp, "By hand"), "By hand")
+        self.addCleanup(made.close)
+        # What the window does for every show it opens, so a plugin's own
+        # field is in the catalogue whether or not that plugin made it.
+        made.register_fields(self.plugin.podlibre_fields())
+        self.shell.current_show = made
+        self.plugin.fetch_missing()
+        self.assertEqual(self.requested, [])
+        self.assertFalse(self.plugin.fetch_button.isVisible())
+
+    def test_and_a_show_that_never_heard_of_this_plugin_does_not_break_it(self):
+        """The shell registers a plugin's fields when it opens a podcast,
+        and a plugin's page is built while one is already open -- so asking
+        that show for this plugin's own field is asking for a field its
+        catalogue has not got. The catalogue is asked first, not the show."""
+        made = Show.create(os.path.join(self.tmp, "Older"), "Older")
+        self.addCleanup(made.close)
+        self.shell.current_show = made
+        self.plugin.show_changed()
+        self.assertFalse(self.plugin.fetch_button.isVisible())
+        self.plugin.fetch_missing()
+        self.assertEqual(self.requested, [])
+
+    def test_the_page_says_how_many_episodes_have_no_audio(self):
+        show, _episode = self.a_stopped_import()
+        self.plugin.show_changed()
+        self.assertEqual(
+            self.plugin.missing.text(),
+            self.plugin.t("import.missing", show=show.title, count=1))
+
+    def test_and_says_so_when_every_episode_has_its_own(self):
+        show, _episode = self.imported()
+        self.shell.current_show = show
+        self.plugin.show_changed()
+        self.assertEqual(self.plugin.missing.text(),
+                         self.plugin.t("import.missing_none",
+                                       show=show.title))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -9,8 +9,10 @@ page, the folder, and the writing.
 
 What it makes is a **new** podcast: `import_show` is a step of the
 application's own workflow, so there is no show to write into. Reading the
-feed again later for what has been published since is not here, but the
-address is kept on the show and every episode keeps its `guid`.
+feed again later for what has been published since is not here; what is
+here is finishing an import that stopped, because a back catalogue is
+gigabytes and stopping one is ordinary. The address is kept on the show and
+every episode keeps its `guid`, which is what the two have in common.
 
 Two rules shape the rest. A widget may only be touched by the thread that
 made it, so the address, the selection and the folder are read on the thread
@@ -50,6 +52,15 @@ Fetch = collections.namedtuple(
 RESOURCES = (("image", "cover"),
              ("transcript", "transcript"),
              ("chapters_url", "chapters"))
+
+
+def is_an_address(value) -> bool:
+    """Whether a field still holds a URL rather than a file beside the show.
+
+    Every URL stays in its field until the copy is there, so one that is
+    still an address is one that never arrived.
+    """
+    return bool(value) and str(value).startswith(("http://", "https://"))
 
 
 def duration_ms(path: str) -> int:
@@ -119,6 +130,21 @@ class RssImportPlugin(Plugin):
         column.addWidget(self.heading)
         column.addWidget(self.explanation)
 
+        # The podcast already open, when it came from a feed. What an import
+        # did not finish is finished from here: reading the feed again would
+        # make a second podcast rather than fill in this one.
+        self.missing = QLabel("")
+        self.missing.setObjectName("ScreenSubtitle")
+        self.missing.setWordWrap(True)
+        self.fetch_button = QPushButton(self.t("import.fetch_missing"))
+        self.fetch_button.clicked.connect(self.ask_for_what_is_missing)
+        self.mark(self.fetch_button, "download")
+        unfinished = QHBoxLayout()
+        unfinished.setSpacing(8)
+        unfinished.addWidget(self.missing, 1)
+        unfinished.addWidget(self.fetch_button)
+        column.addLayout(unfinished)
+
         self.address_label = QLabel(self.t("import.feed_label"))
         self.address = QLineEdit()
         self.address.setPlaceholderText("https://example.com/feed.xml")
@@ -146,6 +172,7 @@ class RssImportPlugin(Plugin):
         self.import_button.setEnabled(False)
         self.import_button.clicked.connect(self.ask_where_to_put_it)
         column.addWidget(self.import_button)
+        self._say_what_is_missing()
         return page
 
     def retranslate(self):
@@ -155,6 +182,45 @@ class RssImportPlugin(Plugin):
         self.read_button.setText(self.t("import.read"))
         self.found_label.setText(self.t("import.found"))
         self.import_button.setText(self.t("import.do_it"))
+        self.fetch_button.setText(self.t("import.fetch_missing"))
+        self._say_what_is_missing()
+
+    def show_changed(self):
+        """A podcast was opened or written to: say again what it is short of."""
+        self._say_what_is_missing()
+
+    def came_from_a_feed(self, show) -> str:
+        """Where the open podcast came from, or nothing.
+
+        Asked of the catalogue before the show: this plugin's own field is
+        registered on a show when the shell opens it, and a page is built
+        before that has happened for the show already open.
+        """
+        if show is None or show.catalogue.get(F.SHOW, "source_feed") is None:
+            return ""
+        return show.field(F.SHOW, 1, "source_feed") or ""
+
+    def _say_what_is_missing(self) -> None:
+        """What an import left behind, on the podcast that is open.
+
+        Hidden for a podcast that did not come from a feed, which is most of
+        them: there is nothing to finish and nothing to say. The count is of
+        episodes with no audio, which is the one thing countable without
+        reading the feed again.
+        """
+        show = self.show
+        address = self.came_from_a_feed(show)
+        for one in (self.missing, self.fetch_button):
+            one.setVisible(bool(address))
+        if not address:
+            return
+        # Named, because this page is reached from the home page and the
+        # podcast it is about is whichever one is open rather than anything
+        # on screen here.
+        silent = sum(1 for made in show.episodes() if not show.clips(made.id))
+        self.missing.setText(
+            self.t("import.missing", show=show.title, count=silent) if silent
+            else self.t("import.missing_none", show=show.title))
 
     # ---- what the two buttons do, on the thread that draws ---------------
     def ask_for_the_feed(self) -> None:
@@ -181,6 +247,11 @@ class RssImportPlugin(Plugin):
         self.wanted, self.folder = chosen, folder
         self.start("import_show")
 
+    def ask_for_what_is_missing(self) -> None:
+        """Finish the import of the podcast that is open."""
+        if self.show is not None:
+            self.start("fetch_missing")
+
     def show_feed(self, parsed) -> None:
         """List what the feed holds, so the user can choose from it."""
         self.episodes.clear()
@@ -202,6 +273,8 @@ class RssImportPlugin(Plugin):
             self.read_feed()
         elif step == "import_show":
             self.import_episodes()
+        elif step == "fetch_missing":
+            self.fetch_missing()
 
     def read_feed(self):
         """Fetch and parse the feed, and list what is in it.
@@ -299,6 +372,63 @@ class RssImportPlugin(Plugin):
         return jobs
 
     def fetch_files(self, show, described, written) -> int:
+        """Everything a fresh import points at."""
+        return self.fetch_all(show, self.wanted_files(described, written))
+
+    def missing_files(self, show, parsed) -> list:
+        """The jobs an import left behind: what the feed names and the
+        podcast has not got.
+
+        Episodes are matched on the feed's own id, which every imported one
+        keeps, so renaming one here does not lose its place. Nothing new is
+        made: an episode published since the import is not brought in,
+        because that is refreshing a feed and this is finishing a download.
+
+        The audio is asked of the feed and everything else of the podcast.
+        An enclosure is not a field -- it is instructions for a download,
+        and what it pointed at is either a clip on the episode or nothing --
+        while every other URL stayed in its own field until the copy
+        arrived.
+        """
+        said = {episode["guid"]: episode for episode in parsed["episodes"]
+                if episode.get("guid")}
+        jobs = []
+        for made in show.episodes():
+            episode = said.get(show.field(F.EPISODE, made.id, "guid"))
+            if episode is None:
+                continue
+            if episode.get("audio_url") and not show.clips(made.id):
+                jobs.append(Fetch(episode["audio_url"], made.directory,
+                                  made.slug, F.EPISODE, made.id, None))
+            jobs += [Fetch(show.field(F.EPISODE, made.id, key),
+                           made.directory, fallback, F.EPISODE, made.id, key)
+                     for key, fallback in RESOURCES
+                     if is_an_address(show.field(F.EPISODE, made.id, key))]
+        cover = show.field(F.SHOW, 1, "image")
+        if is_an_address(cover):
+            jobs.append(Fetch(cover, "", "cover", F.SHOW, 1, "image"))
+        return jobs
+
+    def fetch_missing(self) -> None:
+        """Finish an import that stopped, on the podcast that is open.
+
+        The feed is read again rather than remembered: it is where the
+        enclosures live, and a podcast imported before this existed has
+        nothing else to go on.
+        """
+        show = self.show
+        address = self.came_from_a_feed(show)
+        if not address:
+            return
+        response = requests.get(address, timeout=30)
+        response.raise_for_status()
+        jobs = self.missing_files(show, feed.parse(response.text))
+        files = self.fetch_all(show, jobs)
+        self.say(self.t("import.fetched", count=files) if jobs
+                 else self.t("import.nothing_to_fetch"))
+        self.drawing(self._say_what_is_missing)
+
+    def fetch_all(self, show, jobs) -> int:
         """Fetch the lot, one file at a time, stoppably.
 
         One pass rather than one per kind: a back catalogue is gigabytes, and
@@ -306,7 +436,6 @@ class RssImportPlugin(Plugin):
         its field until the file is there, so what is missing can be fetched
         again.
         """
-        jobs = self.wanted_files(described, written)
         if not jobs:
             return 0
 

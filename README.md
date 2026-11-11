@@ -53,7 +53,8 @@ later one plugs into. What works right now:
   it points at, ready to upload as it stands
 - **Import a podcast you already publish**, from its RSS feed: what the channel says about
   itself, the episodes you choose, and its own copy of every file the feed points at — audio,
-  covers, transcripts, chapters
+  covers, transcripts, chapters. A back catalogue is gigabytes, so an import you stop can be
+  finished afterwards rather than started again
 - **Keep shows as folders** you can move, copy and back up, each with its own database file
 - **Work through the editing workflow** — sixteen activities in eight phases, each one knowing
   whether it is done by asking the data rather than by a flag that can lie
