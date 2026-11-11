@@ -748,6 +748,32 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         window.home_page.refit()
         screen.chose(text=named)
 
+    def ask_about_resetting():
+        """The question, and which of its three buttons was pressed.
+
+        Three because there are three answers, not two: forget it all and
+        carry on, forget it all and leave, or change nothing. The second is
+        for somebody who wants the next launch to be a first run in every
+        way -- the window included, which this one cannot be, since it is
+        the window asking.
+
+        Cancel is the default button: this cannot be undone.
+        """
+        from PySide6.QtWidgets import QMessageBox
+
+        box = QMessageBox(window)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(i18n.t("prefs.reset"))
+        box.setText(i18n.t("prefs.reset_confirm"))
+        here = box.addButton(i18n.t("prefs.reset_button"),
+                             QMessageBox.ButtonRole.AcceptRole)
+        away = box.addButton(i18n.t("prefs.reset_and_quit"),
+                             QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(box.button(QMessageBox.StandardButton.Cancel))
+        box.exec()
+        return box.clickedButton(), here, away
+
     def reset_everything() -> None:
         """Forget every preference, after asking, and draw the defaults.
 
@@ -755,15 +781,17 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         "settings": a plugin's own section is in that file too, so an address
         or a key it kept goes with the rest, and none of it comes back.
         """
-        from PySide6.QtWidgets import QMessageBox
-
-        answer = QMessageBox.question(
-            window, i18n.t("prefs.reset"), i18n.t("prefs.reset_confirm"),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Cancel)
-        if answer != QMessageBox.StandardButton.Yes:
+        chosen, here, away = ask_about_resetting()
+        if chosen not in (here, away):
             return
         forget_settings(window)
+        if chosen is away:
+            # Out without the window writing down how large it was, which
+            # `window.quit` would: the next launch is to be a first run, and
+            # a first run opens at the size Podlibre asks for.
+            log.say("settings forgotten, leaving", source="settings")
+            QApplication.quit()
+            return
         # A first run again, drawn here rather than at the next launch: what
         # is on screen came from what has just been forgotten.
         use_theme(default_theme(themes), remember=False)

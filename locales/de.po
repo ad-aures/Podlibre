@@ -326,6 +326,9 @@ msgstr "Vergisst jede Einstellung auf dieser Seite, welche Erweiterungen abgesch
 msgid "prefs.reset_button"
 msgstr "Zurücksetzen"
 
+msgid "prefs.reset_and_quit"
+msgstr "Zurücksetzen und beenden"
+
 msgid "prefs.reset_confirm"
 msgstr "Alle Einstellungen werden vergessen: das Thema, die Sprache, die Textgröße, die Fenstergröße, womit Podlibre öffnet, die Reihenfolge und das, was an die Startseite angeheftet ist, welche Erweiterungen abgeschaltet sind und was jede Erweiterung für sich behalten hat — eine Adresse oder ein Schlüssel darunter. Podlibre vergisst auch, wo Ihre Podcasts liegen, die Startseite beginnt also leer: kein Ordner wird angefasst, nichts wird gelöscht, und ein Podcast kommt zurück, indem Sie wieder auf seinen Ordner zeigen. Das lässt sich nicht widerrufen."
 

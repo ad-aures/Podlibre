@@ -4900,24 +4900,45 @@ class TestResettingEverySetting(WindowTestCase):
         window.recents.pin("/somewhere/ondes")
         window.settings.plugin("rss_import").set("key", "secret")
 
-    def answer(self, window, said):
-        """Press Reset and answer the question with *said*."""
+    def answer(self, window, said: str):
+        """Press Reset, and press *said* on the question that follows.
+
+        By what the button says rather than by a standard button: there are
+        three answers now, and the one in the middle is a button of this
+        page's own. The box is kept, so a test can read what it offered.
+        """
         from PySide6.QtWidgets import QMessageBox
 
-        with mock.patch.object(QMessageBox, "question",
-                               return_value=said) as asked:
+        seen = []
+
+        def shown(box):
+            seen.append(box)
+            for button in box.buttons():
+                if button.text().replace("&", "") == said:
+                    button.click()
+                    return 0
+            raise AssertionError(
+                f"no button says {said!r}: "
+                f"{[one.text() for one in box.buttons()]}")
+
+        with mock.patch.object(QMessageBox, "exec", new=shown):
             self.button(window, "prefs.reset_button").click()
-        return asked
+        return seen[0] if seen else None
 
     def yes(self, window):
-        from PySide6.QtWidgets import QMessageBox
-
-        return self.answer(window, QMessageBox.StandardButton.Yes)
+        return self.answer(window, i18n.t("prefs.reset_button"))
 
     def no(self, window):
+        """Cancel is Qt's own, so it is translated by Qt rather than here."""
         from PySide6.QtWidgets import QMessageBox
 
-        return self.answer(window, QMessageBox.StandardButton.Cancel)
+        box = QMessageBox()
+        self.addCleanup(box.deleteLater)
+        cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        return self.answer(window, cancel.text().replace("&", ""))
+
+    def quitting(self, window):
+        return self.answer(window, i18n.t("prefs.reset_and_quit"))
 
     def test_the_settings_page_offers_it(self):
         window = self.page()
@@ -4931,9 +4952,62 @@ class TestResettingEverySetting(WindowTestCase):
         """And the question says what will go: "settings" on its own does
         not tell anybody that a key a plugin kept goes with them."""
         window = self.page()
-        asked = self.no(window)
-        self.assertEqual(asked.call_args.args[2],
-                         i18n.t("prefs.reset_confirm"))
+        box = self.no(window)
+        self.assertEqual(box.text(), i18n.t("prefs.reset_confirm"))
+
+    def test_and_offers_three_answers(self):
+        """Forget it and carry on, forget it and leave, or change nothing.
+        Cancel is the one a stray Return presses."""
+        from PySide6.QtWidgets import QMessageBox
+
+        window = self.page()
+        box = self.no(window)
+        said = [one.text().replace("&", "") for one in box.buttons()]
+        self.assertIn(i18n.t("prefs.reset_button"), said)
+        self.assertIn(i18n.t("prefs.reset_and_quit"), said)
+        self.assertEqual(len(said), 3, said)
+        self.assertIs(box.defaultButton(),
+                      box.button(QMessageBox.StandardButton.Cancel))
+
+    def test_reset_and_quit_forgets_everything_and_leaves(self):
+        from PySide6.QtWidgets import QApplication
+
+        window = self.page()
+        self.used(window)
+        with mock.patch.object(QApplication, "quit") as left:
+            self.quitting(window)
+        self.assertTrue(left.called)
+        self.assertIsNone(window.settings.plugin("rss_import").get("key"))
+
+    def test_and_does_not_write_down_how_large_the_window_was(self):
+        """Which is the point of it: the next launch is a first run in
+        every way, and a first run opens at the size Podlibre asks for."""
+        from PySide6.QtCore import QSettings as Kept
+        from PySide6.QtWidgets import QApplication
+
+        from podlibre.ui.recents import GEOMETRY
+
+        window = self.page()
+        window.resize(640, 480)
+        with mock.patch.object(QApplication, "quit"):
+            self.quitting(window)
+        self.assertIsNone(Kept().value(GEOMETRY))
+
+    def test_a_plain_reset_stays_where_it_is(self):
+        from PySide6.QtWidgets import QApplication
+
+        window = self.page()
+        with mock.patch.object(QApplication, "quit") as left:
+            self.yes(window)
+        self.assertFalse(left.called)
+
+    def test_and_puts_the_window_back_to_the_size_a_first_run_opens_at(self):
+        window = self.page()
+        window.resize(640, 480)
+        self.yes(window)
+        screen = QApplication.primaryScreen()
+        wanted = min(MainWindow.WANTED[0], screen.availableGeometry().width())
+        self.assertEqual(window.size().width(), wanted)
 
     def test_and_takes_no_for_an_answer(self):
         from podlibre.ui.recents import TEXT_SIZE
