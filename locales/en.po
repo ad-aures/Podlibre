@@ -338,6 +338,51 @@ msgstr "Plugins"
 msgid "plugins.subtitle"
 msgstr "Every feature is a plugin, including the ones Podlibre ships. Each one says what it provides. A plugin that will not load says so here rather than disappearing."
 
+msgid "plugins.add"
+msgstr "Add a plugin"
+
+msgid "plugins.add_hint"
+msgstr "A plugin runs inside Podlibre with everything Podlibre can reach, so add one you wrote or one you trust. It is copied into your own plugin folder and switched on at once."
+
+msgid "plugins.add_zip"
+msgstr "From a zip file…"
+
+msgid "plugins.add_folder"
+msgstr "From a folder…"
+
+msgid "plugins.choose_zip"
+msgstr "Choose a plugin"
+
+msgid "plugins.zip_filter"
+msgstr "Zip archives (*.zip)"
+
+msgid "plugins.choose_folder"
+msgstr "Choose the plugin's folder"
+
+msgid "plugins.replace"
+msgstr "{name} is already installed. Replace it with this one?"
+
+msgid "plugins.not_a_plugin"
+msgstr "That is not a plugin"
+
+msgid "plugins.added"
+msgstr "{name} is installed and switched on."
+
+msgid "plugins.added_broken"
+msgstr "{name} is installed and would not load: this page says why."
+
+msgid "plugins.remove"
+msgstr "Uninstall"
+
+msgid "plugins.remove_confirm"
+msgstr "Delete {name} and everything in its folder? What it kept in the settings goes with it. Nothing in your podcasts is touched, and you can add it again from its zip or its folder."
+
+msgid "plugins.not_removed"
+msgstr "That could not be removed"
+
+msgid "plugins.removed"
+msgstr "{name} is uninstalled."
+
 msgid "activity.create_show.title"
 msgstr "Create a show"
 

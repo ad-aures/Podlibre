@@ -150,6 +150,26 @@ class Settings:
         section[key] = value
         self.save()
 
+    def forget_plugin(self, plugin_id: str) -> None:
+        """Forget everything this file says about one plugin.
+
+        Its own section and the steps it was recorded as serving. Called when
+        a plugin is uninstalled: an `enabled: false` left behind would switch
+        a reinstalled plugin off with nothing on screen to say why, and a
+        step still held by a plugin that is gone names it as the one to wait
+        for.
+        """
+        plugins = self._data.get("plugins")
+        held = self._data.get(self.HOLDERS)
+        changed = isinstance(plugins, dict) and plugins.pop(plugin_id, None)
+        if isinstance(held, dict):
+            mine = [step for step, who in held.items() if who == plugin_id]
+            for step in mine:
+                del held[step]
+            changed = changed or mine
+        if changed:
+            self.save()
+
     def is_enabled(self, plugin_id: str) -> bool:
         """A plugin nobody has switched off is on.
 

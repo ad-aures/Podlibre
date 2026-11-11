@@ -568,10 +568,29 @@ Above the list, the thing that matters most: those claims are **declared by the 
 enforced by Podlibre**. A plugin shares this application's process and can do anything you can do.
 The screen says so in full rather than implying a sandbox that does not exist.
 
+**Adding one** is a button rather than a folder to find: a zip file or the folder itself, copied
+into the user's own plugin directory, switched on and loaded on the spot — one that arrived only
+at the next launch would look like one that had not arrived. Installing a new version of one that
+is running puts the old one down first, because Python hands back the module it imported the first
+time: without that, the update would be on disk and the old code would go on running. Two buttons,
+because a plugin travels as a zip and is written as a folder and no file dialog offers both at
+once. The id is the folder's name wherever it comes from, so a zip is read for one: the single
+folder inside it, the archive's own name when the files sit at the root, or the plugin folder
+inside an archive of a whole repository. Anything that is not a plugin is refused in front of the
+user and named — a folder with no Python in it, a name Python cannot import, an archive with a
+path reaching outside its own folder — and a plugin of the same name is replaced only when the
+user says so, which is how one is updated. Because installing is the gesture that gives a plugin
+this application's own reach, the card over the buttons says so before they are pressed.
+
 Each card has a switch, and switching one off takes effect immediately: it stops hearing events,
-its page goes, and its steps read *Needs a plugin* again. The card keeps its size either way, so
-switching one off does not send the rest of the list jumping under the pointer that just clicked.
-Where two plugins provide the same step, each of their cards names the one currently serving it.
+its page goes, and its steps read *Needs a plugin* again. A plugin the user installed also has
+**Uninstall** at the foot of its card, which asks first and then deletes its folder and forgets
+its section of the settings — an `enabled: false` left behind would switch the same plugin off
+again the next time it was added, with nothing on screen to say why. A plugin Podlibre ships has
+no such button: its folder is part of the application, and switching it off is what there is. The
+card keeps its size either way, so switching one off does not send the rest of the list jumping
+under the pointer that just clicked. Where two plugins provide the same step, each of their cards
+names the one currently serving it.
 
 A plugin that will not load is listed here with the file and the reason, rather than disappearing:
 one that fails is skipped so that Podlibre still starts, which means it fails quietly, and this is

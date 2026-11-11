@@ -338,6 +338,51 @@ msgstr "Extensies"
 msgid "plugins.subtitle"
 msgstr "Elke functie is een extensie, ook die bij Podlibre zelf zitten. Elke extensie zegt wat ze levert. Een extensie die niet laadt, zegt dat hier in plaats van te verdwijnen."
 
+msgid "plugins.add"
+msgstr "Extensie toevoegen"
+
+msgid "plugins.add_hint"
+msgstr "Een extensie loopt binnen Podlibre en kan alles wat Podlibre kan: voeg er alleen een toe die u zelf schreef of vertrouwt. Ze wordt naar uw eigen extensiemap gekopieerd en meteen aangezet."
+
+msgid "plugins.add_zip"
+msgstr "Uit een zipbestand…"
+
+msgid "plugins.add_folder"
+msgstr "Uit een map…"
+
+msgid "plugins.choose_zip"
+msgstr "Kies een extensie"
+
+msgid "plugins.zip_filter"
+msgstr "Zip-archieven (*.zip)"
+
+msgid "plugins.choose_folder"
+msgstr "Kies de map van de extensie"
+
+msgid "plugins.replace"
+msgstr "{name} is al geïnstalleerd. Vervangen door deze?"
+
+msgid "plugins.not_a_plugin"
+msgstr "Dat is geen extensie"
+
+msgid "plugins.added"
+msgstr "{name} is geïnstalleerd en aangezet."
+
+msgid "plugins.added_broken"
+msgstr "{name} is geïnstalleerd en kon niet laden: deze pagina zegt waarom."
+
+msgid "plugins.remove"
+msgstr "Verwijderen"
+
+msgid "plugins.remove_confirm"
+msgstr "{name} en alles in haar map verwijderen? Wat ze in de instellingen bewaarde gaat mee. Uw podcasts blijven ongemoeid, en u kunt haar opnieuw toevoegen uit haar zip of haar map."
+
+msgid "plugins.not_removed"
+msgstr "Dat kon niet verwijderd worden"
+
+msgid "plugins.removed"
+msgstr "{name} is verwijderd."
+
 msgid "activity.create_show.title"
 msgstr "Een programma maken"
 

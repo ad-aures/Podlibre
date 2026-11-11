@@ -338,6 +338,51 @@ msgstr "Erweiterungen"
 msgid "plugins.subtitle"
 msgstr "Jede Funktion ist ein Plugin, auch die mitgelieferten. Jedes nennt, was es bereitstellt. Ein Plugin, das sich nicht laden lässt, sagt es hier, statt zu verschwinden."
 
+msgid "plugins.add"
+msgstr "Erweiterung hinzufügen"
+
+msgid "plugins.add_hint"
+msgstr "Eine Erweiterung läuft in Podlibre und erreicht alles, was Podlibre erreicht: fügen Sie nur eigene oder vertrauenswürdige hinzu. Sie wird in Ihren Erweiterungsordner kopiert und sofort eingeschaltet."
+
+msgid "plugins.add_zip"
+msgstr "Aus einer Zip-Datei…"
+
+msgid "plugins.add_folder"
+msgstr "Aus einem Ordner…"
+
+msgid "plugins.choose_zip"
+msgstr "Erweiterung auswählen"
+
+msgid "plugins.zip_filter"
+msgstr "Zip-Archive (*.zip)"
+
+msgid "plugins.choose_folder"
+msgstr "Ordner der Erweiterung auswählen"
+
+msgid "plugins.replace"
+msgstr "{name} ist schon installiert. Durch diese ersetzen?"
+
+msgid "plugins.not_a_plugin"
+msgstr "Das ist keine Erweiterung"
+
+msgid "plugins.added"
+msgstr "{name} ist installiert und eingeschaltet."
+
+msgid "plugins.added_broken"
+msgstr "{name} ist installiert und ließ sich nicht laden: diese Seite sagt, warum."
+
+msgid "plugins.remove"
+msgstr "Deinstallieren"
+
+msgid "plugins.remove_confirm"
+msgstr "{name} und alles in ihrem Ordner löschen? Was sie in den Einstellungen behalten hat, geht mit. Ihre Podcasts bleiben unberührt, und Sie können sie jederzeit wieder aus ihrem Zip oder ihrem Ordner hinzufügen."
+
+msgid "plugins.not_removed"
+msgstr "Das ließ sich nicht entfernen"
+
+msgid "plugins.removed"
+msgstr "{name} ist deinstalliert."
+
 msgid "activity.create_show.title"
 msgstr "Sendung anlegen"
 

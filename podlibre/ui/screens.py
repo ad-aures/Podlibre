@@ -2630,6 +2630,8 @@ class PluginsScreen(QWidget):
         outer.addWidget(self._heading)
         outer.addWidget(self._caveat)
         outer.addSpacing(10)
+        outer.addWidget(self._adding())
+        outer.addSpacing(10)
 
         self._list = QVBoxLayout()
         self._list.setContentsMargins(0, 0, 0, 0)
@@ -2671,6 +2673,80 @@ class PluginsScreen(QWidget):
 
     #: ``(plugin id, on)`` — the user moved a switch.
     switched = Signal(str, bool)
+    #: Somebody wants to install one. Where it comes from is the launcher's
+    #: to ask: it owns the dialogs and knows where plugins are kept.
+    zip_wanted = Signal()
+    folder_wanted = Signal()
+    #: Uninstall that one. Only ever a plugin the user installed: what
+    #: Podlibre ships is inside the application.
+    remove_wanted = Signal(str)
+
+    def _adding(self) -> QWidget:
+        """Where a plugin comes from, which until now was a folder the user
+        had to find and copy into by hand.
+
+        Two buttons rather than one: a plugin travels as a zip and is written
+        as a folder, and no file dialog offers both at once. One click each
+        beats one button that asks which before it asks where.
+        """
+        card = _card_frame(margins=(16, 12, 16, 14), spacing=4)
+        column = card.layout()
+        self._add_title = _label(t("plugins.add"))
+        self._add_hint = _label(t("plugins.add_hint"), "ScreenSubtitle",
+                                wrap=True)
+        column.addWidget(self._add_title)
+        column.addWidget(self._add_hint)
+
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.setContentsMargins(0, 8, 0, 0)
+        self._from_zip = QPushButton(t("plugins.add_zip"))
+        self._from_zip.setProperty("variant", "primary")
+        self._from_zip.clicked.connect(self.zip_wanted.emit)
+        self._from_folder = QPushButton(t("plugins.add_folder"))
+        self._from_folder.clicked.connect(self.folder_wanted.emit)
+        # Every button the shell draws carries a mark, and these say what
+        # they open as well as the words do.
+        icons.apply(self._from_zip, "file")
+        icons.apply(self._from_folder, "folder")
+        row.addWidget(self._from_zip)
+        row.addWidget(self._from_folder)
+        row.addStretch(1)
+        column.addLayout(row)
+        return card
+
+    def _removing(self, plugin_id: str):
+        """The button that uninstalls one, at the foot of its card."""
+        button = QPushButton(t("plugins.remove"))
+        button.clicked.connect(
+            lambda _checked=False, which=plugin_id:
+            self.remove_wanted.emit(which))
+        icons.apply(button, "remove")
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addStretch(1)
+        row.addWidget(button)
+        return row
+
+    def retranslate(self) -> None:
+        """Every word on this page.
+
+        It had none of this: its title, its caveat and every card stayed in
+        the language Podlibre started in, because the window asks a screen
+        for a `retranslate` and this screen had not got one. The cards are
+        asked for again rather than redrawn, and only when somebody is
+        looking -- describing a plugin that is switched off means importing
+        it.
+        """
+        self._headings[0].setText(t("plugins.title"))
+        self._headings[1].setText(t("plugins.subtitle"))
+        self._heading.setText(t("uses.heading"))
+        self._caveat.setText(t("uses.caveat"))
+        self._add_title.setText(t("plugins.add"))
+        self._add_hint.setText(t("plugins.add_hint"))
+        self._from_zip.setText(t("plugins.add_zip"))
+        self._from_folder.setText(t("plugins.add_folder"))
+        self.catch_up()
 
     def showEvent(self, event):
         """Ask for the rows now rather than at startup.
@@ -2794,6 +2870,13 @@ class PluginsScreen(QWidget):
         if row.get("homepage"):
             column.addSpacing(4)
             column.addWidget(self._homepage(row["homepage"]))
+
+        # Only for one the user installed. A shipped plugin lives inside the
+        # application, where deleting it would take a piece of Podlibre with
+        # it -- switching it off is what there is for those.
+        if row.get("removable"):
+            column.addSpacing(4)
+            column.addLayout(self._removing(plugin_id))
 
         # Always built, and hidden rather than left out when the plugin is on:
         # a note that appears only when it is off is one more line, so the card

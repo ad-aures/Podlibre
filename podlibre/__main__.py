@@ -1432,6 +1432,12 @@ def load_plugins(window: MainWindow, show, extra=(),
     if window.plugins_page is not None:
         window.plugins_page.switched.connect(
             lambda plugin_id, on: switch_plugin(window, show, plugin_id, on))
+        window.plugins_page.zip_wanted.connect(
+            lambda: ask_for_a_plugin(window, archive=True))
+        window.plugins_page.folder_wanted.connect(
+            lambda: ask_for_a_plugin(window, archive=False))
+        window.plugins_page.remove_wanted.connect(
+            lambda plugin_id: remove_plugin(window, plugin_id))
         # Handed a way to ask rather than a list, so the rows are built when
         # the screen is opened. Describing a plugin that is switched off means
         # importing it, and a user who switched one off should not pay its
@@ -1527,6 +1533,109 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
             open_episode(window, show, window.current_episode, announce=False)
         else:
             show_ribbon(window, show)
+
+
+def ask_for_a_plugin(window: MainWindow, *, archive: bool) -> None:
+    """Choose a plugin to install: a zip file, or the folder itself.
+
+    On the thread that draws, because a file chooser is a window. Nothing
+    else happens here: what a plugin is and where it goes belongs to
+    :func:`add_plugin`.
+    """
+    from PySide6.QtWidgets import QFileDialog
+
+    home = os.path.expanduser("~")
+    if archive:
+        chosen, _filter = QFileDialog.getOpenFileName(
+            window, i18n.t("plugins.choose_zip"), home,
+            i18n.t("plugins.zip_filter"))
+    else:
+        chosen = QFileDialog.getExistingDirectory(
+            window, i18n.t("plugins.choose_folder"), home)
+    if chosen:
+        add_plugin(window, chosen)
+
+
+def add_plugin(window: MainWindow, source: str, *,
+               replace: bool = False) -> None:
+    """Install the plugin at *source*, and switch it on where it stands.
+
+    Switched on because installing one is asking for it: a plugin that
+    arrives switched off looks like one that did not arrive. It is loaded
+    here and now for the same reason, and a plugin that will not import says
+    so on the screen the user is already looking at rather than at the next
+    launch.
+
+    Replacing one of the same name is asked about rather than decided. It is
+    how a plugin is updated and how a shipped one is taken over -- and also
+    how somebody loses the one they had.
+    """
+    from PySide6.QtWidgets import QMessageBox
+
+    try:
+        plugin_id = loader.install(source, user_plugins_dir(), replace=replace)
+    except loader.AlreadyInstalled as known:
+        answer = QMessageBox.question(
+            window, i18n.t("plugins.add"),
+            i18n.t("plugins.replace", name=known.plugin_id),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel)
+        if answer == QMessageBox.StandardButton.Yes:
+            add_plugin(window, source, replace=True)
+        return
+    except loader.InstallError as exc:
+        # Loudly: the user chose this file a moment ago, so "nothing
+        # happened" is the one answer that tells them nothing.
+        log.say(f"{source}: {exc}", level=log.ERROR, source="plugins")
+        QMessageBox.warning(window, i18n.t("plugins.not_a_plugin"), str(exc))
+        return
+
+    log.say(f"installed {plugin_id} from {source}", source="plugins")
+    # A plugin already running has to be put down before the new copy can
+    # run: switching it off unregisters it, drops its page and forgets its
+    # modules, and switching it on reads the files that have just landed.
+    if window.plugins.instances(plugin_id):
+        switch_plugin(window, window.current_show, plugin_id, False)
+    switch_plugin(window, window.current_show, plugin_id, True)
+    # Whether it ran, rather than whether it is there: a folder that copied
+    # perfectly and raises on import is installed and useless, and the card
+    # below says why.
+    ran = bool(window.plugins.instances(plugin_id))
+    window.set_status(i18n.t("plugins.added" if ran else "plugins.added_broken",
+                             name=plugin_id))
+
+
+def remove_plugin(window: MainWindow, plugin_id: str) -> None:
+    """Uninstall a plugin the user installed, after asking.
+
+    Switched off first, so it stops hearing events and drops its page before
+    its files go, and then forgotten in the settings: an `enabled: false`
+    left behind would switch the same plugin off again if it were ever
+    reinstalled, with nothing on screen to say why.
+    """
+    from PySide6.QtWidgets import QMessageBox
+
+    answer = QMessageBox.question(
+        window, i18n.t("plugins.remove"),
+        i18n.t("plugins.remove_confirm", name=plugin_id),
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+        QMessageBox.StandardButton.Cancel)
+    if answer != QMessageBox.StandardButton.Yes:
+        return
+
+    switch_plugin(window, window.current_show, plugin_id, False)
+    try:
+        loader.uninstall(plugin_id, user_plugins_dir())
+    except loader.InstallError as exc:
+        log.say(f"{plugin_id}: {exc}", level=log.ERROR, source="plugins")
+        QMessageBox.warning(window, i18n.t("plugins.not_removed"), str(exc))
+        return
+    window.settings.forget_plugin(plugin_id)
+    log.say(f"removed {plugin_id}", source="plugins")
+    # Again, because the rows were asked for while the folder was still
+    # there: switching it off is what put the card back on the screen.
+    apply_plugins(window, window.current_show, redraw=True)
+    window.set_status(i18n.t("plugins.removed", name=plugin_id))
 
 
 def switch_plugin(window, show, plugin_id: str, on: bool) -> None:
@@ -1759,6 +1868,9 @@ def _row_for(window, plugin_id: str, directory: str) -> dict:
                 id=plugin_id,
                 name=_plugin_title(said.get("name", ""), plugin_id),
                 enabled=window.plugins.is_enabled(plugin_id),
+                # Where it lives decides whether it can be uninstalled: what
+                # the user put there can go, what Podlibre ships cannot.
+                removable=_is_the_users(directory),
                 # Both, because the titles are what a user reads and the ids
                 # are what two plugins share when they contest a step.
                 step_ids=tuple(said.get("steps", ())),
@@ -1766,6 +1878,16 @@ def _row_for(window, plugin_id: str, directory: str) -> dict:
                 requires=tuple(said.get("requires", ())),
                 uses=uses,
                 problems=plugin.identity_problems(said) if said else [])
+
+
+def _is_the_users(directory: str) -> bool:
+    """Whether a plugin folder is one the user installed.
+
+    By where it is rather than by how it got there: a folder copied in by
+    hand before this had a button is as much theirs as one it installed.
+    """
+    mine = os.path.abspath(user_plugins_dir())
+    return os.path.dirname(os.path.abspath(directory)) == mine
 
 
 def _step_titles(directory: str, step_ids) -> list:

@@ -285,6 +285,195 @@ class TestAFolderPythonCannotImport(LoaderTestCase):
         self.assertEqual(loader.unusable(self.bundled), {})
 
 
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestInstallingOne(LoaderTestCase):
+    """Installing a plugin was copying a folder into a directory by hand,
+    which means knowing where that directory is.
+
+    The id is the folder's name wherever the plugin comes from, because the
+    id *is* the folder's name as far as the loader is concerned -- so the
+    archive it arrives in has to be read for one.
+    """
+
+    def source(self, plugin_id: str = "mood_plugin") -> str:
+        """A folder holding a plugin, outside the plugin directories."""
+        return self.write(os.path.join(self.tmp, "downloads"), plugin_id,
+                          self.SIMPLE)
+
+    def archive(self, name: str, entries: dict) -> str:
+        import zipfile
+
+        path = os.path.join(self.tmp, name)
+        with zipfile.ZipFile(path, "w") as zipped:
+            for inside, body in entries.items():
+                zipped.writestr(inside, textwrap.dedent(body))
+        return path
+
+    def test_a_folder_is_copied_in_under_its_own_name(self):
+        plugin_id = loader.install(self.source(), self.user)
+        self.assertEqual(plugin_id, "mood_plugin")
+        self.assertEqual(loader.discover(self.user),
+                         {"mood_plugin": os.path.join(self.user,
+                                                      "mood_plugin")})
+
+    def test_and_the_original_is_left_where_it_was(self):
+        source = self.source()
+        loader.install(source, self.user)
+        self.assertTrue(os.path.isfile(os.path.join(source, "main.py")))
+
+    def test_a_zip_is_named_by_the_folder_inside_it(self):
+        """Which is how a plugin is zipped up, and the name that matters:
+        the archive itself is called whatever the browser called it."""
+        path = self.archive("Download (1).zip",
+                            {"tag_plugin/main.py": self.SIMPLE})
+        self.assertEqual(loader.install(path, self.user), "tag_plugin")
+
+    def test_a_zip_of_loose_files_is_named_by_the_archive(self):
+        """Somebody selected the files rather than the folder. The archive's
+        own name is the only answer there is."""
+        path = self.archive("notes_plugin.zip", {"main.py": self.SIMPLE})
+        self.assertEqual(loader.install(path, self.user), "notes_plugin")
+
+    def test_a_zip_of_a_whole_repository_finds_the_plugin_in_it(self):
+        """What a forge hands you: `mood-plugin-main`, which Python cannot
+        import, with the plugin inside it under a name it can."""
+        path = self.archive("mood-plugin-main.zip", {
+            "mood-plugin-main/README.md": "hi",
+            "mood-plugin-main/deep_plugin/main.py": self.SIMPLE})
+        self.assertEqual(loader.install(path, self.user), "deep_plugin")
+
+    def test_a_name_python_cannot_import_is_refused(self):
+        source = self.write(os.path.join(self.tmp, "downloads"),
+                            "mood-plugin", self.SIMPLE)
+        with self.assertRaises(loader.InstallError) as refused:
+            loader.install(source, self.user)
+        self.assertIn("identifier", str(refused.exception))
+        self.assertEqual(loader.discover(self.user), {})
+
+    def test_a_folder_with_no_python_in_it_is_refused(self):
+        """Every `.py` in a plugin folder is imported, so a folder with none
+        would sit there doing nothing."""
+        path = self.archive("empty_plugin.zip",
+                            {"empty_plugin/README.md": "hi"})
+        with self.assertRaises(loader.InstallError):
+            loader.install(path, self.user)
+        self.assertEqual(os.listdir(self.user), [])
+
+    def test_an_archive_reaching_outside_its_folder_is_refused(self):
+        """Not quietly sanitised and installed: an archive with `..` in it
+        is not a plugin with a mistake in it."""
+        path = self.archive("evil.zip", {"../evil_plugin/main.py": "x = 1"})
+        with self.assertRaises(loader.InstallError) as refused:
+            loader.install(path, self.user)
+        self.assertIn("outside", str(refused.exception))
+        self.assertFalse(os.path.exists(
+            os.path.join(self.tmp, "evil_plugin")))
+
+    def test_one_that_is_already_there_is_not_overwritten_silently(self):
+        loader.install(self.source(), self.user)
+        with self.assertRaises(loader.AlreadyInstalled) as refused:
+            loader.install(self.source(), self.user)
+        self.assertEqual(refused.exception.plugin_id, "mood_plugin")
+
+    def test_but_it_can_be_replaced_when_asked(self):
+        """How a plugin is updated. What the old one had goes with it rather
+        than mixing with the new one."""
+        first = self.source()
+        with open(os.path.join(first, "stale.py"), "w", encoding="utf-8") as h:
+            h.write("x = 1\n")
+        loader.install(first, self.user)
+        os.remove(os.path.join(first, "stale.py"))
+        loader.install(first, self.user, replace=True)
+        self.assertEqual(loader.modules_in(
+            os.path.join(self.user, "mood_plugin")), ["main.py"])
+
+    def test_nothing_is_left_behind_whether_it_worked_or_not(self):
+        """It is unpacked beside the destination and moved into place, so a
+        half-copied plugin is never what the loader finds."""
+        loader.install(self.source(), self.user)
+        with self.assertRaises(loader.InstallError):
+            loader.install(self.archive("none_plugin.zip",
+                                        {"none_plugin/README.md": "hi"}),
+                           self.user)
+        self.assertEqual(sorted(os.listdir(self.user)), ["mood_plugin"])
+
+    def test_and_what_is_installed_loads(self):
+        loader.install(self.source(), self.user)
+        loaded = loader.load_all(loader.manager(), [self.user])
+        self.assertIn("mood_plugin", loaded)
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestRemovingOne(LoaderTestCase):
+    """Uninstalling, which was deleting a folder somebody had to find."""
+
+    def installed(self, plugin_id: str = "mood_plugin") -> str:
+        source = self.write(os.path.join(self.tmp, "downloads"), plugin_id,
+                            self.SIMPLE)
+        loader.install(source, self.user)
+        return os.path.join(self.user, plugin_id)
+
+    def test_the_folder_goes(self):
+        directory = self.installed()
+        loader.uninstall("mood_plugin", self.user)
+        self.assertFalse(os.path.exists(directory))
+        self.assertEqual(loader.discover(self.user), {})
+
+    def test_one_that_is_not_there_is_said_rather_than_ignored(self):
+        with self.assertRaises(loader.InstallError):
+            loader.uninstall("mood_plugin", self.user)
+
+    def test_a_name_that_is_a_path_is_refused(self):
+        """It deletes a folder tree, so what it is given is held to being a
+        plugin's name and nothing else."""
+        for name in ("..", "../user", "mood/main.py"):
+            with self.assertRaises(loader.InstallError, msg=name):
+                loader.uninstall(name, self.user)
+
+    def test_its_modules_are_forgotten_so_the_name_can_come_back(self):
+        """Python hands back the module it imported the first time, so the
+        same id installed again would have run the code that was deleted."""
+        self.installed()
+        loader.load_all(loader.manager(), [self.user])
+        self.assertIn("mood_plugin.main", sys.modules)
+        loader.uninstall("mood_plugin", self.user)
+        self.assertNotIn("mood_plugin.main", sys.modules)
+
+    VERSIONED = '''
+        class GreetingPlugin:
+            version = "{version}"
+    '''
+
+    def test_a_new_version_of_one_runs_the_new_code(self):
+        """What replacing a plugin is for. Switching it off forgets its
+        modules, so switching it on reads the files that just landed --
+        otherwise Python hands back the module it already has and the new
+        version does nothing until the next launch."""
+        source = os.path.join(self.tmp, "downloads")
+        self.write(source, "mood_plugin", self.VERSIONED.format(version="1.0"))
+        loader.install(os.path.join(source, "mood_plugin"), self.user)
+        plugins = loader.Plugins([self.user])
+        plugins.load(None)
+        self.assertEqual(plugins.loaded["mood_plugin"][0].version, "1.0")
+
+        self.write(source, "mood_plugin", self.VERSIONED.format(version="2.0"))
+        loader.install(os.path.join(source, "mood_plugin"), self.user,
+                       replace=True)
+        plugins.disable("mood_plugin")
+        plugins.enable("mood_plugin", None)
+        self.assertEqual(plugins.loaded["mood_plugin"][0].version, "2.0")
+
+    def test_what_it_failed_at_goes_when_it_is_switched_off(self):
+        """The Plugins screen and the Errors panel hold what is wrong *now*,
+        and a plugin that is off is not doing anything wrong."""
+        self.write(self.user, "broken_plugin", "raise RuntimeError('no')\n")
+        plugins = loader.Plugins([self.user])
+        plugins.load(None)
+        self.assertTrue(plugins.failures)
+        plugins.disable("broken_plugin")
+        self.assertEqual(plugins.failures, [])
+
+
 class TestAFailureIsSaidOnce(LoaderTestCase):
     """What would not load goes in the log, where it is discovered.
 

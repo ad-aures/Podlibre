@@ -17,6 +17,7 @@ import textwrap
 import threading
 import time
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -446,6 +447,297 @@ class TestWhatItDeclares(PluginTestCase):
         self.show.set_field(F.EPISODE, self.episode.id, "mood", "calm")
         self.assertEqual(self.show.field(F.EPISODE, self.episode.id, "mood"),
                          "calm")
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestAddingAPluginFromTheScreen(PluginTestCase):
+    """Installing one was a folder you had to find and copy into by hand.
+
+    The screen asks where it is; everything after that is this: the folder
+    is copied into the user's own plugin directory, switched on, and loaded
+    where it stands -- a plugin that only arrives at the next launch looks
+    like one that did not arrive.
+    """
+
+    def setUp(self):
+        super().setUp()
+        import podlibre.__main__ as launcher
+
+        self.launcher = launcher
+        # Where Podlibre keeps what is its own. This is what the variable is
+        # for: a test must not install a plugin into the plugin folder of
+        # whoever runs the suite.
+        self.state = os.path.join(self.tmp, "state")
+        patched = mock.patch.dict(os.environ,
+                                  {"PODLIBRE_STATE_DIR": self.state})
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.real = self.real_window()
+        launcher.load_plugins(self.real, self.show,
+                              state=os.path.join(self.tmp, "settings.json"))
+
+    def downloaded(self, plugin_id: str = "mood_plugin", body=None) -> str:
+        """A plugin somewhere else on disk, as a download is."""
+        directory = os.path.join(self.tmp, "downloads", plugin_id)
+        os.makedirs(directory, exist_ok=True)
+        with open(os.path.join(directory, "main.py"), "w",
+                  encoding="utf-8") as handle:
+            handle.write(textwrap.dedent(body or A_WHOLE_PLUGIN))
+        return directory
+
+    def test_it_lands_in_the_users_own_plugin_folder(self):
+        self.launcher.add_plugin(self.real, self.downloaded())
+        self.assertTrue(os.path.isfile(os.path.join(
+            self.state, "plugins", "mood_plugin", "main.py")))
+
+    def test_and_is_switched_on_and_running(self):
+        self.launcher.add_plugin(self.real, self.downloaded())
+        self.assertTrue(self.real.plugins.is_enabled("mood_plugin"))
+        self.assertIn("mood_plugin", self.real.plugins.loaded)
+        self.assertIn("mood_plugin", self.real.pages)
+        self.assertEqual(self.real.plugin_for("tag_mood"), "mood_plugin")
+
+    def test_and_the_status_line_says_so(self):
+        self.launcher.add_plugin(self.real, self.downloaded())
+        self.assertEqual(self.real.status.text(),
+                         i18n.t("plugins.added", name="mood_plugin"))
+
+    def test_one_that_will_not_import_says_which_and_why(self):
+        """It is installed and useless, and nothing about a step that never
+        appears would have said so."""
+        self.launcher.add_plugin(self.real, self.downloaded(
+            "broken_plugin", "raise RuntimeError('no')\n"))
+        self.assertEqual(self.real.status.text(),
+                         i18n.t("plugins.added_broken", name="broken_plugin"))
+        where = [where for where, _why in self.real.plugins.failures]
+        self.assertTrue(any("broken_plugin" in one for one in where), where)
+        self.assertTrue(self.real.errors_page.trouble())
+
+    def test_what_is_not_a_plugin_is_refused_out_loud(self):
+        from PySide6.QtWidgets import QMessageBox
+
+        nothing = os.path.join(self.tmp, "downloads", "mood-plugin")
+        os.makedirs(nothing, exist_ok=True)
+        open(os.path.join(nothing, "main.py"), "w").close()
+        with mock.patch.object(QMessageBox, "warning") as warned:
+            self.launcher.add_plugin(self.real, nothing)
+        self.assertTrue(warned.called)
+        self.assertIn("identifier", warned.call_args.args[2])
+        self.assertFalse(os.path.exists(
+            os.path.join(self.state, "plugins", "mood-plugin")))
+
+    def test_replacing_one_is_asked_about_first(self):
+        from PySide6.QtWidgets import QMessageBox
+
+        source = self.downloaded()
+        self.launcher.add_plugin(self.real, source)
+        with open(os.path.join(source, "extra.py"), "w",
+                  encoding="utf-8") as handle:
+            handle.write("x = 1\n")
+        with mock.patch.object(
+                QMessageBox, "question",
+                return_value=QMessageBox.StandardButton.Cancel) as asked:
+            self.launcher.add_plugin(self.real, source)
+        self.assertEqual(asked.call_args.args[2],
+                         i18n.t("plugins.replace", name="mood_plugin"))
+        self.assertFalse(os.path.isfile(os.path.join(
+            self.state, "plugins", "mood_plugin", "extra.py")))
+
+    def test_and_replaced_when_the_answer_is_yes(self):
+        from PySide6.QtWidgets import QMessageBox
+
+        source = self.downloaded()
+        self.launcher.add_plugin(self.real, source)
+        with open(os.path.join(source, "extra.py"), "w",
+                  encoding="utf-8") as handle:
+            handle.write("x = 1\n")
+        with mock.patch.object(QMessageBox, "question",
+                               return_value=QMessageBox.StandardButton.Yes):
+            self.launcher.add_plugin(self.real, source)
+        self.assertTrue(os.path.isfile(os.path.join(
+            self.state, "plugins", "mood_plugin", "extra.py")))
+
+    def test_the_screen_offers_both_a_zip_and_a_folder(self):
+        """A plugin travels as a zip and is written as a folder, and no file
+        dialog offers both at once."""
+        from PySide6.QtWidgets import QFileDialog
+
+        page = self.real.plugins_page
+        # Chosen nothing, each in the shape its own dialog answers in: one
+        # hands back a path and a filter, the other a path.
+        for button, which, nothing in (
+                (page._from_zip, "getOpenFileName", ("", "")),
+                (page._from_folder, "getExistingDirectory", "")):
+            with mock.patch.object(QFileDialog, which,
+                                   return_value=nothing) as asked:
+                button.click()
+            self.assertTrue(asked.called, which)
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestRemovingAPluginFromTheScreen(PluginTestCase):
+    """Uninstalling, which until now meant finding the folder yourself.
+
+    Only ever one the user installed: what Podlibre ships lives inside the
+    application, and a build that deleted a piece of itself could not put it
+    back.
+    """
+
+    def setUp(self):
+        super().setUp()
+        import podlibre.__main__ as launcher
+
+        self.launcher = launcher
+        self.state = os.path.join(self.tmp, "state")
+        patched = mock.patch.dict(os.environ,
+                                  {"PODLIBRE_STATE_DIR": self.state})
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.real = self.real_window()
+        launcher.load_plugins(self.real, self.show,
+                              state=os.path.join(self.tmp, "settings.json"))
+        self.mine = os.path.join(self.tmp, "downloads", "mood_plugin")
+        os.makedirs(self.mine, exist_ok=True)
+        with open(os.path.join(self.mine, "main.py"), "w",
+                  encoding="utf-8") as handle:
+            handle.write(textwrap.dedent(A_WHOLE_PLUGIN))
+        launcher.add_plugin(self.real, self.mine)
+
+    def remove(self, said="Yes"):
+        from PySide6.QtWidgets import QMessageBox
+
+        answer = getattr(QMessageBox.StandardButton, said)
+        with mock.patch.object(QMessageBox, "question",
+                               return_value=answer) as asked:
+            self.launcher.remove_plugin(self.real, "mood_plugin")
+        return asked
+
+    def test_it_asks_first_and_says_what_goes(self):
+        asked = self.remove("Cancel")
+        self.assertEqual(asked.call_args.args[2],
+                         i18n.t("plugins.remove_confirm", name="mood_plugin"))
+        self.assertTrue(os.path.isdir(
+            os.path.join(self.state, "plugins", "mood_plugin")))
+
+    def test_the_folder_goes(self):
+        self.remove()
+        self.assertFalse(os.path.exists(
+            os.path.join(self.state, "plugins", "mood_plugin")))
+        self.assertNotIn("mood_plugin", self.real.plugins.found())
+
+    def test_and_it_stops_running_rather_than_at_the_next_launch(self):
+        self.remove()
+        self.assertNotIn("mood_plugin", self.real.plugins.loaded)
+        self.assertNotIn("mood_plugin", self.real.pages)
+        self.assertIsNone(self.real.plugin_for("tag_mood"))
+
+    def test_and_the_settings_forget_it(self):
+        """An `enabled: false` left behind would switch the same plugin off
+        again if it were ever installed a second time."""
+        self.real.settings.plugin("mood_plugin").set("key", "secret")
+        self.remove()
+        self.assertIsNone(self.real.settings.plugin("mood_plugin").get("key"))
+        self.assertTrue(self.real.settings.is_enabled("mood_plugin"))
+        self.assertIsNone(self.real.settings.holder("tag_mood"))
+
+    def test_the_status_line_says_so(self):
+        self.remove()
+        self.assertEqual(self.real.status.text(),
+                         i18n.t("plugins.removed", name="mood_plugin"))
+
+    def test_and_it_can_be_added_again_afterwards(self):
+        self.remove()
+        self.launcher.add_plugin(self.real, self.mine)
+        self.assertIn("mood_plugin", self.real.plugins.loaded)
+
+    def test_the_card_offers_it_for_a_plugin_the_user_installed(self):
+        rows = {row["id"]: row for row in self.launcher.plugin_rows(self.real)}
+        self.assertTrue(rows["mood_plugin"]["removable"])
+
+    def test_and_not_for_one_podlibre_ships(self):
+        """Switching it off is what there is for those: its folder is part
+        of the application."""
+        rows = {row["id"]: row for row in self.launcher.plugin_rows(self.real)}
+        shipped = [row for row in rows.values() if row["id"] != "mood_plugin"]
+        self.assertTrue(shipped, "no bundled plugin was found at all")
+        for row in shipped:
+            self.assertFalse(row["removable"], row["id"])
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestForgettingEverySetting(PluginTestCase):
+    """What the Settings page's reset does to the plugins.
+
+    Switched off is a setting like any other, so it goes with the rest -- and
+    the plugin is loaded there and then, because a Plugins screen reading
+    "on" over a plugin that is not running is a worse answer than the one it
+    replaced.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # Qt's own settings go in a folder of this test's own: the reset
+        # clears them, and clearing the settings of whoever runs the suite
+        # is not a thing a test may do.
+        from PySide6.QtCore import QSettings
+
+        cls.settings_dir = tempfile.mkdtemp(prefix="podlibre-qt-settings-")
+        QSettings.setDefaultFormat(QSettings.Format.IniFormat)
+        QSettings.setPath(QSettings.Format.IniFormat,
+                          QSettings.Scope.UserScope, cls.settings_dir)
+        cls.app.setOrganizationName("PodlibreTests")
+        cls.app.setApplicationName("PodlibreTests")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.settings_dir, ignore_errors=True)
+
+    def setUp(self):
+        super().setUp()
+        import podlibre.__main__ as launcher
+
+        self.launcher = launcher
+        self.write("mood_plugin", A_WHOLE_PLUGIN)
+        self.real = self.real_window()
+        launcher.load_plugins(self.real, self.show, extra=[self.root],
+                              state=os.path.join(self.tmp, "settings.json"))
+
+    def forget(self):
+        self.launcher.forget_settings(self.real)
+
+    def test_a_plugin_switched_off_comes_back_on(self):
+        self.launcher.switch_plugin(self.real, self.show, "mood_plugin", False)
+        self.forget()
+        self.assertTrue(self.real.plugins.is_enabled("mood_plugin"))
+
+    def test_and_comes_back_running_rather_than_at_the_next_launch(self):
+        self.launcher.switch_plugin(self.real, self.show, "mood_plugin", False)
+        self.forget()
+        self.assertIn("mood_plugin", self.real.plugins.loaded)
+        self.assertIn("mood_plugin", self.real.pages)
+        self.assertEqual(self.real.plugin_for("tag_mood"), "mood_plugin")
+
+    def test_one_already_on_is_left_alone(self):
+        """Loaded once: a second instance would hear every event twice."""
+        self.forget()
+        self.assertEqual(len(self.real.plugins.loaded["mood_plugin"]), 1)
+
+    def test_what_a_plugin_kept_for_itself_goes(self):
+        """An address, a chosen model, a key: its section is in that file."""
+        self.real.settings.plugin("mood_plugin").set("key", "secret")
+        self.forget()
+        self.assertIsNone(self.real.settings.plugin("mood_plugin").get("key"))
+
+    def test_the_file_is_left_empty(self):
+        """Switching a plugin on writes that down, so they are switched on
+        before the file is cleared rather than after: otherwise a reset left
+        a record of the plugins it had just brought back."""
+        self.launcher.switch_plugin(self.real, self.show, "mood_plugin", False)
+        self.forget()
+        with open(os.path.join(self.tmp, "settings.json"),
+                  encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "{}")
 
 
 @unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")

@@ -338,6 +338,51 @@ msgstr "Extensions"
 msgid "plugins.subtitle"
 msgstr "Chaque fonctionnalité est une extension, y compris celles livrées avec Podlibre. Chacune déclare ce qu'elle fournit. Une extension qui ne se charge pas le dit ici plutôt que de disparaître."
 
+msgid "plugins.add"
+msgstr "Ajouter une extension"
+
+msgid "plugins.add_hint"
+msgstr "Une extension s'exécute dans Podlibre avec tout ce que Podlibre peut atteindre : n'ajoutez que les vôtres ou celles en qui vous avez confiance. Elle est copiée dans votre dossier d'extensions et activée aussitôt."
+
+msgid "plugins.add_zip"
+msgstr "Depuis un fichier zip…"
+
+msgid "plugins.add_folder"
+msgstr "Depuis un dossier…"
+
+msgid "plugins.choose_zip"
+msgstr "Choisir une extension"
+
+msgid "plugins.zip_filter"
+msgstr "Archives zip (*.zip)"
+
+msgid "plugins.choose_folder"
+msgstr "Choisir le dossier de l'extension"
+
+msgid "plugins.replace"
+msgstr "{name} est déjà installée. La remplacer par celle-ci ?"
+
+msgid "plugins.not_a_plugin"
+msgstr "Ce n'est pas une extension"
+
+msgid "plugins.added"
+msgstr "{name} est installée et activée."
+
+msgid "plugins.added_broken"
+msgstr "{name} est installée mais n'a pas pu être chargée : cette page dit pourquoi."
+
+msgid "plugins.remove"
+msgstr "Désinstaller"
+
+msgid "plugins.remove_confirm"
+msgstr "Supprimer {name} et tout ce que contient son dossier ? Ce qu'elle gardait dans les réglages disparaît avec elle. Vos podcasts ne sont pas touchés, et vous pouvez l'ajouter de nouveau depuis son zip ou son dossier."
+
+msgid "plugins.not_removed"
+msgstr "Impossible de la supprimer"
+
+msgid "plugins.removed"
+msgstr "{name} est désinstallée."
+
 msgid "activity.create_show.title"
 msgstr "Créer une émission"
 

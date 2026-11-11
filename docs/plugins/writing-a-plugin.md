@@ -184,7 +184,8 @@ other plugin can read or overwrite it by accident:
 
 For what the user chose — a model, a server, a format — and it survives a restart. **Not for
 secrets**: it is a readable file in the user's state directory, and an API key belongs in their
-environment.
+environment. Settings can also be reset from the Settings page, which empties your section with
+the rest, so always read with a default: a value that is not there is a first run.
 
 ## 7. Listen
 
@@ -209,11 +210,25 @@ no Qt, no show file and no network. The bundled folder publisher keeps its whole
 a module whose only import from Podlibre is the field catalogue it writes by, so its tests hand
 it values and read the document back.
 
+## Giving it to somebody
+
+Zip your plugin's folder and they press **Add a plugin** on the Plugins screen: *From a zip
+file…*, and it is copied into their own plugin directory, switched on and loaded without a
+restart. The folder inside the archive is the id, so zip the folder rather than the files in it —
+a zip of loose files is named after the archive instead, and a zip of your whole repository works
+as long as the plugin folder inside it is the only importable one.
+
+They can also point at a folder, which is what you do with your own while you are writing it —
+and **switching your plugin off and on again reloads it from disk**, so a change does not need a
+restart. Each card carries **Uninstall** for a plugin that was installed rather than shipped: the
+folder goes, and so does whatever the plugin kept in the settings.
+
 ## When it does not load
 
 A plugin that fails to import is reported and skipped so that Podlibre still starts — which means
 it fails quietly. **Run Podlibre from a terminal while you are working on a plugin**, and you will
-see the file and the reason.
+see the file and the reason. One you have just added says so on the Plugins screen as well, with
+the file and the reason on its card: it is installed, and it is not running.
 
 ## Related
 

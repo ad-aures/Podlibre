@@ -338,6 +338,51 @@ msgstr "Extensiones"
 msgid "plugins.subtitle"
 msgstr "Cada función es una extensión, incluidas las que vienen con Podlibre. Cada una declara qué aporta. Una extensión que no se carga lo dice aquí en vez de desaparecer."
 
+msgid "plugins.add"
+msgstr "Añadir una extensión"
+
+msgid "plugins.add_hint"
+msgstr "Una extensión se ejecuta dentro de Podlibre y alcanza todo lo que alcanza Podlibre: añada solo las suyas o las de confianza. Se copia en su propia carpeta de extensiones y se activa al momento."
+
+msgid "plugins.add_zip"
+msgstr "Desde un archivo zip…"
+
+msgid "plugins.add_folder"
+msgstr "Desde una carpeta…"
+
+msgid "plugins.choose_zip"
+msgstr "Elija una extensión"
+
+msgid "plugins.zip_filter"
+msgstr "Archivos zip (*.zip)"
+
+msgid "plugins.choose_folder"
+msgstr "Elija la carpeta de la extensión"
+
+msgid "plugins.replace"
+msgstr "{name} ya está instalada. ¿Reemplazarla por esta?"
+
+msgid "plugins.not_a_plugin"
+msgstr "Eso no es una extensión"
+
+msgid "plugins.added"
+msgstr "{name} está instalada y activada."
+
+msgid "plugins.added_broken"
+msgstr "{name} está instalada y no se ha cargado: esta página dice por qué."
+
+msgid "plugins.remove"
+msgstr "Desinstalar"
+
+msgid "plugins.remove_confirm"
+msgstr "¿Borrar {name} y todo lo que hay en su carpeta? Lo que guardó en los ajustes se va con ella. Sus podcasts quedan intactos, y puede volver a añadirla desde su zip o su carpeta."
+
+msgid "plugins.not_removed"
+msgstr "No se ha podido quitar"
+
+msgid "plugins.removed"
+msgstr "{name} está desinstalada."
+
 msgid "activity.create_show.title"
 msgstr "Crear un programa"
 

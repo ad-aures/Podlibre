@@ -6398,8 +6398,14 @@ class TestACardDoesNotResize(WindowTestCase):
     """
 
     def cards(self, window):
-        return [widget for widget in window.plugins_page.findChildren(QWidget)
-                if widget.objectName() == "Card"]
+        """The cards in the list, which are the plugins.
+
+        Read from the list rather than from every `Card` on the screen: the
+        page carries one of its own now, over the buttons that install a
+        plugin, and this is about what switching one does to its own card.
+        """
+        return [widget for widget in widgets_in(window.plugins_page._list)
+                if widget is not None and widget.objectName() == "Card"]
 
     def height_when(self, on: bool) -> int:
         window = self.window()
