@@ -14,9 +14,6 @@ machine.
 Development is funded by the [NLnet Foundation](https://nlnet.nl/project/Podlibre/) and
 [Ad Aures](https://adaures.com/). Licensed under the [GPLv3](LICENSE).
 
-> **This branch is a rewrite.** The architecture is settled and documented; the code is being
-> written against it. The previous implementation lives on `benjamin-milestone-1`.
-
 ## ✨ What makes it different
 
 **The plugin API is the application.** Importing a feed, reducing noise, transcribing, writing
