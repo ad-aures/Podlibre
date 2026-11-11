@@ -12,7 +12,7 @@ name: tests and build
 
 on:
   push:
-    branches: [develop, main, milestone-1]
+    branches: [main]
   pull_request:
 
 jobs:
@@ -97,7 +97,7 @@ jobs:
   docs:
     runs-on: docker
     needs: tests
-    if: github.ref_name == 'develop' || github.ref_name == 'milestone-1'
+    if: github.ref_name == 'main'
     container:
       image: python:3.14-bookworm
     steps:
@@ -122,10 +122,13 @@ jobs:
             echo "No PAGES_TOKEN secret; the site was built but not published."
             exit 0
           fi
+          # Dated like the commit it was built from, not like the runner's clock.
+          export GIT_AUTHOR_DATE="$(git log -1 --format=%cI "$GITHUB_SHA")"
+          export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
           cd site
           git init -q
-          git config user.name "Benjamin Bellamy"
-          git config user.email "benjamin@castopod.org"
+          git config user.name "Cyril Hadji-Thomas"
+          git config user.email "cyrilht@adaures.com"
           git add -A
           git commit -q -m "Documentation, built from ${GITHUB_SHA}"
           git push -q --force \

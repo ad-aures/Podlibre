@@ -55,9 +55,9 @@ guess at the framework. Read what it writes.
 
 ## Documentation
 
-- [Writing a plugin](https://codeberg.org/adaures/Podlibre/src/branch/milestone-1/docs/plugins/writing-a-plugin.md)
-- [The workflow engine](https://codeberg.org/adaures/Podlibre/src/branch/milestone-1/docs/architecture/workflow.md)
-- [The data model](https://codeberg.org/adaures/Podlibre/src/branch/milestone-1/docs/architecture/data-model.md)
+- [Writing a plugin](https://codeberg.org/adaures/Podlibre/src/branch/main/docs/plugins/writing-a-plugin.md)
+- [The workflow engine](https://codeberg.org/adaures/Podlibre/src/branch/main/docs/architecture/workflow.md)
+- [The data model](https://codeberg.org/adaures/Podlibre/src/branch/main/docs/architecture/data-model.md)
 
 ## Licence
 

@@ -15,7 +15,7 @@ copyright: >-
 repo_url: https://codeberg.org/adaures/Podlibre
 repo_name: adaures/Podlibre
 # Codeberg runs Forgejo, whose edit route is /_edit/<branch>/<path>.
-edit_uri: _edit/milestone-1/docs/
+edit_uri: _edit/main/docs/
 
 theme:
   name: material
