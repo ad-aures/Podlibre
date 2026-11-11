@@ -102,9 +102,14 @@ a = Analysis(
     excludes=[
         # Qt ships a great deal Podlibre does not use. Leaving them out keeps
         # the binary to something a podcaster will actually download.
+        #
+        # Only what nothing imports: QtMultimedia was in this list from when
+        # the player did its own playback, and every build after the player
+        # moved to QMediaPlayer died on `import PySide6.QtMultimedia` at the
+        # first screen. `tests/test_packaging.py` holds the list to that now.
         'PySide6.QtWebEngineCore', 'PySide6.QtWebEngineWidgets',
         'PySide6.Qt3DCore', 'PySide6.QtCharts', 'PySide6.QtDataVisualization',
-        'PySide6.QtQuick', 'PySide6.QtQml', 'PySide6.QtMultimedia',
+        'PySide6.QtQuick', 'PySide6.QtQml',
         'tkinter',
     ],
     noarchive=False,

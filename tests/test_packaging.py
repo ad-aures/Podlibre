@@ -236,6 +236,70 @@ class TestTheIcons(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(ROOT, "ico.svg")))
 
 
+class TestNothingImportedIsExcluded(unittest.TestCase):
+    """The spec leaves Qt modules out to keep the download small, and that
+    list is a loaded gun pointed at the build.
+
+    `PySide6.QtMultimedia` sat in it from when the player did its own
+    playback with PortAudio. The player moved to `QMediaPlayer`, nobody
+    thought about the spec, and every build from then on died on the first
+    import -- which nothing running from source could notice, and which no
+    test asked about until this one.
+    """
+
+    def excluded(self) -> set:
+        """The modules the spec tells PyInstaller to leave out.
+
+        Read as Python rather than matched as text: it is Python, and a
+        list that moves or gains a line should not quietly stop being
+        checked.
+        """
+        import ast
+
+        with open(SPEC, encoding="utf-8") as handle:
+            tree = ast.parse(handle.read())
+        found = set()
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            for keyword in node.keywords:
+                if keyword.arg != "excludes":
+                    continue
+                found.update(part.value for part in keyword.value.elts
+                             if isinstance(part, ast.Constant))
+        return found
+
+    def imported(self) -> dict:
+        """``{module: the file that imports it}`` for every Qt module
+        Podlibre and its plugins import."""
+        wanted = re.compile(r"(?:from|import)\s+(PySide6\.\w+)")
+        found = {}
+        for where in ("podlibre", "plugins"):
+            for root, _directories, names in os.walk(
+                    os.path.join(ROOT, where)):
+                if "__pycache__" in root:
+                    continue
+                for name in names:
+                    if not name.endswith(".py"):
+                        continue
+                    path = os.path.join(root, name)
+                    with open(path, encoding="utf-8") as handle:
+                        for module in wanted.findall(handle.read()):
+                            found.setdefault(module,
+                                             os.path.relpath(path, ROOT))
+        return found
+
+    def test_the_spec_excludes_nothing_the_code_imports(self):
+        imported = self.imported()
+        self.assertIn("PySide6.QtMultimedia", imported,
+                      "the player imports it; this test is reading nothing")
+        clashes = {module: where for module, where in imported.items()
+                   if module in self.excluded()}
+        self.assertEqual(clashes, {},
+                         "the spec leaves out modules the code imports, so "
+                         "the binary dies at the first import")
+
+
 class TestTheMacBuild(unittest.TestCase):
     """A bare executable has no icon in Finder, opens Terminal when double-
     clicked, and as one file takes about 14 s to start on every launch."""
