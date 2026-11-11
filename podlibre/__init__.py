@@ -9,4 +9,4 @@ This package holds the model and the engines. Nothing here imports a widget
 toolkit: the window is a separate layer that reads this one.
 """
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
