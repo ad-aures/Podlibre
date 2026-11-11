@@ -97,6 +97,9 @@ msgstr "Maximieren"
 msgid "window.close"
 msgstr "Schließen"
 
+msgid "window.cancel"
+msgstr "Abbrechen"
+
 msgid "header.no_show"
 msgstr "Keine Sendung geöffnet"
 

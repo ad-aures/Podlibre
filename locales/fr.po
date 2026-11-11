@@ -97,6 +97,9 @@ msgstr "Agrandir"
 msgid "window.close"
 msgstr "Fermer"
 
+msgid "window.cancel"
+msgstr "Annuler"
+
 msgid "header.no_show"
 msgstr "Aucune émission ouverte"
 

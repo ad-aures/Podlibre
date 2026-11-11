@@ -97,6 +97,9 @@ msgstr "Maximizar"
 msgid "window.close"
 msgstr "Cerrar"
 
+msgid "window.cancel"
+msgstr "Cancelar"
+
 msgid "header.no_show"
 msgstr "Ningún programa abierto"
 

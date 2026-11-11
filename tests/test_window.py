@@ -28,7 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QPoint, QSettings, Qt              # noqa: E402
+from PySide6.QtCore import QPoint, QSettings, QSize, Qt       # noqa: E402
 from PySide6.QtGui import QShortcut                           # noqa: E402
 from PySide6.QtTest import QTest                              # noqa: E402
 from PySide6.QtWidgets import (QFrame, QLabel, QMenu,             # noqa: E402
@@ -455,6 +455,18 @@ class TestHowLargeTheWindowWasLeft(WindowTestCase):
     size on the wrong monitor -- is worse than none.
     """
 
+    def on_screen(self) -> MainWindow:
+        """A window Qt will send resize events to: a hidden one is told its
+        size and hears nothing about it until it is shown."""
+        window = self.window()
+        window.show()
+        self.addCleanup(window.hide)
+        self.pump()
+        return window
+
+    def pump(self) -> None:
+        QApplication.processEvents()
+
     def asked_for(self) -> int:
         """The width a first run opens at on this machine: the screen may
         have less room than Podlibre asks for, and the offscreen platform
@@ -531,6 +543,78 @@ class TestHowLargeTheWindowWasLeft(WindowTestCase):
         window.default_size()
         QApplication.processEvents()
         self.assertFalse(window.isMaximized())
+
+    def test_a_maximised_one_is_given_its_size_before_it_is_let_go(self):
+        """Letting a held window go restores the normal geometry it kept,
+        so the size has to be set while it is still held. Setting it
+        afterwards is a race the window manager wins: on Wayland the change
+        of state arrives first and the geometry it chose arrives second, so
+        the window went straight back to the size it had before -- a reset
+        that looked like it did nothing.
+
+        Every state is cleared rather than only maximised and full screen,
+        because `isMaximized()` is false for a window snapped against an
+        edge and a resize on one of those is refused.
+        """
+        from PySide6.QtCore import Qt
+
+        window = self.window()
+        window.resize(900, 700)
+        when_let_go = []
+        with mock.patch.object(MainWindow, "windowState",
+                               return_value=Qt.WindowState.WindowMaximized), \
+                mock.patch.object(
+                    MainWindow, "setWindowState",
+                    side_effect=lambda state: when_let_go.append(
+                        window.size().width())):
+            window.default_size()
+        self.assertEqual(when_let_go, [self.asked_for()],
+                         "the window was let go before it had its size")
+
+    def test_a_window_manager_that_answers_with_another_size_is_asked_again(self):
+        """A compositor answers a resize with a geometry of its own, and
+        the one Mutter sends after a modal dialog closes carries the size
+        the window had before -- so the reset's size was applied and undone
+        a frame later, with Qt reporting all along that it had taken. The
+        answer is to ask again once that answer has arrived.
+        """
+        window = self.on_screen()
+        window.resize(900, 700)
+        self.pump()
+        window.default_size()
+        self.pump()
+        # What the window manager sends a frame later: the old size back.
+        window.resize(900, 700)
+        self.pump()
+        self.assertEqual(window.size().width(), self.asked_for())
+
+    def test_but_only_once_so_the_hand_on_the_edge_wins(self):
+        """A window that argues with somebody dragging it is worse than one
+        that opens at the wrong size."""
+        window = self.on_screen()
+        window.default_size()
+        self.pump()
+        window.resize(900, 700)             # the window manager's answer
+        self.pump()
+        window.resize(820, 640)             # and now the user
+        self.pump()
+        self.assertEqual(window.size(), QSize(820, 640))
+
+    def test_and_not_at_all_once_the_moment_has_passed(self):
+        """The window is the user's again a second later."""
+        window = self.on_screen()
+        window.default_size()
+        self.pump()
+        window._stop_insisting()
+        window.resize(900, 700)
+        self.pump()
+        self.assertEqual(window.size(), QSize(900, 700))
+
+    def test_and_one_that_is_not_maximised_is_simply_resized(self):
+        window = self.window()
+        window.resize(900, 700)
+        window.default_size()
+        self.assertEqual(window.size().width(), self.asked_for())
 
 
 class TestThePalette(WindowTestCase):
@@ -4929,13 +5013,7 @@ class TestResettingEverySetting(WindowTestCase):
         return self.answer(window, i18n.t("prefs.reset_button"))
 
     def no(self, window):
-        """Cancel is Qt's own, so it is translated by Qt rather than here."""
-        from PySide6.QtWidgets import QMessageBox
-
-        box = QMessageBox()
-        self.addCleanup(box.deleteLater)
-        cancel = box.addButton(QMessageBox.StandardButton.Cancel)
-        return self.answer(window, cancel.text().replace("&", ""))
+        return self.answer(window, i18n.t("window.cancel"))
 
     def quitting(self, window):
         return self.answer(window, i18n.t("prefs.reset_and_quit"))
@@ -4955,19 +5033,28 @@ class TestResettingEverySetting(WindowTestCase):
         box = self.no(window)
         self.assertEqual(box.text(), i18n.t("prefs.reset_confirm"))
 
-    def test_and_offers_three_answers(self):
-        """Forget it and carry on, forget it and leave, or change nothing.
-        Cancel is the one a stray Return presses."""
-        from PySide6.QtWidgets import QMessageBox
-
+    def test_and_offers_three_answers_least_first(self):
+        """Change nothing, forget it and carry on, forget it and leave --
+        left to right, so the pointer reaches the harmless one first. Qt
+        lays buttons out by what they mean rather than by the order they
+        are added, which put the two that cannot be undone first."""
         window = self.page()
         box = self.no(window)
-        said = [one.text().replace("&", "") for one in box.buttons()]
-        self.assertIn(i18n.t("prefs.reset_button"), said)
-        self.assertIn(i18n.t("prefs.reset_and_quit"), said)
-        self.assertEqual(len(said), 3, said)
-        self.assertIs(box.defaultButton(),
-                      box.button(QMessageBox.StandardButton.Cancel))
+        laid = sorted(box.buttons(),
+                      key=lambda one: one.mapTo(box, one.rect().topLeft()).x())
+        self.assertEqual([one.text().replace("&", "") for one in laid],
+                         [i18n.t("window.cancel"),
+                          i18n.t("prefs.reset_button"),
+                          i18n.t("prefs.reset_and_quit")])
+
+    def test_and_both_keys_that_mean_no_say_no(self):
+        """Return and Escape: a button in this role is neither by itself."""
+        window = self.page()
+        box = self.no(window)
+        cancel, = [one for one in box.buttons()
+                   if one.text().replace("&", "") == i18n.t("window.cancel")]
+        self.assertIs(box.defaultButton(), cancel)
+        self.assertIs(box.escapeButton(), cancel)
 
     def test_reset_and_quit_forgets_everything_and_leaves(self):
         from PySide6.QtWidgets import QApplication
@@ -4981,7 +5068,12 @@ class TestResettingEverySetting(WindowTestCase):
 
     def test_and_does_not_write_down_how_large_the_window_was(self):
         """Which is the point of it: the next launch is a first run in
-        every way, and a first run opens at the size Podlibre asks for."""
+        every way, and a first run opens at the size Podlibre asks for.
+
+        The window is closed afterwards because that is what happens on the
+        way out, and a close is what writes the size down: leaving by this
+        button used to put the one thing back that the reset was for.
+        """
         from PySide6.QtCore import QSettings as Kept
         from PySide6.QtWidgets import QApplication
 
@@ -4991,7 +5083,21 @@ class TestResettingEverySetting(WindowTestCase):
         window.resize(640, 480)
         with mock.patch.object(QApplication, "quit"):
             self.quitting(window)
+        window.close()
         self.assertIsNone(Kept().value(GEOMETRY))
+
+    def test_but_a_window_that_stays_goes_on_remembering(self):
+        """Forgetting is what the reset did, not what it leaves the window
+        doing: somebody who drags it wider afterwards means it."""
+        from PySide6.QtCore import QSettings as Kept
+
+        from podlibre.ui.recents import GEOMETRY
+
+        window = self.page()
+        self.yes(window)
+        window.resize(640, 480)
+        window.close()
+        self.assertTrue(Kept().value(GEOMETRY))
 
     def test_a_plain_reset_stays_where_it_is(self):
         from PySide6.QtWidgets import QApplication
@@ -5000,6 +5106,18 @@ class TestResettingEverySetting(WindowTestCase):
         with mock.patch.object(QApplication, "quit") as left:
             self.yes(window)
         self.assertFalse(left.called)
+
+    def test_and_lands_on_the_home_page(self):
+        """Where a first run lands, and where the reset has just said
+        Podlibre opens. Not remembered: a page somebody is on by way of a
+        reset is not a page they chose."""
+        from podlibre.ui.recents import LAST_PAGE
+
+        window = self.page()
+        window.show_page("shows")
+        self.yes(window)
+        self.assertEqual(window.current_page(), "home")
+        self.assertIsNone(QSettings().value(LAST_PAGE))
 
     def test_and_puts_the_window_back_to_the_size_a_first_run_opens_at(self):
         window = self.page()

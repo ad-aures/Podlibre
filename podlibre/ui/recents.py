@@ -143,6 +143,10 @@ class Recents:
         """
         self._opened, self._pinned, self._removed = [], [], []
         self._settings.remove(SETTING)
+        # Now rather than whenever Qt gets round to it: this is called while
+        # everything else is being forgotten, and an instance holding an
+        # unwritten copy of the file is one that can put a key back.
+        self._settings.sync()
 
     # -- what to draw ------------------------------------------------------
     def is_pinned(self, path: str, episode_id: int | None = None) -> bool:

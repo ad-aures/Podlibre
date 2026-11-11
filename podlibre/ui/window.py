@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import (QByteArray, QEasingCurve, QEvent, QPoint, QPointF,
                            QPropertyAnimation, QRectF, QSettings, QSize, Qt,
-                           Signal)
+                           QTimer, Signal)
 from PySide6.QtGui import (QColor, QFont, QIcon, QImageReader, QKeySequence,
                            QPainter, QPainterPath, QPixmap,
                            QShortcut)
@@ -2413,6 +2413,11 @@ class MainWindow(QMainWindow):
         self.current_show = None
         #: The widget that rubs the corners out, made with the central widget.
         self._corners = None
+        #: Whether the settings have been forgotten in this session, after
+        #: which this window writes nothing of its own back.
+        self._forgotten = False
+        #: A size asked for that the window manager has yet to agree to.
+        self._insisting = None
         #: What the header says for each page. Filled for the shell's own
         #: pages at the end of __init__, and by mount_plugin_screen for others.
         self._page_titles: dict[str, str] = {}
@@ -3141,8 +3146,11 @@ class MainWindow(QMainWindow):
         # Where you were, for the next time Podlibre is started -- which it
         # offers to open on. Written on every move because there is no
         # moment to write it at: a window can be closed by the system, and
-        # a setting is a line in a file.
-        self._settings.setValue(LAST_PAGE, key)
+        # a setting is a line in a file. Unless the settings have just been
+        # forgotten, which includes the page a reset lands on: that one is
+        # not somewhere anybody chose to be.
+        if not self._forgotten:
+            self._settings.setValue(LAST_PAGE, key)
         self._say_where_you_can_go()
         step = step or self._step_on(key)
         # Kept, because the workflow is drawn from the show file and the show
@@ -3436,18 +3444,49 @@ class MainWindow(QMainWindow):
     #: windows by -- measured off a screenshot of Web rather than guessed.
     CORNER = 12
 
+    #: How long a size asked for is worth asking for twice. Long enough to
+    #: cover the window manager's answer, short enough that the hand on the
+    #: window's edge a moment later is never argued with.
+    INSIST_FOR = 1000
+
     def _open_at(self, width: int, height: int) -> None:
         """As large as asked, or as large as the screen has room for.
 
         A window born wider than the screen puts one of its edges out of
         reach, and this one has no title bar to drag it back by.
+
+        Asked for twice if it has to be. A compositor answers a resize with
+        a geometry of its own, and the one Mutter sends after a modal
+        dialog closes carries the size the window had *before* -- so the
+        reset's new size was applied and undone a frame later, with Qt
+        reporting all along that it had taken. Asked again after that
+        answer, it is kept.
         """
         screen = QApplication.primaryScreen()
         if screen is not None:
             room = screen.availableGeometry()
             width = min(width, room.width())
             height = min(height, room.height())
+        self._insisting = QSize(width, height)
+        QTimer.singleShot(self.INSIST_FOR, self._stop_insisting)
         self.resize(width, height)
+
+    def _stop_insisting(self) -> None:
+        """The window is the user's again."""
+        self._insisting = None
+
+    def _keep_the_size_asked_for(self) -> None:
+        """Ask once more, if what came back is not what was asked for.
+
+        Once: a second disagreement is somebody dragging an edge, and a
+        window that argues with the hand on it is worse than one that opens
+        at the wrong size.
+        """
+        wanted = self._insisting
+        if wanted is None or self.size() == wanted:
+            return
+        self._insisting = None
+        self.resize(wanted)
 
     def _open_at_remembered(self) -> None:
         """However large the window was left, or the size a first run opens
@@ -3467,19 +3506,70 @@ class MainWindow(QMainWindow):
             self.restoreGeometry(QByteArray(kept))
 
     def remember_geometry(self) -> None:
-        """Keep the size and the place for the next launch."""
+        """Keep the size and the place for the next launch.
+
+        Unless the settings have just been forgotten: the window is then on
+        its way out of a reset, and writing down how large it happens to be
+        at that moment is the one thing that would survive it.
+        """
+        if self._forgotten:
+            return
         self._settings.setValue(GEOMETRY, self.saveGeometry())
+
+    def forget_what_it_remembers(self) -> None:
+        """Empty Qt's own settings, through the instance this window holds.
+
+        Not through a fresh `QSettings()`: each instance keeps its own copy
+        of the file, and one cleared on the side leaves this one to write
+        its copy back when the application exits -- which is how the
+        window's size came back from the dead after a reset. Written now
+        rather than at exit for the same reason.
+
+        Nothing of this window's is written again until it is asked for:
+        quitting after a reset still sends this window a close event, and
+        the size it happened to be at that moment was the one thing that
+        survived being forgotten.
+        """
+        self._forgotten = True
+        self._settings.clear()
+        self._settings.sync()
+
+    def remember_what_happens_next(self) -> None:
+        """Keep this window's own state again, after a reset that stayed.
+
+        A reset leaves the file empty and this window silent, so that
+        leaving straight afterwards leaves it empty. One that goes on being
+        used is one whose next size is worth keeping: the user who drags it
+        wider after a reset means it.
+        """
+        self._forgotten = False
 
     def default_size(self) -> None:
         """Back to the size a first run opens at, and nothing remembered.
 
         What the Settings page's reset calls: forgetting how large the
-        window was while leaving it that large is a file that disagrees with
-        what is on screen.
+        window was while leaving it that large is a file that disagrees
+        with what is on screen.
+
+        The size is set **before** the window is let go, never after. A
+        window the window manager is holding -- maximised, full screen,
+        tiled against an edge -- keeps a normal geometry to go back to, and
+        that is what letting go restores it to. Setting the size afterwards
+        is a race the window manager wins: on Wayland the change of state
+        arrives first and the geometry it chose arrives second, so the
+        window went straight back to the size it had before, which looked
+        like a reset that did nothing.
+
+        Every state is cleared rather than only the two with a method of
+        their own, because `isMaximized()` is false for a window snapped
+        against an edge and `resize()` on one of those is refused.
         """
-        if self.isMaximized() or self.isFullScreen():
-            self.showNormal()
+        held = self.windowState()
         self._open_at(*self.WANTED)
+        if held != Qt.WindowState.WindowNoState:
+            self.setWindowState(Qt.WindowState.WindowNoState)
+        L.say(f"window: {self.width()}x{self.height()}, was held as {held}",
+              source="window")
 
     def closeEvent(self, event):
         """On the way out, write down how the window was left."""
@@ -3807,6 +3897,7 @@ class MainWindow(QMainWindow):
         # The mask is the window's own size, so it is cut again at every
         # size the window takes.
         self.round_the_corners()
+        self._keep_the_size_asked_for()
         if self.palette.isVisible():
             self._place_palette()
 

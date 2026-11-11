@@ -665,7 +665,10 @@ def forget_settings(window: MainWindow) -> None:
     # removals straight back.
     if window.recents is not None:
         window.recents.clear()
-    QSettings().clear()
+    # Through the window, which holds the `QSettings` that outlives this:
+    # clearing a fresh one leaves the window's own copy to be written at
+    # exit, and the size and the place came back with it.
+    window.forget_what_it_remembers()
     window.settings.clear()
     # The list of where podcasts are. Forgetting the home page's order while
     # keeping the podcasts it is an order of would be half a reset.
@@ -765,12 +768,18 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         box.setIcon(QMessageBox.Icon.Question)
         box.setWindowTitle(i18n.t("prefs.reset"))
         box.setText(i18n.t("prefs.reset_confirm"))
-        here = box.addButton(i18n.t("prefs.reset_button"),
-                             QMessageBox.ButtonRole.AcceptRole)
-        away = box.addButton(i18n.t("prefs.reset_and_quit"),
-                             QMessageBox.ButtonRole.DestructiveRole)
-        box.addButton(QMessageBox.StandardButton.Cancel)
-        box.setDefaultButton(box.button(QMessageBox.StandardButton.Cancel))
+        # All three in the same role, because Qt lays buttons out by what
+        # they mean rather than by the order they are added -- which put
+        # the two that cannot be undone first and the way out of it last.
+        # Least to most, left to right, so the pointer reaches Cancel first.
+        role = QMessageBox.ButtonRole.ActionRole
+        cancel = box.addButton(i18n.t("window.cancel"), role)
+        here = box.addButton(i18n.t("prefs.reset_button"), role)
+        away = box.addButton(i18n.t("prefs.reset_and_quit"), role)
+        # Named by hand, since a button in this role is neither by itself:
+        # Return and Escape both say no.
+        box.setDefaultButton(cancel)
+        box.setEscapeButton(cancel)
         box.exec()
         return box.clickedButton(), here, away
 
@@ -803,7 +812,17 @@ def add_settings(app, window: MainWindow, themes: dict, theme_id: str) -> None:
         window.home_page.note_change()      # it has no podcasts to draw now
         window.refresh_sidebar()
         window.restore_layout()
+        # Where a first run lands, and where this one has just said it
+        # opens. Not remembered: the file is empty, and the page somebody
+        # is on by way of a reset is not a page they chose.
+        window.show_page("home", remember=False)
         screen.chose(start=where_to_open())
+        log.say(f"settings forgotten; window at "
+                f"{window.width()}x{window.height()}", source="settings")
+        # The window is in use again, so what it does from here is worth
+        # keeping: forgetting is what the reset did, not what it leaves
+        # the window doing.
+        window.remember_what_happens_next()
         # Last, so it is said in the language the reset went back to.
         window.set_status(i18n.t("prefs.reset_done"))
 

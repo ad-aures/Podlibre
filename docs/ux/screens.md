@@ -530,12 +530,15 @@ something Podlibre remembers; the recordings are the work.
 
 It takes effect where you are standing rather than at the next launch — the light theme in
 English, the sheet drawn again at the default size, the window back to the size a first run opens
-at, the sidebar back and empty, a plugin that was switched off loaded on the spot. The question
-has a third answer for the one thing a running window cannot undo about itself: **Reset and quit**
-forgets the lot and leaves without writing down how large the window was, so the next launch is a
-first run in every way. Cancel is the default button, because none of this can be undone. A reset
-that emptied a file while the window went on drawing what was in it would be the kind of setting
-people stop trusting.
+at and on the home page, the sidebar back and empty, a plugin that was switched off loaded on the
+spot. A maximised window is let go first and takes its size when the window manager says it has
+let go: un-maximising is a request, and the geometry that comes back is the window manager's, so a
+size set before that answer arrives is overruled by it. The question has a third answer for the
+one thing a running window cannot undo about itself: **Reset and quit** forgets the lot and leaves
+without writing down how large the window was, so the next launch is a first run in every way. The
+three read least to most, left to right — *Cancel*, *Reset*, *Reset and quit* — and Cancel answers
+both Return and Escape, because none of the other two can be undone. A reset that emptied a file
+while the window went on drawing what was in it would be the kind of setting people stop trusting.
 
 **There is one sidebar.** The list of sections is not a second column beside the podcasts: it is
 drawn in the sidebar while Settings is open, and the podcasts come back when you leave. Two

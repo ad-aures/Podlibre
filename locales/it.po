@@ -97,6 +97,9 @@ msgstr "Ingrandisci"
 msgid "window.close"
 msgstr "Chiudi"
 
+msgid "window.cancel"
+msgstr "Annulla"
+
 msgid "header.no_show"
 msgstr "Nessun programma aperto"
 
