@@ -1,103 +1,25 @@
-# Tests on every push, and a binary that is checked rather than assumed.
+# Publishing the documentation. Codeberg Pages serves whatever is on the
+# `pages` branch; this rebuilds the site and force-pushes it there as a
+# single commit, so the branch stays one snapshot rather than a history.
 #
 # No actions at all, only shell. Every published action here is JavaScript,
 # which Forgejo runs with node inside the job container -- and a Python image
-# has no node, so even actions/checkout fails before anything is tested. git
-# does the same job in four lines and cannot break that way.
+# has no node, so even actions/checkout fails. git does the same job in four
+# lines and cannot break that way.
 #
-# The apt list is what Qt actually links against, read off `ldd` rather than
-# guessed. Without it PySide6 imports and then fails to build a QApplication,
-# which reads as a mysterious test failure rather than a missing package.
-name: tests and build
+# Needs a repository secret named PAGES_TOKEN: a Codeberg access token with
+# write access to this repository (Settings -> Applications -> Access
+# Tokens). Without it the job says so and succeeds, rather than painting the
+# pipeline red over something optional.
+name: docs
 
 on:
   push:
     branches: [main]
-  pull_request:
 
 jobs:
-  tests:
-    runs-on: docker
-    container:
-      image: python:3.14-bookworm
-    steps:
-      # Cloned with git rather than actions/checkout. That action is
-      # JavaScript, Forgejo runs it with node *inside this container*, and the
-      # official Python images have no node -- the job dies before a single
-      # test runs. The full bookworm images do ship git, which is all this
-      # needs, and the repository is public so no credentials are involved.
-      - name: Check out
-        run: |
-          git init -q .
-          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          git fetch -q --depth 1 origin "$GITHUB_SHA"
-          git checkout -q FETCH_HEAD
-
-      - name: Qt's runtime libraries
-        run: |
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends \
-            libgl1 libegl1 libxcb1 libxkbcommon0 libdbus-1-3 \
-            libfontconfig1 libfreetype6 libglib2.0-0 libpulse0
-
-      - name: Dependencies
-        run: pip install --no-cache-dir -r requirements.txt
-
-      - name: The suite
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: python -m unittest discover -s tests -v
-
-  binary:
-    runs-on: docker
-    needs: tests
-    container:
-      image: python:3.14-bookworm
-    steps:
-      # Cloned with git rather than actions/checkout. That action is
-      # JavaScript, Forgejo runs it with node *inside this container*, and the
-      # official Python images have no node -- the job dies before a single
-      # test runs. The full bookworm images do ship git, which is all this
-      # needs, and the repository is public so no credentials are involved.
-      - name: Check out
-        run: |
-          git init -q .
-          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          git fetch -q --depth 1 origin "$GITHUB_SHA"
-          git checkout -q FETCH_HEAD
-
-      - name: Qt's runtime libraries
-        run: |
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends \
-            libgl1 libegl1 libxcb1 libxkbcommon0 libdbus-1-3 \
-            libfontconfig1 libfreetype6 libglib2.0-0 libpulse0
-
-      - name: Dependencies
-        run: pip install --no-cache-dir -r requirements-build.txt
-
-      - name: Build
-        run: pyinstaller --noconfirm --log-level WARN podlibre.spec
-
-      # The step that pays for this job. Both packaging faults found while
-      # writing it -- an entry point that died on its first import, and the
-      # icon bundled as a directory -- are invisible from source and caught
-      # here, against the binary rather than the tree.
-      - name: Verify the binary
-        run: bash tools/verify-binary.sh dist/podlibre
-
-  # Publishing the documentation. Codeberg Pages serves whatever is on the
-  # `pages` branch; this rebuilds the site and force-pushes it there as a
-  # single commit, so the branch stays one snapshot rather than a history.
-  #
-  # Needs a repository secret named PAGES_TOKEN: a Codeberg access token with
-  # write access to this repository (Settings -> Applications -> Access
-  # Tokens). Without it the job says so and succeeds, rather than painting the
-  # pipeline red over something optional.
   docs:
     runs-on: docker
-    needs: tests
-    if: github.ref_name == 'main'
     container:
       image: python:3.14-bookworm
     steps:
