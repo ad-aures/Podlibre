@@ -14,6 +14,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import wave
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -135,6 +136,25 @@ class TestWhatItIsGiven(PlayerTestCase):
         long = "An episode with a name far longer than the drawer is wide"
         self.player.set_episode(long, [(self.clip(), 1_000)])
         self.assertEqual(self.player.title.toolTip(), long)
+
+    def test_the_same_episode_again_goes_on_playing(self):
+        """The window hands the episode over at every redraw -- a field
+        saved, a step opened -- and each one took the audio back to 0:00."""
+        clips = [(self.clip(), 10_000), (self.clip(), 5_000)]
+        self.player.set_episode("Two", clips)
+        self.player.seek(12_000)
+        with mock.patch.object(self.player.player, "stop") as stopped:
+            self.player.set_episode("Two, renamed", clips)
+        self.assertFalse(stopped.called)
+        self.assertEqual(self.player.before(), 10_000)
+        self.assertEqual(self.player.title.text(), "Two, renamed")
+
+    def test_and_other_clips_start_from_the_top(self):
+        self.player.set_episode("Two", [(self.clip(), 10_000),
+                                        (self.clip(), 5_000)])
+        self.player.seek(12_000)
+        self.player.set_episode("Two", [(self.clip(), 10_000)])
+        self.assertEqual(self.player.before(), 0)
 
     def test_closing_the_episode_empties_it(self):
         self.player.set_episode("Gone", [(self.clip(), 10_000)])

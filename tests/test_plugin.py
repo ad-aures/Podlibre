@@ -299,7 +299,45 @@ class TestWhatAPluginDoesNotHaveToWrite(PluginTestCase):
         self.assertEqual(plugin.on_event("something_else", {"a": 1}), {"a": 1})
 
 
+A_SLOW_PLUGIN = '''
+    import threading
+
+    from podlibre.plugin import Plugin, Step
+
+
+    class SlowPlugin(Plugin):
+        steps = [Step("slow")]
+
+        def build(self):
+            self.go_on = threading.Event()
+            self.under_way = threading.Event()
+
+        def run(self, step):
+            self.under_way.set()
+            self.go_on.wait(10)
+            self.wrote_to = (self.show, self.episode_id)
+'''
+
+
 class TestTheWorkItDoes(PluginTestCase):
+    def test_work_ends_on_the_episode_it_began_on(self):
+        """`self.show` and `self.episode_id` follow the window, and a long
+        step outlasts what the window has open: an import finished on
+        whichever episode had been opened meanwhile."""
+        plugin = self.load("slow_plugin", A_SLOW_PLUGIN)
+        began_on = self.window.current_show
+        plugin.on_event("current_info", {"id": 7})
+        plugin.start("slow")
+        self.assertTrue(plugin.under_way.wait(10))
+
+        self.window.current_show = None
+        plugin.on_event("current_info", {"id": 8})
+        plugin.go_on.set()
+        self._settle()
+
+        self.assertEqual(plugin.wrote_to, (began_on, 7))
+        self.assertEqual(plugin.episode_id, 8)
+
     def test_a_task_appears_so_it_can_be_watched_and_stopped(self):
         plugin = self.load("mood_plugin", A_WHOLE_PLUGIN)
         plugin.start("tag_mood")
@@ -386,6 +424,22 @@ class TestAPluginWithNoPage(PluginTestCase):
         plugin = self.load("upload_plugin", A_PLUGIN_WITH_NO_PAGE)
         self.assertEqual([s.id for s in plugin.podlibre_activities()],
                          ["publish_host"])
+
+    def test_opening_its_step_runs_it(self):
+        """Said wherever a plugin is described, and there was nothing to
+        open: the step answered with "needs a plugin" over the plugin."""
+        import podlibre.__main__ as launcher
+
+        self.write("upload_plugin", A_PLUGIN_WITH_NO_PAGE)
+        real = self.real_window()
+        launcher.load_plugins(real, self.show, extra=[self.root],
+                              state=os.path.join(self.tmp, "settings.json"))
+        plugin, = real.plugins.loaded["upload_plugin"]
+
+        real.open_activity("publish_host")
+        self._settle()
+
+        self.assertEqual(plugin.ran, "publish_host")
 
     def test_and_declaring_nothing_else_is_fine(self):
         plugin = self.load("upload_plugin", A_PLUGIN_WITH_NO_PAGE)
@@ -762,6 +816,50 @@ class TestSwitchingAPluginOff(PluginTestCase):
 
     def test_it_starts_loaded(self):
         self.assertIn("mood_plugin", self.real.plugins.loaded)
+
+    def test_the_screens_switch_acts_on_the_show_that_is_open_now(self):
+        """Not on the one that was open at launch, which is usually none:
+        the plugin's fields went unregistered, and its first write failed."""
+        self.real.plugins_page.switched.emit("mood_plugin", False)
+        other = Show.create(os.path.join(self.tmp, "Another"), "Another")
+        self.addCleanup(other.close)
+        self.real.current_show = other
+
+        self.real.plugins_page.switched.emit("mood_plugin", True)
+
+        self.assertIsNotNone(other.catalogue.get(F.EPISODE, "mood"))
+
+    def test_a_field_another_layer_owns_is_refused_out_loud(self):
+        """It was left out without a word, so a plugin redefining `title`
+        loaded, looked right, and wrote to a field that was never its own."""
+        from podlibre import log
+
+        launcher = self.launcher
+        mine = F.FieldDef(key="title", target=F.EPISODE, owner="mood_plugin")
+        fine = F.FieldDef(key="tempo", target=F.EPISODE, owner="mood_plugin")
+        self.addCleanup(setattr, log, "LOG", log.LOG)
+        log.LOG = log.Log()
+
+        launcher._register_new_fields(self.show, [mine, fine])
+
+        said = [line for line in log.LOG.lines() if line.level == log.ERROR]
+        self.assertEqual(len(said), 1, said)
+        self.assertIn("mood_plugin", said[0].said)
+        self.assertIn("title", said[0].said)
+        self.assertEqual(self.show.catalogue.get(F.EPISODE, "title").owner,
+                         F.OWNER_ITUNES)
+        self.assertIsNotNone(self.show.catalogue.get(F.EPISODE, "tempo"))
+
+    def test_and_its_own_field_met_again_is_not_a_clash(self):
+        from podlibre import log
+
+        mine = F.FieldDef(key="tempo", target=F.EPISODE, owner="mood_plugin")
+        self.launcher._register_new_fields(self.show, [mine])
+        self.addCleanup(setattr, log, "LOG", log.LOG)
+        log.LOG = log.Log()
+        self.launcher._register_new_fields(self.show, [mine])
+        self.assertEqual([line for line in log.LOG.lines()
+                          if line.level == log.ERROR], [])
 
     def test_switching_off_stops_it_hearing_events(self):
         self.switch(False)

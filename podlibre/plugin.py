@@ -167,7 +167,7 @@ class Field:
 class Working:
     """The handle a :meth:`Plugin.working` block is given.
 
-    Owns one task in the registry: it appears on the Tasks screen with a Stop
+    Owns one task in the registry: it appears on the Tasks tab with a Stop
     button, it is finished even if the body raises, and ``stopped`` is how the
     Stop button reaches a loop. A long loop that never reads it is a task the
     user cannot interrupt.
@@ -287,6 +287,8 @@ class Plugin:
 
     def __init__(self, window):
         self.window = window
+        #: What a running step began on, kept per thread: see :meth:`start`.
+        self._began_on = threading.local()
         self.episode_id = None
         self._catalogue = None
         self._language = "en"
@@ -341,8 +343,24 @@ class Plugin:
 
     @property
     def show(self):
-        """The open show, or None. Check it: a plugin can be opened without."""
+        """The open show, or None. Check it: a plugin can be opened without.
+
+        Inside `run()` it is the show the step was started on, whatever the
+        window has open by then.
+        """
+        if hasattr(self._began_on, "show"):
+            return self._began_on.show
         return getattr(self.window, "current_show", None)
+
+    @property
+    def episode_id(self):
+        """The open episode's id, or None. Inside `run()`, the one the step
+        was started on."""
+        return getattr(self._began_on, "episode_id", self._episode_id)
+
+    @episode_id.setter
+    def episode_id(self, episode_id) -> None:
+        self._episode_id = episode_id
 
     @property
     def tasks(self):
@@ -397,7 +415,7 @@ class Plugin:
     def working(self, title: str, total: int | None = None):
         """Register a task for the length of the block.
 
-        It shows on the Tasks screen with a Stop button, `w.stopped` is how
+        It shows on the Tasks tab with a Stop button, `w.stopped` is how
         that button reaches the loop, and the task is finished even if the body
         raises -- a task left running for ever is worse than the error.
         """
@@ -471,7 +489,7 @@ class Plugin:
     def start(self, step: str) -> None:
         """Run *step* on a worker thread. Podlibre calls this; you need not.
 
-        The task registry owns the thread, so the work is on the Tasks screen
+        The task registry owns the thread, so the work is on the Tasks tab
         with a Stop button whether or not `run()` opens a `working()` block. A
         step that forgot to was work the user could not see or stop.
 
@@ -483,7 +501,13 @@ class Plugin:
         if not getattr(self.window, "may_start", lambda _step: True)(step):
             return
 
+        # A long step outlasts what the window has open, and work read off
+        # the window as it finished landed on whatever was open by then.
+        show, episode_id = self.show, self.episode_id
+
         def work():
+            self._began_on.show = show
+            self._began_on.episode_id = episode_id
             try:
                 self.run(step)
             except Exception as exc:                            # noqa: BLE001

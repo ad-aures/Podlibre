@@ -21,13 +21,20 @@ def read(path: str, default=None):
     """The contents of *path*, or *default* if it is missing or damaged.
 
     A damaged file is not an error worth stopping for: the alternative to
-    starting with an empty library is not starting at all.
+    starting with an empty library is not starting at all. It is set aside
+    as ``<path>.damaged`` first, because the next write would replace it.
+
+    A file that is there and cannot be read raises: only a missing one means
+    nothing was kept.
     """
     try:
         with open(path, encoding="utf-8") as handle:
             return json.load(handle)
-    except (OSError, ValueError):
-        return {} if default is None else default
+    except FileNotFoundError:
+        pass
+    except ValueError:
+        os.replace(path, path + ".damaged")
+    return {} if default is None else default
 
 
 def write(path: str, payload) -> None:

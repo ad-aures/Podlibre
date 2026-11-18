@@ -1,10 +1,11 @@
 """
 The window.
 
-Everything in this package imports Qt; nothing outside it does. The model, the
-workflow engine, the capability gate and the plugin host all run without a
-display, which is why most of Podlibre is tested in a tenth of a second.
+Everything in this package imports Qt. The model, the workflow engine, the task
+registry and the plugin loader do not, and run without a display, which is why
+most of Podlibre is tested in a tenth of a second.
 
-Nothing here runs plugin code either. A plugin is a process on the other side of
-the workflow engine; what reaches this package is data describing what to draw.
+Nothing here reads a show file: ``podlibre.__main__`` does, and hands this
+package what to draw. Plugins share the process and build their own pages; the
+window mounts them and sends them events.
 """

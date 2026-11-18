@@ -111,7 +111,7 @@ CREATE TABLE field_def (
     key         TEXT    NOT NULL,
     target      TEXT    NOT NULL CHECK (target IN ('show', 'episode')),
     type        TEXT    NOT NULL,
-    choices     TEXT,              -- JSON array, for type = 'choice'
+    choices     TEXT,              -- JSON array, for 'choice' and 'list'
     label_key   TEXT,              -- translation key; NULL means use the key
     rss_tag     TEXT,              -- where it goes on the way out, if anywhere
     id3_frame   TEXT,
@@ -179,17 +179,17 @@ CREATE INDEX idx_bookmark_ep     ON bookmark(episode_id, at_ms);
 """
 
 #: ``{version_it_produces: sql}``. A file at version *n* is brought to
-#: :data:`SCHEMA_VERSION` by running every entry above *n*, in order, in one
-#: transaction.
+#: :data:`SCHEMA_VERSION` by running every entry above *n*, in order, each in
+#: a transaction of its own.
 #:
 #: Each entry must produce exactly what :data:`SCHEMA` produces at that version,
 #: or a migrated file and a fresh one quietly differ -- which is the failure
 #: that only appears on the machines of people who have been using Podlibre
 #: longest. ``tests/test_show.py`` compares the two for every version.
 MIGRATIONS: dict[int, str] = {
-    # Bookmarks. Added in the first release after 1.0, which is why the table
-    # appears both here and in SCHEMA: a new file gets it from SCHEMA, an
-    # existing one from this.
+    # Bookmarks. Added after the first show files existed, which is why the
+    # table appears both here and in SCHEMA: a new file gets it from SCHEMA,
+    # an existing one from this.
     2: """
     CREATE TABLE bookmark (
         id          INTEGER PRIMARY KEY,

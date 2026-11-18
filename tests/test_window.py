@@ -83,6 +83,8 @@ class WindowTestCase(unittest.TestCase):
         shutil.rmtree(cls.settings_dir, ignore_errors=True)
 
     def setUp(self):
+        # Registered first, so it runs after every other cleanup.
+        self.addCleanup(self.delete_what_was_left)
         i18n.set_language(LOCALES, "en")
         QSettings().clear()
         self.tmp = tempfile.mkdtemp(prefix="podlibre-win-")
@@ -195,6 +197,17 @@ class WindowTestCase(unittest.TestCase):
 
     def tearDown(self):
         i18n.set_language(LOCALES, "en")
+
+    def delete_what_was_left(self) -> None:
+        """Carry out the `deleteLater` each test asked for.
+
+        No event loop runs here, so nothing else does: every window stayed
+        alive, and a test restyling the application restyled all of them --
+        half a minute a test by the end of the module.
+        """
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
     def window(self, with_show: bool = False) -> MainWindow:
         if with_show:
@@ -1212,6 +1225,19 @@ class TestMakingAndUnmakingBookmarks(WindowTestCase):
     making, so both halves are part of the feature rather than one of them
     being a later nicety.
     """
+
+    def test_every_keystroke_the_prompt_shows_is_one_the_window_answers(self):
+        """Settings was listed with `Ctrl+,` beside it, and on the cog's
+        tooltip, and nothing was listening for it."""
+        import podlibre.__main__ as launcher
+
+        window = self.window()
+        registry = launcher.build_registry(window)
+        shown = {command.shortcut for command in registry.all()
+                 if command.shortcut}
+        bound = {s.key().toString() for s in window.findChildren(QShortcut)}
+        self.assertIn("Ctrl+,", shown)
+        self.assertEqual(shown - bound, set())
 
     def test_ctrl_d_asks_for_a_bookmark(self):
         """The brief asks that everything be reachable without a mouse."""

@@ -26,7 +26,7 @@ maintain. A plugin is a folder of Python with a class in it; what it contributes
 code, not in a manifest kept in sync by hand.
 
 **Anything slow is a task.** Plugins share Podlibre's process, so work that takes time runs on a
-thread, reports its progress, and can be stopped from the Tasks screen. A plugin says what it
+thread, reports its progress, and can be stopped from the Tasks tab. A plugin says what it
 does — the network, your files, your audio — and the Plugins screen shows it, as a claim rather
 than a permission: nothing enforces it, and Podlibre says so.
 

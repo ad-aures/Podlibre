@@ -269,16 +269,20 @@ class Player(QWidget):
 
         *clips* is ``[(absolute path, length in ms), …]``. Stops whatever was
         playing: the drawer shows one episode, and the one the window is on
-        is the one it shows.
+        is the one it shows. The same clips again are left playing, since
+        the window hands the episode over at every redraw.
         """
-        self.player.stop()
-        self._clips = [(path, max(0, int(length or 0))) for path, length in clips]
-        self._at = 0
+        clips = [(path, max(0, int(length or 0))) for path, length in clips]
         self.title.setText(title or t("player.nothing"))
         # The whole of it where the label had to cut it short.
         self.title.setToolTip(title)
         self._art = cover
         self._draw_cover()
+        if clips and clips == self._clips:
+            return
+        self.player.stop()
+        self._clips = clips
+        self._at = 0
         self.scrub.setRange(0, self.length())
         self.total.setText(spoken(self.length()))
         self.elapsed.setText(spoken(0))

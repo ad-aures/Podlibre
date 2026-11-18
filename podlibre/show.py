@@ -20,6 +20,7 @@ import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 
 from . import fields as F
 from . import workflow as W
@@ -130,10 +131,6 @@ class Bookmark:
     created_at: str
     episode_title: str = ""
 
-    @property
-    def is_moment(self) -> bool:
-        return self.at_ms is not None
-
 
 class ShowError(Exception):
     """Anything that stops a show being opened or changed."""
@@ -207,8 +204,12 @@ class Episode:
 
     @property
     def directory(self) -> str:
-        """Where its audio lives, relative to the show folder."""
-        return os.path.join(EPISODES_DIR, self.slug)
+        """Where its audio lives, relative to the show folder.
+
+        With a forward slash on every system: it is stored, and a show made
+        on Windows is opened elsewhere.
+        """
+        return f"{EPISODES_DIR}/{self.slug}"
 
 
 @dataclass(frozen=True)
@@ -247,7 +248,8 @@ class Show:
     """
 
     # ---- opening ---------------------------------------------------------
-    def __init__(self, directory: str, connection: sqlite3.Connection):
+    def __init__(self, directory: str, connection: sqlite3.Connection,
+                 reading: bool = False):
         self.directory = os.path.abspath(directory)
         # Settings on the connection itself, before the lock goes in front of
         # it: the wrapper exists to serialise statements, not to proxy state.
@@ -255,7 +257,8 @@ class Show:
         self._db = _Serialised(connection)
         self._db.execute("PRAGMA foreign_keys = ON")
         self.catalogue = self._load_catalogue()
-        self._match_shipped()
+        if not reading:
+            self._match_shipped()
 
     @classmethod
     def create(cls, directory: str, title: str = "", *,
@@ -281,15 +284,19 @@ class Show:
         return cls(directory, db)
 
     @classmethod
-    def open(cls, directory: str) -> "Show":
-        """Open the show in *directory*, migrating it forward if it is older."""
+    def open(cls, directory: str, *, reading: bool = False) -> "Show":
+        """Open the show in *directory*, migrating it forward if it is older.
+
+        *reading* is for a caller that only lists: the catalogue is left as
+        the file has it rather than matched to this build's, which is a write.
+        """
         path = cls.find_file(directory)
         if path is None:
             raise NotAShow(f"no show file in {directory}")
         db = sqlite3.connect(path, check_same_thread=False)
         try:
             cls._migrate(db, path)
-            return cls(directory, db)
+            return cls(directory, db, reading=reading)
         except Exception:
             # A file we refuse to open must not leave a connection behind: the
             # commonest case is a show written by a newer Podlibre, and a user
@@ -323,12 +330,17 @@ class Show:
         -- reads as nothing rather than raising. `title_of` and `glance`
         are the two callers, and this is the half they had in common.
         """
-        found = cls.find_file(directory)
+        try:
+            found = cls.find_file(directory)
+        except ShowError:
+            found = None            # two show files: not one a list can read
         if not found:
             yield None
             return
         try:
-            db = sqlite3.connect(f"file:{found}?mode=ro", uri=True)
+            # As a URI because that is how read-only is asked for, and quoted
+            # because `#` and `?` in a folder's name would end the path.
+            db = sqlite3.connect(f"{Path(found).as_uri()}?mode=ro", uri=True)
         except sqlite3.Error:
             yield None
             return
@@ -419,11 +431,19 @@ class Show:
                 f"{path} was written by a newer Podlibre (file is version "
                 f"{version}, this build understands {SCHEMA_VERSION}). "
                 f"Refusing to open it rather than damage it.")
-        with db:
-            while version < SCHEMA_VERSION:
-                version += 1
-                db.executescript(MIGRATIONS[version])
-                db.execute("UPDATE schema_version SET version = ?", (version,))
+        while version < SCHEMA_VERSION:
+            version += 1
+            # The transaction is spelled out inside the script, because
+            # `executescript` commits whatever is open before it starts: the
+            # version moves with the tables or neither does.
+            try:
+                db.executescript(
+                    f"BEGIN;\n{MIGRATIONS[version]}\n"
+                    f"UPDATE schema_version SET version = {int(version)};\n"
+                    f"COMMIT;")
+            except sqlite3.Error:
+                db.rollback()
+                raise
 
     def close(self) -> None:
         self._db.close()
@@ -587,6 +607,13 @@ class Show:
         """
         with self._write() as db:
             db.execute("DELETE FROM episode WHERE id = ?", (episode_id,))
+            # Neither table references `episode`, and SQLite hands the id to
+            # the next episode made: what stayed would become that one's.
+            db.execute("DELETE FROM field_value "
+                       "WHERE target = ? AND target_id = ?",
+                       (F.EPISODE, episode_id))
+            db.execute("DELETE FROM mark WHERE scope = ? AND target_id = ?",
+                       (F.EPISODE, episode_id))
 
     # ---- fields ----------------------------------------------------------
     def field(self, target: str, target_id: int, key: str):

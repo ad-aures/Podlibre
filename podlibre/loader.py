@@ -1,12 +1,13 @@
 """
 Finding plugins and registering them with pluggy.
 
-Two directories are scanned, the user's first:
+Directories are scanned in order, a later one winning:
 
-1. ``<data dir>/plugins/`` -- what the user installed,
-2. the bundled ``plugins/`` directory -- what Podlibre ships.
+1. the bundled ``plugins/`` directory -- what Podlibre ships,
+2. ``<data dir>/plugins/`` -- what the user installed,
+3. any ``--plugin-dir`` given on the command line.
 
-The user's wins, so a plugin whose directory name matches a bundled one replaces
+So a plugin whose directory name matches a bundled one replaces
 it. That is the supported way to swap out stock behaviour without patching the
 application.
 
@@ -89,6 +90,12 @@ def _folders(directories):
     """
     for root in directories:
         if not root or not os.path.isdir(root):
+            continue
+        if modules_in(root):
+            # A plugin's own folder rather than a folder of plugins: what
+            # `--plugin-dir .` is, run from inside one.
+            root = os.path.abspath(root)
+            yield os.path.basename(root), root
             continue
         for entry in sorted(os.listdir(root)):
             path = os.path.join(root, entry)

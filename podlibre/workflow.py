@@ -81,8 +81,8 @@ STATE_NEEDS_PLUGIN = "needs_plugin"   # nothing installed can serve it
 # `needs_plugin` is drawn, not hidden. Leaving those rows out made the strip
 # lie about the work: transcription with no engine installed is still part of
 # making a podcast, and a map with the unreachable parts rubbed out is not a
-# map. The row is drawn disabled, says which plugin it wants, and opens the
-# Plugins screen -- which is where the step can be made to work.
+# map. The row is drawn faded, says which plugin it wants, and opens a box
+# saying why, with a way to the Plugins screen.
 STATES = (STATE_NEEDS_PLUGIN, STATE_DONE, STATE_ONGOING, STATE_ACTIVE,
           STATE_NOT_READY, STATE_READY)
 
@@ -193,10 +193,6 @@ class Context:
         return self._cached_counts
 
     @property
-    def track_count(self) -> int:
-        return self._counts()["tracks"]
-
-    @property
     def has_audio(self) -> bool:
         """At least one clip on at least one track: something was imported."""
         return self._counts()["clips"] > 0
@@ -279,21 +275,23 @@ class Activity:
         *replaces* that activity, which is how a third party takes over a step.
     :param scope: one of :data:`SCOPES`.
     :param phase: one of :data:`PHASES`, or left out.
-    :param provides: plugin ids that serve it. The first installed one is where
-        the user is sent. A plugin declaring an activity is always its own
+    :param provides: plugin ids that serve it. Where several are installed,
+        the window's registry decides which one the user is sent to: the one
+        switched on most recently. A plugin declaring an activity is always its own
         provider; the shipped ones name nobody, because an engine that knows a
         plugin's name is an engine with a favourite.
     :param shell: whether Podlibre itself serves this, with no plugin at all --
         making a show, making an episode. Everything else is a step somebody
         has to provide, and says so until somebody does.
-    :param complete: ``(Context) -> bool``, or ``None`` when the activity leaves
-        no trace and can only be marked by hand.
+    :param complete: ``(Context) -> bool``, or ``None`` for an activity that
+        is done when what it `produces` is there, or when marked by hand.
     :param requires: field keys that must have a value before this can start.
         A step whose inputs are missing is *not ready*, and saying which fields
         those are is what turns "you cannot do this yet" into something the
         application can work out rather than something the user must guess.
     :param produces: field keys this leaves behind. What makes a later step
-        ready, and what an automatic one waits for.
+        ready, what an automatic one waits for, and -- for a step with no
+        `complete` of its own -- what says this one is done.
     :param automatic: whether it starts itself the moment its requirements are
         met. Transcription after an import is the case this exists for: the
         user marks the audio imported, and the machine gets on with it.
@@ -355,7 +353,9 @@ class Activity:
         if self.is_marked(context):
             return True
         if self.complete is None:
-            return False
+            # No test of its own: what it says it leaves behind is the test.
+            return bool(self.produces) and all(
+                context.has_field(self.scope, key) for key in self.produces)
         try:
             return bool(self.complete(context))
         except Exception:
@@ -404,7 +404,7 @@ BUILTIN_ACTIVITIES: tuple[Activity, ...] = (
     # pointing at it. The library records where it is; nothing is imported.
     Activity("add_show", SCOPE_APP, "start",
              shell=True, complete=lambda c: c.has_show, icon="folder"),
-    # Named by whichever plugin declares it -- manifest.activities sets
+    # Named by whichever plugin declares it -- `Step.activity` sets
     # provides=(plugin id,) -- so the shipped table does not name one.
     Activity("import_show", SCOPE_APP, "start", icon="download"),
 
@@ -572,8 +572,7 @@ def progress(workflow: Workflow, known: dict[str, Activity], context: Context,
 
     A step nothing can serve gets `needs_plugin` rather than being left out.
     It cannot be started or finished, but it can be drawn and it can be
-    clicked: the click goes to the Plugins screen, which is the work that
-    would make it servable.
+    clicked: the click says why, and offers the Plugins screen.
     """
     installed = set(installed)
     context.invalidate()

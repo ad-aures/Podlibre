@@ -83,7 +83,9 @@ plugin nobody finds.
 ```
 
 An id matching one Podlibre ships **replaces** that step. That is how you take over transcription
-with a different engine rather than adding a second entry beside it.
+with a different engine rather than adding a second entry beside it. An id of your own is offered
+in the workflow editor, where the user adds it to the workflow they use — or offer a workflow that
+already holds it, below.
 
 Say what you need, and Podlibre can tell the user why your step is not ready yet:
 
@@ -106,8 +108,8 @@ If your steps only make sense in an order, say so rather than leaving the user t
 ```
 
 It joins the shipped workflows and the user's own in the workflow editor, and the user chooses:
-**offered, never imposed**. Name any step id, yours or Podlibre's; one that nothing serves yet is
-kept in the workflow and drawn faded, saying it needs a plugin, until something does. Your id is
+**offered, never imposed**. Name any step id, yours or Podlibre's; one of Podlibre's that nothing
+serves yet is drawn faded, saying it needs a plugin, until something does. Your id is
 prefixed with your folder name, so offering a `simple` cannot collide with anybody else's.
 
 ### When somebody else serves your step

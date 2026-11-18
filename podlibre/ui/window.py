@@ -2633,6 +2633,8 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+Q"), self, self.quit)
         QShortcut(QKeySequence("Ctrl+K"), self, self.open_palette)
         QShortcut(QKeySequence("Ctrl+Shift+P"), self, self.open_palette)
+        # Shown on the cog and beside Settings in the Prompt.
+        QShortcut(QKeySequence("Ctrl+,"), self, self.open_settings)
         # The two function keys every application on this desktop answers
         # to: the whole screen, and the panel along the foot of it.
         QShortcut(QKeySequence("F11"), self, self.toggle_fullscreen)
@@ -2871,6 +2873,15 @@ class MainWindow(QMainWindow):
             self.show_page(plugin, step=activity_id)
         elif fallback is not None:
             fallback()
+        elif self.plugin_for(activity_id):
+            # Served by a plugin with no page: opening the step runs it.
+            # Only that plugin is told, since two may declare one step.
+            self.emit_event(
+                "start_activity",
+                {"activity": activity_id, "episode_id": self.current_episode},
+                only=[one.plugin for one in
+                      self.plugin_manager.hook.on_event.get_hookimpls()
+                      if one.plugin_name.split(".")[0] == plugin])
         else:
             # The step is a door to the work that would make it open, and
             # somebody who has just clicked one is not reading a tooltip.

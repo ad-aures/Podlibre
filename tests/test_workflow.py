@@ -205,6 +205,29 @@ class TestDerivedCompletion(WorkflowTestCase):
             db.execute("DELETE FROM segment")
         self.assertNotEqual(self.states()["transcribe"], W.STATE_DONE)
 
+    def test_a_step_is_done_when_what_it_produces_is_there(self):
+        """What a plugin's step is told by every page that describes one:
+        a step naming what it leaves behind needs no test of its own."""
+        self.show.register_fields([
+            F.FieldDef(key="mood", target=F.EPISODE, owner="tagger"),
+            F.FieldDef(key="tempo", target=F.EPISODE, owner="tagger")])
+        tagging = W.Activity("tag_mood", produces=("mood", "tempo"))
+        self.assertFalse(tagging.is_complete(self.ctx))
+        self.show.set_field(F.EPISODE, self.episode.id, "mood", "calm")
+        self.ctx.invalidate()
+        self.assertFalse(tagging.is_complete(self.ctx), "one of two")
+        self.show.set_field(F.EPISODE, self.episode.id, "tempo", "slow")
+        self.ctx.invalidate()
+        self.assertTrue(tagging.is_complete(self.ctx))
+
+    def test_but_its_own_test_has_the_last_word(self):
+        self.show.register_fields([
+            F.FieldDef(key="mood", target=F.EPISODE, owner="tagger")])
+        self.show.set_field(F.EPISODE, self.episode.id, "mood", "calm")
+        tagging = W.Activity("tag_mood", produces=("mood",),
+                             complete=lambda context: False)
+        self.assertFalse(tagging.is_complete(self.ctx))
+
     def test_a_broken_test_reads_as_not_done_rather_than_breaking(self):
         exploding = W.Activity("boom", complete=lambda c: 1 / 0)
         self.assertFalse(exploding.is_complete(self.ctx))

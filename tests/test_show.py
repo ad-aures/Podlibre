@@ -112,6 +112,43 @@ class TestEpisodes(ShowTestCase):
         self.assertTrue(os.path.isfile(audio),
                         "hours of recording must not vanish with a list entry")
 
+    def test_what_was_said_about_it_goes_with_it(self):
+        """SQLite hands a deleted episode's id to the next one made, so what
+        stayed behind became the new episode's: its description, its guid,
+        and the steps ticked off for it."""
+        gone = self.show.add_episode("Pilote")
+        self.show.set_field(F.EPISODE, gone.id, "description", "The first one")
+        self.show.mark(W.SCOPE_EPISODE, gone.id, "filter_audio")
+        self.show.remove_episode(gone.id)
+
+        fresh = self.show.add_episode("Le son du silence")
+
+        self.assertEqual(self.show.all_fields(F.EPISODE, fresh.id),
+                         {"title": "Le son du silence"})
+        self.assertEqual(self.show.marks(W.SCOPE_EPISODE, fresh.id), set())
+
+    def test_and_the_shows_own_fields_stay(self):
+        """The show is id 1 and so is the first episode."""
+        self.show.set_show_field("description", "Short waves")
+        self.show.mark(W.SCOPE_SHOW, 1, "publish_show")
+        episode = self.show.add_episode("Pilote")
+        self.show.remove_episode(episode.id)
+
+        self.assertEqual(self.show.show_field("description"), "Short waves")
+        self.assertEqual(self.show.marks(W.SCOPE_SHOW, 1), {"publish_show"})
+
+
+class TestAShowMadeOnWindows(ShowTestCase):
+    def test_an_episodes_folder_is_spelled_the_way_every_system_reads(self):
+        """A backslash stored in a show made on Windows is part of a file
+        name everywhere else, and the audio was not found."""
+        import ntpath
+        from unittest import mock
+
+        episode = self.show.add_episode("Pilote")
+        with mock.patch("podlibre.show.os.path", ntpath):
+            self.assertEqual(episode.directory, "episodes/pilote")
+
 
 class TestPuttingAudioOnAnEpisode(ShowTestCase):
     """The clip tables were in the schema from the first version with nothing
@@ -251,6 +288,33 @@ class TestFields(ShowTestCase):
         self.assertEqual(got, {"title": "Le son du silence", "season": 2})
 
 
+class TestAValueThatIsNotWhatItsFieldSays(ShowTestCase):
+    """A show file can be written by hand, or by a later version."""
+
+    def damaged(self):
+        episode = self.show.add_episode("Pilote")
+        self.show.set_field(F.EPISODE, episode.id, "season", 2)
+        with self.show._write() as db:
+            db.execute("UPDATE field_value SET value = 'two' "
+                       "WHERE key = 'season'")
+        return episode
+
+    def test_it_comes_back_as_the_text_rather_than_raising(self):
+        episode = self.damaged()
+        self.assertEqual(self.show.field(F.EPISODE, episode.id, "season"),
+                         "two")
+
+    def test_and_does_not_stop_the_rest_being_read(self):
+        episode = self.damaged()
+        self.assertEqual(self.show.all_fields(F.EPISODE, episode.id),
+                         {"title": "Pilote", "season": "two"})
+
+    def test_writing_one_is_still_refused(self):
+        episode = self.show.add_episode("Pilote")
+        with self.assertRaises(ValueError):
+            self.show.set_field(F.EPISODE, episode.id, "season", "two")
+
+
 class TestGlancingAtAShowWithoutOpeningIt(ShowTestCase):
     """The home page draws a card per podcast and has to know what is in
     each one. Opening six shows to find out would migrate six files as a
@@ -307,6 +371,23 @@ class TestGlancingAtAShowWithoutOpeningIt(ShowTestCase):
 
     def test_a_folder_that_holds_no_show_is_not_an_error(self):
         self.assertIsNone(Show.glance(self.tmp))
+
+    def test_nor_is_a_folder_that_holds_two(self):
+        """A sync tool's conflicted copy beside the original. Opening it is
+        refused, and a listing that raised took the window down with it."""
+        shutil.copy(Show.find_file(self.dir),
+                    os.path.join(self.dir, "conflicted-copy.podlibre"))
+        self.assertIsNone(Show.glance(self.dir))
+        self.assertEqual(Show.title_of(self.dir), "")
+
+    def test_a_folder_named_like_a_question_is_still_read(self):
+        """The file is opened by URI, where `#` and `?` end the path."""
+        for name in ("Q&A #1", "what? now"):
+            with self.subTest(name=name):
+                directory = os.path.join(self.tmp, name)
+                Show.create(directory, name).close()
+                self.assertEqual(Show.title_of(directory), name)
+                self.assertEqual(Show.glance(directory).title, name)
 
 
 class TestWhatAFeedCannotBePublishedWithout(ShowTestCase):
@@ -437,6 +518,29 @@ class TestAShowMadeByAnEarlierBuild(ShowTestCase):
         left = self.show._db.execute(
             "SELECT COUNT(*) FROM field_value WHERE key = 'location'").fetchone()
         self.assertEqual(left[0], 0)
+
+    def test_opened_only_to_be_read_it_is_left_as_it_was(self):
+        """What a page listing podcasts does: it must not rewrite them, and
+        this one would lose what a newer build wrote into it."""
+        self.as_it_was(["INSERT INTO field_def (key, target, type, owner, "
+                        "shared) VALUES ('location', 'show', 'text', "
+                        "'podcast2', 1)",
+                        "INSERT INTO field_value (key, target, target_id, "
+                        "value) VALUES ('location', 'show', 1, 'Brest')"])
+        # `as_it_was` opened it properly, which is what takes the field out.
+        self.show.close()
+        db = sqlite3.connect(Show.find_file(self.dir))
+        with db:
+            db.execute("INSERT INTO field_def (key, target, type, owner, "
+                       "shared) VALUES ('location', 'show', 'text', "
+                       "'podcast2', 1)")
+            db.execute("INSERT INTO field_value (key, target, target_id, "
+                       "value) VALUES ('location', 'show', 1, 'Brest')")
+        db.close()
+
+        self.show = Show.open(self.dir, reading=True)
+
+        self.assertEqual(self.show.show_field("location"), "Brest")
 
     def test_a_plugins_own_field_is_not_touched(self):
         self.show.register_fields([F.FieldDef(
@@ -687,6 +791,22 @@ class TestTheFirstMigration(ShowTestCase):
         return {" ".join((row[0] or "").split())
                 for row in show._db.execute(
                     "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL")}
+
+    def test_a_migration_that_fails_leaves_the_file_as_it_was(self):
+        """All of it or none of it: half a migration left a table behind
+        with the version unmoved, and every later open ran into the table."""
+        from unittest import mock
+        from podlibre import schema
+
+        where = os.path.join(self.tmp, "Old")
+        self.version_one(where)
+        broken = {2: schema.MIGRATIONS[2] + "CREATE TABLE show (id INTEGER);"}
+        with mock.patch.dict("podlibre.show.MIGRATIONS", broken):
+            with self.assertRaises(sqlite3.Error):
+                Show.open(where)
+
+        with Show.open(where) as show:
+            self.assertEqual(show.title, "Ondes Courtes")
 
     def test_an_old_file_opens(self):
         where = os.path.join(self.tmp, "Old")

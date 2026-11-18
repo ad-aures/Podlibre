@@ -215,7 +215,7 @@ See [the workflow](workflow.md) for what is made of that.
 ## Migrations
 
 `schema_version` holds one integer. Opening a file whose version is lower runs
-the migrations between, in order, in one transaction. Opening a file from a
+the migrations between, in order, each in a transaction of its own. Opening a file from a
 *newer* Podlibre is refused rather than guessed at.
 
 Each migration is a function from one version to the next, and the test suite

@@ -3,7 +3,7 @@ The task registry: everything slow, where the user can see and stop it.
 
 A task is anything that might take longer than a frame — fetching a feed,
 transcribing, mixing down, exporting. It has an id, a title, progress, and a
-cancelled flag the worker doing it is expected to check. The Tasks screen is
+cancelled flag the worker doing it is expected to check. The Tasks tab is
 this registry drawn.
 
 Cancelling is cooperative first and brutal second. Setting the flag lets a
@@ -222,7 +222,9 @@ class TaskRegistry:
         self._changed(task)
 
     def running(self) -> list[Task]:
-        return [t for t in self._tasks.values() if t.state == RUNNING]
+        # A copy first: a worker finishing a task takes old ones out of
+        # the dict, and this is read from the thread that draws.
+        return [t for t in list(self._tasks.values()) if t.state == RUNNING]
 
     def all(self) -> list[Task]:
         return list(self._tasks.values())
@@ -231,18 +233,10 @@ class TaskRegistry:
         for listener in self._listeners:
             listener(task)
 
-    def wait(self, timeout: float | None = None) -> bool:
-        """Wait for every thread this registry started. True if all finished.
-
-        For shutdown, and for a test that would otherwise race the work.
-        """
-        for thread in list(self._threads.values()):
-            thread.join(timeout)
-        return not any(t.is_alive() for t in self._threads.values())
-
     def _forget_old(self) -> None:
         """Keep the last few finished ones; a user wants to see what just ended."""
-        finished = [t for t in self._tasks.values() if t.state != RUNNING]
+        finished = [t for t in list(self._tasks.values())
+                    if t.state != RUNNING]
         for task in sorted(finished, key=lambda t: t.started_at)[:-self._keep or None]:
-            del self._tasks[task.id]
+            self._tasks.pop(task.id, None)
             self._threads.pop(task.id, None)

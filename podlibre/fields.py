@@ -9,7 +9,7 @@ class: it is a :class:`FieldDef`, which is a row.
 Three layers, one mechanism:
 
 * **base** — the iTunes vocabulary, shipped, always present
-* **extended** — Podcasting 2.0, shipped, and switchable off by the user
+* **extended** — Podcasting 2.0, shipped, and left out of a show made without it
 * **added** — whatever a plugin registers when it is installed
 
 None of the three is special-cased anywhere. Adding a field is inserting a row,
@@ -43,10 +43,12 @@ EPISODE = "episode"
 class FieldDef:
     """One field, as data.
 
-    :param key: unique across every layer. A plugin should prefix its own.
+    :param key: unique, with *target*, across every layer. A plugin should
+        prefix its own.
     :param target: ``show`` or ``episode`` — what it attaches to.
     :param type: one of :data:`TYPES`.
-    :param choices: the permitted values, for ``type="choice"``.
+    :param choices: the permitted values of a ``choice``, or the vocabulary
+        a ``list`` is picked from.
     :param label_key: translation key for the label. ``None`` means the key
         itself is shown, which is only reasonable for a field nobody sees.
     :param rss_tag: the tag to emit on export, if any.
@@ -121,12 +123,19 @@ class FieldDef:
         return str(value)
 
     def from_text(self, text: str | None):
-        """The inverse of :meth:`to_text`."""
+        """The inverse of :meth:`to_text`.
+
+        Text that cannot be read as this field's type comes back as the text:
+        a damaged value should not stop a show opening.
+        """
         if text is None:
             return None
         if self.type == "bool":
             return text not in ("", "0", "false", "False")
-        return self.coerce(text)
+        try:
+            return self.coerce(text)
+        except ValueError:
+            return text
 
 
 def spoken(seconds) -> str:

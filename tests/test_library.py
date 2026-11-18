@@ -63,6 +63,33 @@ class TestKeepingTheList(LibraryTestCase):
             handle.write("{not json")
         self.assertEqual(len(Library(self.path)), 0)
 
+    def test_and_what_was_in_it_is_set_aside_rather_than_written_over(self):
+        """The next show added writes the file again. A library that will
+        not parse may be one edit away from parsing."""
+        os.makedirs(os.path.dirname(self.path))
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write("{not json")
+        Library(self.path).save()
+        with open(self.path + ".damaged", encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "{not json")
+
+    def test_a_file_that_cannot_be_read_is_not_an_empty_library(self):
+        """Only a file that is not there means nothing was kept: reading a
+        failure as "empty" is one save away from making it true."""
+        os.makedirs(self.path)          # a folder where the file should be
+        with self.assertRaises(OSError):
+            Library(self.path)
+
+    def test_a_file_of_some_other_shape_is_an_empty_library(self):
+        os.makedirs(os.path.dirname(self.path))
+        for said in ('[]', '{"shows": null}', '{"shows": [{"path": "/a"}]}'):
+            with self.subTest(said=said):
+                with open(self.path, "w", encoding="utf-8") as handle:
+                    handle.write(said)
+                self.assertEqual(
+                    [e.path for e in Library(self.path).all()],
+                    ["/a"] if "/a" in said else [])
+
     def test_the_file_is_written_whole_or_not_at_all(self):
         self.make()
         with open(self.path, encoding="utf-8") as handle:

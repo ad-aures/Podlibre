@@ -20,7 +20,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # Before anything can print: a windowed Windows build starts with no standard
-# streams at all, and the plugin host speaks over stdout.
+# streams at all.
 from podlibre import streams            # noqa: E402
 streams.ensure()
 

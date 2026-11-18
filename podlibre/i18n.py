@@ -103,9 +103,15 @@ def parse_po(text: str) -> dict[str, str]:
     return catalogue
 
 
+#: What a backslash and the character after it stand for in a .po file.
+_ESCAPES = {"n": "\n", "t": "\t"}
+
+
 def _unescape(text: str) -> str:
-    return (text.replace('\\"', '"').replace("\\n", "\n")
-                .replace("\\t", "\t").replace("\\\\", "\\"))
+    # One pass, left to right: replacing each escape in turn read the second
+    # half of an escaped backslash as the first half of the next escape.
+    return re.sub(r"\\(.)", lambda found: _ESCAPES.get(found.group(1),
+                                                       found.group(1)), text)
 
 
 class Catalogue:
@@ -130,7 +136,8 @@ class Catalogue:
         if kw:
             try:
                 return text.format(**kw)
-            except (KeyError, IndexError):
+            except (KeyError, IndexError, ValueError):
+                # ValueError is a stray brace in a translation.
                 return text
         return text
 
@@ -151,11 +158,6 @@ def load(directory: str, language: str = DEFAULT) -> Catalogue:
     english = _read(directory, DEFAULT) if language != DEFAULT else None
     return Catalogue(_read(directory, language),
                      Catalogue(english) if english else None)
-
-
-def forget() -> None:
-    """Drop the remembered catalogues, so the next load reads from disk."""
-    load.cache_clear()
 
 
 def _read(directory: str, language: str) -> dict[str, str]:

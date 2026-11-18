@@ -28,7 +28,6 @@ from . import jsonstore
 
 from .show import SUFFIX, Show
 
-FILENAME = "library.json"
 VERSION = 1
 
 
@@ -59,9 +58,11 @@ class Library:
     # -- the file ----------------------------------------------------------
     def load(self) -> None:
         raw = jsonstore.read(self.path)
-        self._entries = [Entry(e["name"], e["path"])
-                         for e in raw.get("shows", [])
-                         if isinstance(e, dict) and e.get("path")]
+        shows = raw.get("shows") if isinstance(raw, dict) else None
+        self._entries = [
+            Entry(e.get("name") or os.path.basename(e["path"]), e["path"])
+            for e in (shows if isinstance(shows, list) else [])
+            if isinstance(e, dict) and e.get("path")]
 
     def save(self) -> None:
         jsonstore.write(self.path, {

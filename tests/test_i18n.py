@@ -131,6 +131,20 @@ class TestTheModuleLevelCatalogue(unittest.TestCase):
         self.assertEqual(i18n.t("no.such.string"), "no.such.string")
 
 
+class TestReadingACatalogue(unittest.TestCase):
+    def test_a_backslash_before_an_n_is_not_a_new_line(self):
+        """An escaped backslash followed by `new` was read as a backslash,
+        a line break and `ew`."""
+        self.assertEqual(i18n._unescape(r"C:\\new"), r"C:\new")
+        self.assertEqual(i18n._unescape(r"one\ntwo"), "one\ntwo")
+        self.assertEqual(i18n._unescape(r"a \"word\""), 'a "word"')
+
+    def test_a_stray_brace_shows_the_string_rather_than_raising(self):
+        catalogue = i18n.Catalogue({"odd": "50} off for {name}"})
+        self.assertEqual(catalogue.get("odd", name="you"),
+                         "50} off for {name}")
+
+
 if __name__ == "__main__":
     unittest.main()
 

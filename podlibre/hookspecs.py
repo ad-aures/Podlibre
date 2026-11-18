@@ -19,11 +19,6 @@ PROJECT = "podlibre"
 
 hookspec = HookspecMarker(PROJECT)
 
-#: The vocabulary for :meth:`PodlibreHookSpecs.podlibre_uses`.
-#:
-#: Fixed rather than free-form, so that two plugins describing the same thing
-#: use the same word and a reader can compare them. A plugin needing a word
-#: that is not here is a conversation, not a new string.
 #: Every event a plugin can be sent, and the whole of the vocabulary.
 #:
 #: Fixed rather than free-form for the same reason as :data:`USES`, and for one
@@ -42,6 +37,11 @@ EVENTS = (
     "start_activity",       # run this step, now
 )
 
+#: The vocabulary for :meth:`PodlibreHookSpecs.podlibre_uses`.
+#:
+#: Fixed rather than free-form, so that two plugins describing the same thing
+#: use the same word and a reader can compare them. A plugin needing a word
+#: that is not here is a conversation, not a new string.
 USES = (
     "network",      # fetches things from the internet
     "files",        # reads or writes outside the show's own folder

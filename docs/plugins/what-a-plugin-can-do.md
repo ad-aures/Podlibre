@@ -37,7 +37,7 @@ Everything below follows from that.
 | Speak the user's language | `self.t(key)`, from your own `locales/*.po` |
 | Hear what happens | override `episode_opened`, `episode_closed`, `show_changed`, `retranslate` |
 | Answer what is typed into the Prompt | implement `podlibre_answer(question)` — the first answer wins |
-| Read another plugin's fields | if that plugin declared them `shared=True` |
+| Read another plugin's fields | through the same `show.field()`; `shared=True` is how their owner says they are meant to be |
 
 A plugin with **no page at all is a complete plugin**: a `Step`, a `run()`, and
 nothing else. That is what an uploader or a converter wants to be.
@@ -80,9 +80,10 @@ reassuring phrase of its own.
 
 ### You cannot redefine another layer's field
 
-`register_fields` refuses to shadow a field another owner already defines. Use
-your own key. One extension silently changing another's data is worse than a
-failed install.
+A field another owner already defines is not yours to declare again: yours is
+left out, and the log says which plugin asked and whose field it is. Use your
+own key. One extension silently changing another's data is worse than a field
+that is refused.
 
 ### You cannot name yourself
 
@@ -98,8 +99,6 @@ key belongs in their environment, not there.
 
 ### Other things that are simply not built
 
-- No way to install a plugin from inside the application — drop a folder in the
-  plugin directory, or run with `--plugin-dir PATH`.
 - No plugin ordering or priority. Event order is pluggy's own.
 - No way for one plugin to call another directly. They meet through fields and
   the event bus, which is what lets any of them be removed.
@@ -125,6 +124,8 @@ On `self`, from the base class:
 | `self.working(title, total)` | a task with progress and a Stop button |
 | `self.listen()` | play the open episode in Podlibre's player, in the drawer |
 | `self.start(step)` | run one of your steps yourself, on a thread |
+| `self.drawing(job)` | run `job` on the thread that draws, from inside `run()` |
+| `self.tell_everyone()` | say the show changed: your own `show_changed`, then every other plugin's |
 | `self.id` | your folder name |
 | `self.directory` | where your files are |
 | `self.window` | the shell — **not** a supported surface; see below |
@@ -370,7 +371,7 @@ class CastopodPlugin(Plugin):
     # letting the user press a button that cannot work.
     # Its own id, not the shipped `publish_host`: that one is the podcast
     # handed to a host whole, and this uploads one episode. A step a plugin
-    # invents is in the workflow like any other.
+    # invents is offered in the workflow editor like any other.
     steps = [Step("castopod_upload", phase="export",
                   requires=["audio_file", "title"],
                   produces=["castopod_url"],
@@ -398,8 +399,9 @@ class CastopodPlugin(Plugin):
             return
 
         values = show.all_fields(F.EPISODE, episode_id)
-        audio = values.get("audio_file")
-        if not audio or not os.path.isfile(audio):
+        # Stored relative to the show's folder, like every path in a show.
+        audio = os.path.join(show.directory, values.get("audio_file") or "")
+        if not os.path.isfile(audio):
             self.say(self.t("castopod.no_audio"))
             return
 
@@ -453,7 +455,7 @@ class CastopodPlugin(Plugin):
             "castopod_url": published.json().get("audio_url", "")})
 ```
 
-What Podlibre did for you here: put the step in the workflow, refused to offer
+What Podlibre did for you here: offered the step in the workflow editor, refused to offer
 it until there was audio, ran it off the drawing thread, gave it a progress bar
 and a Stop button, finished the task when it raised, and made the two new
 fields editable and exportable. What you wrote: the HTTP.
@@ -490,11 +492,13 @@ class WhisperPlugin(Plugin):
                   requires=["audio_file"], produces=["transcript"],
                   automatic=True,
                   complete=lambda c: bool(c.episode_field("transcript")))]
-    fields = [Field("transcript", on="episode", type="url", shared=True)]
+    # `transcript` is a field Podlibre ships, so there is nothing to declare.
 
     def run(self, step):
         show, episode_id = self.show, self.episode_id
-        audio = show.field(F.EPISODE, episode_id, "audio_file")
+        # Stored relative to the show's folder, like every path in a show.
+        audio = os.path.join(show.directory,
+                             show.field(F.EPISODE, episode_id, "audio_file"))
 
         model = WhisperModel(self.settings.get("model", "small"),
                              device="auto", compute_type="int8")
@@ -560,8 +564,9 @@ for the request shape, which is theirs to change, not Podlibre's.
 
 `fetch_all` in `plugins/rss_import/rss_import_plugin.py` is this: the audio,
 the covers, the transcripts and the chapter lists a feed points at, fetched one
-at a time. `publish_show` in `plugins/local_publish/local_publish_plugin.py` is
-the same loop over local files. The pattern that matters:
+at a time. `write_the_folder` in
+`plugins/local_publish/local_publish_plugin.py` is the same loop over local
+files. The pattern that matters:
 
 ```python
 # One session for the lot: `requests.get` opens a connection and closes it
@@ -659,9 +664,9 @@ and choosing between them must not mean uninstalling one.
 Switch the one in use off and the other takes over at once; switch it back on
 and it takes the step again. No reinstall, no ordering file, no restart — and
 the choice is written to `settings.json`, so it is still yours at the next
-launch. It has to be written down: plugins load in alphabetical order, so a
-rule that lived only in that order handed the step back to whichever plugin
-sorts last every time Podlibre started.
+launch. It has to be written down: plugins load in alphabetical order within
+each plugin directory, so a rule that lived only in that order handed the step
+back to whichever plugin sorts last every time Podlibre started.
 
 Switching a plugin off does not forget that it was chosen. Switching it off is
 how you try the other one; switching it back on is how you say you meant it.
@@ -684,8 +689,8 @@ application. Keep the id, change the contents.
 
 ### What you cannot replace
 
-**Another owner's field.** `register_fields` refuses to shadow a field defined
-by a different owner, and the install fails loudly rather than quietly changing
+**Another owner's field.** A field defined by a different owner is not
+redefined: yours is left out and the log says so, rather than quietly changing
 whose data is whose. Take over the *step* that writes a field if you want it
 written differently; do not try to redefine the field itself.
 
@@ -822,6 +827,7 @@ with the file and the reason. While you are working on one, **run Podlibre from
 a terminal**.
 
 Each plugin has a switch on that screen. Switching one off unregisters it and
-takes its page away at once; its steps leave the workflow with it. A plugin
+takes its page away at once. A step of its own leaves the workflow with it; a
+step Podlibre ships goes back to reading *needs a plugin*. A plugin
 that is off is still described, so you can see what you would get back.
 The choice is remembered in `settings.json` beside your library.

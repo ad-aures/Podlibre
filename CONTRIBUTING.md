@@ -110,8 +110,9 @@ us something before.
 
 | | |
 |---|---|
-| `podlibre/` | The model, the engines, the plugin loader. No Qt outside `podlibre/ui/`. |
-| `podlibre/ui/` | The window. Draws and reads; never runs a plugin. |
+| `podlibre/` | The model, the engines, the plugin loader. The model and the engines import no Qt. |
+| `podlibre/__main__.py` | The launcher: where the model and the window are introduced to each other. |
+| `podlibre/ui/` | The window. Draws what it is handed; never reads a show file. |
 | `plugins/` | The plugins Podlibre ships, written against the public API. |
 | `plugin-template/` | What a plugin author starts from. |
 | `docs/` | Written before the code, and kept true to it. |

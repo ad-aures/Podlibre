@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import os
 import platform
+import sqlite3
 import sys
 from collections import Counter
 from contextlib import contextmanager
@@ -30,7 +31,7 @@ from . import hookspecs, loader, plugin
 from .settings import Settings
 from .library import Library
 from .tasks import TaskRegistry
-from .show import Show, beside
+from .show import Show, ShowError, beside
 from .ui import icons, theme as theming
 from .ui.recents import (LANGUAGE, LAST_PAGE, OPEN_ON, TEXT_SIZE, THEME,
                          Recents, key as recents_key)
@@ -533,7 +534,6 @@ def add_notice(window: MainWindow, language: str) -> None:
 def add_about(window: MainWindow) -> None:
     """What the About command opens. It reached nothing at all before."""
     from .ui.screens import AboutWindow
-    from . import __version__
 
     def show_it() -> None:
         AboutWindow(__version__, window).exec()
@@ -1253,7 +1253,7 @@ def show_for_reading(window: MainWindow, path: str, current: bool):
     if here is not None and here.directory == path:
         yield here
         return
-    show = Show.open(path)
+    show = Show.open(path, reading=True)
     try:
         yield show
     finally:
@@ -1481,7 +1481,8 @@ def load_plugins(window: MainWindow, show, extra=(),
 
     if window.plugins_page is not None:
         window.plugins_page.switched.connect(
-            lambda plugin_id, on: switch_plugin(window, show, plugin_id, on))
+            lambda plugin_id, on: switch_plugin(
+                window, window.current_show, plugin_id, on))
         window.plugins_page.zip_wanted.connect(
             lambda: ask_for_a_plugin(window, archive=True))
         window.plugins_page.folder_wanted.connect(
@@ -1889,14 +1890,25 @@ def _declared_fields(window) -> list:
 def _register_new_fields(show, declared) -> None:
     """Register only the definitions this show does not already have.
 
+    A field another layer owns is left as it is, and the log says so.
+
     Registering writes to the show and bumps its `updated_at`, so doing it on
     every switch would rewrite identical rows and make a show look edited when
     nothing about it changed.
     """
     if show is None:
         return
-    fresh = [d for d in declared
-             if show.catalogue.get(d.target, d.key) is None]
+    fresh = []
+    for definition in declared:
+        there = show.catalogue.get(definition.target, definition.key)
+        if there is None:
+            fresh.append(definition)
+        elif there.owner != definition.owner:
+            # Said rather than raised: the podcast still has to open.
+            log.say(f"{definition.owner} declares {definition.key} on "
+                    f"{definition.target}, which is {there.owner}'s field "
+                    f"and cannot be redefined",
+                    level=log.ERROR, source=definition.owner)
     if fresh:
         show.register_fields(fresh)
 
@@ -1973,7 +1985,8 @@ def _uses_of(instances) -> list:
         try:
             said.extend(declare() or ())
         except Exception as exc:                            # noqa: BLE001
-            print(f"podlibre_uses: {exc}")
+            log.say(f"podlibre_uses: {exc}", level=log.ERROR,
+                    source="plugins")
     return [name for name in hookspecs.USES if name in said]
 
 
@@ -2015,11 +2028,22 @@ def parse_arguments(argv: list[str]) -> dict:
             options["theme"] = rest.pop(0)
         elif argument == "--language" and rest:
             options["language"] = rest.pop(0)
+        elif argument in ("--plugin-dir", "--theme", "--language"):
+            raise SystemExit(f"podlibre: {argument} needs a value\n\n{USAGE}")
         elif argument.startswith("-"):
             raise SystemExit(f"podlibre: no such option {argument}\n\n{USAGE}")
         else:
             options["show"] = os.path.abspath(argument)
     return options
+
+
+def show_asked_for(path: str) -> Show:
+    """The show named on the command line, open -- or a sentence saying why
+    not, where a terminal is what is being read."""
+    try:
+        return Show.open(path)
+    except (ShowError, sqlite3.Error) as exc:
+        raise SystemExit(f"podlibre: {path}: {exc}") from exc
 
 
 def session_facts(language: str, theme, library) -> list:
@@ -2135,7 +2159,7 @@ def main(argv: list[str] | None = None) -> int:
 
     show = None
     if options["show"]:
-        show = Show.open(options["show"])
+        show = show_asked_for(options["show"])
         library.add(options["show"])
         window.refresh_sidebar()
 

@@ -214,7 +214,3 @@ class PluginSettings:
 
     def set(self, key: str, value) -> None:
         self._settings._write_section(self._id, key, value)
-
-    @property
-    def enabled(self) -> bool:
-        return self._settings.is_enabled(self._id)

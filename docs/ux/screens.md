@@ -57,8 +57,8 @@ elsewhere is repeated in it; a thing in two places is two things to keep in step
 way back to where you had been. It is spent once used, and going somewhere new abandons it — the
 pages ahead of you are the ones you walked back through, as in every browser.
 
-Where you are is a **trail**, beside the back button rather than centred, each part clickable,
-with the subtitle under it. A trail says where you are *and* what you are inside, and the back
+Where you are is a **trail**, the text of [the Prompt](#the-prompt) beside the back button
+rather than centred. A trail says where you are *and* what you are inside, and the back
 button is the other half of that question; centred text could only ever say the last part.
 
 **The trail is the whole path down to the page**: the podcast, the step of the podcast's
@@ -93,7 +93,7 @@ ones beside it, and the title with them.
 
 ## The sidebar
 
-The podcasts, and nothing else. Episodes are **not** in the sidebar: a show can have
+The podcasts, under one row for the whole library, and nothing else. Episodes are **not** in the sidebar: a show can have
 hundreds, and the Prompt finds one faster than a tree ever will. Neither are Tasks, the
 Log and whatever is wrong: those are tabs on the drawer along the bottom of the window, whose
 handle is on screen whatever you are doing — an entry here would be the same button twice, two
@@ -292,12 +292,13 @@ demanding one first stands between the user and the work with nothing to offer. 
 ordinary field afterwards, edited in the form or by the rename command.
 
 A show has a **workflow** of its own as well: describe the podcast, work through its episodes,
-publish it. The strip above shows its phases wherever you are in the show, and the workflow page
+publish it. The strip above shows its steps wherever you are in the show, and the workflow page
 shows the three steps with their state, exactly as it does for an episode.
 
 **Opening either one opens the first step of its workflow**, not the list of its steps: a
 podcast opens on describing it, an episode on bringing its audio in. The list is a map, and a
-map is what you consult, not where you stand — the strip's tab and the breadcrumb both go to it.
+map is what you consult, not where you stand — *Go to the episode workflow* in the Prompt goes
+to it.
 
 **An episode has fields and a workflow.** Its own metadata as rows in the model, and the
 sequence of work to be done on it.
@@ -341,8 +342,8 @@ step that runs itself is never *Started*: nobody is filling it in.
 Above the page, a **strip** shows **every step**, a chip each, in the shape a browser gives its
 bookmark bar: a mark and a name, one line of them, always there and never in the way. It is the
 whole of the work readable without leaving the page you are on, and clicking a step goes to it.
-The phases are the headings between the runs of steps rather than chips of their own — they
-group, they are not somewhere to go. A chip for a phase meant one click for *whichever step in
+The phases are not chips of their own — they group the steps on the workflow page, they are not
+somewhere to go. A chip for a phase meant one click for *whichever step in
 here can be opened*, which is a guess made on the user's behalf that the steps themselves make
 unnecessary.
 
@@ -354,8 +355,8 @@ two buttons: **Close**, which leaves you where you were, and **Plugins**, which 
 be put right. The chip's tooltip says the same thing and adds what a click will do; the box does
 not, because a dialog that tells you to click is one you have clicked.
 
-**The strip has no scrollbar.** More steps than fit is the ordinary case — the shipped
-workflow has sixteen — and a bar under the chips drew a line the width of the window across the
+**The strip has no scrollbar.** More steps than fit is the ordinary case — a podcast's three
+steps and an episode's eight make eleven — and a bar under the chips drew a line the width of the window across the
 header, with a handle nearly that wide, heavier than the steps above it. It is moved by the
 wheel instead, whichever way the wheel turns, and it brings the step you open into view by
 itself, so the step you are on is on screen however you got to it.
@@ -433,10 +434,14 @@ podcast, and `hookspecs` promised they would be there.
 What was missing the first time was everything around them. Each is dimmed rather than greyed
 into the background, each says which plugin it is waiting for and whether that plugin is
 switched off or absent, and clicking one opens a box that says so with Plugins to go to. None of
-them counts towards the progress under the strip: a step nobody can serve is not work
+them counts towards the count of steps done: a step nobody can serve is not work
 outstanding.
 
 ## One editor, not four
+
+!!! note "Milestones 3 to 5 — this is the design, not what runs today"
+    Nothing in this section is built. The four steps it names read *needs a plugin* in this
+    version.
 
 Four workflow steps — edit the audio, insert music, correct the transcript, mark the chapters —
 open the same screen with a different pane in focus. Tracks and their waveforms on top, chapters
@@ -456,8 +461,8 @@ playback follows the caret. Every edit in this screen can be made from the keybo
 
 ## Editing metadata
 
-A show's fields and an episode's fields are forms, reached from the workflow — *Show metadata* and
-*Metadata* are steps like any other, served by Podlibre itself.
+A show's fields and an episode's fields are forms, reached from the workflow — *Describe the
+show* and *Metadata* are steps like any other, served by Podlibre itself.
 
 The forms are **generated from the field catalogue**, not written out by hand: the catalogue
 already knows each field's target, type, permitted values and owner, so a hand-built form would
@@ -607,7 +612,7 @@ the only place to find out. A plugin that gives a homepage gets a link to it.
 
 **One field, where a browser keeps its address bar**, and it does the same two jobs: it says
 where you are until you type in it, and what you type is how you get somewhere else. The trail
-is its text — *Ondes Courtes › Episodes ‹ Le son du silence › Metadata* — and the star at its
+is its text — *Ondes Courtes › Episodes › Le son du silence › Metadata* — and the star at its
 right edge bookmarks what it is showing. `Ctrl K` from anywhere puts the cursor in it;
 `Escape`, or clicking away, puts the trail back.
 
@@ -634,8 +639,8 @@ eight commands in it would otherwise push every episode out of sight.
 through it goes when another holds them as they were typed. Both halves of that rule are the
 same fix for the same fault: typing `pieds` put the podcast called *Les Pieds sur Terre* under
 five commands with p, i, e, d and s somewhere in them, and typing `home` offered *Rename this
-episode*. The scattered matches earn their place when nothing else answers — `xprt` finds
-*Export locally* — and are noise beside a real match. A command can also carry words it is not
+episode*. The scattered matches earn their place when nothing else answers — `pblc` finds
+*Publish locally* — and are noise beside a real match. A command can also carry words it is not
 named by, which is how `help` finds *Documentation and help*.
 
 **Asking** is the other half of the name. Under whatever matched, the last row offers to ask what
@@ -663,6 +668,7 @@ it for the things they do constantly.
 | `Ctrl+B` | Show or hide the sidebar |
 | `Ctrl+Shift+B` | Show or hide the workflow strip |
 | `Ctrl+D` | Bookmark the episode on screen |
+| `Ctrl+,` | Open Settings |
 | `F11` | Full screen |
 | `F12` | Show or hide the drawer at the foot of the window |
 | `Ctrl+Q` | Quit |
@@ -913,7 +919,7 @@ is drawn with a generic mark rather than a blank, which in a column of marks rea
 with something wrong with it. The same marks are carried by the two columns of the workflow
 editor, so that moving a step between them is recognisably the same step.
 
-The same holds for the three marks down the sidebar, and for the same reason it holds a size as
+The same holds for the marks down the sidebar, and for the same reason it holds a size as
 well as a hand. A desktop symbolic icon is drawn to fill its box top to bottom, so the desktop's
 bookmark stood half as tall again as the capitals in the name beside it, in a column whose other
 marks come from PodcastFont and sit well inside theirs. That one is painted here instead, no

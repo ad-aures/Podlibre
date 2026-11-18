@@ -94,6 +94,15 @@ class TestFindingThem(LoaderTestCase):
         found = loader.discover(self.bundled, self.user)
         self.assertEqual(found["greeting_plugin"], mine)
 
+    def test_a_plugins_own_folder_can_be_pointed_at(self):
+        """`podlibre --plugin-dir .` from inside one, which is what its
+        author is told to run. The folders inside it were taken for the
+        plugins -- `tests`, `locales` -- and the plugin itself was not."""
+        mine = self.write(self.user, "greeting_plugin", self.SIMPLE)
+        os.makedirs(os.path.join(mine, "tests"))
+        self.assertEqual(loader.discover(self.bundled, mine),
+                         {"greeting_plugin": mine})
+
     def test_dunder_and_hidden_directories_are_not_plugins(self):
         os.makedirs(os.path.join(self.bundled, "__pycache__"))
         os.makedirs(os.path.join(self.bundled, ".git"))

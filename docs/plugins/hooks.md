@@ -33,7 +33,7 @@ class TranscribePlugin(Plugin):
     steps  = [Step("transcribe", phase="transcribe",
                    requires=["audio_file"], produces=["transcript"],
                    automatic=True)]
-    fields = [Field("transcript", on="episode", type="url")]
+    # `transcript` is a field Podlibre ships, so there is nothing to declare.
 
     def build(self):
         return my_widget                       # or nothing at all
@@ -113,8 +113,9 @@ Field("mood",
 ```
 
 `shared=True` is how a field becomes useful beyond you: an exporter can put it in the feed
-without ever having heard of your plugin. You may not redefine a field another layer already
-owns — use your own key.
+without ever having heard of your plugin. It says what you intend rather than guarding anything:
+plugins share one process and one show file. You may not redefine a field another layer already
+owns — yours is left out and the log says so. Use your own key.
 
 ### `workflows`
 
@@ -134,10 +135,11 @@ It is **offered, not imposed**: it joins the shipped workflows and the user's ow
 editor, and the user chooses. Its id is prefixed with your folder name, so offering a `simple`
 cannot collide with a shipped workflow or with somebody else's.
 
-Name any step id, whether or not anything serves it yet. One nothing serves is kept in the
-workflow and drawn faded: it cannot be opened, started or finished, and it says so — clicking it
-offers the Plugins screen rather than doing nothing. Installing the plugin that serves it, or
-switching that plugin on, wakes the step where it was named. What is installed and what is not
+Name any step id, whether or not anything serves it yet. A step Podlibre ships that nothing
+serves is drawn faded: it cannot be opened, started or finished, and it says so — clicking it
+offers the Plugins screen rather than doing nothing. An id no installed plugin declares is kept
+in the workflow and not drawn. Installing the plugin that serves either, or switching that
+plugin on, wakes the step where it was named. What is installed and what is not
 is the **Plugins** screen's business to say.
 
 ### `uses`
@@ -290,7 +292,8 @@ it fails quietly. It is listed on the **Plugins** screen with the file and the r
 **run Podlibre from a terminal** while you are working on one.
 
 Each plugin has a switch on that screen. Switching one off unregisters it and takes its page
-away at once; its steps leave the workflow with it. The choice is remembered in
+away at once. A step of its own leaves the workflow with it; a step Podlibre ships goes back to
+reading *needs a plugin*. The choice is remembered in
 `settings.json` beside your library, alongside anything the plugin itself keeps.
 
 If two plugins declare the same step — which is supported, and is how one replaces another —
