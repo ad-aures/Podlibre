@@ -9,6 +9,7 @@ their first hour debugging ours rather than writing theirs.
 """
 import importlib.util
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -168,16 +169,29 @@ class TestItsInstructions(unittest.TestCase):
     """Whoever copies this reads these before the code."""
 
     def test_both_files_are_there(self):
-        for name in ("README.md", "AGENT.md"):
+        for name in ("README.md", "AGENTS.md", "CLAUDE.md"):
             self.assertTrue(os.path.isfile(os.path.join(TEMPLATE, name)), name)
 
     def test_they_do_not_teach_the_architecture_that_was_replaced(self):
-        for name in ("README.md", "AGENT.md", "CLAUDE.md"):
+        for name in ("README.md", "AGENTS.md"):
             path = os.path.join(TEMPLATE, name)
-            if not os.path.isfile(path):
-                continue
             with open(path, encoding="utf-8") as handle:
                 text = handle.read()
             for gone in ("plugin.toml", "views/main.toml", "@plugin.command",
                          "process of your own"):
                 self.assertNotIn(gone, text, f"{name} still teaches {gone}")
+
+    def test_the_assistants_file_is_the_one_assistants_look_for(self):
+        # AGENTS.md is the name assistants load unasked. The other file only
+        # points at it, so it holds nothing of its own to fall out of step.
+        with open(os.path.join(TEMPLATE, "CLAUDE.md"), encoding="utf-8") as handle:
+            self.assertEqual(handle.read().strip(), "@AGENTS.md")
+
+    def test_everything_it_says_the_base_class_has_is_there(self):
+        from podlibre.plugin import Plugin
+        with open(os.path.join(TEMPLATE, "AGENTS.md"), encoding="utf-8") as handle:
+            named = set(re.findall(r"\bself\.(\w+)", handle.read()))
+        self.assertIn("working", named)
+        for name in sorted(named):
+            self.assertTrue(hasattr(Plugin, name), f"Plugin has no {name}")
+

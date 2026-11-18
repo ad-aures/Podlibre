@@ -34,7 +34,7 @@ you write anything.
 
 **Anything slow goes in `run()`.** Podlibre calls it on a worker thread, so you
 never write threading code and cannot freeze the window by accident. Wrap the
-work in `self.working(...)` and it appears on the Tasks screen with a Stop
+work in `self.working(...)` and it appears on the Tasks tab with a Stop
 button that your loop can actually honour.
 
 **You may import what Podlibre imports, and nothing else.** There is no
@@ -49,7 +49,7 @@ reusing Podlibre's own objectNames so you look native under every theme.
 
 ## Writing it with an AI assistant
 
-`AGENT.md` describes the hooks, the loading rules and the house style, so an
+`AGENTS.md` describes the hooks, the loading rules and the house style, so an
 assistant pointed at a fresh clone can write the plugin with you rather than
 guess at the framework. Read what it writes.
 

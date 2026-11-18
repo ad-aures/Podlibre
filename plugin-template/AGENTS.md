@@ -66,7 +66,8 @@ workflows and the user's own in the workflow editor, and the user chooses — of
   it a page. Return nothing and the plugin still works: opening its step runs it, which is what
   an uploader wants.
 - **`run()` is always on a worker thread.** Never write `threading.Thread`. Never touch a widget
-  from it — use `self.say()`.
+  from it — read what you need out of the widgets before `self.start()`, and use `self.say()` or
+  `self.drawing(job)` to get back to them.
 - **A plugin never names itself.** Its id is its folder name and Podlibre fills it in everywhere.
 
 ## What the base class hands you
@@ -79,6 +80,7 @@ workflows and the user's own in the workflow editor, and the user chooses — of
 | `self.say(message)` | the status line, safe from a thread |
 | `self.working(title, total)` | a task with progress and a Stop button |
 | `self.start(step)` | run a step on a thread yourself |
+| `self.drawing(job)` | run `job` on the thread that draws, from inside `run()` |
 | `self.settings` | your own settings, kept between runs — `get`/`set` |
 
 `self.settings` lives in a section of Podlibre's settings file keyed by your plugin's id, so a

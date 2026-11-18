@@ -115,7 +115,7 @@ framework of our own to learn.
 
 Start from [`podlibre-plugin-template`](https://codeberg.org/adaures/podlibre-plugin-template):
 press **Use this template** on Codeberg and you have your own repository with a working plugin in
-it. The template carries an `AGENT.md`, so an AI assistant pointed at a fresh clone knows the hooks
+it. The template carries an `AGENTS.md`, so an AI assistant pointed at a fresh clone knows the hooks
 and the house rules and can write the plugin with you.
 
 A plugin is a folder whose name is its id, and a class whose name ends with `Plugin`:

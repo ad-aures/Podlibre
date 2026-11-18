@@ -79,9 +79,11 @@ class MyPlugin(Plugin):
         title.setObjectName("ScreenTitle")
         column.addWidget(title)
 
+        # Your strings are in `locales/`, and `self.t` reads them in the
+        # language Podlibre is in.
         self.note = QLineEdit()
-        self.note.setPlaceholderText("A note about this episode")
-        save = QPushButton("Save")
+        self.note.setPlaceholderText(self.t("screen.note_placeholder"))
+        save = QPushButton(self.t("screen.save"))
         save.setProperty("variant", "primary")
         save.clicked.connect(self.save)
 
@@ -90,8 +92,11 @@ class MyPlugin(Plugin):
         row.addWidget(save)
         column.addLayout(row)
 
-        every = QPushButton("Note every episode")
-        every.clicked.connect(lambda: self.start("my_step"))
+        #: What `run()` works from. Read out of the widget here, on the
+        #: thread that draws, because `run()` must not touch a widget.
+        self.asked = ""
+        every = QPushButton(self.t("screen.save_all"))
+        every.clicked.connect(self.note_every_episode)
         column.addWidget(every)
         column.addStretch(1)
         return page
@@ -103,27 +108,35 @@ class MyPlugin(Plugin):
             return
         self.show.set_field(F.EPISODE, self.episode_id, "my_note",
                             self.note.text().strip())
-        self.say("Saved.")
+        self.say(self.t("saved"))
+
+    def note_every_episode(self):
+        """The button: read the widget, then hand the work to `run()`."""
+        self.asked = self.note.text().strip()
+        self.start("my_step")
 
     def run(self, step):
         """Called on a worker thread, so this can take as long as it needs.
 
-        `working` registers a task: it appears on the Tasks screen with a Stop
+        `working` registers a task: it appears on the Tasks tab with a Stop
         button, `w.stopped` is how that button reaches this loop, and the task
         is finished even if something in here raises.
         """
         if self.show is None:
             return
-        note = self.note.text().strip()
         episodes = self.show.episodes()
 
-        with self.working("Noting every episode", total=len(episodes)) as w:
-            for number, episode in enumerate(episodes, start=1):
+        noted = 0
+        with self.working(self.t("task.noting"), total=len(episodes)) as w:
+            for episode in episodes:
                 if w.stopped:
-                    break
-                self.show.set_field(F.EPISODE, episode.id, "my_note", note)
-                w.step(number, episode.title)
-        self.say(f"Noted {len(episodes)} episodes.")
+                    self.say(self.t("stopped", count=noted))
+                    return
+                self.show.set_field(F.EPISODE, episode.id, "my_note",
+                                    self.asked)
+                noted += 1
+                w.step(noted, episode.title)
+        self.say(self.t("noted", count=noted))
 
     # ---- what Podlibre tells you ----------------------------------------
     def episode_opened(self, episode_id, values):
