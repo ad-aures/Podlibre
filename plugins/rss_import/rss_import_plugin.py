@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit,
 
 from podlibre import fields as F
 from podlibre.plugin import Field, Plugin, Step
-from podlibre.show import Show, slugify
+from podlibre.show import SUFFIX, Show, slugify
 
 from . import feed
 
@@ -61,6 +61,34 @@ def is_an_address(value) -> bool:
     still an address is one that never arrived.
     """
     return bool(value) and str(value).startswith(("http://", "https://"))
+
+
+def identity(episode: dict, index: int) -> str:
+    """What an episode in a feed is chosen by: its id, or its place.
+
+    The place for a feed that gives no ids, where choosing one episode
+    would otherwise choose every episode that has none.
+    """
+    return episode.get("guid") or f"#{index}"
+
+
+def a_free_name(name: str, fallback: str, taken) -> str:
+    """*name*, or one near it that is not among *taken*.
+
+    The feed chooses the name, so it is not trusted with one that means
+    something here: a show file's, or an export's, which is what gets
+    published. Two files of one name -- `transcripts/12.json` and
+    `chapters/12.json` -- would be one file otherwise.
+    """
+    if name.lower().endswith(SUFFIX):
+        name = fallback
+    elif name.startswith("export."):
+        name = f"{fallback}-{name}"
+    stem, extension = os.path.splitext(name)
+    free, n = name, 2
+    while free in taken:
+        free, n = f"{stem}-{n}{extension}", n + 1
+    return free
 
 
 def duration_ms(path: str) -> int:
@@ -255,9 +283,9 @@ class RssImportPlugin(Plugin):
     def show_feed(self, parsed) -> None:
         """List what the feed holds, so the user can choose from it."""
         self.episodes.clear()
-        for episode in parsed["episodes"]:
+        for index, episode in enumerate(parsed["episodes"]):
             item = QListWidgetItem(episode.get("title") or "(untitled)")
-            item.setData(Qt.ItemDataRole.UserRole, episode.get("guid"))
+            item.setData(Qt.ItemDataRole.UserRole, identity(episode, index))
             detail = " · ".join(str(episode.get(key)) for key in
                                 ("pub_date", "duration") if episode.get(key))
             if detail:
@@ -287,7 +315,9 @@ class RssImportPlugin(Plugin):
             return
         response = requests.get(self.asked, timeout=30)
         response.raise_for_status()
-        parsed = feed.parse(response.text)
+        # The bytes, so the document's own declaration says what alphabet
+        # it is in: `text/xml` with no charset is read as Latin-1.
+        parsed = feed.parse(response.content)
         parsed["address"] = self.asked
         self.feed = parsed
         self.drawing(lambda: self.show_feed(parsed))
@@ -328,8 +358,8 @@ class RssImportPlugin(Plugin):
     def chosen_episodes(self) -> list:
         """What the user picked, or everything if they picked nothing."""
         wanted = set(self.wanted)
-        return [episode for episode in self.feed["episodes"]
-                if not wanted or episode.get("guid") in wanted]
+        return [episode for index, episode in enumerate(self.feed["episodes"])
+                if not wanted or identity(episode, index) in wanted]
 
     def write_episodes(self, show, episodes) -> list:
         """The metadata, one episode at a time, stoppably.
@@ -422,7 +452,7 @@ class RssImportPlugin(Plugin):
             return
         response = requests.get(address, timeout=30)
         response.raise_for_status()
-        jobs = self.missing_files(show, feed.parse(response.text))
+        jobs = self.missing_files(show, feed.parse(response.content))
         files = self.fetch_all(show, jobs)
         self.say(self.t("import.fetched", count=files) if jobs
                  else self.t("import.nothing_to_fetch"))
@@ -463,6 +493,16 @@ class RssImportPlugin(Plugin):
                 work.step(done, os.path.basename(job.url) or job.fallback)
         return done
 
+    def names_in_use(self, show, job) -> set:
+        """The files beside this one that the podcast already points at."""
+        said = [show.field(job.target, job.target_id, key)
+                for key in (("image",) if job.target == F.SHOW
+                            else [key for key, _fallback in RESOURCES])]
+        if job.target == F.EPISODE:
+            said += [clip.source for clip in show.clips(job.target_id)]
+        return {os.path.basename(value) for value in said
+                if value and not is_an_address(value)}
+
     def fetch_one(self, show, job, work, net) -> bool:
         """One file, into the show's folder, and what it is then known by.
 
@@ -483,6 +523,7 @@ class RssImportPlugin(Plugin):
                               default=".mp3" if job.key is None else "")
         folder = os.path.join(show.directory, job.folder)
         os.makedirs(folder, exist_ok=True)
+        name = a_free_name(name, job.fallback, self.names_in_use(show, job))
         destination = os.path.join(folder, name)
 
         with open(destination, "wb") as handle:
@@ -495,7 +536,8 @@ class RssImportPlugin(Plugin):
                     return False
                 handle.write(chunk)
 
-        relative = os.path.join(job.folder, name)
+        # Stored, so spelled the way every system reads it.
+        relative = f"{job.folder}/{name}" if job.folder else name
         if job.key is None:
             show.add_clip(job.target_id, relative, duration_ms(destination))
         else:

@@ -277,6 +277,18 @@ class TestApplyingAStep(AudioPluginTestCase):
         self.assertTrue(os.path.isfile(expected), os.listdir(
             os.path.dirname(self.absolute)))
 
+    def test_a_format_that_cannot_be_written_becomes_a_wav(self):
+        """An .m4a can be imported and read, and nothing here can write
+        one: the filtered copy kept the extension and the step failed."""
+        from audio_filters.audio_filters_plugin import written_as
+
+        for source in ("episodes/a/take.m4a", "episodes/a/take.OPUS"):
+            with self.subTest(source):
+                self.assertEqual(written_as(source, "filtered"),
+                                 "episodes/a/take.filtered.wav")
+        self.assertEqual(written_as("episodes/a/take.flac", "filtered"),
+                         "episodes/a/take.filtered.flac")
+
     def test_the_clip_points_at_the_new_one(self):
         self.only("normalise_peak")
         self.run_step()

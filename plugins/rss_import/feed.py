@@ -191,9 +191,22 @@ def _read(element, definition) -> dict:
     for path in INSTEAD.get((definition.target, definition.key),
                             (definition.rss_tag,)):
         value = _at(element, path, definition.type)
+        if definition.type == "choice":
+            value = _offered(definition, value)
         if value not in (None, "", []):
             return {definition.key: value}
     return {}
+
+
+def _offered(definition, value):
+    """*value* as the field spells it, or nothing if it is not offered.
+
+    Feeds capitalise as they please, and a value the field would refuse
+    stops the import that tries to write it.
+    """
+    said = str(value or "").strip().lower()
+    return next((choice for choice in definition.choices
+                 if choice.lower() == said), None)
 
 
 #: The vocabulary this reads by: every shipped field that knows where it goes

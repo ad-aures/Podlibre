@@ -56,16 +56,25 @@ def _read(path: str, rate: int, progress=None, already: int = 0):
             return samples
 
 
+#: The fastest an MP3 can be. A field recorder writes 96 kHz.
+FASTEST = 48000
+
+
 def rate_of(path: str) -> int:
     """The sample rate of the first clip, which the mix is made at.
 
     Rather than a rate chosen here: re-sampling audio nobody asked to have
-    re-sampled is a quiet loss, and the common case is one recording.
+    re-sampled is a quiet loss, and the common case is one recording. Brought
+    down only when it is more than an MP3 can hold.
     """
     from pedalboard.io import AudioFile
 
     with AudioFile(path) as handle:
-        return int(handle.samplerate)
+        rate = int(handle.samplerate)
+    if rate <= FASTEST:
+        return rate
+    # A whole division where there is one: 88.2 kHz halves to 44.1.
+    return 44100 if rate % 44100 == 0 else FASTEST
 
 
 def mix(pieces, *, rate: int, channels: int = 2, progress=None):

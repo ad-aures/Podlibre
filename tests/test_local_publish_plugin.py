@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 from xml.etree import ElementTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -332,6 +333,23 @@ class TestLayingTheEpisodesOut(PublishTestCase):
         self.assertTrue(os.path.isfile(self.export_name()))
         self.assertTrue(self.show.has_export(self.episode.id))
 
+    def test_a_recording_made_faster_than_an_mp3_can_hold(self):
+        """96 kHz is what a field recorder writes, and the mix was made at
+        the first clip's own rate: the encoder refused it."""
+        from pedalboard.io import AudioFile
+
+        relative = os.path.join(self.episode.directory, "field.wav")
+        path = os.path.join(self.show.directory, relative)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with AudioFile(path, "w", samplerate=96000, num_channels=1) as handle:
+            handle.write(np.zeros((1, 96000), dtype=np.float32))
+        self.show.add_clip(self.episode.id, relative, 1000)
+
+        self.run_step("publish_show")
+
+        with AudioFile(self.export_name()) as handle:
+            self.assertEqual(handle.samplerate, 48000)
+
     def test_and_then_publishes_what_it_wrote(self):
         """One click, both halves: exporting and publishing were two rows of
         the workflow for one action, and the first of them left the user with
@@ -501,6 +519,17 @@ class TestPublishingTheFolder(PublishTestCase):
         self.run_step("publish_show")
         self.assertEqual(self.published(),
                          ["feed.xml", "le-son-du-silence.mp3"])
+
+    def test_a_feed_that_cannot_be_written_leaves_the_last_one_alone(self):
+        """The file was opened, and so emptied, before the feed was made:
+        a failure left an empty feed where a good one had been."""
+        self.run_step("publish_show")
+        with open(os.path.join(self.out, "feed.xml"), "rb") as handle:
+            before = handle.read()
+        with mock.patch.object(feed, "build", side_effect=ValueError("no")):
+            self.run_step("publish_show")
+        with open(os.path.join(self.out, "feed.xml"), "rb") as handle:
+            self.assertEqual(handle.read(), before)
 
     def test_the_feed_is_a_feed_a_reader_can_parse(self):
         self.run_step("publish_show")

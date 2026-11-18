@@ -501,8 +501,11 @@ class LocalPublishPlugin(Plugin):
             for episode_id, guid in guids.items():
                 self.show.set_fields(F.EPISODE, episode_id, {"guid": guid})
 
+            # Made before the file is opened: opening empties it, and a
+            # feed that could not be made left an empty one behind.
+            document = feed.build(self._channel(where), items)
             with open(os.path.join(folder, FEED), "w", encoding="utf-8") as out:
-                out.write(feed.build(self._channel(where), items))
+                out.write(document)
             work.step(len(episodes) + 1, FEED)
         self.say(self.t("publish.done", count=len(episodes), folder=folder))
 

@@ -188,6 +188,18 @@ class TestParsing(unittest.TestCase):
         broken = FEED.replace("<title>Micros de poche</title>", "<title></title>")
         self.assertEqual(len(feed.parse(broken)["episodes"]), 3)
 
+    def test_a_choice_is_read_however_the_feed_capitalised_it(self):
+        said = FEED.replace("<itunes:type>episodic</itunes:type>",
+                            "<itunes:type>Episodic</itunes:type>")
+        self.assertEqual(feed.parse(said)["show"]["show_type"], "episodic")
+
+    def test_and_one_the_field_does_not_offer_is_left_out(self):
+        """Writing it would be refused, and one refused field stopped the
+        whole import partway through."""
+        said = FEED.replace("<itunes:type>episodic</itunes:type>",
+                            "<itunes:type>weekly</itunes:type>")
+        self.assertNotIn("show_type", feed.parse(said)["show"])
+
     def test_the_audio_filename_comes_from_the_url(self):
         self.assertEqual(
             feed.file_name(self.episodes[0]["audio_url"], "14"), "14.mp3")

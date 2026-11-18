@@ -208,10 +208,7 @@ class LocalAudioPlugin(Plugin):
     def _clips(self) -> list:
         if self.show is None or self.episode_id is None:
             return []
-        try:
-            return self.show.clips(self.episode_id)
-        except Exception:                                   # noqa: BLE001
-            return []
+        return self.show.clips(self.episode_id)
 
     # ---- the work ---------------------------------------------------------
     def run(self, step):
@@ -254,12 +251,15 @@ class LocalAudioPlugin(Plugin):
                     work.step(copied, name)
 
             length = self._measure(destination, name)
-            relative = os.path.join(episode.directory, name)
+            # Stored, so spelled the way every system reads it.
+            relative = f"{episode.directory}/{name}"
+            start = self._after_the_last_clip()
             self.show.add_clip(self.episode_id, relative, length,
-                               start_ms=self._after_the_last_clip())
+                               start_ms=start)
+            # The whole episode's length, not this recording's.
             self.show.set_fields(F.EPISODE, self.episode_id, {
                 "audio_file": relative,
-                "duration": round(length / 1000)})
+                "duration": round((start + length) / 1000)})
         self.say(self.t("import.done", name=name))
 
     def _measure(self, path: str, name: str) -> int:

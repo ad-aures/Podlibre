@@ -37,6 +37,19 @@ ALONE = {"reduce_noise": "denoised", "compress": "compressed",
          "normalise_peak": "normalised", "normalise_loudness": "levelled"}
 TOGETHER = "filtered"
 
+#: What the filtered copy can be written as. Anything else that can be read
+#: -- .m4a, .opus -- is written as a WAV.
+WRITABLE = (".wav", ".flac", ".ogg", ".mp3", ".aiff")
+
+
+def written_as(source: str, suffix: str) -> str:
+    """Where the filtered copy of *source* goes: beside it, named for what
+    was done."""
+    root, extension = os.path.splitext(source)
+    if extension.lower() not in WRITABLE:
+        extension = ".wav"
+    return f"{root}.{suffix}{extension}"
+
 
 @dataclass(frozen=True)
 class Knob:
@@ -116,7 +129,8 @@ class AudioFiltersPlugin(Plugin):
     #: The id matches the one Podlibre ships, so this replaces that step
     #: rather than appearing beside it. It needs audio before it can start,
     #: so it reads as waiting until some arrives.
-    steps = [Step(STEP, phase="prepare", requires=["audio_file"])]
+    steps = [Step(STEP, phase="prepare", requires=["audio_file"],
+                  produces=["loudness_lufs"])]
 
     #: How loud it turned out. Shared, so an exporter can check an episode is
     #: at the level a host wants without knowing this plugin exists.
@@ -357,8 +371,7 @@ class AudioFiltersPlugin(Plugin):
                     samples = (run(samples, rate, **numbers) if one.wants_rate
                                else run(samples, **numbers))
 
-                root, extension = os.path.splitext(clip.source)
-                written = f"{root}.{suffix}{extension}"
+                written = written_as(clip.source, suffix)
                 filters.write(os.path.join(show.directory, written), samples,
                               rate)
                 show.set_clip_source(clip.id, written)

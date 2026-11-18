@@ -181,6 +181,14 @@ class TestImportingOne(ImportTestCase):
         self.assertEqual(first.start_ms, 0)
         self.assertGreaterEqual(second.start_ms, first.duration_ms)
 
+    def test_and_the_episode_is_as_long_as_both(self):
+        """The feed says how long an episode is, and it said how long the
+        newest recording was."""
+        self.import_it(self.a_recording("one.wav", seconds=3))
+        self.import_it(self.a_recording("two.wav", seconds=2))
+        self.assertEqual(self.show.field(F.EPISODE, self.episode.id,
+                                         "duration"), 5)
+
     def test_two_recordings_of_the_same_name_do_not_overwrite_each_other(self):
         self.import_it(self.a_recording("take.wav"))
         other = os.path.join(self.tmp, "second", "take.wav")

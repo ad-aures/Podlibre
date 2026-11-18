@@ -111,6 +111,7 @@ class Answer:
 
     def __init__(self, text: str = "", body: bytes = b"", kind: str = ""):
         self.text = text
+        self.content = text.encode("utf-8")
         self.body = body
         self.headers = {"content-type": kind} if kind else {}
 
@@ -747,6 +748,84 @@ class TestFinishingAnImportThatStopped(RssImportTestCase):
         self.assertEqual(self.plugin.missing.text(),
                          self.plugin.t("import.missing_none",
                                        show=show.title))
+
+
+NAMELESS = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"
+     xmlns:podcast="https://podcastindex.org/namespace/1.0">
+  <channel>
+    <title>Café Radio</title>
+    <itunes:image href="https://cafe.example/art/cafe-radio.podlibre"/>
+    <item>
+      <title>Three</title>
+      <podcast:transcript url="https://cafe.example/transcripts/3.json"
+                          type="application/json"/>
+      <podcast:chapters url="https://cafe.example/chapters/3.json"
+                        type="application/json+chapters"/>
+    </item>
+    <item><title>Two</title></item>
+    <item><title>One</title></item>
+  </channel>
+</rss>
+"""
+
+
+class TestAFeedThatIsLessTidy(RssImportTestCase):
+    """No ids, names that collide, and a server that will not say what
+    alphabet it is writing in."""
+
+    def fetch(self, url, **kw):
+        self.requested.append(url)
+        if url.endswith(".xml"):
+            answer = Answer(text=NAMELESS)
+            # What `requests` makes of `text/xml` with no charset.
+            answer.text = NAMELESS.encode("utf-8").decode("iso-8859-1")
+            return answer
+        name = url.rsplit("/", 2)
+        return Answer(body="/".join(name[-2:]).encode(), kind="text/plain")
+
+    def bring_in(self, titles=()):
+        self.read_the_feed()
+        for index in range(self.plugin.episodes.count()):
+            item = self.plugin.episodes.item(index)
+            item.setSelected(item.text() in titles)
+        with self.folder_chosen():
+            self.plugin.ask_where_to_put_it()
+        self.plugin.import_episodes()
+        self.app.processEvents()
+        return self.the_show()
+
+    def setUp(self):
+        super().setUp()
+        self.plugin.start = lambda step: None
+
+    def test_the_bytes_decide_what_alphabet_it_is_in(self):
+        self.assertEqual(self.bring_in().title, "Café Radio")
+
+    def test_one_episode_chosen_is_one_episode_made(self):
+        """With no ids to tell them apart, choosing one chose them all."""
+        show = self.bring_in(["Two"])
+        self.assertEqual([made.title for made in show.episodes()], ["Two"])
+
+    def test_two_files_of_one_name_are_both_kept(self):
+        show = self.bring_in(["Three"])
+        episode, = show.episodes()
+        kept = {key: show.field(F.EPISODE, episode.id, key)
+                for key in ("transcript", "chapters_url")}
+        self.assertNotEqual(kept["transcript"], kept["chapters_url"])
+        for key, said in (("transcript", b"transcripts/3.json"),
+                          ("chapters_url", b"chapters/3.json")):
+            with open(os.path.join(show.directory, kept[key]), "rb") as handle:
+                self.assertEqual(handle.read(), said, key)
+
+    def test_a_file_is_never_given_a_show_files_name(self):
+        """The cover goes in the show's own folder, beside the database: a
+        feed naming it `cafe-radio.podlibre` wrote over the podcast."""
+        show = self.bring_in(["Three"])
+        self.assertFalse(show.show_field("image").endswith(".podlibre"))
+        self.assertEqual(
+            [name for name in os.listdir(show.directory)
+             if name.endswith(".podlibre")], ["cafe-radio.podlibre"])
 
 
 if __name__ == "__main__":

@@ -153,9 +153,3 @@ def gain_towards(samples, rate: int, target_lufs: float) -> float:
     if measured is None:
         return 0.0
     return float(target_lufs - measured)
-
-
-def peak_dbfs(samples) -> float:
-    """The loudest sample, in dBFS. -inf for silence."""
-    peak = float(np.max(np.abs(np.asarray(samples, dtype=np.float64)), initial=0.0))
-    return -np.inf if peak == 0 else float(20 * np.log10(peak))
