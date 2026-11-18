@@ -39,6 +39,10 @@ antialiased brush instead, so a pixel the curve half covers keeps half its alpha
 whole of what makes a curve look like one. A maximised window is square again; there is no desktop
 in its corner for the cut to show.
 
+**A one-pixel line runs round the window**, in the theme's line colour, following the rounded
+corners. A frameless window has no edge of its own, and on a ground of its own colour it had none
+at all. A maximised window has no line either.
+
 Minimise, maximise and close are **three circles**, as they are in GNOME's own windows.
 
 A browser's shape, because it is the one every reader of this screen already knows. On the

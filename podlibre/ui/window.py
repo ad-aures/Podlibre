@@ -2271,7 +2271,8 @@ class _Grip(QSizeGrip):
 
 
 class _Corners(QWidget):
-    """The window's rounded corners, rubbed out rather than masked.
+    """The window's rounded corners, rubbed out rather than masked, and the
+    thin line that runs round its edge.
 
     A widget mask is one bit per pixel, so a cut corner is a staircase. This
     sits over everything and erases what falls outside the rounded rectangle
@@ -2312,6 +2313,16 @@ class _Corners(QWidget):
         painter.setCompositionMode(
             QPainter.CompositionMode.CompositionMode_DestinationOut)
         painter.fillPath(self.wedges(), Qt.GlobalColor.black)
+        # And the edge itself: a frameless window on a ground of its own
+        # colour is otherwise a window nobody can see the end of. Half a
+        # pixel in, so the line fills one row of pixels instead of two.
+        painter.setCompositionMode(
+            QPainter.CompositionMode.CompositionMode_SourceOver)
+        painter.setPen(QColor(icons.ink(token="line")))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(
+            QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5),
+            self._radius, self._radius)
 
 
 class MainWindow(QMainWindow):

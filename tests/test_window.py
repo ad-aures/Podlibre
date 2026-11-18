@@ -353,6 +353,20 @@ class TestTheWindowsOwnCorners(WindowTestCase):
         self.assertEqual(alphas, sorted(alphas))
         self.assertEqual(alphas[-1], 255)
 
+    def test_a_thin_line_runs_round_the_window(self):
+        """With no frame and no shadow, a window on a ground of its own
+        colour has no edge at all."""
+        from podlibre.ui import icons
+
+        image = self.drawn(self.window())
+        line = icons.ink(token="line")
+        right, bottom = image.width() - 1, image.height() - 1
+        for x, y in ((0, bottom // 2), (right, bottom // 2),
+                     (right // 2, 0), (right // 2, bottom)):
+            self.assertEqual(image.pixelColor(x, y).name(), line, (x, y))
+        self.assertNotEqual(image.pixelColor(1, bottom // 2).name(), line,
+                            "the line is more than one pixel wide")
+
 
 
 class TestTheGripInTheCorner(WindowTestCase):
