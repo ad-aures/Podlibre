@@ -162,7 +162,7 @@ class TestTheIcons(unittest.TestCase):
     def test_the_ico_is_a_well_formed_container(self):
         import struct
 
-        with open(os.path.join(ROOT, "podlibre.ico"), "rb") as handle:
+        with open(os.path.join(ROOT, "favicon.ico"), "rb") as handle:
             raw = handle.read()
         reserved, kind, count = struct.unpack("<HHH", raw[:6])
         self.assertEqual((reserved, kind), (0, 1))
@@ -204,14 +204,14 @@ class TestTheIcons(unittest.TestCase):
     def test_the_spec_picks_the_right_one_per_platform(self):
         with open(SPEC, encoding="utf-8") as handle:
             text = handle.read()
-        self.assertIn("'win32': 'podlibre.ico'", text)
+        self.assertIn("'win32': 'favicon.ico'", text)
         self.assertIn("'darwin': 'podlibre.icns'", text)
 
     def test_the_logo_is_bundled_so_the_about_window_can_draw_it(self):
         """The welcome page and the About window render it at run time, so a
         build without it shows an empty space where the logo should be."""
         with open(os.path.join(ROOT, "podlibre.spec"), encoding="utf-8") as handle:
-            self.assertIn("present('squid.svg')", handle.read())
+            self.assertIn("present('ondine.svg')", handle.read())
 
     def test_the_font_is_bundled_so_the_workflow_has_its_icons(self):
         """Every step draws its glyph from PodcastFont, and the desktop has
@@ -232,8 +232,8 @@ class TestTheIcons(unittest.TestCase):
         theme's own ink. A build without it draws nothing where the mark
         goes, which is the quietest kind of missing."""
         with open(SPEC, encoding="utf-8") as handle:
-            self.assertIn("present('ico.svg')", handle.read())
-        self.assertTrue(os.path.isfile(os.path.join(ROOT, "ico.svg")))
+            self.assertIn("present('bw-ico.svg')", handle.read())
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "bw-ico.svg")))
 
 
 class TestNothingImportedIsExcluded(unittest.TestCase):

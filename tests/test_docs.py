@@ -270,7 +270,7 @@ class TestTheLogoIsWhereItIsNeeded(unittest.TestCase):
     """
 
     PAIRS = (("podlibre.svg", "assets/podlibre.svg"),
-             ("squid.svg", "assets/squid.svg"))
+             ("ondine.svg", "assets/ondine.svg"))
 
     def test_the_copies_the_site_serves_are_the_originals(self):
         for original, copy in self.PAIRS:
@@ -294,8 +294,8 @@ class TestTheLogoIsWhereItIsNeeded(unittest.TestCase):
         markdown and HTML both put it on the page, and which one the README
         uses is a matter of how big it should be."""
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as handle:
-            self.assertIn("squid.svg", handle.read())
-        self.assertIn("assets/squid.svg", read("index.md"))
+            self.assertIn("ondine.svg", handle.read())
+        self.assertIn("assets/ondine.svg", read("index.md"))
 
 
 class TestNothingTeachesTheArchitectureThatWasReplaced(unittest.TestCase):

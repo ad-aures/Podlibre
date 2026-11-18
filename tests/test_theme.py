@@ -676,7 +676,7 @@ class TestPodlibresOwnMark(unittest.TestCase):
         from podlibre import paths
         from podlibre.ui import icons
 
-        with mock.patch.object(paths, "MARK", "/nowhere/ico.svg"):
+        with mock.patch.object(paths, "MARK", "/nowhere/bw-ico.svg"):
             self.assertTrue(icons.mark("#ff0066").isNull())
 
 
@@ -709,7 +709,7 @@ class TestTheLogo(unittest.TestCase):
         from podlibre import paths
         from podlibre.ui import icons
 
-        with mock.patch.object(paths, "LOGO", "/nowhere/squid.svg"):
+        with mock.patch.object(paths, "LOGO", "/nowhere/ondine.svg"):
             self.assertTrue(icons.logo(120).isNull())
 
 

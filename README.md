@@ -1,4 +1,4 @@
-# ![podlibre](squid.svg) Podlibre
+# ![podlibre](ondine.svg) Podlibre
 
 > The all-in-one, open-source, privacy-first desktop app made for podcasters — by podcasters.
 
@@ -197,8 +197,9 @@ build deletes it on exit. The script checks each of those against the binary it 
 and exits non-zero if any of them fail.
 
 The same spec builds on Windows and macOS, on a machine of that kind. Icons for all three
-platforms are in the repository — `podlibre.ico`, `podlibre.icns` and the `podlibre.svg` they
-are generated from — and the spec picks the right one per platform. Regenerate them after
+platforms are in the repository — `podlibre.svg` and the `podlibre.icns` generated from it,
+`favicon.svg`, its simplified form for small sizes, and the `favicon.ico` generated from that —
+and the spec picks the right one per platform. Regenerate them after
 changing the logo:
 
 ```shell

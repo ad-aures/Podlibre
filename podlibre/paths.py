@@ -11,7 +11,7 @@ import os
 
 #: The project root — the folder holding ``podlibre/``, ``locales/``, ``themes/``
 #: and ``plugins/``. In a frozen build this is the extraction directory, which
-#: is where those three land as bundled data.
+#: is where the last three land as bundled data.
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 LOCALES = os.path.join(ROOT, "locales")
@@ -27,12 +27,12 @@ ICON = os.path.join(ROOT, "podlibre.svg")
 
 #: The logo: the whole squid, rather than the square mark cropped out of it for
 #: the icon. Tall, so it is given a height and takes whatever width it needs.
-LOGO = os.path.join(ROOT, "squid.svg")
+LOGO = os.path.join(ROOT, "ondine.svg")
 
 #: The same squid as one flat shape, for the places an icon goes: a single
 #: path with no colour in it, drawn in whatever ink the theme is using, the
 #: way every other icon on screen is.
-MARK = os.path.join(ROOT, "ico.svg")
+MARK = os.path.join(ROOT, "bw-ico.svg")
 
 #: What the project has to say about this build, as it shipped. The same file
 #: is read from the repository at every launch; this copy is what a first run

@@ -80,8 +80,8 @@ datas += present('themes')       # fourteen colours each, read at startup
 datas += present('fonts')        # PodcastFont: every workflow step's glyph,
                                  # and the licence that must travel with it
 datas += present('podlibre.svg')  # the window and taskbar icon, drawn at any size
-datas += present('squid.svg')    # the logo, drawn by the welcome and About screens
-datas += present('ico.svg')      # the same squid as one shape, drawn wherever
+datas += present('ondine.svg')   # the logo, drawn by the welcome and About screens
+datas += present('bw-ico.svg')   # the same squid as one shape, drawn wherever
                                  # Podlibre's own mark goes as an icon
 datas += present('notice.json')  # what the project says about this build,
                                  # until the repository is reached for a newer one
@@ -131,7 +131,7 @@ def icon_for_this_platform():
     produces an application with no icon, which is why this is explicit.
     """
     import sys
-    wanted = {'win32': 'podlibre.ico', 'darwin': 'podlibre.icns'}.get(sys.platform)
+    wanted = {'win32': 'favicon.ico', 'darwin': 'podlibre.icns'}.get(sys.platform)
     if wanted is None:
         return None
     path = os.path.join(project_root, wanted)

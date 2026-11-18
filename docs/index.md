@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/squid.svg" alt="" width="110">
+  <img src="assets/ondine.svg" alt="" width="110">
 </p>
 
 # Podlibre

@@ -1,5 +1,5 @@
 """
-Build podlibre.ico and podlibre.icns from podlibre.svg.
+Build favicon.ico from favicon.svg and podlibre.icns from podlibre.svg.
 
 Run this when the logo changes:
 
@@ -26,6 +26,10 @@ sys.path.insert(0, ROOT)
 
 SOURCE = os.path.join(ROOT, "podlibre.svg")
 
+#: The same drawing with less in it, for the sizes where detail turns to
+#: noise. The Windows icon is mostly seen at 16 to 48 pixels.
+SMALL_SOURCE = os.path.join(ROOT, "favicon.svg")
+
 #: Windows reads these out of the executable. BMP below 256 is what every
 #: version has always understood; 256 is PNG, which is the convention and
 #: saves 262 KB of uncompressed pixels.
@@ -47,7 +51,7 @@ ICNS_CHUNKS = (
 )
 
 
-def render(sizes) -> dict[int, bytes]:
+def render(sizes, source: str = SOURCE) -> dict[int, bytes]:
     """Each size, rendered from the vector, as PNG bytes."""
     from PySide6.QtCore import QBuffer, QByteArray, QRectF, Qt
     from PySide6.QtGui import QImage, QPainter
@@ -57,9 +61,9 @@ def render(sizes) -> dict[int, bytes]:
     # Held in a name, both of them: Qt keeps C++ references to these while
     # Python does not, and a temporary one is collected underneath it.
     app = QApplication.instance() or QApplication([])      # noqa: F841
-    renderer = QSvgRenderer(SOURCE)
+    renderer = QSvgRenderer(source)
     if not renderer.isValid():
-        raise SystemExit(f"{SOURCE} is not an SVG Qt can read")
+        raise SystemExit(f"{source} is not an SVG Qt can read")
 
     out = {}
     for size in sorted(set(sizes)):
@@ -138,13 +142,10 @@ def write_icns(path: str, pngs: dict[int, bytes]) -> None:
 
 
 def main() -> int:
-    sizes = set(ICO_SIZES) | {size for _kind, size in ICNS_CHUNKS}
-    pngs = render(sizes)
-
-    ico = os.path.join(ROOT, "podlibre.ico")
+    ico = os.path.join(ROOT, "favicon.ico")
     icns = os.path.join(ROOT, "podlibre.icns")
-    write_ico(ico, pngs)
-    write_icns(icns, pngs)
+    write_ico(ico, render(ICO_SIZES, SMALL_SOURCE))
+    write_icns(icns, render(size for _kind, size in ICNS_CHUNKS))
 
     for path in (ico, icns):
         print(f"  {os.path.basename(path):<16} {os.path.getsize(path):>8} bytes")
