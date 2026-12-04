@@ -927,6 +927,16 @@ class TestTheShowsOwnWorkflow(ShowTestCase):
                          original.activity_ids)
         self.assertIn(f"{original.id}-copy", {w.id for w in self.show.workflows()})
 
+    def test_one_cannot_be_saved_under_a_shipped_id(self):
+        """It would be stored and never read: the shipped one answers to
+        that id first."""
+        shipped = self.show.workflow()
+        with self.assertRaises(ShowError):
+            self.show.save_workflow(
+                W.Workflow(shipped.id, "Mine", activity_ids=("transcribe",)))
+        self.assertEqual(self.show.workflow().activity_ids,
+                         shipped.activity_ids)
+
     def test_one_of_yours_can_be_deleted_and_the_show_still_works(self):
         self.show.save_workflow(
             W.Workflow("mine", "My way", activity_ids=("transcribe",)))

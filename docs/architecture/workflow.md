@@ -100,9 +100,9 @@ Workflows belong to the show, not to the application. A show chooses which it us
 workflows of its own; both live in `workflow_state` in the show file, so copying the folder to
 another machine takes the way of working with it. Editing one is adding and removing steps — and
 since a plugin appears as the steps it declares, that is the same thing as adding and removing
-plugins. A shipped workflow is never overwritten: saving under its id makes a copy of your own that
-takes precedence, so the originals are always there to go back to. Neither a shipped workflow nor
-one a plugin offers is the user's to delete; saving makes a copy of their own either way.
+plugins. A shipped workflow is never overwritten, so the originals are always there to go back to.
+Neither a shipped workflow nor one a plugin offers is the user's to delete; saving makes a copy of
+their own either way, under an id no other workflow has.
 
 A workflow keeps an id nothing defines any more rather than dropping it, so uninstalling a plugin
 and putting it back brings its step back where it was. A show using a workflow that has gone —

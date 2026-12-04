@@ -2566,7 +2566,24 @@ class WorkflowEditor(QWidget):
             self, t("editor.duplicate"), t("editor.new_name"),
             text=t("editor.copy_of", name=self._current.name))
         if chose and name.strip():
-            self.workflow_saved.emit(_slug(name), name.strip(), self.steps())
+            self.workflow_saved.emit(self._free_id(name), name.strip(),
+                                     self.steps())
+
+    def _free_id(self, name: str) -> str:
+        """An id for a copy that no workflow here answers to already.
+
+        Under a shipped id the copy was stored and never read, and under
+        one of the user's own it wrote over that one.
+        """
+        taken = ({workflow.id for workflow in self._workflows}
+                 | self._shipped | self._offered)
+        wanted = _slug(name)
+        if wanted not in taken:
+            return wanted
+        number = 2
+        while f"{wanted}-{number}" in taken:
+            number += 1
+        return f"{wanted}-{number}"
 
     def _mine(self, workflow_id: str) -> bool:
         """Whether this is the user's own, and so theirs to change.

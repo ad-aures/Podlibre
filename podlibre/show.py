@@ -936,12 +936,14 @@ class Show:
     def save_workflow(self, workflow) -> None:
         """Store one the user made or changed.
 
-        A shipped workflow is never overwritten: saving under its id makes a
-        copy of your own that takes precedence, so the originals are always
-        there to go back to.
+        Not under a shipped workflow's id: the shipped one answers to it
+        first, so the copy would be stored and never read.
         """
         if not workflow.id:
             raise ShowError("a workflow needs an id")
+        if workflow.id in {shipped.id
+                           for shipped in W.builtin_workflows(workflow.scope)}:
+            raise ShowError(f"{workflow.id!r} is a shipped workflow's id")
         rows = [row for row in json.loads(self._state(self.CUSTOM, "[]"))
                 if row["id"] != workflow.id]
         rows.append({"id": workflow.id, "name": workflow.name,
