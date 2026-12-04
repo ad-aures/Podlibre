@@ -1580,8 +1580,10 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
     if redraw and show is not None:
         # The workflow is drawn from what can serve it, so it has to be redrawn:
         # a step that just lost its plugin goes back to "needs a plugin".
+        # Drawn, not opened: opening lands on the episode's first step, and
+        # whoever switched a plugin is on the Plugins screen.
         if window.current_episode is not None:
-            open_episode(window, show, window.current_episode, announce=False)
+            draw_the_episode(window, show, window.current_episode, False)
         else:
             show_ribbon(window, show)
 
