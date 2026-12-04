@@ -358,8 +358,14 @@ class RssImportPlugin(Plugin):
     def chosen_episodes(self) -> list:
         """What the user picked, or everything if they picked nothing."""
         wanted = set(self.wanted)
-        return [episode for index, episode in enumerate(self.feed["episodes"])
-                if not wanted or identity(episode, index) in wanted]
+        chosen = [episode for index, episode in enumerate(self.feed["episodes"])
+                  if not wanted or identity(episode, index) in wanted]
+        # A show keeps its newest episode last and a feed lists it first.
+        # Only where every episode is dated: without dates the feed's own
+        # order is all there is to go on.
+        if all(episode.get("pub_date") for episode in chosen):
+            chosen.sort(key=lambda episode: episode["pub_date"])
+        return chosen
 
     def write_episodes(self, show, episodes) -> list:
         """The metadata, one episode at a time, stoppably.

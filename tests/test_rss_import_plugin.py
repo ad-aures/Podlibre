@@ -830,3 +830,41 @@ class TestAFeedThatIsLessTidy(RssImportTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+DATED = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Hourly</title>
+    <item><title>Newest</title><guid>h-3</guid>
+      <pubDate>Wed, 03 Jun 2026 08:00:00 +0000</pubDate></item>
+    <item><title>Middle</title><guid>h-2</guid>
+      <pubDate>Tue, 02 Jun 2026 08:00:00 +0000</pubDate></item>
+    <item><title>Oldest</title><guid>h-1</guid>
+      <pubDate>Mon, 01 Jun 2026 08:00:00 +0000</pubDate></item>
+  </channel>
+</rss>
+"""
+
+
+class TestAFeedThatSaysWhen(RssImportTestCase):
+    """A feed lists its newest episode first and a show keeps its newest
+    last: brought in as listed, the home page called the oldest episode
+    the latest."""
+
+    def fetch(self, url, **kw):
+        self.requested.append(url)
+        return Answer(text=DATED)
+
+    def test_the_episodes_are_made_oldest_first(self):
+        self.read_the_feed()
+        self.import_them()
+        self.assertEqual([e.title for e in self.the_show().episodes()],
+                         ["Oldest", "Middle", "Newest"])
+
+    def test_so_the_latest_is_the_newest(self):
+        self.read_the_feed()
+        self.import_them()
+        self.assertEqual(Show.glance(self.the_show().directory).latest,
+                         "Newest")
+
