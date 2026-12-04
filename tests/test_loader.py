@@ -551,3 +551,49 @@ class TestAFailureIsSaidOnce(LoaderTestCase):
                        settings=settings).load(context=None)
         self.assertIn("switched off: greeting_plugin",
                       [line.said for line in self.mine.lines()])
+
+
+@unittest.skipUnless(HAVE_PLUGGY, "pluggy is not installed")
+class TestAPluginIsItsOwnFolder(LoaderTestCase):
+    """A plugin of the user's that takes the place of a bundled one, by
+    having its name.
+
+    A folder with no `__init__.py` is a namespace package, and Python makes
+    one of those from every folder of that name on the path: the user's
+    plugin could import the bundled one's modules as if they were its own.
+    """
+
+    MAIN = '''
+        from . import helper
+
+        class MoodPlugin:
+            who = helper.WHO
+    '''
+
+    def setUp(self):
+        super().setUp()
+        self.write(self.bundled, "mood_plugin", self.MAIN)
+        self.write(self.bundled, "mood_plugin", "WHO = 'bundled'\n",
+                   "helper.py")
+        # As it is once any bundled plugin has been loaded.
+        sys.path.insert(0, self.bundled)
+
+    def loaded(self):
+        failures = []
+        found = loader.load_all(loader.manager(), [self.bundled, self.user],
+                                report=failures.append)
+        return found.get("mood_plugin", []), failures
+
+    def test_its_helper_is_the_one_beside_it(self):
+        self.write(self.user, "mood_plugin", self.MAIN)
+        self.write(self.user, "mood_plugin", "WHO = 'mine'\n", "helper.py")
+        (plugin,), failures = self.loaded()
+        self.assertEqual(failures, [])
+        self.assertEqual(plugin.who, "mine")
+
+    def test_and_one_it_does_not_have_is_not_borrowed(self):
+        self.write(self.user, "mood_plugin", self.MAIN)
+        instances, failures = self.loaded()
+        self.assertEqual(instances, [])
+        self.assertEqual(len(failures), 1, failures)
+

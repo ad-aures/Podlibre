@@ -23,6 +23,7 @@ optional dependency should cost one feature, not the application.
 from __future__ import annotations
 
 import importlib
+import importlib.machinery
 import importlib.util
 import inspect
 import os
@@ -318,6 +319,7 @@ def classes_in(plugin_id: str, directory: str, tell=None):
     user has switched off.
     """
     _make_importable(directory)
+    _pin(plugin_id, directory)
     for filename in modules_in(directory):
         try:
             module = importlib.import_module(f"{plugin_id}.{filename[:-3]}")
@@ -422,6 +424,22 @@ def _make_importable(directory: str) -> None:
     parent = os.path.dirname(directory)
     if parent not in sys.path:
         sys.path.insert(0, parent)
+
+
+def _pin(plugin_id: str, directory: str) -> None:
+    """Make the package *plugin_id* this folder and no other.
+
+    A folder with no `__init__.py` is a namespace package, made of every
+    folder of that name on the path: a plugin of the user's named like a
+    bundled one could import the bundled one's modules as its own.
+    """
+    package = sys.modules.get(plugin_id)
+    if package is not None and list(getattr(package, "__path__", ())) == [directory]:
+        return
+    forget_modules(plugin_id)
+    spec = importlib.machinery.ModuleSpec(plugin_id, None, is_package=True)
+    spec.submodule_search_locations = [directory]
+    sys.modules[plugin_id] = importlib.util.module_from_spec(spec)
 
 
 def _first_line(text: str | None) -> str:
