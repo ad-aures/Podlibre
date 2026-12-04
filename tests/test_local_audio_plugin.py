@@ -225,6 +225,18 @@ class TestTakingTheAudioBackOff(ImportTestCase):
         self.forget()
         self.assertEqual(self.inside(), [])
 
+    def test_a_filtered_copy_and_what_it_was_made_from_both_go(self):
+        """A filter points the clip at its own copy. Only that copy was
+        deleted, and the recording stayed in the episode's folder with
+        nothing pointing at it."""
+        self.import_it(self.a_recording())
+        clip, = self.show.clips(self.episode.id)
+        filtered = clip.source.replace(".wav", ".filtered.wav")
+        shutil.copy(clip.path, os.path.join(self.show.directory, filtered))
+        self.show.set_clip_source(clip.id, filtered)
+        self.forget()
+        self.assertEqual(self.inside(), [])
+
     def test_but_the_recording_it_came_from_is_left_alone(self):
         source = self.a_recording()
         self.import_it(source)

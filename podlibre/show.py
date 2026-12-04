@@ -189,6 +189,10 @@ class Clip:
     duration_ms: int
     track_id: int
     path: str
+    #: The recording the clip was first given, and where that is. The same
+    #: as `source` and `path` until something points the clip at a copy.
+    original: str
+    original_path: str
 
 
 @dataclass(frozen=True)
@@ -776,9 +780,9 @@ class Show:
                 "INSERT INTO track (episode_id, name, position) VALUES (?,?,0)",
                 (episode_id, track)).lastrowid
             return db.execute(
-                "INSERT INTO clip (track_id, source, start_ms, duration_ms) "
-                "VALUES (?,?,?,?)",
-                (track_id, source, start_ms, duration_ms)).lastrowid
+                "INSERT INTO clip (track_id, source, original, start_ms, "
+                "duration_ms) VALUES (?,?,?,?,?)",
+                (track_id, source, source, start_ms, duration_ms)).lastrowid
 
     def clips(self, episode_id: int) -> list:
         """Every clip on an episode, in the order it plays.
@@ -789,13 +793,16 @@ class Show:
         """
         rows = self._db.execute(
             "SELECT clip.id, clip.source, clip.start_ms, clip.duration_ms, "
-            "       clip.track_id "
+            "       clip.track_id, COALESCE(clip.original, clip.source) "
             "FROM clip JOIN track ON track.id = clip.track_id "
             "WHERE track.episode_id = ? "
             "ORDER BY track.position, clip.start_ms", (episode_id,)).fetchall()
         return [Clip(id=row[0], source=row[1], start_ms=row[2],
                      duration_ms=row[3], track_id=row[4],
-                     path=os.path.join(self.directory, row[1])) for row in rows]
+                     path=os.path.join(self.directory, row[1]),
+                     original=row[5],
+                     original_path=os.path.join(self.directory, row[5]))
+                for row in rows]
 
     def remove_clip(self, clip_id: int) -> None:
         """Take a piece of audio off an episode.
@@ -820,7 +827,8 @@ class Show:
         """Point a clip at another file, relative to the show's folder.
 
         What a filter does when it has written a processed copy: the original
-        stays on disk, so the work can be undone by pointing back at it.
+        stays on disk and the clip goes on naming it as `original`, so the
+        work can be done again from it or undone by pointing back at it.
         """
         if os.path.isabs(source):
             raise ShowError("a clip's source is relative to the show's folder")
@@ -828,8 +836,10 @@ class Show:
             if not db.execute("SELECT 1 FROM clip WHERE id = ?",
                               (clip_id,)).fetchone():
                 raise ShowError(f"no clip {clip_id}")
-            db.execute("UPDATE clip SET source = ? WHERE id = ?",
-                       (source, clip_id))
+            # A clip from before `original` existed has none written down:
+            # what it points at now is the nearest thing to one.
+            db.execute("UPDATE clip SET original = COALESCE(original, source), "
+                       "source = ? WHERE id = ?", (source, clip_id))
 
     # ---- workflows -------------------------------------------------------
     # Which workflow this show uses, and any the user has made. Kept in the

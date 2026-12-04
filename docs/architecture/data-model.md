@@ -187,7 +187,7 @@ table, because rows of text would lose it.
 |---|---|
 | `show` | the one show. `id` is checked to be 1. |
 | `episode` | episodes. `slug` is also the folder name under `episodes/`. |
-| `track`, `clip` | the timeline: a clip names a source file and where it sits. |
+| `track`, `clip` | the timeline: a clip names a source file, the recording it was first given, and where it sits. |
 | `segment`, `speaker` | the transcript, and who is speaking. |
 | `chapter` | chapters, with optional image and link. |
 | `bookmark` | a place somebody wanted to come back to. |

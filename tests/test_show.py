@@ -194,6 +194,18 @@ class TestPuttingAudioOnAnEpisode(ShowTestCase):
         context.invalidate()
         self.assertTrue(step.is_complete(context))
 
+    def test_a_clip_remembers_the_recording_it_was_given(self):
+        """A filter points the clip at a copy it made. Which file the copy
+        was made from was written nowhere, so the recording could not be
+        filtered again or deleted with the clip."""
+        clip_id = self.show.add_clip(self.episode.id, "one/take.wav", 1000)
+        self.show.set_clip_source(clip_id, "one/take.filtered.wav")
+        clip, = self.reopen().clips(self.episode.id)
+        self.assertEqual(clip.source, "one/take.filtered.wav")
+        self.assertEqual(clip.original, "one/take.wav")
+        self.assertEqual(clip.original_path,
+                         os.path.join(self.dir, "one/take.wav"))
+
     def test_a_clip_can_be_taken_off_again(self):
         """`add_clip` was the only way audio became part of an episode, and
         it had no way back: a recording imported by mistake could be added to
@@ -774,7 +786,8 @@ class TestTheFirstMigration(ShowTestCase):
     """
 
     def version_one(self, where: str):
-        """A file as version 1 left it: no bookmark table, version row at 1."""
+        """A file as version 1 left it: no bookmark table, a clip that knows
+        only its source, version row at 1."""
         show = Show.create(where, "Ondes Courtes")
         show.set_show_field("author", "Camille Roux")
         episode = show.add_episode("Le son du silence")
@@ -782,6 +795,7 @@ class TestTheFirstMigration(ShowTestCase):
         with show._write() as db:
             db.execute("DROP INDEX idx_bookmark_ep")
             db.execute("DROP TABLE bookmark")
+            db.execute("ALTER TABLE clip DROP COLUMN original")
             db.execute("UPDATE schema_version SET version = 1")
         show.close()
 
@@ -851,6 +865,33 @@ class TestTheFirstMigration(ShowTestCase):
             extra = self.shape(migrated) - self.shape(fresh)
             self.assertEqual(missing, set(), "the migration did not create these")
             self.assertEqual(extra, set(), "the migration created these spuriously")
+
+    def version_two(self, where: str) -> None:
+        """A file as version 2 left it: a clip knows only its source."""
+        show = Show.create(where, "Ondes Courtes")
+        episode = show.add_episode("Le son du silence")
+        show.add_clip(episode.id, "one/take.filtered.wav", 1000)
+        with show._write() as db:
+            db.execute("ALTER TABLE clip DROP COLUMN original")
+            db.execute("UPDATE schema_version SET version = 2")
+        show.close()
+
+    def test_a_clip_from_before_keeps_its_audio(self):
+        where = os.path.join(self.tmp, "Two")
+        self.version_two(where)
+        with Show.open(where) as show:
+            episode, = show.episodes()
+            clip, = show.clips(episode.id)
+            self.assertEqual(clip.source, "one/take.filtered.wav")
+            # Nothing says what it was made from, so it is its own.
+            self.assertEqual(clip.original, "one/take.filtered.wav")
+
+    def test_a_file_migrated_from_version_two_matches_a_fresh_one(self):
+        old = os.path.join(self.tmp, "Two")
+        self.version_two(old)
+        with Show.open(old) as migrated, \
+                Show.create(os.path.join(self.tmp, "New"), "New") as fresh:
+            self.assertEqual(self.shape(migrated), self.shape(fresh))
 
     def test_a_file_from_the_future_is_refused_rather_than_damaged(self):
         where = os.path.join(self.tmp, "Future")

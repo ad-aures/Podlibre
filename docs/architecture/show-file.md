@@ -28,7 +28,7 @@ never leaves half a change behind.
 | `show` | One row. The podcast itself. |
 | `episode` | One row per episode. |
 | `track` | A lane in the editor: a microphone, the music bed. |
-| `clip` | A piece of audio on a track, with its source file and position. |
+| `clip` | A piece of audio on a track: its source file, the recording it was first given, and its position. |
 | `chapter` | Title, start, optional image and link. |
 | `speaker` | A voice, named once per episode by the user. |
 | `segment` | A span of transcript: start, end, speaker, text. |

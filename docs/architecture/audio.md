@@ -20,9 +20,12 @@ episodes/le-son-du-silence/take.wav
 episodes/le-son-du-silence/take.normalised.wav     ← written
 ```
 
-The clip is then pointed at the new file. The original stays on disk, so a step can be undone by
-hand, and a filter applied by mistake costs nothing. A clip's source is relative to the show's
-folder, so all of this survives the folder being copied to another machine.
+The clip is then pointed at the new file. The original stays on disk and the clip goes on naming
+it, so a step can be undone by hand and a filter applied by mistake costs nothing. Both paths are
+relative to the show's folder, so all of this survives the folder being copied to another machine.
+
+**Filtering again starts from the original**, not from the last copy: the new file replaces the
+one the clip pointed at, and nothing is compressed or levelled twice.
 
 All the chosen filters run in **one pass** and write **one** file. Where only one filter is on,
 the file is named after it; where several are, they share a name, because a chain of four
@@ -36,7 +39,8 @@ suffixes names nothing anybody can read:
 | Normalise loudness, alone | `take.levelled.wav` |
 | More than one | `take.filtered.wav` |
 
-Nothing tidies these up. Disk is cheap and a recording is not repeatable.
+The original is never deleted by a filter: a recording is not repeatable. Taking the audio off
+the episode deletes both the original and the filtered copy.
 
 ## The page, and where its settings live
 

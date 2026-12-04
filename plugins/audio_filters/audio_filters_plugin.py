@@ -16,7 +16,6 @@ know -- finding the episode's audio, and writing the result beside the
 original rather than over it.
 """
 import os
-import posixpath
 from dataclasses import dataclass
 
 from PySide6.QtCore import Qt
@@ -50,26 +49,6 @@ def written_as(source: str, suffix: str) -> str:
     if extension.lower() not in WRITABLE:
         extension = ".wav"
     return f"{root}.{suffix}{extension}"
-
-
-def recording_of(directory: str, source: str) -> str:
-    """The recording a clip was filtered from, or *source* if it is one.
-
-    Read from the name this plugin gave the copy: nothing else records which
-    file a filtered one came from. Its extension may not be the copy's, so
-    the folder is asked, and anything but one answer is no answer.
-    """
-    stem, _dot, suffix = os.path.splitext(source)[0].rpartition(".")
-    if not stem or suffix not in (*ALONE.values(), TOGETHER):
-        return source
-    folder, wanted = os.path.split(stem)
-    try:
-        beside = os.listdir(os.path.join(directory, folder))
-    except OSError:
-        return source
-    found = [name for name in beside if os.path.splitext(name)[0] == wanted]
-    # Stored paths are spelled with "/" on every system.
-    return posixpath.join(folder, found[0]) if len(found) == 1 else source
 
 
 @dataclass(frozen=True)
@@ -389,9 +368,8 @@ class AudioFiltersPlugin(Plugin):
             for number, clip in enumerate(clips, start=1):
                 if work.stopped:
                     break
-                recording = recording_of(show.directory, clip.source)
-                samples, rate = filters.read(
-                    os.path.join(show.directory, recording))
+                recording = clip.original
+                samples, rate = filters.read(clip.original_path)
                 for one, numbers in wanted:
                     run = getattr(filters, one.runs)
                     samples = (run(samples, rate, **numbers) if one.wants_rate

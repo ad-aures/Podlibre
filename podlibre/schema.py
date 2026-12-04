@@ -29,7 +29,7 @@ layer has to know the difference.
 
 #: Bumped whenever the statements below change. :data:`MIGRATIONS` must grow a
 #: matching entry, or an existing show file cannot be opened by the new code.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 #: Applied in order to a brand-new file.
 SCHEMA = """
@@ -67,7 +67,13 @@ CREATE TABLE track (
     gain_db     REAL    NOT NULL DEFAULT 0
 );
 
--- A piece of audio on a track. `source` is relative to the show folder.
+-- A piece of audio on a track. `source` is relative to the show folder, and
+-- so is `original`: the recording the clip was first given, which `source`
+-- stops being once a filter points the clip at a copy. Null in a clip made
+-- before the column was, where `source` is all there is.
+--
+-- The last line is laid out as `ALTER TABLE ... ADD COLUMN` leaves it, so a
+-- migrated file and a fresh one hold the same statement.
 CREATE TABLE clip (
     id              INTEGER PRIMARY KEY,
     track_id        INTEGER NOT NULL REFERENCES track(id) ON DELETE CASCADE,
@@ -75,7 +81,7 @@ CREATE TABLE clip (
     start_ms        INTEGER NOT NULL,
     source_start_ms INTEGER NOT NULL DEFAULT 0,
     duration_ms     INTEGER NOT NULL
-);
+, original TEXT);
 
 CREATE TABLE chapter (
     id          INTEGER PRIMARY KEY,
@@ -199,5 +205,9 @@ MIGRATIONS: dict[int, str] = {
         created_at  TEXT    NOT NULL
     );
     CREATE INDEX idx_bookmark_ep ON bookmark(episode_id, at_ms);
+    """,
+    # The recording a clip was first given.
+    3: """
+    ALTER TABLE clip ADD COLUMN original TEXT;
     """,
 }

@@ -320,6 +320,23 @@ class TestApplyingAStep(AudioPluginTestCase):
         self.assertEqual(sorted(os.listdir(os.path.dirname(self.absolute))),
                          ["take.filtered.wav", "take.wav"])
 
+    def test_the_recording_is_the_one_the_show_names(self):
+        """Not one guessed from the file's name: a recording called
+        `take.filtered.wav` beside a `take.wav` is still the recording."""
+        from audio_filters import filters
+
+        named = self.relative.replace("take.wav", "take.filtered.wav")
+        loud = np.full((2, RATE), 0.5, dtype=np.float32)
+        filters.write(os.path.join(self.show.directory, named), loud, RATE)
+        with self.show._write() as db:
+            db.execute("UPDATE clip SET source = ?, original = ?",
+                       (named, named))
+        self.only("normalise_peak")
+        self.run_step()
+        clip, = self.show.clips(self.episode.id)
+        self.assertTrue(clip.source.endswith("take.filtered.normalised.wav"),
+                        clip.source)
+
     def test_and_the_copy_it_replaces_is_not_left_behind(self):
         self.only("normalise_peak")
         self.run_step()

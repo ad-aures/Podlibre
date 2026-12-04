@@ -176,15 +176,18 @@ class LocalAudioPlugin(Plugin):
         if asked != QMessageBox.StandardButton.Yes:
             return
         for clip in clips:
-            try:
-                if os.path.isfile(clip.path):
-                    os.remove(clip.path)
-            except OSError as exc:
-                # The episode still stops claiming it -- what it is made of
-                # is this plugin's to say -- but a file left behind is a file
-                # the user has to go and find, so it is said out loud.
-                self.say(self.t("forget.kept", name=os.path.basename(clip.source),
-                                why=exc.strerror or str(exc)))
+            # The copy this made, and the one a filter made of it since.
+            for path in dict.fromkeys((clip.path, clip.original_path)):
+                try:
+                    if os.path.isfile(path):
+                        os.remove(path)
+                except OSError as exc:
+                    # The episode still stops claiming it -- what it is made
+                    # of is this plugin's to say -- but a file left behind is
+                    # a file the user has to go and find, so it is said out
+                    # loud.
+                    self.say(self.t("forget.kept", name=os.path.basename(path),
+                                    why=exc.strerror or str(exc)))
             self.show.remove_clip(clip.id)
         self.show.set_fields(F.EPISODE, self.episode_id,
                              {"audio_file": "", "duration": None})
