@@ -16,6 +16,7 @@ know -- finding the episode's audio, and writing the result beside the
 original rather than over it.
 """
 import os
+import posixpath
 from dataclasses import dataclass
 
 from PySide6.QtCore import Qt
@@ -49,6 +50,26 @@ def written_as(source: str, suffix: str) -> str:
     if extension.lower() not in WRITABLE:
         extension = ".wav"
     return f"{root}.{suffix}{extension}"
+
+
+def recording_of(directory: str, source: str) -> str:
+    """The recording a clip was filtered from, or *source* if it is one.
+
+    Read from the name this plugin gave the copy: nothing else records which
+    file a filtered one came from. Its extension may not be the copy's, so
+    the folder is asked, and anything but one answer is no answer.
+    """
+    stem, _dot, suffix = os.path.splitext(source)[0].rpartition(".")
+    if not stem or suffix not in (*ALONE.values(), TOGETHER):
+        return source
+    folder, wanted = os.path.split(stem)
+    try:
+        beside = os.listdir(os.path.join(directory, folder))
+    except OSError:
+        return source
+    found = [name for name in beside if os.path.splitext(name)[0] == wanted]
+    # Stored paths are spelled with "/" on every system.
+    return posixpath.join(folder, found[0]) if len(found) == 1 else source
 
 
 @dataclass(frozen=True)
@@ -343,6 +364,9 @@ class AudioFiltersPlugin(Plugin):
         four whole copies of the episode on disk, each one read back from the
         last. The clip is pointed at the new file and the original stays, so
         the step can be undone by hand and a mistake costs nothing.
+
+        Always from the recording: run again, it replaces the copy it made
+        last time and does not filter it a second time.
         """
         show = self.show
         if show is None or self.episode_id is None or step != STEP:
@@ -365,16 +389,20 @@ class AudioFiltersPlugin(Plugin):
             for number, clip in enumerate(clips, start=1):
                 if work.stopped:
                     break
-                samples, rate = filters.read(clip.path)
+                recording = recording_of(show.directory, clip.source)
+                samples, rate = filters.read(
+                    os.path.join(show.directory, recording))
                 for one, numbers in wanted:
                     run = getattr(filters, one.runs)
                     samples = (run(samples, rate, **numbers) if one.wants_rate
                                else run(samples, **numbers))
 
-                written = written_as(clip.source, suffix)
+                written = written_as(recording, suffix)
                 filters.write(os.path.join(show.directory, written), samples,
                               rate)
                 show.set_clip_source(clip.id, written)
+                if clip.source not in (recording, written):
+                    os.remove(clip.path)        # last time's copy
 
                 measured = samples, rate      # the last clip's, for the label
                 work.step(number, os.path.basename(written))

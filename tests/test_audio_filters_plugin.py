@@ -305,6 +305,29 @@ class TestApplyingAStep(AudioPluginTestCase):
         beside = os.listdir(os.path.dirname(self.absolute))
         self.assertEqual(sorted(beside), ["take.filtered.wav", "take.wav"])
 
+    def test_filtering_again_starts_from_the_recording(self):
+        """It started from the filtered copy: compressed twice, and written
+        as `take.filtered.filtered.wav`."""
+        self.run_step()
+        clip, = self.show.clips(self.episode.id)
+        with open(clip.path, "rb") as handle:
+            once = handle.read()
+        self.run_step()
+        clip, = self.show.clips(self.episode.id)
+        self.assertTrue(clip.source.endswith("take.filtered.wav"), clip.source)
+        with open(clip.path, "rb") as handle:
+            self.assertEqual(handle.read(), once)
+        self.assertEqual(sorted(os.listdir(os.path.dirname(self.absolute))),
+                         ["take.filtered.wav", "take.wav"])
+
+    def test_and_the_copy_it_replaces_is_not_left_behind(self):
+        self.only("normalise_peak")
+        self.run_step()
+        self.only("compress")
+        self.run_step()
+        self.assertEqual(sorted(os.listdir(os.path.dirname(self.absolute))),
+                         ["take.compressed.wav", "take.wav"])
+
     def test_the_work_actually_changed_the_audio(self):
         from audio_filters import filters
 
