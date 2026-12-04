@@ -52,7 +52,7 @@ There is no per-plugin environment and no install step. You may import
 Podlibre's own dependencies and the standard library, and nothing else:
 
 ```
-PySide6   pluggy   requests   numpy   pedalboard   sounddevice   faster-whisper
+PySide6   pluggy   requests   numpy   pedalboard
 ```
 
 A plugin that needs something new is a change to Podlibre's `requirements.txt`
@@ -307,14 +307,14 @@ does rather than something it declares.
 
 ## What this means for the obvious plugins
 
-Four things people reach for first. Each is possible today; the differences are
-in what Podlibre already does for you and what you do yourself.
+Four things people reach for first, and whether each is possible today; the
+differences are in what Podlibre already does for you and what you do yourself.
 
 | | Possible today | What you call |
 |---|---|---|
 | Download from the network | yes | `requests` |
 | Upload to a hosting platform | yes | `requests` |
-| Transcription | yes | `faster_whisper`, in the dependency list |
+| Transcription | no | `faster_whisper`, once it is in the dependency list |
 | A language model | yes, **but you call it yourself** | `requests` to Ollama, or a provider's HTTP API |
 
 On the last one, read [Language models](../architecture/models.md) and then
@@ -323,9 +323,10 @@ exist yet.** There is no `self.model`, no capability request, no cost
 accounting, no installer. Today a plugin that wants a model opens a socket like
 any other plugin. When the system lands, this page will say so.
 
-Transcription is the same shape: `faster-whisper` is in `requirements.txt` so
-you may import it, but nothing in Podlibre wraps it. The transcription step is
-in the shipped workflow, drawn faded, until somebody writes one.
+Transcription is not: `faster-whisper` is named in `requirements.txt` and
+commented out, because nothing in Podlibre imports it, so a plugin cannot
+import it either. The transcription step is in the shipped workflow, drawn
+faded, until somebody writes one.
 
 ---
 
@@ -470,6 +471,9 @@ host uses a token rather than Basic auth, it is still
 ---
 
 ## Worked example: transcription
+
+This one does not run on an install as it stands: it needs `faster-whisper`,
+which is commented out in `requirements.txt`.
 
 ```python
 import os

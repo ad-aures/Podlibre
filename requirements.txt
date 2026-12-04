@@ -62,7 +62,9 @@ pedalboard>=0.9
 # Playing it. Needed for the editor to be an editor rather than a list of
 # edits. PortAudio underneath, so a Linux machine running from source needs
 # libportaudio installed and a packaged build has to carry it.
-sounddevice>=0.5
+#
+# Commented out: nothing imports it.
+# sounddevice>=0.5
 
 # --- transcription ----------------------------------------------------------
 # Milestone 3. Whisper reimplemented on CTranslate2: MIT, installs from PyPI,
@@ -72,10 +74,12 @@ sounddevice>=0.5
 # It is the heaviest thing in this file: CTranslate2 is a compiled inference
 # engine, and the models it downloads on first use are larger still. Both are
 # the price of transcription that happens on your own machine.
-faster-whisper>=1.1
+#
+# Commented out: nothing imports it.
+# faster-whisper>=1.1
 
 # --- later milestones, listed so the shape is visible -----------------------
 # Not imported yet, and not installed by this file.
 #
 #   ffmpeg-python   probing; needs an ffmpeg binary on PATH
-#   ollama          the local model client, for milestone 5
+#   ollama          the local model client; a future plugin, in no milestone

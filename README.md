@@ -277,8 +277,8 @@ copyleft on Podlibre itself is deliberate.
 
 The audio does oblige it. **pedalboard**, which decodes, encodes and filters, is **GPLv3**
 because its core is JUCE 6 — a floor under Podlibre's own licence rather than merely compatible
-with it. Everything else in `requirements.txt` is permissive: **pluggy**, **sounddevice** and
-**faster-whisper** (MIT), **requests** (Apache-2.0), **numpy** (BSD-3-Clause). And everything
+with it. Everything else in `requirements.txt` is permissive: **pluggy** (MIT), **requests**
+(Apache-2.0), **numpy** (BSD-3-Clause). And everything
 beyond that — the model, the workflow engine, the show file, translation — is the Python
 standard library.
 
