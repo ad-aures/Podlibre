@@ -34,8 +34,9 @@ Ordered pattern rules from the user's dictionary. **No model is involved.** A po
 *Castopod* forty times a season should fix the spelling once, for good, and watch it apply
 everywhere.
 
-A rule is a pattern, a replacement, and a scope. Rules live in the show file, so they travel with
-the show, and a rule can be global or belong to one show. Suggestions are shown and never applied
+A rule is a pattern and a replacement; the pattern is plain text or a regular expression. Rules
+live in the show file, so they travel with the show, belong to that show alone, and apply in the
+order they are kept. Suggestions are shown and never applied
 silently: the Edit screen highlights each one, `Tab` moves between them, and *Accept all* exists
 for when you trust your own dictionary.
 

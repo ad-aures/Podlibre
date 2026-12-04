@@ -80,7 +80,7 @@ And what it does **not** do yet, stated plainly rather than implied:
 |---|---|
 | Audio editing: cutting, music, mixing several takes | Milestones 2 and 4 |
 | Transcription and diarisation | Milestone 3 |
-| Language models, local or remote | Milestone 3 onward |
+| Language models, local or remote | After the six funded milestones |
 | Chapter editing | Milestone 5 |
 | Publishing to a host — Castopod, Funkwhale, Faircamp | Milestone 6 |
 
