@@ -520,6 +520,31 @@ class TestPublishingTheFolder(PublishTestCase):
         self.assertEqual(self.published(),
                          ["feed.xml", "le-son-du-silence.mp3"])
 
+    def test_an_episode_whose_audio_was_taken_away_is_not_published(self):
+        """Its export was still beside it, so it went on being published
+        from a recording the episode no longer had."""
+        other = self.show.add_episode("Micros de poche")
+        self.a_clip(episode=other)
+        self.run_step("publish_show")
+        for clip in self.show.clips(other.id):
+            self.show.remove_clip(clip.id)
+        self.run_step("publish_show")
+        self.assertEqual(
+            [item.findtext("title") for item in self.channel().iter("item")],
+            ["Le son du silence"])
+        self.assertIsNone(self.show.export_path(other.id))
+
+    def test_but_an_export_it_did_not_make_is_left_alone(self):
+        """Another exporter's file, with no clips behind it and none of this
+        plugin's stamps beside it, is not this plugin's to delete."""
+        other = self.show.add_episode("Micros de poche")
+        folder = os.path.join(self.show.directory, other.directory)
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "export.ogg"), "wb") as handle:
+            handle.write(b"OggS")
+        self.run_step("publish_show")
+        self.assertIsNotNone(self.show.export_path(other.id))
+
     def test_a_feed_that_cannot_be_written_leaves_the_last_one_alone(self):
         """The file was opened, and so emptied, before the feed was made:
         a failure left an empty feed where a good one had been."""

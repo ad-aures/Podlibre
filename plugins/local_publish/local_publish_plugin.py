@@ -381,6 +381,9 @@ class LocalPublishPlugin(Plugin):
         """
         recorded = [(episode, self.show.clips(episode.id))
                     for episode in self.show.episodes()]
+        for episode, clips in recorded:
+            if not clips:
+                self._forget_export(episode)
         recorded = [(episode, clips) for episode, clips in recorded if clips]
         if not recorded:
             return True
@@ -432,6 +435,20 @@ class LocalPublishPlugin(Plugin):
                 done += write_ms * ENCODING_SHARE
                 work.step(done, episode.title)
         return True
+
+    def _forget_export(self, episode) -> None:
+        """Delete the export of an episode that has no audio any more.
+
+        Only one this plugin wrote, which its stamp says: left there, it
+        went on being published from a recording the episode had lost.
+        """
+        where = self.show.export_path(episode.id)
+        if where is None:
+            return
+        stamp = os.path.join(os.path.dirname(where), STAMP)
+        if os.path.isfile(stamp):
+            os.remove(where)
+            os.remove(stamp)
 
     def is_current(self, episode, clips) -> bool:
         """Whether the export beside *episode* is still what its clips say.
