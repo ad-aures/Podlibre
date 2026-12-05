@@ -177,7 +177,7 @@ class LocalAudioPlugin(Plugin):
             return
         for clip in clips:
             # The copy this made, and the one a filter made of it since.
-            for path in dict.fromkeys((clip.path, clip.original_path)):
+            for path in dict.fromkeys((clip.original_path, clip.path)):
                 try:
                     if os.path.isfile(path):
                         os.remove(path)

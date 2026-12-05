@@ -539,20 +539,22 @@ class TestAddingAPluginFromTheScreen(PluginTestCase):
             handle.write(textwrap.dedent(body or A_WHOLE_PLUGIN))
         return directory
 
+    def on_the_plugins_screen(self):
+        """The Plugins screen, reached with an episode open."""
+        self.launcher.open_episode(self.real, self.show, self.episode.id)
+        self.real.open_settings("nav.plugins")
+        return self.real.current_page()
+
     def test_adding_one_leaves_you_on_the_screen_you_added_it_from(self):
         """With an episode open, the workflow was drawn again and its first
         step opened: the card that had just appeared was a screen away."""
-        self.launcher.open_episode(self.real, self.show, self.episode.id)
-        self.real.open_settings("nav.plugins")
-        where = self.real.current_page()
+        where = self.on_the_plugins_screen()
         self.launcher.add_plugin(self.real, self.downloaded())
         self.assertEqual(self.real.current_page(), where)
 
     def test_and_so_does_switching_one_off(self):
         self.launcher.add_plugin(self.real, self.downloaded())
-        self.launcher.open_episode(self.real, self.show, self.episode.id)
-        self.real.open_settings("nav.plugins")
-        where = self.real.current_page()
+        where = self.on_the_plugins_screen()
         self.launcher.switch_plugin(self.real, self.show, "mood_plugin", False)
         self.assertEqual(self.real.current_page(), where)
 

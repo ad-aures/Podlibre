@@ -951,8 +951,8 @@ class Show:
         """
         if not workflow.id:
             raise ShowError("a workflow needs an id")
-        if workflow.id in {shipped.id
-                           for shipped in W.builtin_workflows(workflow.scope)}:
+        if any(shipped.id == workflow.id
+               for shipped in W.builtin_workflows(workflow.scope)):
             raise ShowError(f"{workflow.id!r} is a shipped workflow's id")
         rows = [row for row in json.loads(self._state(self.CUSTOM, "[]"))
                 if row["id"] != workflow.id]

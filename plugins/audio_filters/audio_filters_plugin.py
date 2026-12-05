@@ -368,18 +368,17 @@ class AudioFiltersPlugin(Plugin):
             for number, clip in enumerate(clips, start=1):
                 if work.stopped:
                     break
-                recording = clip.original
                 samples, rate = filters.read(clip.original_path)
                 for one, numbers in wanted:
                     run = getattr(filters, one.runs)
                     samples = (run(samples, rate, **numbers) if one.wants_rate
                                else run(samples, **numbers))
 
-                written = written_as(recording, suffix)
+                written = written_as(clip.original, suffix)
                 filters.write(os.path.join(show.directory, written), samples,
                               rate)
                 show.set_clip_source(clip.id, written)
-                if clip.source not in (recording, written):
+                if clip.source not in (clip.original, written):
                     os.remove(clip.path)        # last time's copy
 
                 measured = samples, rate      # the last clip's, for the label

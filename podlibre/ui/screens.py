@@ -2577,13 +2577,11 @@ class WorkflowEditor(QWidget):
         """
         taken = ({workflow.id for workflow in self._workflows}
                  | self._shipped | self._offered)
-        wanted = _slug(name)
-        if wanted not in taken:
-            return wanted
+        wanted = candidate = _slug(name)
         number = 2
-        while f"{wanted}-{number}" in taken:
-            number += 1
-        return f"{wanted}-{number}"
+        while candidate in taken:
+            candidate, number = f"{wanted}-{number}", number + 1
+        return candidate
 
     def _mine(self, workflow_id: str) -> bool:
         """Whether this is the user's own, and so theirs to change.

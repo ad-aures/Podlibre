@@ -6092,30 +6092,28 @@ class TestTheWorkflowEditor(WindowTestCase):
         self.assertNotIn(saved[0][0], self.shipped)
         self.assertEqual(saved[0][1], "My way")
 
+    def duplicated_as(self, name: str) -> list:
+        """The ids the editor saves under when a copy is given that name."""
+        saved = []
+        self.editor.workflow_saved.connect(
+            lambda i, n, s: saved.append(i))
+        with mock.patch.object(QInputDialog, "getText",
+                               return_value=(name, True)):
+            self.editor._duplicate_current()
+        return saved
+
     def test_a_copy_named_like_a_shipped_one_gets_an_id_of_its_own(self):
         """Saved under the shipped id, it was stored and never read: the
         shipped one answers to that id first."""
         self.fill()
         taken = sorted(self.shipped)[0]
-        saved = []
-        self.editor.workflow_saved.connect(
-            lambda i, n, s: saved.append(i))
-        with mock.patch.object(QInputDialog, "getText",
-                               return_value=(taken, True)):
-            self.editor._duplicate_current()
-        self.assertEqual(saved, [f"{taken}-2"])
+        self.assertEqual(self.duplicated_as(taken), [f"{taken}-2"])
 
     def test_and_a_copy_named_like_one_of_yours_does_not_write_over_it(self):
         self.show.save_workflow(
             W.Workflow("mine", "Mine", activity_ids=("transcribe",)))
         self.fill()
-        saved = []
-        self.editor.workflow_saved.connect(
-            lambda i, n, s: saved.append(i))
-        with mock.patch.object(QInputDialog, "getText",
-                               return_value=("Mine", True)):
-            self.editor._duplicate_current()
-        self.assertEqual(saved, ["mine-2"])
+        self.assertEqual(self.duplicated_as("Mine"), ["mine-2"])
 
     def test_one_of_your_own_saves_under_its_own_id(self):
         self.show.save_workflow(

@@ -1583,7 +1583,8 @@ def apply_plugins(window: MainWindow, show, redraw: bool = False) -> None:
         # Drawn, not opened: opening lands on the episode's first step, and
         # whoever switched a plugin is on the Plugins screen.
         if window.current_episode is not None:
-            draw_the_episode(window, show, window.current_episode, False)
+            draw_the_episode(window, show, window.current_episode,
+                             announce=False)
         else:
             show_ribbon(window, show)
 

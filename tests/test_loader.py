@@ -575,6 +575,7 @@ class TestAPluginIsItsOwnFolder(LoaderTestCase):
         self.write(self.bundled, "mood_plugin", self.MAIN)
         self.write(self.bundled, "mood_plugin", "WHO = 'bundled'\n",
                    "helper.py")
+        self.write(self.user, "mood_plugin", self.MAIN)
         # As it is once any bundled plugin has been loaded.
         sys.path.insert(0, self.bundled)
 
@@ -585,14 +586,12 @@ class TestAPluginIsItsOwnFolder(LoaderTestCase):
         return found.get("mood_plugin", []), failures
 
     def test_its_helper_is_the_one_beside_it(self):
-        self.write(self.user, "mood_plugin", self.MAIN)
         self.write(self.user, "mood_plugin", "WHO = 'mine'\n", "helper.py")
         (plugin,), failures = self.loaded()
         self.assertEqual(failures, [])
         self.assertEqual(plugin.who, "mine")
 
     def test_and_one_it_does_not_have_is_not_borrowed(self):
-        self.write(self.user, "mood_plugin", self.MAIN)
         instances, failures = self.loaded()
         self.assertEqual(instances, [])
         self.assertEqual(len(failures), 1, failures)

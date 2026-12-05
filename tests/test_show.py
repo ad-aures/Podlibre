@@ -777,26 +777,27 @@ class TestFindingAnEpisode(ShowTestCase):
 
 
 class TestTheFirstMigration(ShowTestCase):
-    """Version 1 files must become version 2 files, exactly.
+    """An older file must become a current one, exactly.
 
-    This is the first migration Podlibre has ever run, and the failure it
-    guards against is the quiet one: a migrated file that differs from a fresh
-    one in some small way, so the people who have used Podlibre longest are the
-    only ones who hit the bug.
+    The failure it guards against is the quiet one: a migrated file that
+    differs from a fresh one in some small way, so the people who have used
+    Podlibre longest are the only ones who hit the bug.
     """
 
-    def version_one(self, where: str):
-        """A file as version 1 left it: no bookmark table, a clip that knows
-        only its source, version row at 1."""
+    def older(self, where: str, version: int) -> None:
+        """A file as that version left it: before 3 a clip knows only its
+        source, before 2 there is no bookmark table."""
         show = Show.create(where, "Ondes Courtes")
         show.set_show_field("author", "Camille Roux")
         episode = show.add_episode("Le son du silence")
         show.set_field(F.EPISODE, episode.id, "summary", "A quiet room.")
+        show.add_clip(episode.id, "one/take.filtered.wav", 1000)
         with show._write() as db:
-            db.execute("DROP INDEX idx_bookmark_ep")
-            db.execute("DROP TABLE bookmark")
             db.execute("ALTER TABLE clip DROP COLUMN original")
-            db.execute("UPDATE schema_version SET version = 1")
+            if version < 2:
+                db.execute("DROP INDEX idx_bookmark_ep")
+                db.execute("DROP TABLE bookmark")
+            db.execute("UPDATE schema_version SET version = ?", (version,))
         show.close()
 
     @staticmethod
@@ -813,7 +814,7 @@ class TestTheFirstMigration(ShowTestCase):
         from podlibre import schema
 
         where = os.path.join(self.tmp, "Old")
-        self.version_one(where)
+        self.older(where, 1)
         broken = {2: schema.MIGRATIONS[2] + "CREATE TABLE show (id INTEGER);"}
         with mock.patch.dict("podlibre.show.MIGRATIONS", broken):
             with self.assertRaises(sqlite3.Error):
@@ -824,13 +825,13 @@ class TestTheFirstMigration(ShowTestCase):
 
     def test_an_old_file_opens(self):
         where = os.path.join(self.tmp, "Old")
-        self.version_one(where)
+        self.older(where, 1)
         with Show.open(where) as show:
             self.assertEqual(show.title, "Ondes Courtes")
 
     def test_it_is_brought_to_the_current_version(self):
         where = os.path.join(self.tmp, "Old")
-        self.version_one(where)
+        self.older(where, 1)
         with Show.open(where) as show:
             version = show._db.execute(
                 "SELECT version FROM schema_version").fetchone()[0]
@@ -838,7 +839,7 @@ class TestTheFirstMigration(ShowTestCase):
 
     def test_nothing_in_it_is_lost(self):
         where = os.path.join(self.tmp, "Old")
-        self.version_one(where)
+        self.older(where, 1)
         with Show.open(where) as show:
             self.assertEqual(show.show_field("author"), "Camille Roux")
             episode, = show.episodes()
@@ -848,7 +849,7 @@ class TestTheFirstMigration(ShowTestCase):
 
     def test_the_new_table_works_afterwards(self):
         where = os.path.join(self.tmp, "Old")
-        self.version_one(where)
+        self.older(where, 1)
         with Show.open(where) as show:
             episode, = show.episodes()
             show.add_bookmark(episode.id, "Pickup to re-record", at_ms=92_000)
@@ -857,41 +858,28 @@ class TestTheFirstMigration(ShowTestCase):
 
     def test_a_migrated_file_matches_a_fresh_one(self):
         """The test that makes the rest of them worth anything."""
-        old = os.path.join(self.tmp, "Old")
-        self.version_one(old)
-        with Show.open(old) as migrated, \
-                Show.create(os.path.join(self.tmp, "New"), "New") as fresh:
-            missing = self.shape(fresh) - self.shape(migrated)
-            extra = self.shape(migrated) - self.shape(fresh)
-            self.assertEqual(missing, set(), "the migration did not create these")
-            self.assertEqual(extra, set(), "the migration created these spuriously")
-
-    def version_two(self, where: str) -> None:
-        """A file as version 2 left it: a clip knows only its source."""
-        show = Show.create(where, "Ondes Courtes")
-        episode = show.add_episode("Le son du silence")
-        show.add_clip(episode.id, "one/take.filtered.wav", 1000)
-        with show._write() as db:
-            db.execute("ALTER TABLE clip DROP COLUMN original")
-            db.execute("UPDATE schema_version SET version = 2")
-        show.close()
+        with Show.create(os.path.join(self.tmp, "New"), "New") as fresh:
+            for version in range(1, SCHEMA_VERSION):
+                old = os.path.join(self.tmp, f"Old {version}")
+                self.older(old, version)
+                with self.subTest(version=version), \
+                        Show.open(old) as migrated:
+                    missing = self.shape(fresh) - self.shape(migrated)
+                    extra = self.shape(migrated) - self.shape(fresh)
+                    self.assertEqual(missing, set(),
+                                     "the migration did not create these")
+                    self.assertEqual(extra, set(),
+                                     "the migration created these spuriously")
 
     def test_a_clip_from_before_keeps_its_audio(self):
         where = os.path.join(self.tmp, "Two")
-        self.version_two(where)
+        self.older(where, 2)
         with Show.open(where) as show:
             episode, = show.episodes()
             clip, = show.clips(episode.id)
             self.assertEqual(clip.source, "one/take.filtered.wav")
             # Nothing says what it was made from, so it is its own.
             self.assertEqual(clip.original, "one/take.filtered.wav")
-
-    def test_a_file_migrated_from_version_two_matches_a_fresh_one(self):
-        old = os.path.join(self.tmp, "Two")
-        self.version_two(old)
-        with Show.open(old) as migrated, \
-                Show.create(os.path.join(self.tmp, "New"), "New") as fresh:
-            self.assertEqual(self.shape(migrated), self.shape(fresh))
 
     def test_a_file_from_the_future_is_refused_rather_than_damaged(self):
         where = os.path.join(self.tmp, "Future")
