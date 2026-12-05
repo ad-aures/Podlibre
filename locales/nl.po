@@ -100,9 +100,6 @@ msgstr "Sluiten"
 msgid "window.cancel"
 msgstr "Annuleren"
 
-msgid "header.no_show"
-msgstr "Geen programma geopend"
-
 msgid "prompt.placeholder"
 msgstr "Typ een opdracht of stel een vraag…"
 
@@ -135,9 +132,6 @@ msgstr "Nieuw programma…"
 
 msgid "shows.add"
 msgstr "Een bestaande map toevoegen…"
-
-msgid "shows.import"
-msgstr "Importeren uit RSS"
 
 msgid "shows.remove"
 msgstr "Uit de bibliotheek halen"
@@ -274,9 +268,6 @@ msgstr "Weergave en taal"
 
 msgid "prefs.subtitle"
 msgstr "Taalmodellen komen met de mijlpaal die ze betaalt."
-
-msgid "prefs.appearance"
-msgstr "Uiterlijk"
 
 msgid "prefs.theme"
 msgstr "Thema"
@@ -500,23 +491,8 @@ msgstr "{step}: geleverd door {plugin}"
 msgid "plugins.contested_off"
 msgstr "{step}: geen extensie ingeschakeld"
 
-msgid "plugins.appears"
-msgstr "verschijnt als {where}"
-
 msgid "plugins.adds_fields"
 msgstr "voegt {fields} toe"
-
-msgid "plugins.asks_nothing"
-msgstr "Vraagt om niets."
-
-msgid "plugins.review"
-msgstr "Bekijken…"
-
-msgid "plugins.refused"
-msgstr "geweigerd"
-
-msgid "plugins.revoke_hint"
-msgstr "Klik om dit in te trekken. De extensie blijft zonder werken."
 
 msgid "plugins.state.running"
 msgstr "Actief"
@@ -526,42 +502,6 @@ msgstr "Laden mislukt"
 
 msgid "plugins.state.off"
 msgstr "Uit"
-
-msgid "plugins.permission_title"
-msgstr "Toestemming"
-
-msgid "plugins.permission_asks"
-msgstr "{name} vraagt om:"
-
-msgid "plugins.only_hosts"
-msgstr "Alleen {hosts}, die ze in haar manifest heeft genoemd."
-
-msgid "plugins.any_host"
-msgstr "Overal op internet. Ze noemde geen enkele server in het bijzonder."
-
-msgid "plugins.allow"
-msgstr "Toestaan"
-
-msgid "plugins.not_now"
-msgstr "Nu niet"
-
-msgid "surface.screen"
-msgstr "een eigen scherm"
-
-msgid "surface.editor_pane"
-msgstr "een deelvenster in de editor"
-
-msgid "surface.side_panel"
-msgstr "een zijpaneel"
-
-msgid "surface.dialog"
-msgstr "een dialoogvenster"
-
-msgid "surface.palette"
-msgstr "opdrachten in het palet"
-
-msgid "surface.field_editor"
-msgstr "een editor voor een veld"
 
 msgid "header.sidebar"
 msgstr "Zijbalk tonen of verbergen"
@@ -625,57 +565,6 @@ msgstr "Tip: elke functie is een plug-in, ook de meegeleverde. Zet ze aan of uit
 
 msgid "home.tip.4"
 msgstr "Tip: de balk bovenaan is het werk. De tekens zeggen wat klaar is, en een klik brengt je naar een stap."
-
-msgid "plugins.working"
-msgstr "Bezig…"
-
-msgid "capability.files.title"
-msgstr "Uw bestanden"
-
-msgid "capability.files.hint"
-msgstr "Lezen en schrijven binnen de map van dit programma, en nergens anders."
-
-msgid "capability.network.title"
-msgstr "Het netwerk"
-
-msgid "capability.network.hint"
-msgstr "Dingen van internet ophalen."
-
-msgid "capability.network.only_hosts"
-msgstr "Dingen ophalen van {hosts}, en nergens anders."
-
-msgid "capability.network.any_host"
-msgstr "Dingen ophalen van overal op internet."
-
-msgid "capability.llm.local.title"
-msgstr "Een model op deze machine"
-
-msgid "capability.llm.local.hint"
-msgstr "Een taalmodel raadplegen dat op uw eigen computer draait."
-
-msgid "capability.llm.remote.title"
-msgstr "Een model ergens anders"
-
-msgid "capability.llm.remote.hint"
-msgstr "Tekst naar een extern bedrijf sturen, op uw account en uw rekening."
-
-msgid "capability.transcription.title"
-msgstr "Transcriptie"
-
-msgid "capability.transcription.hint"
-msgstr "Podlibre's eigen transcriptie gebruiken."
-
-msgid "capability.audio.title"
-msgstr "De audio van dit programma"
-
-msgid "capability.audio.hint"
-msgstr "Decoderen, filteren en mixen."
-
-msgid "capability.native.title"
-msgstr "Code op uw machine"
-
-msgid "capability.native.hint"
-msgstr "Een programma buiten Podlibre draaien. Alleen extensies die bij Podlibre zitten mogen dat."
 
 msgid "palette.episodes"
 msgstr "Afleveringen"
@@ -795,12 +684,6 @@ msgstr "Eerder bezochte pagina's"
 msgid "header.bookmark"
 msgstr "Bladwijzer bij deze aflevering"
 
-msgid "plugins.granted"
-msgstr "{plugin} mag nu {capability} gebruiken. Het geldt zodra de extensie opnieuw start."
-
-msgid "plugins.taken_back"
-msgstr "{plugin} mag {capability} niet meer gebruiken. Het geldt zodra de extensie opnieuw start."
-
 msgid "workflow.ongoing"
 msgstr "Bezig"
 
@@ -816,23 +699,11 @@ msgstr "{step} wordt gestart…"
 msgid "workflow.waiting_for"
 msgstr "Wacht op: {fields}"
 
-msgid "menu.preferences"
-msgstr "Voorkeuren"
-
-msgid "menu.plugins"
-msgstr "Extensies"
-
-msgid "menu.tasks"
-msgstr "Taken"
-
 msgid "menu.edit_workflow"
 msgstr "Deze werkwijze bewerken…"
 
 msgid "menu.about"
 msgstr "Over Podlibre"
-
-msgid "menu.quit"
-msgstr "Afsluiten"
 
 msgid "nav.all_shows"
 msgstr "Alle programma's"
@@ -1118,9 +989,6 @@ msgstr "Afleveringsgegevens"
 
 msgid "episode_details.subtitle"
 msgstr "Wat directory's en spelers over deze aflevering tonen. Wordt al doende opgeslagen."
-
-msgid "workflow.bar.open_page"
-msgstr "Werkstroompagina openen"
 
 msgid "plugins.homepage"
 msgstr "Bekijk de pagina"

@@ -100,9 +100,6 @@ msgstr "Chiudi"
 msgid "window.cancel"
 msgstr "Annulla"
 
-msgid "header.no_show"
-msgstr "Nessun programma aperto"
-
 msgid "prompt.placeholder"
 msgstr "Scrivi un comando o chiedi…"
 
@@ -135,9 +132,6 @@ msgstr "Nuovo programma…"
 
 msgid "shows.add"
 msgstr "Aggiungi una cartella esistente…"
-
-msgid "shows.import"
-msgstr "Importa da RSS"
 
 msgid "shows.remove"
 msgstr "Togli dalla libreria"
@@ -274,9 +268,6 @@ msgstr "Aspetto e lingua"
 
 msgid "prefs.subtitle"
 msgstr "I modelli linguistici arriveranno con la tappa che li finanzia."
-
-msgid "prefs.appearance"
-msgstr "Aspetto"
 
 msgid "prefs.theme"
 msgstr "Tema"
@@ -500,23 +491,8 @@ msgstr "{step}: gestito da {plugin}"
 msgid "plugins.contested_off"
 msgstr "{step}: nessuna estensione attiva"
 
-msgid "plugins.appears"
-msgstr "compare come {where}"
-
 msgid "plugins.adds_fields"
 msgstr "aggiunge {fields}"
-
-msgid "plugins.asks_nothing"
-msgstr "Non chiede nulla."
-
-msgid "plugins.review"
-msgstr "Rivedi…"
-
-msgid "plugins.refused"
-msgstr "negato"
-
-msgid "plugins.revoke_hint"
-msgstr "Clicca per ritirarlo. L'estensione continua a funzionare senza."
 
 msgid "plugins.state.running"
 msgstr "In funzione"
@@ -526,42 +502,6 @@ msgstr "Caricamento fallito"
 
 msgid "plugins.state.off"
 msgstr "Disattivata"
-
-msgid "plugins.permission_title"
-msgstr "Permesso"
-
-msgid "plugins.permission_asks"
-msgstr "{name} sta chiedendo:"
-
-msgid "plugins.only_hosts"
-msgstr "Solo {hosts}, che ha indicato nel suo manifesto."
-
-msgid "plugins.any_host"
-msgstr "Ovunque su internet. Non ha indicato alcun server preciso."
-
-msgid "plugins.allow"
-msgstr "Consenti"
-
-msgid "plugins.not_now"
-msgstr "Non ora"
-
-msgid "surface.screen"
-msgstr "una schermata propria"
-
-msgid "surface.editor_pane"
-msgstr "un riquadro nell'editor"
-
-msgid "surface.side_panel"
-msgstr "un pannello laterale"
-
-msgid "surface.dialog"
-msgstr "una finestra di dialogo"
-
-msgid "surface.palette"
-msgstr "comandi nella palette"
-
-msgid "surface.field_editor"
-msgstr "un editor per un campo"
 
 msgid "header.sidebar"
 msgstr "Mostra o nascondi la barra laterale"
@@ -625,57 +565,6 @@ msgstr "Suggerimento: ogni funzione è un'estensione, comprese quelle incluse. A
 
 msgid "home.tip.4"
 msgstr "Suggerimento: la striscia in alto è il lavoro. I segni dicono cosa è fatto e un clic porta al passo."
-
-msgid "plugins.working"
-msgstr "In lavorazione…"
-
-msgid "capability.files.title"
-msgstr "I tuoi file"
-
-msgid "capability.files.hint"
-msgstr "Leggere e scrivere dentro la cartella di questo programma, e in nessun altro posto."
-
-msgid "capability.network.title"
-msgstr "La rete"
-
-msgid "capability.network.hint"
-msgstr "Prendere cose da internet."
-
-msgid "capability.network.only_hosts"
-msgstr "Prendere cose da {hosts}, e da nessun altro posto."
-
-msgid "capability.network.any_host"
-msgstr "Prendere cose da qualsiasi punto di internet."
-
-msgid "capability.llm.local.title"
-msgstr "Un modello su questa macchina"
-
-msgid "capability.llm.local.hint"
-msgstr "Interrogare un modello linguistico che gira sul tuo computer."
-
-msgid "capability.llm.remote.title"
-msgstr "Un modello altrove"
-
-msgid "capability.llm.remote.hint"
-msgstr "Inviare testo a un'azienda esterna, sul tuo account e a tue spese."
-
-msgid "capability.transcription.title"
-msgstr "Trascrizione"
-
-msgid "capability.transcription.hint"
-msgstr "Usare la trascrizione di Podlibre."
-
-msgid "capability.audio.title"
-msgstr "L'audio di questo programma"
-
-msgid "capability.audio.hint"
-msgstr "Decodificarlo, filtrarlo e mixarlo."
-
-msgid "capability.native.title"
-msgstr "Codice sulla tua macchina"
-
-msgid "capability.native.hint"
-msgstr "Eseguire un programma fuori da Podlibre. Solo le estensioni fornite con Podlibre possono."
 
 msgid "palette.episodes"
 msgstr "Episodi"
@@ -795,12 +684,6 @@ msgstr "Pagine già visitate"
 msgid "header.bookmark"
 msgstr "Aggiungi un segnalibro a questo episodio"
 
-msgid "plugins.granted"
-msgstr "{plugin} ora può usare {capability}. Vale dal prossimo avvio dell'estensione."
-
-msgid "plugins.taken_back"
-msgstr "{plugin} non può più usare {capability}. Vale dal prossimo avvio dell'estensione."
-
 msgid "workflow.ongoing"
 msgstr "In corso"
 
@@ -816,23 +699,11 @@ msgstr "Avvio di {step}…"
 msgid "workflow.waiting_for"
 msgstr "In attesa di: {fields}"
 
-msgid "menu.preferences"
-msgstr "Preferenze"
-
-msgid "menu.plugins"
-msgstr "Estensioni"
-
-msgid "menu.tasks"
-msgstr "Attività"
-
 msgid "menu.edit_workflow"
 msgstr "Modifica questo flusso di lavoro…"
 
 msgid "menu.about"
 msgstr "Informazioni su Podlibre"
-
-msgid "menu.quit"
-msgstr "Esci"
 
 msgid "nav.all_shows"
 msgstr "Tutti i programmi"
@@ -1118,9 +989,6 @@ msgstr "Dettagli dell'episodio"
 
 msgid "episode_details.subtitle"
 msgstr "Ciò che directory e lettori mostrano di questo episodio. Salvato man mano."
-
-msgid "workflow.bar.open_page"
-msgstr "Apri la pagina del flusso di lavoro"
 
 msgid "plugins.homepage"
 msgstr "Vai alla sua pagina"

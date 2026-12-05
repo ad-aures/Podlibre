@@ -15,15 +15,6 @@ msgstr "My step"
 msgid "activity.my_step.hint"
 msgstr "What this step is for, in one line."
 
-msgid "screen.heading"
-msgstr "My Plugin"
-
-msgid "screen.explanation"
-msgstr "Replace this with what your plugin actually does."
-
-msgid "screen.note_label"
-msgstr "A note"
-
 msgid "screen.note_placeholder"
 msgstr "Anything you like…"
 

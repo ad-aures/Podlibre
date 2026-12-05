@@ -15,15 +15,6 @@ msgstr "Mon étape"
 msgid "activity.my_step.hint"
 msgstr "À quoi sert cette étape, en une ligne."
 
-msgid "screen.heading"
-msgstr "Mon extension"
-
-msgid "screen.explanation"
-msgstr "Remplacez ceci par ce que fait réellement votre extension."
-
-msgid "screen.note_label"
-msgstr "Une note"
-
 msgid "screen.note_placeholder"
 msgstr "Ce que vous voulez…"
 

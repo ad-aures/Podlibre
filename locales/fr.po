@@ -100,9 +100,6 @@ msgstr "Fermer"
 msgid "window.cancel"
 msgstr "Annuler"
 
-msgid "header.no_show"
-msgstr "Aucune émission ouverte"
-
 msgid "prompt.placeholder"
 msgstr "Tapez une commande, ou demandez…"
 
@@ -135,9 +132,6 @@ msgstr "Nouvelle émission…"
 
 msgid "shows.add"
 msgstr "Ajouter un dossier existant…"
-
-msgid "shows.import"
-msgstr "Importer depuis RSS"
 
 msgid "shows.remove"
 msgstr "Retirer de la bibliothèque"
@@ -274,9 +268,6 @@ msgstr "Apparence et langue"
 
 msgid "prefs.subtitle"
 msgstr "Les modèles de langue arriveront avec le jalon qui les finance."
-
-msgid "prefs.appearance"
-msgstr "Apparence"
 
 msgid "prefs.theme"
 msgstr "Thème"
@@ -500,23 +491,8 @@ msgstr "{step} : pris en charge par {plugin}"
 msgid "plugins.contested_off"
 msgstr "{step} : aucune extension activée"
 
-msgid "plugins.appears"
-msgstr "apparaît comme {where}"
-
 msgid "plugins.adds_fields"
 msgstr "ajoute {fields}"
-
-msgid "plugins.asks_nothing"
-msgstr "Ne demande rien."
-
-msgid "plugins.review"
-msgstr "Réexaminer…"
-
-msgid "plugins.refused"
-msgstr "refusé"
-
-msgid "plugins.revoke_hint"
-msgstr "Cliquez pour le retirer. L'extension continue sans."
 
 msgid "plugins.state.running"
 msgstr "En cours"
@@ -526,42 +502,6 @@ msgstr "Échec du chargement"
 
 msgid "plugins.state.off"
 msgstr "Désactivée"
-
-msgid "plugins.permission_title"
-msgstr "Autorisation"
-
-msgid "plugins.permission_asks"
-msgstr "{name} demande :"
-
-msgid "plugins.only_hosts"
-msgstr "Seulement {hosts}, qu'elle a déclaré."
-
-msgid "plugins.any_host"
-msgstr "N'importe où sur internet. Aucun hôte précis déclaré."
-
-msgid "plugins.allow"
-msgstr "Autoriser"
-
-msgid "plugins.not_now"
-msgstr "Pas maintenant"
-
-msgid "surface.screen"
-msgstr "un écran à part"
-
-msgid "surface.editor_pane"
-msgstr "un volet de l'éditeur"
-
-msgid "surface.side_panel"
-msgstr "un panneau latéral"
-
-msgid "surface.dialog"
-msgstr "une boîte de dialogue"
-
-msgid "surface.palette"
-msgstr "des commandes dans la palette"
-
-msgid "surface.field_editor"
-msgstr "un éditeur de champ"
 
 msgid "header.sidebar"
 msgstr "Afficher ou masquer la barre latérale"
@@ -625,57 +565,6 @@ msgstr "Astuce : chaque fonction est une extension, y compris celles livrées av
 
 msgid "home.tip.4"
 msgstr "Astuce : le bandeau en haut, c'est le travail. Ses marques disent ce qui est fait, et cliquer une étape y mène."
-
-msgid "plugins.working"
-msgstr "En cours…"
-
-msgid "capability.files.title"
-msgstr "Vos fichiers"
-
-msgid "capability.files.hint"
-msgstr "Lire et écrire dans le dossier de cette émission, et nulle part ailleurs."
-
-msgid "capability.network.title"
-msgstr "Le réseau"
-
-msgid "capability.network.hint"
-msgstr "Récupérer des données sur internet."
-
-msgid "capability.network.only_hosts"
-msgstr "Récupérer des données sur {hosts}, et nulle part ailleurs."
-
-msgid "capability.network.any_host"
-msgstr "Récupérer des données n'importe où sur internet."
-
-msgid "capability.llm.local.title"
-msgstr "Un modèle sur cette machine"
-
-msgid "capability.llm.local.hint"
-msgstr "Interroger un modèle de langage qui tourne sur votre ordinateur."
-
-msgid "capability.llm.remote.title"
-msgstr "Un modèle ailleurs"
-
-msgid "capability.llm.remote.hint"
-msgstr "Envoyer du texte à une entreprise extérieure, sur votre compte et à vos frais."
-
-msgid "capability.transcription.title"
-msgstr "Transcription"
-
-msgid "capability.transcription.hint"
-msgstr "Utiliser la transcription de Podlibre."
-
-msgid "capability.audio.title"
-msgstr "L'audio de cette émission"
-
-msgid "capability.audio.hint"
-msgstr "Le décoder, le filtrer et le mixer."
-
-msgid "capability.native.title"
-msgstr "Du code sur votre machine"
-
-msgid "capability.native.hint"
-msgstr "Exécuter un programme hors de Podlibre. Réservé aux greffons livrés avec Podlibre."
 
 msgid "palette.episodes"
 msgstr "Épisodes"
@@ -795,12 +684,6 @@ msgstr "Pages déjà visitées"
 msgid "header.bookmark"
 msgstr "Ajouter un signet"
 
-msgid "plugins.granted"
-msgstr "{plugin} peut désormais utiliser {capability}. Effectif au prochain démarrage du greffon."
-
-msgid "plugins.taken_back"
-msgstr "{plugin} ne peut plus utiliser {capability}. Effectif au prochain démarrage du greffon."
-
 msgid "workflow.ongoing"
 msgstr "En cours"
 
@@ -816,23 +699,11 @@ msgstr "Démarrage de {step}…"
 msgid "workflow.waiting_for"
 msgstr "En attente de : {fields}"
 
-msgid "menu.preferences"
-msgstr "Préférences"
-
-msgid "menu.plugins"
-msgstr "Plugins"
-
-msgid "menu.tasks"
-msgstr "Tâches"
-
 msgid "menu.edit_workflow"
 msgstr "Modifier ce workflow…"
 
 msgid "menu.about"
 msgstr "À propos de Podlibre"
-
-msgid "menu.quit"
-msgstr "Quitter"
 
 msgid "nav.all_shows"
 msgstr "Tous les podcasts"
@@ -1118,9 +989,6 @@ msgstr "Détails de l'épisode"
 
 msgid "episode_details.subtitle"
 msgstr "Ce que les annuaires et les lecteurs affichent à propos de cet épisode. Enregistré au fur et à mesure."
-
-msgid "workflow.bar.open_page"
-msgstr "Ouvrir la page du flux de travail"
 
 msgid "plugins.homepage"
 msgstr "Voir sa page"

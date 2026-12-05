@@ -100,9 +100,6 @@ msgstr "Close"
 msgid "window.cancel"
 msgstr "Cancel"
 
-msgid "header.no_show"
-msgstr "No show open"
-
 msgid "prompt.placeholder"
 msgstr "Type a command, or ask…"
 
@@ -135,9 +132,6 @@ msgstr "New show…"
 
 msgid "shows.add"
 msgstr "Add an existing folder…"
-
-msgid "shows.import"
-msgstr "Import from RSS"
 
 msgid "shows.remove"
 msgstr "Remove from the library"
@@ -274,9 +268,6 @@ msgstr "Appearance and language"
 
 msgid "prefs.subtitle"
 msgstr "Language models arrive with the milestone that funds them."
-
-msgid "prefs.appearance"
-msgstr "Appearance"
 
 msgid "prefs.theme"
 msgstr "Theme"
@@ -500,23 +491,8 @@ msgstr "{step}: served by {plugin}"
 msgid "plugins.contested_off"
 msgstr "{step}: no plugin switched on"
 
-msgid "plugins.appears"
-msgstr "appears as {where}"
-
 msgid "plugins.adds_fields"
 msgstr "adds {fields}"
-
-msgid "plugins.asks_nothing"
-msgstr "Asks for nothing."
-
-msgid "plugins.review"
-msgstr "Review…"
-
-msgid "plugins.refused"
-msgstr "refused"
-
-msgid "plugins.revoke_hint"
-msgstr "Click to take this back. The plugin keeps working without it."
 
 msgid "plugins.state.running"
 msgstr "Running"
@@ -526,42 +502,6 @@ msgstr "Failed to load"
 
 msgid "plugins.state.off"
 msgstr "Off"
-
-msgid "plugins.permission_title"
-msgstr "Permission"
-
-msgid "plugins.permission_asks"
-msgstr "{name} is asking for:"
-
-msgid "plugins.only_hosts"
-msgstr "Only {hosts}, which it named in its manifest."
-
-msgid "plugins.any_host"
-msgstr "Anywhere on the internet. It named no particular host."
-
-msgid "plugins.allow"
-msgstr "Allow"
-
-msgid "plugins.not_now"
-msgstr "Not now"
-
-msgid "surface.screen"
-msgstr "a screen of its own"
-
-msgid "surface.editor_pane"
-msgstr "a pane in the editor"
-
-msgid "surface.side_panel"
-msgstr "a side panel"
-
-msgid "surface.dialog"
-msgstr "a dialog"
-
-msgid "surface.palette"
-msgstr "commands in the palette"
-
-msgid "surface.field_editor"
-msgstr "an editor for a field"
 
 msgid "header.sidebar"
 msgstr "Show or hide the sidebar"
@@ -625,57 +565,6 @@ msgstr "Tip: every feature is a plugin, including the ones Podlibre ships. Switc
 
 msgid "home.tip.4"
 msgstr "Tip: the strip across the top is the work. Its marks say what is done, and clicking a step goes there."
-
-msgid "plugins.working"
-msgstr "Working…"
-
-msgid "capability.files.title"
-msgstr "Your files"
-
-msgid "capability.files.hint"
-msgstr "Read and write inside this show's folder, and nowhere else."
-
-msgid "capability.network.title"
-msgstr "The network"
-
-msgid "capability.network.hint"
-msgstr "Fetch things from the internet."
-
-msgid "capability.network.only_hosts"
-msgstr "Fetch things from {hosts}, and nowhere else."
-
-msgid "capability.network.any_host"
-msgstr "Fetch things from anywhere on the internet."
-
-msgid "capability.llm.local.title"
-msgstr "A model on this machine"
-
-msgid "capability.llm.local.hint"
-msgstr "Ask a language model running on your own computer."
-
-msgid "capability.llm.remote.title"
-msgstr "A model somewhere else"
-
-msgid "capability.llm.remote.hint"
-msgstr "Send text to an outside company, on your account and your bill."
-
-msgid "capability.transcription.title"
-msgstr "Transcription"
-
-msgid "capability.transcription.hint"
-msgstr "Use Podlibre's own transcription."
-
-msgid "capability.audio.title"
-msgstr "This show's audio"
-
-msgid "capability.audio.hint"
-msgstr "Decode, filter and mix it."
-
-msgid "capability.native.title"
-msgstr "Code on your machine"
-
-msgid "capability.native.hint"
-msgstr "Run a program outside Podlibre. Only plugins shipped with Podlibre may."
 
 msgid "palette.episodes"
 msgstr "Episodes"
@@ -795,12 +684,6 @@ msgstr "Pages you have been on"
 msgid "header.bookmark"
 msgstr "Bookmark this episode"
 
-msgid "plugins.granted"
-msgstr "{plugin} may now use {capability}. It applies when the plugin next starts."
-
-msgid "plugins.taken_back"
-msgstr "{plugin} may no longer use {capability}. It applies when the plugin next starts."
-
 msgid "workflow.ongoing"
 msgstr "Ongoing"
 
@@ -816,23 +699,11 @@ msgstr "Starting {step}…"
 msgid "workflow.waiting_for"
 msgstr "Waiting for: {fields}"
 
-msgid "menu.preferences"
-msgstr "Preferences"
-
-msgid "menu.plugins"
-msgstr "Plugins"
-
-msgid "menu.tasks"
-msgstr "Tasks"
-
 msgid "menu.edit_workflow"
 msgstr "Edit this workflow…"
 
 msgid "menu.about"
 msgstr "About Podlibre"
-
-msgid "menu.quit"
-msgstr "Quit"
 
 msgid "nav.all_shows"
 msgstr "All shows"
@@ -1118,9 +989,6 @@ msgstr "Episode details"
 
 msgid "episode_details.subtitle"
 msgstr "What directories and players show about this episode. Saved as you go."
-
-msgid "workflow.bar.open_page"
-msgstr "Open the workflow page"
 
 msgid "plugins.homepage"
 msgstr "Visit its page"
