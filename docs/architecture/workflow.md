@@ -41,8 +41,8 @@ Every step is judged on its own, in this order. The order is the whole definitio
 
 A `needs_plugin` step is drawn, not hidden, **wherever the workflow is drawn as a map** — the
 strip across the top and the workflow page. A map with its unreachable parts rubbed out stops
-being one. The row is drawn faded and grey, its tooltip names the plugin it is waiting for —
-switched off, or not installed at all — and clicking it opens **a box that says why**, with two
+being one. The row is drawn faded and grey, its tooltip names the plugin it is waiting for when
+that plugin is switched off, says so when no installed plugin does the step, and clicking it opens **a box that says why**, with two
 buttons: Close, and Plugins. It used to go straight to the Plugins screen, which is an
 application answering a click with a page nobody asked for; now the user is told what is in the
 way and chooses. Grey rather than the warning colour: it is not a fault, it is work this
@@ -74,8 +74,8 @@ field is missing — "not ready" with no reason is a slower way of saying no.
 
 An activity declared `automatic` runs as soon as everything it `requires` exists, nothing is
 running for it, and it is not already done. This is how a hand-made step chains into a machine one:
-the user marks the audio imported, the workflow is drawn again, and transcription begins without
-being asked.
+once the step before it has left its data behind, the workflow is drawn again and the automatic
+step starts without being asked. No shipped step is automatic.
 
 Nothing is remembered about having started one. It will not be offered again while its task runs,
 nor once its work is there — and both of those are read from the data, so a crash loses nothing and
@@ -186,11 +186,10 @@ elsewhere may not have that plugin at all.
 ## Commands and the Prompt
 
 Every action in Podlibre is a **command**: an id, a title, the scope it makes sense in, and what
-it does. Menus, keyboard shortcuts and the Prompt in the header are three views of one registry,
-so a plugin that adds a command gets all three at once, and nothing is reachable by one route and
-not another.
+it does. The Prompt in the header lists and runs every one of them, so a
+command a plugin adds is reachable from there. A command's keyboard shortcut is shown beside it.
 
-The Prompt searches commands first, then episodes by title across every show, ranked with
-recency. What matches neither can be **asked** instead: the last row of the list offers it to
+The Prompt searches commands, the podcasts in the library by name, and the open show's episodes
+by title, ranked with recency, and puts the group with the best match first. What matches neither can be **asked** instead: the last row of the list offers it to
 `podlibre_answer`, which runs as a task on a worker thread. Podlibre ships nothing that answers,
 so until a plugin implements that hook the row says what would make it work.

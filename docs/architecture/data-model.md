@@ -130,7 +130,8 @@ it, episode 1 and the show would collide, since the show is always id 1.
 | `value` | the value, as text. |
 
 The foreign key is `ON DELETE CASCADE`, so removing a definition removes its
-values: uninstalling a plugin does not leave values nothing can interpret.
+values. Uninstalling a plugin removes neither its definitions nor its values
+from a show file.
 
 ## Types
 
@@ -218,7 +219,7 @@ See [the workflow](workflow.md) for what is made of that.
 the migrations between, in order, each in a transaction of its own. Opening a file from a
 *newer* Podlibre is refused rather than guessed at.
 
-Each migration is a function from one version to the next, and the test suite
+Each migration is an SQL script from one version to the next, and the test suite
 checks that a migrated file matches a freshly created one table for table — so a
 migration that forgets something fails the suite rather than shipping.
 

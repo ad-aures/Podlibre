@@ -65,8 +65,7 @@ later one plugs into. What works right now:
 - **Reach anything from the keyboard** through the Prompt in the header: every action and every
   page, every podcast in the library and every episode of the open one, each showing its own
   shortcut
-- **Bookmark a place to come back to**, an episode or a moment inside one, stored in the show so
-  it travels with it
+- **Bookmark an episode to come back to**, stored in the show so it travels with it
 - **Write a plugin** against the same public API the shipped ones use, from a template with tests
 - **Read it in your language** — English, French, German, Dutch, Italian and Spanish, all six
   written
@@ -78,15 +77,16 @@ And what it does **not** do yet, stated plainly rather than implied:
 
 | | Arrives in |
 |---|---|
-| Audio editing: cutting, music, mixing several takes | Milestones 2 and 4 |
+| Audio editing: cutting, music, mixing several takes | Milestone 4 |
 | Transcription and diarisation | Milestone 3 |
 | Language models, local or remote | After the six funded milestones |
 | Chapter editing | Milestone 5 |
 | Publishing to a host — Castopod, Funkwhale, Faircamp | Milestone 6 |
 
-Each of those is already a step the workflow knows about. A step nothing can serve yet is drawn
-faded, saying which plugin it is waiting for, so the shape of the whole thing is in the code
-before all of it is built.
+Transcription, audio editing, music and chapters are already steps the workflow knows about. A
+step nothing can serve is drawn faded and says so, so the shape of the whole thing is in the code
+before all of it is built. Publishing to a host is a step no shipped workflow includes, and
+language models have no step.
 
 ## 📚 Documentation
 
@@ -162,7 +162,7 @@ inherit nothing. The base class is a convenience, not a second architecture.
 Running from source needs Python 3.14 or newer. A ready-made build needs nothing at all: it
 carries its own Python and every library with it. The dependencies are listed, with the reason for
 each, in `requirements.txt`: Qt for the window, pluggy for the plugin system, an HTTP client for
-the plugins that fetch things, and the audio and transcription libraries the audio work needs.
+the plugins that fetch things, and numpy and pedalboard for the audio.
 Everything else — the model, the workflow engine, translation, the show file — is the standard
 library, and every one of those is tested with nothing installed.
 

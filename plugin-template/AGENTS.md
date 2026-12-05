@@ -8,15 +8,15 @@ guessing at the framework.
 
 ```
 my_plugin/
-  my_plugin.py         the code: a class ending in Plugin, inheriting from Plugin
-  locales/en.po        your strings
+  template_plugin.py   the code (rename it): a class ending in Plugin, inheriting from Plugin
+  locales/en.po        your strings, and fr.po beside it
   tests/               your tests
 ```
 
 Two rules are the whole of how Podlibre finds a plugin:
 
 1. The **folder name is the plugin's id**. It is imported as a Python package, so it must be a
-   valid identifier — lowercase letters, digits and underscores, not starting with a digit.
+   valid identifier — letters, digits and underscores, not starting with a digit.
    `my-plugin` will not load. No `__init__.py` is needed.
 2. A class whose **name ends with `Plugin`** is the plugin. Inherit from
    `podlibre.plugin.Plugin`.

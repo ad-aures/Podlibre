@@ -13,7 +13,7 @@ plugin fail, needs Python 3.14 or newer.
 Two rules are the whole of how Podlibre finds you:
 
 1. **The folder name is your plugin's id.** It is imported as a Python package, so it has to be a
-   name Python can import: lowercase letters, digits and underscores, not starting with a digit.
+   valid Python identifier: letters, digits and underscores, not starting with a digit.
    `my-plugin` will not load, and Podlibre says so by name rather than failing later. You do not
    need an `__init__.py`.
 2. **A class whose name ends with `Plugin`** is the plugin. Inherit from
@@ -38,12 +38,14 @@ If yours genuinely needs something that is not there, that is a change to Podlib
 
 Press **Use this template** on
 [`podlibre-plugin-template`](https://codeberg.org/adaures/podlibre-plugin-template) and you have a
-repository with a plugin that already loads. Rename the folder to your id and the class to your
+repository with a working plugin in it. Rename the folder to your id and the class to your
 name, and run:
 
 ```shell
 podlibre --plugin-dir .
 ```
+
+From a source checkout of Podlibre that is `python -m podlibre --plugin-dir /path/to/your_plugin`.
 
 There is no build step.
 

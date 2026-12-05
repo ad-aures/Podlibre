@@ -7,7 +7,7 @@ A plugin is a folder of Python. Two rules are the whole of how Podlibre finds on
 | The folder name | your plugin's id |
 | A class whose name ends in `Plugin` | the plugin |
 
-The folder is imported as a Python package, so its name must be one Python can import: lowercase
+The folder is imported as a Python package, so its name must be a valid Python identifier:
 letters, digits and underscores, not starting with a digit. `my-plugin` is refused, by name, with
 the reason. You do **not** need an `__init__.py`.
 
@@ -277,7 +277,8 @@ Your strings live in `locales/<code>.po` beside your code, read through `self.t(
 own catalogue holds no keys for an extension it has never heard of. The language travels with the
 `language_changed` event, and your catalogue is reloaded before `retranslate()` is called.
 
-Podlibre reads `.po` directly — there is no build step.
+Podlibre reads `.po` directly — there is no build step. A `.mo` of the same name is read instead
+when there is one, and a key missing from a language falls back to `en.po`.
 
 ## What you may import
 

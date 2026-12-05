@@ -13,11 +13,11 @@ the step's own page.
 ## Nothing is overwritten
 
 A step reads each of the episode's clips, processes it, and writes a **new file beside the
-original** with the step's name in it:
+original**, named for the filters that ran:
 
 ```
 episodes/le-son-du-silence/take.wav
-episodes/le-son-du-silence/take.normalised.wav     ← written
+episodes/le-son-du-silence/take.filtered.wav       ← written
 ```
 
 The clip is then pointed at the new file. The original stays on disk and the clip goes on naming

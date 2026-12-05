@@ -53,16 +53,16 @@ middle is the **Prompt**, which is both of the first two things at once.
 
 The **hamburger is back**. It was taken away once, and the two things that lived only on it —
 About, and editing the workflow — went with it. They are commands now, so the menu is built from
-what the window can do rather than being the only way to reach any of it, and it holds what has
-no button of its own: editing the workflow, the Log, About, and Quit. Nothing that has a button
-elsewhere is repeated in it; a thing in two places is two things to keep in step.
+what the window can do rather than being the only way to reach any of it, and it holds
+editing the workflow, the Log, About, and Quit. The Log also has its tab on the drawer, and
+editing the workflow is also in the strip's own menu.
 
 **Forward** is new. Going back used to be a one-way trip, so a step opened by mistake cost the
 way back to where you had been. It is spent once used, and going somewhere new abandons it — the
 pages ahead of you are the ones you walked back through, as in every browser.
 
-Where you are is a **trail**, the text of [the Prompt](#the-prompt) beside the back button
-rather than centred. A trail says where you are *and* what you are inside, and the back
+Where you are is a **trail**, the text of [the Prompt](#the-prompt) after the navigation
+buttons rather than centred. A trail says where you are *and* what you are inside, and the back
 button is the other half of that question; centred text could only ever say the last part.
 
 **The trail is the whole path down to the page**: the podcast, the step of the podcast's
@@ -78,14 +78,14 @@ What it is **not** is the walk. It used to be added to on every step opened, so 
 read *Ondes › Episode 4 › Import audio › Chapters › Metadata*: five crumbs in a hierarchy two
 deep, wider than the bar, and saying nothing about where the page sat.
 
-The walk is the **history**, under the button beside Back, and each row there is the whole trail
+The walk is the **history**, under its own button after Forward and Home, and each row there is the whole trail
 as it read at the time — *Ondes Courtes › Episodes › Episode 4 › Import audio*, not *Import
 audio*. One row per place, the most recent of each: working on an episode means going between
 its steps and its form a dozen times, and the older of two identical rows goes nowhere the newer
 one does not. The list itself is kept whole underneath, because the back button walks the way
 you actually came.
 
-Where you have been is the **history**, in a menu under the button beside Back, most recent
+Where you have been is the **history**, in a menu under its own button, most recent
 first. Each entry is the trail as it read at the time — *Ondes Courtes › Episodes › Episode 4 ›
 Import audio* — because "Metadata" six times over is a list of six identical rows, and which
 podcast and which episode is what tells them apart. Choosing one goes there and drops what came
@@ -126,10 +126,9 @@ one you have picked. A list rather than a menu, because a bookmark is all three 
 and a menu row can only ever be the first — and because removing one needs somewhere to put the
 control. It is filled when it is opened, so it says what the show says now.
 
-A bookmark can be an episode or a moment inside one. *"Pickup to re-record"* points at a position
-in the audio, not merely at a file. It is named by hand, and what the dialog offers to start with
-is where you were: *"Ondes Courtes / Episode 3 / Import audio"* — the podcast, the episode by its
-number, and the step. An episode's title on its own said neither which podcast the bookmark
+A bookmark is an episode to come back to. It is named by hand, and what the dialog offers to
+start with is where you were: *"Ondes Courtes / Episodes / Episode 3 / Import audio"* — the
+podcast, its Episodes step, the episode by its number, and the step. An episode's title on its own said neither which podcast the bookmark
 belonged to nor what you were doing when you made it, which is what a list of a dozen of them
 needs to say.
 
@@ -225,8 +224,8 @@ about.
 Under the cards are **Settings**, **Plugins** and **Documentation**. Settings is behind the cog and Plugins is a
 section inside Settings, so what is plugged in was three clicks from the page you land on — and
 on a build where the missing piece is a transcriber, that page is exactly where you are
-standing when you go looking for one. They are down here rather than beside *Create a new show*:
-the band at the top is what to do with a podcast, and these three are about Podlibre. The manual
+standing when you go looking for one. They are down here, under the cards, because they are
+about Podlibre rather than about a podcast. The manual
 has a button of its own rather than a link inside the notice: a link in the notice is one you
 have to read the notice to find, and the notice is written in the repository and can say
 anything, so the way to the documentation would come and go with the message.
@@ -267,8 +266,8 @@ Create a podcast, open one that is already on this machine, or import one you al
 All three are steps of the application's own workflow, on the strip above the page rather than
 buttons inside it: the home page is not in a podcast, so the level the strip has to show there is
 the one above every podcast. A podcaster with an existing feed is working inside a minute, which
-is the whole argument for the bundled **RSS import** — and switching that plugin off takes its
-step off the strip rather than leaving a control that cannot do anything.
+is the whole argument for the bundled **RSS import** — and switching that plugin off leaves its
+step on the strip, faded, saying which plugin it is waiting for.
 
 **An import that stopped is finished from the same page.** A back catalogue is gigabytes, so
 stopping one is ordinary: the import page says how many episodes of the open podcast have no
@@ -493,8 +492,8 @@ button that takes one out again, off until there is something to take. It emptie
 nothing else: the file stays where it is, because a form that deleted somebody's artwork because
 they picked the wrong one is a form nobody would dare use. The same holds on the plugins' pages
 that choose files rather than fill in a field — *Import audio* will take the recording off the
-episode again (and delete the copy it made in the episode's folder, after asking, leaving the
-recording it was copied from alone), and *Publish to a folder* will forget the folder you chose
+episode again (and delete the copy it made in the episode's folder and any filtered copy made from it,
+after asking, leaving the recording it was copied from alone), and *Publish to a folder* will forget the folder you chose
 and go back to publishing inside the podcast's own.
 
 A field no podcast directory will accept a feed without — the show's title,
@@ -632,8 +631,8 @@ within reach of the same hand, so the field has one job here instead of two.
 `Ctrl K` from anywhere. It searches **three things at once**: the features — every action and
 every page in Podlibre is a command, Home and Settings and the documentation among them — the
 **podcasts in the library** by name, and the **episodes of the open podcast** by title, ranked
-with recency so yesterday's episode comes before last year's. Typing nothing lists what you
-were last working on, under the field.
+with recency so yesterday's episode comes before last year's. Typing nothing lists the
+commands, the podcasts and the open podcast's most recently touched episodes, under the field.
 
 All three are matched the same way: letters in order, anywhere, the way an editor does it, so
 `lsds` finds *Le son du silence*. Each group keeps a share of the list, because a shell with
@@ -643,8 +642,8 @@ eight commands in it would otherwise push every episode out of sight.
 through it goes when another holds them as they were typed. Both halves of that rule are the
 same fix for the same fault: typing `pieds` put the podcast called *Les Pieds sur Terre* under
 five commands with p, i, e, d and s somewhere in them, and typing `home` offered *Rename this
-episode*. The scattered matches earn their place when nothing else answers — `pblc` finds
-*Publish locally* — and are noise beside a real match. A command can also carry words it is not
+episode*. The scattered matches earn their place when nothing else answers — `pbtf` finds
+*Publish to a folder* — and are noise beside a real match. A command can also carry words it is not
 named by, which is how `help` finds *Documentation and help*.
 
 **Asking** is the other half of the name. Under whatever matched, the last row offers to ask what
@@ -659,7 +658,7 @@ takes seconds — and the answer appears under the field, where it was asked. Po
 model: they arrive with the milestone that funds them.
 
 The Prompt is not a shortcut for experts bolted onto a menu system. It is the primary way to
-reach anything, and the menus are a second view of the same registry.
+reach anything, and the menus reach a few of the same actions.
 
 ### Keyboard
 
@@ -677,7 +676,7 @@ it for the things they do constantly.
 | `F12` | Show or hide the drawer at the foot of the window |
 | `Ctrl+Q` | Quit |
 
-`Ctrl+P` is deliberately not the Prompt: it stays Print, which is what it is everywhere else.
+`Ctrl+P` is deliberately not the Prompt: it is left free, because it means Print everywhere else.
 
 ## The drawer, and what is in it
 
@@ -929,11 +928,10 @@ bookmark stood half as tall again as the capitals in the name beside it, in a co
 marks come from PodcastFont and sit well inside theirs. That one is painted here instead, no
 taller than the words it belongs to.
 
-**Every button carries one too**, in the shell and on a plugin's page alike — a button that is
-only a word has to be read, where one with a mark beside it is recognised. Two kinds are
-deliberately left as words: the crumbs in the trail, which are a path of names and whose last
-part is not a button at all, and the option pills in Settings, where the same mark six times
-over would say nothing about which language is which.
+**Buttons carry one too**, in the shell and on a plugin's page alike — a button that is
+only a word has to be read, where one with a mark beside it is recognised. The option pills in
+Settings are deliberately left as words, where the same mark six times over would say nothing
+about which language is which.
 
 What colour an icon is drawn in is decided in one place rather than by each screen, which is
 what made them stay in the old theme's ink after it changed. An icon takes the text colour,

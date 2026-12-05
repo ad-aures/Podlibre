@@ -15,14 +15,14 @@ One process, drawn by Qt, with plugins inside it and anything slow on a thread o
 │         │         uses · answer             │                │
 │         └─────────────────┬─────────────────┘                │
 │                           │                                  │
-│  plugins: audio · filters · transcription · publishing       │
+│  plugins: audio · filters · publishing · RSS import          │
 │                                                              │
 │  workflow engine · show store · task registry                │
 └───────────────────────────┬──────────────────────────────────┘
                             │ a thread per slow job, each a task
                    ┌────────▼────────┐
                    │  decode · fetch │  watched and stoppable
-                   │  transcribe     │  from the Tasks tab
+                   │  filter · export│  from the Tasks tab
                    └─────────────────┘
 ```
 
@@ -63,7 +63,7 @@ See [writing a plugin](../plugins/writing-a-plugin.md) and [the hooks](../plugin
 | Workflow view | Draws activities and their states; opens steps |
 | Workflow editor | Which workflow a show uses, and what is in it |
 | Metadata forms | Generated from the field catalogue, so a plugin's field is editable with no interface written for it |
-| Command registry | Every action by id; the Prompt and the menus are views of it |
+| Command registry | Every action by id; the Prompt lists and runs them |
 | Plugin manager | Discovery, registration and hook dispatch — pluggy |
 | Event bus | One named event reaching every plugin |
 | Task registry | Starts, reports, cancels, and times; the Tasks tab is its mirror |

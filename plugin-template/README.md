@@ -2,12 +2,12 @@
 
 A working [Podlibre](https://codeberg.org/adaures/Podlibre) plugin, meant to be
 copied. Press **Use this template** on Codeberg and you have your own repository
-with a plugin in it that already loads, shows a page, saves a field and runs a
-stoppable task.
+with a plugin in it that, once its folder carries your id, loads, shows a page,
+saves a field and runs a stoppable task.
 
 ## Make it yours
 
-1. Rename the folder to your plugin's id — lowercase letters, digits and
+1. Rename the folder to your plugin's id — letters, digits and
    underscores. The folder name **is** the id, and because a plugin folder is
    imported as a Python package it has to be a name Python can import, so no
    hyphens.
@@ -43,8 +43,8 @@ Podlibre's own dependencies — see its `requirements.txt` — and the standard
 library. If you genuinely need something that is not there, that is a change to
 Podlibre and a conversation, not something a plugin settles on its own.
 
-You reach Podlibre through the window handed to your constructor: the open show,
-the task registry, the status line. You build your page with PySide6 yourself,
+You reach Podlibre through what the base class hands you: `self.show`,
+`self.working()`, `self.say()`, `self.settings`. You build your page with PySide6 yourself,
 reusing Podlibre's own objectNames so you look native under every theme.
 
 ## Writing it with an AI assistant

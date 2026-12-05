@@ -169,7 +169,7 @@ smoothly: the folder publisher counts milliseconds of audio rather than
 episodes, because counting episodes meant a podcast with one episode sat at
 0% for half a minute and then jumped to 100%. If your `run()` does two
 different kinds of work, open a block for each — a second `working()` names
-the task again and starts the count from nought.
+the task again and, given a `total`, starts the count from nought.
 
 Podlibre draws the tasks you started in the Tasks tab, in the drawer at the
 foot of the window, with their progress and their Stop. You do not have to
@@ -228,21 +228,22 @@ raising.
 
 | | |
 |---|---|
-| `clips(episode_id)` | → the episode's clips |
+| `clips(episode_id)` | → the episode's clips, in playing order. `source` / `path` is the file a clip plays, `original` / `original_path` the recording it was first given |
 | `add_clip(episode_id, source, duration_ms, …)` | → the clip's id. The only way audio becomes part of an episode |
 | `remove_clip(clip_id)` | take one off again. The file is yours to delete or keep |
-| `set_clip_source(clip_id, source)` | point a clip at a new file |
+| `set_clip_source(clip_id, source)` | point a clip at another file, relative to the show's folder. Its `original` stays what it was |
 | `counts(episode_id)` | what the episode holds |
-| `has_export(episode_id)` | |
+| `has_export(episode_id)` / `export_path(episode_id)` | whether the episode has been exported, and the file, or `None` |
 | `directory` | the show's folder on disk |
 
 **Workflow and marks**
 
 | | |
 |---|---|
-| `workflow(scope=…)` / `workflows(scope=…)` | the one in use, and all of them |
-| `use_workflow(id, scope=…)` | |
-| `save_workflow(workflow)` / `delete_workflow(id)` | |
+| `workflow(scope=…, offered=())` / `workflows(scope=…, offered=())` | the one in use, and all of them. `offered` is what the plugins offer; left out, those are not among them |
+| `use_workflow(id, scope=…, offered=())` | raises `ShowError` for an id not among them |
+| `save_workflow(workflow)` / `delete_workflow(id)` | the user's own. Saving under a shipped workflow's id raises `ShowError` |
+| `plugin_settings(plugin_id, scope=…)` / `set_plugin_settings(plugin_id, values, scope=…)` | what a plugin keeps in the show, for the workflow in use |
 | `marks(scope, target_id)` | which steps are ticked |
 | `mark(scope, target_id, activity, …)` | tick one |
 
@@ -282,8 +283,8 @@ chooses. Yours is prefixed with your folder name, so it cannot collide.
 ### Tasks — `podlibre.tasks`
 
 `self.working()` is the way in. Underneath: `TaskRegistry.run(title, work, …)`
-owns the thread, and `start`, `progress`, `finish`, `cancel`, `running`, `all`,
-`wait` are the rest. States `RUNNING`, `DONE`, `FAILED`, `CANCELLED`.
+owns the thread, and `start`, `rename`, `progress`, `finish`, `cancel`, `current`,
+`get`, `listen`, `running` and `all` are the rest. States `RUNNING`, `DONE`, `FAILED`, `CANCELLED`.
 
 ### Translation — `podlibre.i18n`
 
@@ -508,7 +509,8 @@ class WhisperPlugin(Plugin):
                              device="auto", compute_type="int8")
         segments, about = model.transcribe(audio)
 
-        written = os.path.join(show.directory, "episodes", f"{episode_id}.vtt")
+        relative = f"{show.episode(episode_id).directory}/transcript.vtt"
+        written = os.path.join(show.directory, relative)
         with self.working(self.t("whisper.working"),
                           total=int(about.duration)) as work:
             with open(written, "w", encoding="utf-8") as handle:
@@ -522,7 +524,7 @@ class WhisperPlugin(Plugin):
                                  f"{segment.text.strip()}\n\n")
                     work.step(int(segment.end), segment.text[:40])
 
-        show.set_field(F.EPISODE, episode_id, "transcript", written)
+        show.set_field(F.EPISODE, episode_id, "transcript", relative)
 ```
 
 `produces=["transcript"]` is what makes the next step possible: anything
@@ -539,7 +541,9 @@ machine is the path Podlibre intends to support first:
 ```python
     def run(self, step):
         transcript = self.show.field(F.EPISODE, self.episode_id, "transcript")
-        with open(transcript, encoding="utf-8") as handle:
+        # Stored relative to the show's folder, like every path in a show.
+        with open(os.path.join(self.show.directory, transcript),
+                  encoding="utf-8") as handle:
             text = handle.read()
 
         with self.working(self.t("notes.writing")):
@@ -595,12 +599,12 @@ with self.working(self.t("import.downloading"),
         except Exception as exc:                        # noqa: BLE001
             # One dead enclosure is ordinary: feeds outlive their hosting.
             # The episode is imported without its audio, and the rest proceed.
-            print(f"{episode['slug']}: {exc}")
+            self.say(f"{episode['slug']}: {exc}")
             continue
         work.step(number, name)
 ```
 
-Note the one place a bare `except` is right: a loop over many remote things,
+Note the one place a catch-all `except Exception` is right: a loop over many remote things,
 where one failing must not take the other ninety-nine with it. Everywhere else,
 let it raise — `run()` reports it and the task carries the reason.
 
@@ -745,10 +749,10 @@ no podcast open at all.
 Each is a plugin's slot, already named, already in the right phase, already
 translated. Declaring `Step("chapters", …)` puts you in it.
 
-Worth reading as a lesson in how `requires`/`produces` chain: the four audio
-filters all require `audio_file`, and for a long time **nothing produced it**,
-so they stayed at *waiting* — finished, tested, and unreachable. One plugin
-that writes that one field turned all four on. That is the mechanism working
+Worth reading as a lesson in how `requires`/`produces` chain: the audio filter
+step requires `audio_file`, and for a long time **nothing produced it**,
+so it stayed at *waiting* — finished, tested, and unreachable. One plugin
+that writes that one field turned it on. That is the mechanism working
 as designed, and it is why `produces` is worth declaring even when nothing
 consumes it yet.
 
@@ -797,7 +801,7 @@ and why.
 
 Two rules, and no manifest:
 
-1. **The folder name is your id.** It must be importable by Python: lowercase
+1. **The folder name is your id.** It must be a valid Python identifier:
    letters, digits and underscores, not starting with a digit. `my-plugin` is
    refused, by name, with the reason. You do **not** need an `__init__.py`.
 2. **A class whose name ends in `Plugin` is the plugin.**

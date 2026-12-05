@@ -90,8 +90,8 @@ One `Show` object owns the connection and serialises every write, so two things 
 the window and a plugin's thread -- cannot interleave a half-finished edit. Plugins use the same
 object rather than opening the file themselves, which is what makes that promise hold.
 
-That serialising is also where a subtle bug lived: a write that released the lock before the
-caller had read its result would hand back rows another thread had already moved on from. It
+That serialising is also where a subtle bug lived: a statement whose rows were fetched after
+the lock was released could come back missing, or holding another thread's rows. It
 failed about one run in three, and the tests that catch it are in `tests/test_show.py`.
 
 ## Moving a show
