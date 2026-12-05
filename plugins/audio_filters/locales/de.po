@@ -55,7 +55,7 @@ msgid "screen.title"
 msgstr "Audio"
 
 msgid "screen.explanation"
-msgstr "Welche Filter laufen, und wie stark. Sie laufen in der Reihenfolge unten, in einem Durchgang, und schreiben eine neue Datei neben das Original — es geht also nichts verloren."
+msgstr "Welche Filter laufen, und wie stark. Sie laufen in der Reihenfolge unten, in einem Durchgang, immer von der ursprünglichen Aufnahme aus, und schreiben eine neue Datei daneben. Ein erneuter Durchlauf ersetzt diese Datei; das Original wird nie verändert."
 
 msgid "screen.run"
 msgstr "Filter anwenden"

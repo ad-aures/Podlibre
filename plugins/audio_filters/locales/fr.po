@@ -55,7 +55,7 @@ msgid "screen.title"
 msgstr "Audio"
 
 msgid "screen.explanation"
-msgstr "Quels filtres appliquer, et avec quelle force. Ils s'appliquent dans l'ordre ci-dessous, en une seule passe, et écrivent un nouveau fichier à côté de l'original : rien de ce que vous aviez n'est perdu."
+msgstr "Quels filtres appliquer, et avec quelle force. Ils s'appliquent dans l'ordre ci-dessous, en une seule passe, toujours à partir de l'enregistrement d'origine, et écrivent un nouveau fichier à côté de lui. Les relancer remplace ce fichier ; l'original n'est jamais modifié."
 
 msgid "screen.run"
 msgstr "Appliquer les filtres"

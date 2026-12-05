@@ -55,7 +55,7 @@ msgid "screen.title"
 msgstr "Audio"
 
 msgid "screen.explanation"
-msgstr "Welke filters worden toegepast, en hoe sterk. Ze worden in de onderstaande volgorde toegepast, in één keer, en schrijven één nieuw bestand naast het origineel — er gaat dus niets verloren."
+msgstr "Welke filters worden toegepast, en hoe sterk. Ze worden in de onderstaande volgorde toegepast, in één keer, altijd op de oorspronkelijke opname, en schrijven één nieuw bestand ernaast. Opnieuw toepassen vervangt dat bestand; het origineel wordt nooit gewijzigd."
 
 msgid "screen.run"
 msgstr "Filters toepassen"

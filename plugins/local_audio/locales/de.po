@@ -52,7 +52,7 @@ msgid "screen.forget"
 msgstr "Audio entfernen"
 
 msgid "forget.sure"
-msgstr "Audio aus dieser Episode entfernen? {count} Datei(en) im Ordner der Episode werden gelöscht. Die Aufnahme, aus der importiert wurde, bleibt unberührt."
+msgstr "Audio aus dieser Episode entfernen? {count} Aufnahme(n) werden aus dem Ordner der Episode gelöscht, samt ihren gefilterten Kopien. Die Datei, aus der importiert wurde, bleibt unberührt."
 
 msgid "forget.done"
 msgstr "{count} Aufnahme(n) aus dieser Episode entfernt."

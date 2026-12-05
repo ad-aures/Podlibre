@@ -55,7 +55,7 @@ msgid "screen.title"
 msgstr "Audio"
 
 msgid "screen.explanation"
-msgstr "Which filters run, and how hard. They run in the order below, in one pass, and write one new file beside the original — so nothing you had is lost."
+msgstr "Which filters run, and how hard. They run in the order below, in one pass, always from the original recording, and write one new file beside it. Running them again replaces that file; the original is never changed."
 
 msgid "screen.run"
 msgstr "Run filters"
