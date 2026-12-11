@@ -1,0 +1,27 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: trim_silence 0.1.0\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.trim_silence.title"
+msgstr "Trim silence"
+
+msgid "activity.trim_silence.hint"
+msgstr "Cut the dead air off the start and the end of each recording."
+
+msgid "screen.explanation"
+msgstr "Cuts the silence before the first sound and after the last one of each recording, and writes a shorter copy beside it. The recording you imported is kept. Run it after the filters: running them again brings the silence back."
+
+msgid "screen.trim"
+msgstr "Trim the silence"
+
+msgid "task.trimming"
+msgstr "Trimming silence"
+
+msgid "no_audio"
+msgstr "This episode has no audio."
+
+msgid "result"
+msgstr "{seconds} s of silence removed."

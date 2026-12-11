@@ -1,0 +1,36 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: episode_notes 0.1.0\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.write_notes.title"
+msgstr "Écrire une note"
+
+msgid "activity.write_notes.hint"
+msgstr "Garder une note de production avec l'épisode."
+
+msgid "screen.explanation"
+msgstr "Une note par épisode, conservée dans l'émission. L'étape est terminée dès que l'épisode a une note."
+
+msgid "screen.placeholder"
+msgstr "Ce qu'il faut retenir de cet épisode…"
+
+msgid "screen.save"
+msgstr "Enregistrer"
+
+msgid "screen.save_all"
+msgstr "Enregistrer pour tous les épisodes"
+
+msgid "task.noting"
+msgstr "Annotation de tous les épisodes"
+
+msgid "saved"
+msgstr "Note enregistrée."
+
+msgid "noted"
+msgstr "{count} épisodes annotés."
+
+msgid "stopped"
+msgstr "Arrêté après {count} épisodes."

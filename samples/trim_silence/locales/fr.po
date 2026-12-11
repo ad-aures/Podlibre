@@ -1,0 +1,27 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: trim_silence 0.1.0\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "activity.trim_silence.title"
+msgstr "Couper les silences"
+
+msgid "activity.trim_silence.hint"
+msgstr "Retirer les blancs au début et à la fin de chaque enregistrement."
+
+msgid "screen.explanation"
+msgstr "Coupe le silence avant le premier son et après le dernier de chaque enregistrement, et écrit une copie plus courte à côté. L'enregistrement importé est conservé. À lancer après les filtres : les relancer fait revenir le silence."
+
+msgid "screen.trim"
+msgstr "Couper les silences"
+
+msgid "task.trimming"
+msgstr "Coupe des silences"
+
+msgid "no_audio"
+msgstr "Cet épisode n'a pas d'audio."
+
+msgid "result"
+msgstr "{seconds} s de silence retirées."
