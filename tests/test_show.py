@@ -184,6 +184,28 @@ class TestPuttingAudioOnAnEpisode(ShowTestCase):
         self.show.add_clip(self.episode.id, "take.wav", 1000)
         self.assertEqual(len(self.reopen().clips(self.episode.id)), 1)
 
+    def test_a_clip_can_be_given_another_place_and_length(self):
+        """What trimming one needs: the file got shorter, and whatever
+        follows it moves up."""
+        first = self.show.add_clip(self.episode.id, "a.wav", 10_000)
+        second = self.show.add_clip(self.episode.id, "b.wav", 5000,
+                                    start_ms=10_000)
+        self.show.set_clip_span(first, start_ms=0, duration_ms=8000)
+        self.show.set_clip_span(second, start_ms=8000, duration_ms=5000)
+        self.assertEqual(
+            [(clip.start_ms, clip.duration_ms)
+             for clip in self.reopen().clips(self.episode.id)],
+            [(0, 8000), (8000, 5000)])
+
+    def test_and_not_a_length_of_nothing_or_a_place_before_the_start(self):
+        clip = self.show.add_clip(self.episode.id, "a.wav", 10_000)
+        for start_ms, duration_ms in ((0, 0), (-1, 1000)):
+            with self.assertRaises(ShowError):
+                self.show.set_clip_span(clip, start_ms=start_ms,
+                                        duration_ms=duration_ms)
+        with self.assertRaises(ShowError):
+            self.show.set_clip_span(clip + 1, start_ms=0, duration_ms=1000)
+
     def test_the_workflow_calls_the_step_done(self):
         """`import_audio` is complete when the episode has audio, which is
         asked of the data rather than read from a flag."""

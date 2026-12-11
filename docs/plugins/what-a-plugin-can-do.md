@@ -232,6 +232,7 @@ raising.
 | `add_clip(episode_id, source, duration_ms, …)` | → the clip's id. The only way audio becomes part of an episode |
 | `remove_clip(clip_id)` | take one off again. The file is yours to delete or keep |
 | `set_clip_source(clip_id, source)` | point a clip at another file, relative to the show's folder. Its `original` stays what it was |
+| `set_clip_span(clip_id, start_ms=…, duration_ms=…)` | where a clip sits and how long it runs, for a plugin that cuts audio |
 | `counts(episode_id)` | what the episode holds |
 | `has_export(episode_id)` / `export_path(episode_id)` | whether the episode has been exported, and the file, or `None` |
 | `directory` | the show's folder on disk |

@@ -841,6 +841,25 @@ class Show:
             db.execute("UPDATE clip SET original = COALESCE(original, source), "
                        "source = ? WHERE id = ?", (source, clip_id))
 
+    def set_clip_span(self, clip_id: int, *, start_ms: int,
+                      duration_ms: int) -> None:
+        """Say where a clip sits and how long it runs.
+
+        What cutting audio needs beside :meth:`set_clip_source`: a shorter
+        file is a shorter clip. Only this clip changes; moving up whatever
+        follows it is the caller's to do.
+        """
+        if duration_ms <= 0:
+            raise ShowError("a clip needs a duration")
+        if start_ms < 0:
+            raise ShowError("a clip cannot start before the episode does")
+        with self._write() as db:
+            if not db.execute("SELECT 1 FROM clip WHERE id = ?",
+                              (clip_id,)).fetchone():
+                raise ShowError(f"no clip {clip_id}")
+            db.execute("UPDATE clip SET start_ms = ?, duration_ms = ? "
+                       "WHERE id = ?", (start_ms, duration_ms, clip_id))
+
     # ---- workflows -------------------------------------------------------
     # Which workflow this show uses, and any the user has made. Kept in the
     # show file rather than in the application's settings, because a workflow
