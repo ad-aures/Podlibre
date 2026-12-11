@@ -49,6 +49,13 @@ from podlibre.ui.screens import Step, WorkflowEditor
 from PySide6.QtWidgets import QInputDialog
 from podlibre.ui.window import MainWindow
 
+#: A workflow somebody made, with every episode activity in it: the ones a
+#: bundled plugin serves and the ones nothing does.
+EVERY_STEP = W.Workflow(
+    "every", "Every step",
+    activity_ids=tuple(activity.id for activity in W.BUILTIN_ACTIVITIES
+                       if activity.scope == W.SCOPE_EPISODE))
+
 HAVE_PLUGGY = importlib.util.find_spec("pluggy") is not None
 if HAVE_PLUGGY:
     from podlibre.loader import hookimpl
@@ -95,15 +102,15 @@ class WindowTestCase(unittest.TestCase):
     def workflow_rows(self):
         """The phases of a one-episode show, for the screens that draw them.
 
-        Every step served by something, because a step nothing serves is
-        not drawn at all and these are tests of the drawing. A class
+        Every step served by something, so these test the drawing rather
+        than what is installed. A class
         wanting different rows -- another workflow, nothing installed --
         still writes its own `rows()`.
         """
         show = Show.create(os.path.join(self.tmp, "S"), "S")
         self.addCleanup(show.close)
         episode = show.add_episode("E")
-        return W.phase_progress(show.workflow(), self.everything(),
+        return W.phase_progress(EVERY_STEP, self.everything(),
                                 W.Context(show, episode.id),
                                 {"everything"})
 
@@ -785,7 +792,7 @@ class TestTheWorkflowScreen(WindowTestCase):
         self.addCleanup(show.close)
         episode = show.add_episode("Pilot")
         context = W.Context(show, episode.id)
-        return W.phase_progress(W.FULL_EPISODE, W.registry(), context,
+        return W.phase_progress(EVERY_STEP, W.registry(), context,
                                 installed={"local_audio"})
 
     def test_it_draws_a_card_for_every_phase(self):
@@ -1226,7 +1233,7 @@ class TestBookmarksInTheCorner(WindowTestCase):
         self.addCleanup(show.close)
         episode = show.add_episode("Pilot")
         context = W.Context(show, episode.id)
-        rows = W.phase_progress(W.FULL_EPISODE, W.registry(), context, set())
+        rows = W.phase_progress(EVERY_STEP, W.registry(), context, set())
         window.show_episode("Pilot", "0 of 13", rows, show_name="Show",
                             episode_id=episode.id)
         self.assertEqual(window.current_episode, episode.id)
@@ -1402,7 +1409,7 @@ class TestAShowWithNothingInIt(WindowTestCase):
 
         episode = show.add_episode("Pilot")
         context = W.Context(show, episode.id)
-        rows = W.phase_progress(W.FULL_EPISODE, W.registry(), context, set())
+        rows = W.phase_progress(EVERY_STEP, W.registry(), context, set())
         window.show_episode("Pilot", "0 of 13", rows, show_name="Show",
                             episode_id=episode.id)
 
@@ -2037,7 +2044,7 @@ class TestTheHeaderDoesNotRepeatTheApplicationName(WindowTestCase):
         self.addCleanup(show.close)
         episode = show.add_episode("Pilot")
         context = W.Context(show, episode.id)
-        rows = W.phase_progress(W.FULL_EPISODE, W.registry(), context, set())
+        rows = W.phase_progress(EVERY_STEP, W.registry(), context, set())
 
         window = self.window()
         window.show_episode("Pilot", "0 of 13", rows, show_name="Show",
@@ -2718,7 +2725,7 @@ class TestTheHeaderButtons(WindowTestCase):
         self.addCleanup(show.close)
         episode = show.add_episode("Pilot")
         context = W.Context(show, episode.id)
-        rows = W.phase_progress(W.FULL_EPISODE, W.registry(), context, set())
+        rows = W.phase_progress(EVERY_STEP, W.registry(), context, set())
 
         window = self.window()
         window.show_episode("Pilot", "0 of 13", rows, show_name="Show",
@@ -2731,7 +2738,7 @@ class TestTheHeaderButtons(WindowTestCase):
         self.addCleanup(show.close)
         episode = show.add_episode("Pilot")
         context = W.Context(show, episode.id)
-        rows = W.phase_progress(W.FULL_EPISODE, W.registry(), context, set())
+        rows = W.phase_progress(EVERY_STEP, W.registry(), context, set())
 
         window = self.window()
         window.show_episode("Pilot", "0 of 13", rows, show_name="Show",
@@ -3096,7 +3103,7 @@ class TestStartingAStepByItself(WindowTestCase):
     def start(self):
         context = W.Context(self.show, self.episode.id,
                             running=self.win.running_plugins)
-        steps = W.progress(self.show.workflow(), self.known, context,
+        steps = W.progress(EVERY_STEP, self.known, context,
                            {"whisper"})
         podlibre.__main__.start_automatic(self.win, self.episode.id, steps)
 
@@ -7897,7 +7904,7 @@ class TestTheStripShowsBothLevels(WindowTestCase):
         known = self.everything()
         return (W.phase_progress(W.SHOW_WORKFLOW, known,
                                  W.Context(show, None), {"everything"}),
-                W.phase_progress(W.FULL_EPISODE, known,
+                W.phase_progress(EVERY_STEP, known,
                                  W.Context(show, episode.id), {"everything"}))
 
     def chips(self, window) -> list:

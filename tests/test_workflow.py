@@ -14,6 +14,13 @@ from podlibre import fields as F          # noqa: E402
 from podlibre import workflow as W        # noqa: E402
 from podlibre.show import Show            # noqa: E402
 
+#: A workflow somebody made, with every episode activity in it: the ones a
+#: bundled plugin serves and the ones nothing does.
+EVERY_STEP = W.Workflow(
+    "every", "Every step",
+    activity_ids=tuple(activity.id for activity in W.BUILTIN_ACTIVITIES
+                       if activity.scope == W.SCOPE_EPISODE))
+
 
 class WorkflowTestCase(unittest.TestCase):
     def setUp(self):
@@ -35,7 +42,7 @@ class WorkflowTestCase(unittest.TestCase):
                        icon=activity.icon)
             for activity in W.BUILTIN_ACTIVITIES if not activity.shell])
 
-    def states(self, workflow=W.FULL_EPISODE):
+    def states(self, workflow=EVERY_STEP):
         return {a.id: s for a, s in
                 W.progress(workflow, self.known, self.ctx, self.installed)}
 
@@ -290,7 +297,7 @@ class TestProgress(WorkflowTestCase):
         known["chapters"] = W.Activity("chapters",
                                        provides=("not_installed",))
         rows = dict((a.id, s) for a, s in
-                    W.progress(W.FULL_EPISODE, known, self.ctx, self.installed))
+                    W.progress(EVERY_STEP, known, self.ctx, self.installed))
         self.assertEqual(rows["chapters"], W.STATE_NEEDS_PLUGIN)
         self.assertIn("metadata", rows)
 
@@ -301,8 +308,8 @@ class TestProgress(WorkflowTestCase):
         which is the whole map with the gaps marked."""
         known = W.registry()
         rows = dict((a.id, s) for a, s in
-                    W.progress(W.FULL_EPISODE, known, self.ctx, installed=()))
-        self.assertEqual(len(rows), len(W.FULL_EPISODE.activity_ids))
+                    W.progress(EVERY_STEP, known, self.ctx, installed=()))
+        self.assertEqual(len(rows), len(EVERY_STEP.activity_ids))
         unservable = {a.id for a in known.values() if not a.shell}
         for step, state in rows.items():
             if step in unservable:
@@ -314,7 +321,7 @@ class TestProgress(WorkflowTestCase):
         """`metadata` is one: Podlibre edits an episode's fields itself."""
         known = W.registry()
         rows = dict((a.id, s) for a, s in
-                    W.progress(W.FULL_EPISODE, known, self.ctx, installed=()))
+                    W.progress(EVERY_STEP, known, self.ctx, installed=()))
         self.assertIn("metadata", rows)
 
     def test_what_the_application_itself_does_never_needs_a_plugin(self):
@@ -334,7 +341,7 @@ class TestProgress(WorkflowTestCase):
         known["import_audio"] = W.Activity("import_audio",
                                            provides=("not_installed",))
         rows = dict((a.id, s) for a, s in
-                    W.progress(W.FULL_EPISODE, known, self.ctx, self.installed))
+                    W.progress(EVERY_STEP, known, self.ctx, self.installed))
         self.assertEqual(rows["import_audio"], W.STATE_NEEDS_PLUGIN)
         self.assertEqual(rows["filter_audio"], W.STATE_READY)
 
@@ -343,15 +350,15 @@ class TestProgress(WorkflowTestCase):
         known = dict(self.known)
         known["chapters"] = W.Activity("chapters",
                                        provides=("not_installed",))
-        done, total = W.completion(W.FULL_EPISODE, known, self.ctx,
+        done, total = W.completion(EVERY_STEP, known, self.ctx,
                                    self.installed)
         self.assertEqual(done, 0)
-        self.assertEqual(total, len(W.FULL_EPISODE.activity_ids) - 1)
+        self.assertEqual(total, len(EVERY_STEP.activity_ids) - 1)
 
     def test_a_workflow_keeps_an_id_whose_plugin_left(self):
         """Reinstalling must put the step back where it was."""
-        mine = W.FULL_EPISODE.with_activities(
-            W.FULL_EPISODE.activity_ids + ("tag_mood",))
+        mine = EVERY_STEP.with_activities(
+            EVERY_STEP.activity_ids + ("tag_mood",))
         self.assertIn("tag_mood", mine.activity_ids)
         self.assertNotIn("tag_mood", [a.id for a in mine.resolve(self.known)])
 
@@ -397,7 +404,7 @@ class TestWhichWorkflowsAreWorkable(unittest.TestCase):
 class TestPhases(WorkflowTestCase):
     def test_phases_come_in_the_declared_order(self):
         phases = [p for p, _, _ in
-                  W.phase_progress(W.FULL_EPISODE, self.known, self.ctx,
+                  W.phase_progress(EVERY_STEP, self.known, self.ctx,
                                    self.installed)]
         # Neither `export` nor `publish`: an episode's own work ends with its
         # metadata, and laying the files out and pointing a feed at them are
@@ -421,7 +428,7 @@ class TestPhases(WorkflowTestCase):
 
     def test_a_phase_with_something_startable_is_ready(self):
         rows = dict((p, s) for p, s, _ in
-                    W.phase_progress(W.FULL_EPISODE, self.known, self.ctx,
+                    W.phase_progress(EVERY_STEP, self.known, self.ctx,
                                      self.installed))
         self.assertEqual(rows["prepare"], W.STATE_READY)
 
@@ -430,7 +437,7 @@ class TestPhases(WorkflowTestCase):
         for step in ("import_audio", "filter_audio"):
             self.ctx.mark(W.SCOPE_EPISODE, step)
         rows = dict((p, s) for p, s, _ in
-                    W.phase_progress(W.FULL_EPISODE, self.known, self.ctx,
+                    W.phase_progress(EVERY_STEP, self.known, self.ctx,
                                      self.installed))
         self.assertEqual(rows["prepare"], W.STATE_DONE)
 
@@ -439,7 +446,7 @@ class TestPhases(WorkflowTestCase):
         # as `needs_plugin`, and this test is about the order of phases.
         known = W.registry([W.Activity("tag_mood",
                                        provides=("everything",))])
-        mine = W.FULL_EPISODE.with_activities(
+        mine = EVERY_STEP.with_activities(
             ("import_audio", "tag_mood", "transcribe"))
         phases = [p for p, _, _ in
                   W.phase_progress(mine, known, self.ctx, self.installed)]
@@ -447,9 +454,8 @@ class TestPhases(WorkflowTestCase):
 
 
 class TestWorkflows(unittest.TestCase):
-    def test_the_full_workflow_follows_the_project_description(self):
+    def test_the_full_workflow_starts_with_the_recording(self):
         self.assertEqual(W.FULL_EPISODE.activity_ids[0], "import_audio")
-        self.assertEqual(W.FULL_EPISODE.activity_ids[-1], "metadata")
 
     def test_every_shipped_id_resolves(self):
         known = W.builtin_registry()
@@ -606,7 +612,7 @@ class TestTheStepYouAreOn(WorkflowTestCase):
     knows what somebody has open in front of them, so it hands that in.
     """
 
-    def states(self, active: str = "", workflow=W.FULL_EPISODE):
+    def states(self, active: str = "", workflow=EVERY_STEP):
         return {a.id: s for a, s in
                 W.progress(workflow, self.known, self.ctx, self.installed,
                            active)}
@@ -634,7 +640,7 @@ class TestTheStepYouAreOn(WorkflowTestCase):
         context = W.Context(self.show, self.episode.id,
                             running=lambda: {"everything"})
         states = {a.id: s for a, s in
-                  W.progress(W.FULL_EPISODE, self.known, context,
+                  W.progress(EVERY_STEP, self.known, context,
                              self.installed, "import_audio")}
         self.assertEqual(states["import_audio"], W.STATE_ONGOING)
 
@@ -651,7 +657,7 @@ class TestTheStepYouAreOn(WorkflowTestCase):
         self.assertEqual([a.id for a in W.waiting_to_start(rows)], ["auto"])
 
     def test_the_phase_holding_it_says_so_too(self):
-        rows = W.phase_progress(W.FULL_EPISODE, self.known, self.ctx,
+        rows = W.phase_progress(EVERY_STEP, self.known, self.ctx,
                                 self.installed, "import_audio")
         states = {phase: state for phase, state, _entries in rows}
         self.assertEqual(states["prepare"], W.STATE_ACTIVE)
@@ -660,7 +666,7 @@ class TestTheStepYouAreOn(WorkflowTestCase):
         """One of them is the machine working, which outranks the human."""
         context = W.Context(self.show, self.episode.id,
                             running=lambda: {"everything"})
-        rows = W.phase_progress(W.FULL_EPISODE, self.known, context,
+        rows = W.phase_progress(EVERY_STEP, self.known, context,
                                 self.installed, "import_audio")
         states = {phase: state for phase, state, _entries in rows}
         self.assertEqual(states["prepare"], W.STATE_ONGOING)

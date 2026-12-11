@@ -319,8 +319,8 @@ folder the files go in is a field on the show, so it belongs to the podcast — 
 episodes out as files is part of publishing rather than a step before it, so one click does
 both. What an episode's own work ends with is its metadata. A podcaster with six episodes
 recorded wants six files, not six visits to six pages. Finished steps stay visible, and so do
-the steps no installed plugin can serve: they are drawn faded, each saying which plugin it is
-waiting for. What is installed, and what can be switched on, is the **Plugins** screen's
+the steps of a workflow that no installed plugin can serve: they are drawn faded, each saying
+what it is waiting for. What is installed, and what can be switched on, is the **Plugins** screen's
 business, and clicking such a step offers to take you there.
 
 Every step, wherever it is drawn, says which of six states it is in with a mark before its name.
@@ -358,8 +358,8 @@ two buttons: **Close**, which leaves you where you were, and **Plugins**, which 
 be put right. The chip's tooltip says the same thing and adds what a click will do; the box does
 not, because a dialog that tells you to click is one you have clicked.
 
-**The strip has no scrollbar.** More steps than fit is the ordinary case — a podcast's three
-steps and an episode's eight make eleven — and a bar under the chips drew a line the width of the window across the
+**The strip has no scrollbar.** More steps than fit happens — a workflow of your own can hold
+every step there is — and a bar under the chips drew a line the width of the window across the
 header, with a handle nearly that wide, heavier than the steps above it. It is moved by the
 wheel instead, whichever way the wheel turns, and it brings the step you open into view by
 itself, so the step you are on is on screen however you got to it.
@@ -440,11 +440,15 @@ switched off or absent, and clicking one opens a box that says so with Plugins t
 them counts towards the count of steps done: a step nobody can serve is not work
 outstanding.
 
+The shipped workflows no longer hold any: each has only the steps the shell or a bundled plugin
+serves. A faded step is now one whose plugin was switched off or uninstalled, or one that a
+workflow of your own, or a plugin's, names.
+
 ## One editor, not four
 
 !!! note "Milestones 3 to 5 — this is the design, not what runs today"
-    Nothing in this section is built. The four steps it names read *needs a plugin* in this
-    version.
+    Nothing in this section is built. No shipped workflow holds the four steps it names in
+    this version.
 
 Four workflow steps — edit the audio, insert music, correct the transcript, mark the chapters —
 open the same screen with a different pane in focus. Tracks and their waveforms on top, chapters

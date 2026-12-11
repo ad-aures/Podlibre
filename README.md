@@ -83,10 +83,9 @@ And what it does **not** do yet, stated plainly rather than implied:
 | Chapter editing | Milestone 5 |
 | Publishing to a host — Castopod, Funkwhale, Faircamp | Milestone 6 |
 
-Transcription, audio editing, music and chapters are already steps the workflow knows about. A
-step nothing can serve is drawn faded and says so, so the shape of the whole thing is in the code
-before all of it is built. Publishing to a host is a step no shipped workflow includes, and
-language models have no step.
+Transcription, audio editing, music, chapters and publishing to a host are already steps the
+workflow engine knows, so the shape of the whole thing is in the code before all of it is built.
+No shipped workflow holds a step until something serves it. Language models have no step.
 
 ## 📚 Documentation
 

@@ -112,8 +112,7 @@ class Flow:
     A plugin serving several steps could not say how they go together; this is
     how. Name the ids in the order they should be done, your own steps and
     Podlibre's alike -- an id nothing serves yet is still drawn, reading "needs
-    a plugin", which is what keeps a workflow a map of the work rather than a
-    list of what happens to be installed.
+    a plugin".
 
     **Offered, not imposed.** It joins the shipped workflows and the user's own
     in the editor, and the user chooses.

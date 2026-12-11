@@ -48,6 +48,10 @@ application answering a click with a page nobody asked for; now the user is told
 way and chooses. Grey rather than the warning colour: it is not a fault, it is work this
 build cannot do.
 
+No shipped workflow holds a step that neither the shell nor a bundled plugin serves, so a fresh
+install draws none of these. A step reads `needs_plugin` when the plugin that served it is
+switched off or uninstalled, or when a workflow of the user's own or a plugin's names it.
+
 **The home page's cards leave those steps out.** A card is not a map, it is a glance at how far
 one podcast has got, and a row of marks for work that cannot be done at all answers a question
 nobody asked of it. `read_steps` is where that happens, so the two readings come from one
@@ -89,7 +93,7 @@ the user in this order:
 
 | Source | Where it lives |
 |---|---|
-| Shipped | `full` and `quick` for an episode, one for a podcast, one for the application |
+| Shipped | `full` (import, filter, metadata) and `quick` (import, metadata) for an episode, one for a podcast, one for the application |
 | Offered by a plugin | declared through `podlibre_workflows`; arrives with the plugin and leaves with it |
 | The show's own | saved in the show file when the user edits one |
 

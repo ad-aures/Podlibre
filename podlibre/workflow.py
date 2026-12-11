@@ -78,11 +78,10 @@ STATE_NOT_READY = "not_ready"         # something it needs does not exist yet
 STATE_READY = "ready"                 # it can be started
 STATE_NEEDS_PLUGIN = "needs_plugin"   # nothing installed can serve it
 
-# `needs_plugin` is drawn, not hidden. Leaving those rows out made the strip
-# lie about the work: transcription with no engine installed is still part of
-# making a podcast, and a map with the unreachable parts rubbed out is not a
-# map. The row is drawn faded, says which plugin it wants, and opens a box
-# saying why, with a way to the Plugins screen.
+# `needs_plugin` is drawn, not hidden: a step whose plugin was switched off,
+# or one a workflow of the user's or a plugin's names. The row is drawn faded,
+# says which plugin it wants, and opens a box saying why, with a way to the
+# Plugins screen.
 STATES = (STATE_NEEDS_PLUGIN, STATE_DONE, STATE_ONGOING, STATE_ACTIVE,
           STATE_NOT_READY, STATE_READY)
 
@@ -508,17 +507,17 @@ class Workflow:
         return replace(self, activity_ids=tuple(ids))
 
 
-#: The workflow from the project description, whole.
+#: Every episode step a bundled plugin or the shell serves. The activities
+#: nothing bundled serves -- transcription, editing, music, chapters -- are
+#: left out: a shipped workflow holding them showed steps nobody could do.
 FULL_EPISODE = Workflow(
     "full", "Full", SCOPE_EPISODE, builtin=True,
-    activity_ids=("import_audio", "filter_audio", "transcribe",
-                  "correct_transcript", "edit_audio", "insert_music",
-                  "chapters", "metadata"))
+    activity_ids=("import_audio", "filter_audio", "metadata"))
 
 #: For a podcaster who records clean and publishes fast.
 QUICK_EPISODE = Workflow(
     "quick", "Quick", SCOPE_EPISODE, builtin=True,
-    activity_ids=("import_audio", "transcribe", "edit_audio", "metadata"))
+    activity_ids=("import_audio", "metadata"))
 
 START = Workflow("start", "Start", SCOPE_APP, builtin=True,
                  activity_ids=("create_show", "add_show", "import_show"))

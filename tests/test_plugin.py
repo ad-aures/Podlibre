@@ -1478,6 +1478,11 @@ class TestTwoPluginsForOneStep(PluginTestCase):
         for folder, cls in (("alpha_plugin", "Alpha"), ("zeta_plugin", "Zeta")):
             self.write(folder, self.SOURCE.format(cls=cls))
         self.state = os.path.join(self.tmp, "settings.json")
+        # No shipped workflow holds the step these two serve, so the show
+        # uses one of its own that does.
+        self.show.save_workflow(W.Workflow(
+            "mine", "Mine", activity_ids=("import_audio", "transcribe")))
+        self.show.use_workflow("mine")
         self.real = self.real_window()
         launcher.load_plugins(self.real, self.show, extra=[self.root],
                               state=self.state)
@@ -2027,3 +2032,22 @@ class TestAPluginOffersAWorkflow(PluginTestCase):
         ids = {w.id for w in self.offered()}
         self.assertIn("simple_plugin.simple", ids)
         self.assertIn("local_publish.minimal", ids)
+
+
+class TestEveryShippedStepCanBeDone(unittest.TestCase):
+    """A shipped workflow holds only steps the shell or a bundled plugin
+    serves: with transcription, editing, music and chapters in it, a new
+    show opened on a strip of steps nobody could do."""
+
+    def test_no_shipped_workflow_holds_a_step_nothing_bundled_serves(self):
+        from podlibre import loader, paths
+
+        served = set()
+        for plugin_id, directory in loader.discover(paths.PLUGINS).items():
+            served |= set(loader.describe(plugin_id, directory)["steps"])
+        self.assertTrue(served, "no bundled plugin found: this proves nothing")
+        known = W.builtin_registry()
+        for flow in W.BUILTIN_WORKFLOWS:
+            unserved = [activity.id for activity in flow.resolve(known)
+                        if not activity.shell and activity.id not in served]
+            self.assertEqual(unserved, [], flow.id)
