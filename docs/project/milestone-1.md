@@ -54,8 +54,9 @@ Podlibre from a terminal is how a plugin that will not import is read.
 **macOS** needed a bundle rather than a single file. A one-file build took about fourteen seconds
 on *every* launch, the process blocked inside dyld while the system re-checked each freshly
 unpacked library; the bundle takes under a second after the first run. A bare executable also
-shows a generic icon and opens Terminal when double-clicked. It is built for Intel and Apple
-Silicon together. And because APFS treats the two Unicode spellings of an accented folder name
+shows a generic icon and opens Terminal when double-clicked. It is built for the kind
+of Mac that builds it, and the published one is for Intel: the audio libraries are not published
+for Intel and Apple Silicon in one file. And because APFS treats the two Unicode spellings of an accented folder name
 as one folder, a show reached by either spelling was listed twice — the file system decides now,
 so Linux, where those really are two folders, is unchanged.
 

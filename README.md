@@ -175,7 +175,8 @@ inherit nothing. The base class is a convenience, not a second architecture.
 
 ## ⚙️ Running from source
 
-Running from source needs Python 3.14 or newer. A ready-made build needs nothing at all: it
+Running from source needs Python 3.14 or newer. On an Intel Mac, use Python 3.13: pedalboard is
+not published for Intel on 3.14. A ready-made build needs nothing at all: it
 carries its own Python and every library with it. The dependencies are listed, with the reason for
 each, in `requirements.txt`: Qt for the window, pluggy for the plugin system, an HTTP client for
 the plugins that fetch things, and numpy and pedalboard for the audio.
