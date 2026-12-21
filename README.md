@@ -33,10 +33,13 @@ than a permission: nothing enforces it, and Podlibre says so.
 **A show is a folder.** Its audio sits beside one database file. Copy the folder and the show
 arrives whole — episodes, transcripts, chapters, edits, and any fields a plugin invented.
 
-**Language models are optional.** Every step works without one, which is what lets them wait:
-nothing here needs a model to finish a podcast. Where one is available it drafts show notes,
-proposes chapters, and answers what you type in the Prompt — that last one a plugin can do
-today, through a single hook. [Ollama](https://ollama.com/) on your own machine is the path
+**AI is yours to use, or not.** Podlibre lets a plugin bring AI to a step — transcribing,
+translating, summarising — and whether one does is up to you. It is entirely optional: every
+step works without a model, and nothing here needs one to finish a podcast. It can also stay
+on your machine, with small open-weight models, so nothing you record has to leave it. Where a
+model is available it drafts show notes, proposes chapters, and answers what you type in the
+Prompt — that last one a plugin can do today, through a single hook.
+[Ollama](https://ollama.com/) on your own machine is the path
 Podlibre intends to support first; resolving a model, installing it and itemising what each
 plugin spends are [designed and not built](docs/architecture/models.md).
 
