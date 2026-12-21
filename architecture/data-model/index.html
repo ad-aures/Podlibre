@@ -1529,7 +1529,8 @@ it, episode 1 and the show would collide, since the show is always id 1.</p>
 </tbody>
 </table>
 <p>The foreign key is <code>ON DELETE CASCADE</code>, so removing a definition removes its
-values: uninstalling a plugin does not leave values nothing can interpret.</p>
+values. Uninstalling a plugin removes neither its definitions nor its values
+from a show file.</p>
 <h2 id="types">Types<a class="headerlink" href="#types" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>text  longtext  html  url  email  number  duration  date  bool  choice  list  image
 </code></pre></div>
@@ -1584,7 +1585,7 @@ table, because rows of text would lose it.</p>
 </tr>
 <tr>
 <td><code>track</code>, <code>clip</code></td>
-<td>the timeline: a clip names a source file and where it sits.</td>
+<td>the timeline: a clip names a source file, the recording it was first given, and where it sits.</td>
 </tr>
 <tr>
 <td><code>segment</code>, <code>speaker</code></td>
@@ -1632,9 +1633,9 @@ same thing, so they can never disagree.</p>
 <p>See <a href="../workflow/">the workflow</a> for what is made of that.</p>
 <h2 id="migrations">Migrations<a class="headerlink" href="#migrations" title="Permanent link">&para;</a></h2>
 <p><code>schema_version</code> holds one integer. Opening a file whose version is lower runs
-the migrations between, in order, in one transaction. Opening a file from a
+the migrations between, in order, each in a transaction of its own. Opening a file from a
 <em>newer</em> Podlibre is refused rather than guessed at.</p>
-<p>Each migration is a function from one version to the next, and the test suite
+<p>Each migration is an SQL script from one version to the next, and the test suite
 checks that a migrated file matches a freshly created one table for table — so a
 migration that forgets something fails the suite rather than shipping.</p>
 <h3 id="the-vocabulary-is-migrated-too">The vocabulary is migrated too<a class="headerlink" href="#the-vocabulary-is-migrated-too" title="Permanent link">&para;</a></h3>

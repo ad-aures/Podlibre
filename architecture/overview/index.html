@@ -1044,14 +1044,14 @@
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>│         │         uses · answer             │                │
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>│         └─────────────────┬─────────────────┘                │
 <a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>│                           │                                  │
-<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>│  plugins: audio · filters · transcription · publishing       │
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>│  plugins: audio · filters · publishing · RSS import          │
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>│                                                              │
 <a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>│  workflow engine · show store · task registry                │
 <a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>└───────────────────────────┬──────────────────────────────────┘
 <a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>                            │ a thread per slow job, each a task
 <a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>                   ┌────────▼────────┐
 <a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>                   │  decode · fetch │  watched and stoppable
-<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>                   │  transcribe     │  from the Tasks tab
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>                   │  filter · export│  from the Tasks tab
 <a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>                   └─────────────────┘
 </code></pre></div>
 <h2 id="plugins">Plugins<a class="headerlink" href="#plugins" title="Permanent link">&para;</a></h2>
@@ -1103,7 +1103,7 @@ step — that is how one replaces another — and the one switched on most recen
 </tr>
 <tr>
 <td>Command registry</td>
-<td>Every action by id; the Prompt and the menus are views of it</td>
+<td>Every action by id; the Prompt lists and runs them</td>
 </tr>
 <tr>
 <td>Plugin manager</td>

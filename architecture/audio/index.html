@@ -1097,13 +1097,15 @@ the episode to disk, each read back from the last. Which of them run, and how ha
 the step's own page.</p>
 <h2 id="nothing-is-overwritten">Nothing is overwritten<a class="headerlink" href="#nothing-is-overwritten" title="Permanent link">&para;</a></h2>
 <p>A step reads each of the episode's clips, processes it, and writes a <strong>new file beside the
-original</strong> with the step's name in it:</p>
+original</strong>, named for the filters that ran:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>episodes/le-son-du-silence/take.wav
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>episodes/le-son-du-silence/take.normalised.wav     ← written
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>episodes/le-son-du-silence/take.filtered.wav       ← written
 </code></pre></div>
-<p>The clip is then pointed at the new file. The original stays on disk, so a step can be undone by
-hand, and a filter applied by mistake costs nothing. A clip's source is relative to the show's
-folder, so all of this survives the folder being copied to another machine.</p>
+<p>The clip is then pointed at the new file. The original stays on disk and the clip goes on naming
+it, so a step can be undone by hand and a filter applied by mistake costs nothing. Both paths are
+relative to the show's folder, so all of this survives the folder being copied to another machine.</p>
+<p><strong>Filtering again starts from the original</strong>, not from the last copy: the new file replaces the
+one the clip pointed at, and nothing is compressed or levelled twice.</p>
 <p>All the chosen filters run in <strong>one pass</strong> and write <strong>one</strong> file. Where only one filter is on,
 the file is named after it; where several are, they share a name, because a chain of four
 suffixes names nothing anybody can read:</p>
@@ -1137,7 +1139,8 @@ suffixes names nothing anybody can read:</p>
 </tr>
 </tbody>
 </table>
-<p>Nothing tidies these up. Disk is cheap and a recording is not repeatable.</p>
+<p>The original is never deleted by a filter: a recording is not repeatable. Taking the audio off
+the episode deletes both the original and the filtered copy.</p>
 <h2 id="the-page-and-where-its-settings-live">The page, and where its settings live<a class="headerlink" href="#the-page-and-where-its-settings-live" title="Permanent link">&para;</a></h2>
 <p>Four filters with a checkbox each, their own numbers, and one button that runs the ones that are
 on. They always run in the order the page lists them, which is not a choice: rumble and hiss come

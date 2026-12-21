@@ -1272,7 +1272,7 @@
 </tr>
 </tbody>
 </table>
-<p>The folder is imported as a Python package, so its name must be one Python can import: lowercase
+<p>The folder is imported as a Python package, so its name must be a valid Python identifier:
 letters, digits and underscores, not starting with a digit. <code>my-plugin</code> is refused, by name, with
 the reason. You do <strong>not</strong> need an <code>__init__.py</code>.</p>
 <p>Every <code>.py</code> file not starting with <code>__</code> is imported, each inside its own <code>try</code>. A file that fails
@@ -1292,7 +1292,7 @@ plugin directory replaces a bundled one of the same name.</p>
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">steps</span>  <span class="o">=</span> <span class="p">[</span><span class="n">Step</span><span class="p">(</span><span class="s2">"transcribe"</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s2">"transcribe"</span><span class="p">,</span>
 <a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>                   <span class="n">requires</span><span class="o">=</span><span class="p">[</span><span class="s2">"audio_file"</span><span class="p">],</span> <span class="n">produces</span><span class="o">=</span><span class="p">[</span><span class="s2">"transcript"</span><span class="p">],</span>
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>                   <span class="n">automatic</span><span class="o">=</span><span class="kc">True</span><span class="p">)]</span>
-<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">fields</span> <span class="o">=</span> <span class="p">[</span><span class="n">Field</span><span class="p">(</span><span class="s2">"transcript"</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"episode"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="s2">"url"</span><span class="p">)]</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="c1"># `transcript` is a field Podlibre ships, so there is nothing to declare.</span>
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>
 <a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">build</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>        <span class="k">return</span> <span class="n">my_widget</span>                       <span class="c1"># or nothing at all</span>
@@ -1357,8 +1357,9 @@ through the same calls — see <a href="../../architecture/data-model/">the data
 <a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>      <span class="n">shared</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>             <span class="c1"># may other plugins read it</span>
 </code></pre></div>
 <p><code>shared=True</code> is how a field becomes useful beyond you: an exporter can put it in the feed
-without ever having heard of your plugin. You may not redefine a field another layer already
-owns — use your own key.</p>
+without ever having heard of your plugin. It says what you intend rather than guarding anything:
+plugins share one process and one show file. You may not redefine a field another layer already
+owns — yours is left out and the log says so. Use your own key.</p>
 <h3 id="workflows"><code>workflows</code><a class="headerlink" href="#workflows" title="Permanent link">&para;</a></h3>
 <p>A list of <code>Flow</code>, for when you serve several steps and know the order they go in. Podlibre is
 organised around the workflow, so this is how a plugin says how its steps fit into the work
@@ -1372,10 +1373,11 @@ rather than leaving the user to assemble them.</p>
 <p>It is <strong>offered, not imposed</strong>: it joins the shipped workflows and the user's own in the workflow
 editor, and the user chooses. Its id is prefixed with your folder name, so offering a <code>simple</code>
 cannot collide with a shipped workflow or with somebody else's.</p>
-<p>Name any step id, whether or not anything serves it yet. One nothing serves is kept in the
-workflow and drawn faded: it cannot be opened, started or finished, and it says so — clicking it
-offers the Plugins screen rather than doing nothing. Installing the plugin that serves it, or
-switching that plugin on, wakes the step where it was named. What is installed and what is not
+<p>Name any step id, whether or not anything serves it yet. A step Podlibre ships that nothing
+serves is drawn faded: it cannot be opened, started or finished, and it says so — clicking it
+offers the Plugins screen rather than doing nothing. An id no installed plugin declares is kept
+in the workflow and not drawn. Installing the plugin that serves either, or switching that
+plugin on, wakes the step where it was named. What is installed and what is not
 is the <strong>Plugins</strong> screen's business to say.</p>
 <h3 id="uses"><code>uses</code><a class="headerlink" href="#uses" title="Permanent link">&para;</a></h3>
 <p>What your plugin does, from a fixed vocabulary: <code>network</code>, <code>files</code>, <code>audio</code>, <code>models</code>,
@@ -1561,7 +1563,8 @@ pretending to offer it.</p>
 <p>Your strings live in <code>locales/&lt;code&gt;.po</code> beside your code, read through <code>self.t()</code>. Podlibre's
 own catalogue holds no keys for an extension it has never heard of. The language travels with the
 <code>language_changed</code> event, and your catalogue is reloaded before <code>retranslate()</code> is called.</p>
-<p>Podlibre reads <code>.po</code> directly — there is no build step.</p>
+<p>Podlibre reads <code>.po</code> directly — there is no build step. A <code>.mo</code> of the same name is read instead
+when there is one, and a key missing from a language falls back to <code>en.po</code>.</p>
 <h2 id="what-you-may-import">What you may import<a class="headerlink" href="#what-you-may-import" title="Permanent link">&para;</a></h2>
 <p>Podlibre's own dependencies — everything in its <code>requirements.txt</code> — and the standard library.
 You <strong>cannot</strong> bring a dependency of your own: there is no per-plugin environment and no install
@@ -1571,7 +1574,8 @@ step, so a plugin needing something new is a change to Podlibre's requirements a
 it fails quietly. It is listed on the <strong>Plugins</strong> screen with the file and the reason, and
 <strong>run Podlibre from a terminal</strong> while you are working on one.</p>
 <p>Each plugin has a switch on that screen. Switching one off unregisters it and takes its page
-away at once; its steps leave the workflow with it. The choice is remembered in
+away at once. A step of its own leaves the workflow with it; a step Podlibre ships goes back to
+reading <em>needs a plugin</em>. The choice is remembered in
 <code>settings.json</code> beside your library, alongside anything the plugin itself keeps.</p>
 <p>If two plugins declare the same step — which is supported, and is how one replaces another —
 <strong>the one switched on most recently serves it</strong>, and that choice is remembered too, so it is

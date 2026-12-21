@@ -1033,8 +1033,8 @@
 <h1 id="transcription">Transcription<a class="headerlink" href="#transcription" title="Permanent link">&para;</a></h1>
 <div class="admonition note">
 <p class="admonition-title">Milestone 3 — this is the design, not what runs today</p>
-<p>Nothing on this page is implemented. <code>transcribe</code> and <code>correct_transcript</code> read <em>needs a
-plugin</em> in this version, which is the truth rather than a stub that appears to work.</p>
+<p>Nothing on this page is implemented. <code>transcribe</code> and <code>correct_transcript</code> are in no
+shipped workflow in this version, rather than being stubs that appear to work.</p>
 </div>
 <p>On the user's own machine, with no third-party service. Four stages, each replaceable by a plugin
 that declares the same activity.</p>
@@ -1056,8 +1056,9 @@ the most variable quality — crosstalk is genuinely hard.</p>
 <p>Ordered pattern rules from the user's dictionary. <strong>No model is involved.</strong> A podcaster who says
 <em>Castopod</em> forty times a season should fix the spelling once, for good, and watch it apply
 everywhere.</p>
-<p>A rule is a pattern, a replacement, and a scope. Rules live in the show file, so they travel with
-the show, and a rule can be global or belong to one show. Suggestions are shown and never applied
+<p>A rule is a pattern and a replacement; the pattern is plain text or a regular expression. Rules
+live in the show file, so they travel with the show, belong to that show alone, and apply in the
+order they are kept. Suggestions are shown and never applied
 silently: the Edit screen highlights each one, <code>Tab</code> moves between them, and <em>Accept all</em> exists
 for when you trust your own dictionary.</p>
 <h2 id="what-the-user-sees">What the user sees<a class="headerlink" href="#what-the-user-sees" title="Permanent link">&para;</a></h2>

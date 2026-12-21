@@ -1341,7 +1341,7 @@ plugin fail, needs Python 3.14 or newer.</p>
 <p>Two rules are the whole of how Podlibre finds you:</p>
 <ol>
 <li><strong>The folder name is your plugin's id.</strong> It is imported as a Python package, so it has to be a
-   name Python can import: lowercase letters, digits and underscores, not starting with a digit.
+   valid Python identifier: letters, digits and underscores, not starting with a digit.
    <code>my-plugin</code> will not load, and Podlibre says so by name rather than failing later. You do not
    need an <code>__init__.py</code>.</li>
 <li><strong>A class whose name ends with <code>Plugin</code></strong> is the plugin. Inherit from
@@ -1360,10 +1360,11 @@ put the licence of whatever it pulled into a GPLv3 application without anyone de
 <h2 id="1-start-from-the-template">1. Start from the template<a class="headerlink" href="#1-start-from-the-template" title="Permanent link">&para;</a></h2>
 <p>Press <strong>Use this template</strong> on
 <a href="https://codeberg.org/adaures/podlibre-plugin-template"><code>podlibre-plugin-template</code></a> and you have a
-repository with a plugin that already loads. Rename the folder to your id and the class to your
+repository with a working plugin in it. Rename the folder to your id and the class to your
 name, and run:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>podlibre<span class="w"> </span>--plugin-dir<span class="w"> </span>.
 </code></pre></div>
+<p>From a source checkout of Podlibre that is <code>python -m podlibre --plugin-dir /path/to/your_plugin</code>.</p>
 <p>There is no build step.</p>
 <h2 id="2-say-who-you-are">2. Say who you are<a class="headerlink" href="#2-say-who-you-are" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">podlibre.plugin</span><span class="w"> </span><span class="kn">import</span> <span class="n">Plugin</span><span class="p">,</span> <span class="n">Step</span><span class="p">,</span> <span class="n">Field</span><span class="p">,</span> <span class="n">Flow</span>
@@ -1392,7 +1393,9 @@ plugin nobody finds.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>    <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span><span class="n">Step</span><span class="p">(</span><span class="s2">"tag_mood"</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s2">"enrich"</span><span class="p">)]</span>
 </code></pre></div>
 <p>An id matching one Podlibre ships <strong>replaces</strong> that step. That is how you take over transcription
-with a different engine rather than adding a second entry beside it.</p>
+with a different engine rather than adding a second entry beside it. An id of your own is offered
+in the workflow editor, where the user adds it to the workflow they use — or offer a workflow that
+already holds it, below.</p>
 <p>Say what you need, and Podlibre can tell the user why your step is not ready yet:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>    <span class="n">steps</span> <span class="o">=</span> <span class="p">[</span><span class="n">Step</span><span class="p">(</span><span class="s2">"tag_mood"</span><span class="p">,</span> <span class="n">phase</span><span class="o">=</span><span class="s2">"enrich"</span><span class="p">,</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>                  <span class="n">requires</span><span class="o">=</span><span class="p">[</span><span class="s2">"transcript"</span><span class="p">],</span>     <span class="c1"># waits until there is one</span>
@@ -1406,8 +1409,8 @@ with a different engine rather than adding a second entry beside it.</p>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>                      <span class="n">steps</span><span class="o">=</span><span class="p">[</span><span class="s2">"import_audio"</span><span class="p">,</span> <span class="s2">"tag_mood"</span><span class="p">,</span> <span class="s2">"metadata"</span><span class="p">])]</span>
 </code></pre></div>
 <p>It joins the shipped workflows and the user's own in the workflow editor, and the user chooses:
-<strong>offered, never imposed</strong>. Name any step id, yours or Podlibre's; one that nothing serves yet is
-kept in the workflow and drawn faded, saying it needs a plugin, until something does. Your id is
+<strong>offered, never imposed</strong>. Name any step id, yours or Podlibre's; one of Podlibre's that nothing
+serves yet is drawn faded, saying it needs a plugin, until something does. Your id is
 prefixed with your folder name, so offering a <code>simple</code> cannot collide with anybody else's.</p>
 <h3 id="when-somebody-else-serves-your-step">When somebody else serves your step<a class="headerlink" href="#when-somebody-else-serves-your-step" title="Permanent link">&para;</a></h3>
 <p>Two plugins declaring one step is supported — it is how one replaces another. <strong>The one switched

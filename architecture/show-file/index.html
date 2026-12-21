@@ -1049,7 +1049,7 @@ never leaves half a change behind.</p>
 </tr>
 <tr>
 <td><code>clip</code></td>
-<td>A piece of audio on a track, with its source file and position.</td>
+<td>A piece of audio on a track: its source file, the recording it was first given, and its position.</td>
 </tr>
 <tr>
 <td><code>chapter</code></td>
@@ -1146,8 +1146,8 @@ know the other exists.</p>
 <p>One <code>Show</code> object owns the connection and serialises every write, so two things writing at once --
 the window and a plugin's thread -- cannot interleave a half-finished edit. Plugins use the same
 object rather than opening the file themselves, which is what makes that promise hold.</p>
-<p>That serialising is also where a subtle bug lived: a write that released the lock before the
-caller had read its result would hand back rows another thread had already moved on from. It
+<p>That serialising is also where a subtle bug lived: a statement whose rows were fetched after
+the lock was released could come back missing, or holding another thread's rows. It
 failed about one run in three, and the tests that catch it are in <code>tests/test_show.py</code>.</p>
 <h2 id="moving-a-show">Moving a show<a class="headerlink" href="#moving-a-show" title="Permanent link">&para;</a></h2>
 <p>Nothing in the database holds an absolute path. A clip points at <code>episodes/14-…/camille.wav</code>
