@@ -14,6 +14,8 @@ machine.
 Development is funded by the [NLnet Foundation](https://nlnet.nl/project/Podlibre/) and
 [Ad Aures](https://adaures.com/). Licensed under the [GPLv3](LICENSE).
 
+![The home page: recent podcasts and recent episodes, each with the state of its steps](docs/assets/screenshots/home.png)
+
 ## ✨ What makes it different
 
 **The plugin API is the application.** Importing a feed, reducing noise, transcribing, writing
@@ -56,6 +58,8 @@ later one plugs into. What works right now:
   covers, transcripts, chapters. A back catalogue is gigabytes, so an import you stop can be
   finished afterwards rather than started again
 - **Keep shows as folders** you can move, copy and back up, each with its own database file
+- **Clean up a recording** — noise reduction, compression, peak and loudness normalisation, in
+  one pass that writes a new file and leaves the original as it was
 - **Work through the editing workflow** — sixteen activities in eight phases, each one knowing
   whether it is done by asking the data rather than by a flag that can lie
 - **Listen to an episode while you work** — a player in the drawer at the foot of the window:
@@ -69,12 +73,18 @@ later one plugs into. What works right now:
   page, every podcast in the library and every episode of the open one, each showing its own
   shortcut
 - **Bookmark an episode to come back to**, stored in the show so it travels with it
+- **Install a plugin** from a zip file or a folder, on the Plugins screen. Two small ones to
+  try it with are in [`samples/`](samples/)
 - **Write a plugin** against the same public API the shipped ones use, from a template with tests
 - **Read it in your language** — English, French, German, Dutch, Italian and Spanish, all six
   written
 - **Switch between a light and a dark theme**, each one fourteen colours in a file
 - **Set how large the text is** — nine, ten, twelve or fourteen points, and every size in the
   interface follows it
+
+![An episode on its workflow: the audio filters, and the tasks that ran](docs/assets/screenshots/workflow.png)
+
+![The Prompt, open on its commands and the podcasts in the library](docs/assets/screenshots/prompt.png)
 
 And what it does **not** do yet, stated plainly rather than implied:
 
@@ -89,6 +99,10 @@ And what it does **not** do yet, stated plainly rather than implied:
 Transcription, audio editing, music, chapters and publishing to a host are already steps the
 workflow engine knows, so the shape of the whole thing is in the code before all of it is built.
 No shipped workflow holds a step until something serves it. Language models have no step.
+
+Please be patient with us: this is one milestone of six, and the next features are coming
+soon. The [roadmap](https://codeberg.org/adaures/Podlibre/milestones) shows what is being
+worked on.
 
 ## 📚 Documentation
 
