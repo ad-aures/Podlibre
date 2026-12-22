@@ -3207,6 +3207,81 @@ class TestHowAStateIsShown(WindowTestCase):
         self.assertEqual(window.player.title.text(), "Pilot")
         self.assertEqual(window.player.length(), 200)
 
+    def test_a_page_that_draws_the_sound_itself_keeps_the_drawer_shut(self):
+        """Three hundred pixels of drawer over a page of meters hides what
+        the listening was for."""
+        from PySide6.QtCore import QUrl
+
+        import tests.test_player as player_tests
+
+        made = player_tests.a_wav(os.path.join(self.tmp, "take.wav"), 0.2)
+        window = self.window()
+        self.addCleanup(window.player.player.setSource, QUrl())
+        self.assertTrue(window.play_episode("Try", [(made, 200)],
+                                            reveal=False))
+        self.assertEqual(window.panel._open, "")
+        self.assertEqual(window.player.title.text(), "Try")
+
+    def test_and_it_can_carry_on_from_the_same_word(self):
+        """One rendering of a passage swapped for another, mid-sentence."""
+        from PySide6.QtCore import QUrl
+
+        import tests.test_player as player_tests
+
+        made = player_tests.a_wav(os.path.join(self.tmp, "take.wav"), 0.2)
+        window = self.window()
+        self.addCleanup(window.player.player.setSource, QUrl())
+        with mock.patch.object(window.player, "seek") as seek:
+            window.play_episode("Try", [(made, 20_000)], at=7_000,
+                                reveal=False)
+        seek.assert_called_once_with(7_000)
+
+    def test_from_the_top_is_a_place_too(self):
+        """A passage that ran to its end, played again: zero has to mean
+        the start, and not "wherever it is"."""
+        from PySide6.QtCore import QUrl
+
+        import tests.test_player as player_tests
+
+        made = player_tests.a_wav(os.path.join(self.tmp, "take.wav"), 0.2)
+        window = self.window()
+        self.addCleanup(window.player.player.setSource, QUrl())
+        with mock.patch.object(window.player, "seek") as seek:
+            window.play_episode("Try", [(made, 20_000)], at=0)
+        seek.assert_called_once_with(0)
+
+    def test_and_with_no_place_asked_for_it_carries_on_where_it_was(self):
+        from PySide6.QtCore import QUrl
+
+        import tests.test_player as player_tests
+
+        made = player_tests.a_wav(os.path.join(self.tmp, "take.wav"), 0.2)
+        window = self.window()
+        self.addCleanup(window.player.player.setSource, QUrl())
+        with mock.patch.object(window.player, "seek") as seek:
+            window.play_episode("Try", [(made, 20_000)])
+        seek.assert_not_called()
+
+    def test_the_window_says_where_its_player_is(self):
+        from PySide6.QtCore import QUrl
+
+        import tests.test_player as player_tests
+
+        made = player_tests.a_wav(os.path.join(self.tmp, "take.wav"), 0.2)
+        window = self.window()
+        self.addCleanup(window.player.player.setSource, QUrl())
+        self.assertIsNone(window.playhead())
+        window.player.set_episode("Try", [(made, 200)])
+        files, position, _playing = window.playhead()
+        self.assertEqual(files, (made,))
+        self.assertEqual(position, 0)
+
+    def test_and_stops_it_when_asked(self):
+        window = self.window()
+        with mock.patch.object(window.player, "pause") as pause:
+            window.pause_player()
+        pause.assert_called_once_with()
+
     def test_the_player_draws_the_episodes_own_artwork(self):
         """Its own first: an episode that has a picture has it for a reason
         -- a guest, a series, a one-off."""

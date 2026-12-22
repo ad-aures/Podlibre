@@ -467,23 +467,79 @@ class Plugin:
         if hasattr(self.window, "emit_event"):
             self.window.emit_event("show_changed", {"source": self.id})
 
-    def listen(self) -> bool:
+    def listen(self, clips=None, *, title: str = "",
+               at: int | None = None, reveal: bool = True) -> bool:
         """Play the open episode in Podlibre's player, down in the drawer.
 
         A plugin does not play audio itself: there is one player in the
         window, and a page that streams its own needs a Stop button, a task
         and a progress bar that the drawer already has. Gives back whether
         there was anything to play.
+
+        *clips* is for a page with something else worth hearing -- what a
+        step would write, before it writes it: ``[(absolute path, length in
+        ms), …]``, played in that order under *title*. Left out, it is the
+        open episode, as the show has it now.
+
+        *at* starts that many milliseconds in; left out, the player carries
+        on from wherever it already is in those clips. *reveal* opens the
+        drawer on the player, which is right unless your own page is where
+        the sound is drawn; then it would cover what the listening was for.
         """
         play = getattr(self.window, "play_episode", None)
-        if play is None or self.show is None or self.episode_id is None:
+        if play is None or self.show is None:
             return False
-        clips = [(clip.path, clip.duration_ms)
-                 for clip in self.show.clips(self.episode_id)]
+        if clips is None:
+            if self.episode_id is None:
+                return False
+            clips = [(clip.path, clip.duration_ms)
+                     for clip in self.show.clips(self.episode_id)]
+        clips = list(clips)
         if not clips:
             return False
-        return bool(play(self.show.episode(self.episode_id).title, clips,
-                         self.show.directory))
+        if not title and self.episode_id is not None:
+            title = self.show.episode(self.episode_id).title
+        return bool(play(title, clips, self.show.directory,
+                         at=at, reveal=reveal))
+
+    def playhead(self):
+        """``(the files, ms into them, whether it is moving)``, or None.
+
+        Where Podlibre's player is, for a page that draws something about
+        what is playing: a level, a cursor on a waveform. The files are the
+        paths it was handed, in order, so a page can tell its own preview
+        from the episode somebody opened since. None when nothing is
+        loaded, and with a shell that has no player.
+        """
+        where = getattr(self.window, "playhead", None)
+        return where() if where is not None else None
+
+    def hush(self) -> None:
+        """Pause Podlibre's player. Nothing happens if nothing is playing."""
+        pause = getattr(self.window, "pause_player", None)
+        if pause is not None:
+            pause()
+
+    @staticmethod
+    def colour(token: str) -> str:
+        """One of the theme's colours, as ``#rrggbb``, for a widget of your
+        own that paints itself.
+
+        The stylesheet reaches everything Qt draws; it cannot reach a dial
+        or a meter drawn with a painter. Ask at the moment of painting
+        rather than once when the page is built: the theme can change while
+        your page is on screen, and a colour kept is the old theme's.
+
+        The names are a theme's fourteen -- ``window``, ``surface``,
+        ``sunk``, ``header``, ``text``, ``text_dim``, ``text_faint``,
+        ``line``, ``accent``, ``accent_text``, ``accent_soft``, ``ok``,
+        ``warn``, ``crit`` -- and the few worked out from them:
+        ``hairline``, ``focus``, and ``ok_soft``, ``warn_soft``,
+        ``crit_soft``, ``focus_soft``.
+        """
+        from .ui import theme
+
+        return theme.palette(theme.in_force())[token]
 
     def start(self, step: str) -> None:
         """Run *step* on a worker thread. Podlibre calls this; you need not.

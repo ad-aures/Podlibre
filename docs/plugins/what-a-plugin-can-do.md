@@ -122,7 +122,10 @@ On `self`, from the base class:
 | `self.say(message)` | the status line; safe from a worker thread |
 | `self.mark(button, name)` | one of Podlibre's icons on a button of yours |
 | `self.working(title, total)` | a task with progress and a Stop button |
-| `self.listen()` | play the open episode in Podlibre's player, in the drawer |
+| `self.listen(clips=None, *, title="", at=None, reveal=True)` | play in Podlibre's player, in the drawer: the open episode, or clips of your own |
+| `self.playhead()` | where that player is: `(files, ms into them, whether it is moving)`, or `None` |
+| `self.hush()` | pause that player |
+| `self.colour(token)` | one of the theme's colours as `#rrggbb`, for a widget you paint yourself |
 | `self.start(step)` | run one of your steps yourself, on a thread |
 | `self.drawing(job)` | run `job` on the thread that draws, from inside `run()` |
 | `self.tell_everyone()` | say the show changed: your own `show_changed`, then every other plugin's |
@@ -141,6 +144,36 @@ application. The names are the ones a step names its icon with — `wave`,
 desktop's theme, from the bundled PodcastFont, or painted, whichever that
 machine has. The colour is not yours to choose: it follows the theme, and the
 theme can change while your page is on screen.
+
+### `listen()`, `playhead()` and `hush()` — one player
+
+There is one player in the window and a plugin does not add a second. With no
+arguments `listen()` plays the open episode. Handed `[(absolute path, length in
+ms), …]` it plays those instead, under `title` — for a page with something of
+its own worth hearing, such as what a step *would* write before it writes it.
+`at` starts that many milliseconds in — left out, the player carries on from
+wherever it already is in those clips — and `reveal=False` leaves the drawer
+shut, which is right only when your own page is where the sound is drawn.
+
+`playhead()` is for drawing something about what is playing — a cursor on a
+wave, a meter. It gives the paths the player was handed, so you can tell your
+own preview from the episode somebody has opened since; compare them before
+you draw. `hush()` pauses, and does nothing if nothing is playing.
+
+The bundled audio filters use all three: they render a passage, hand both
+versions of it to the player, and draw their meters at the place it has
+reached.
+
+### `colour()` — for what you paint yourself
+
+A stylesheet reaches everything Qt draws and nothing you draw with a
+`QPainter`. `self.colour("accent")` is the theme's colour for that token, as
+`#rrggbb`. Ask inside `paintEvent`, not once in `build()`: the theme can change
+while your page is on screen. The tokens are a theme's fourteen — `window`,
+`surface`, `sunk`, `header`, `text`, `text_dim`, `text_faint`, `line`,
+`accent`, `accent_text`, `accent_soft`, `ok`, `warn`, `crit` — and the ones
+worked out from them: `hairline`, `focus`, `ok_soft`, `warn_soft`, `crit_soft`,
+`focus_soft`.
 
 ### `working()` — the one to read twice
 

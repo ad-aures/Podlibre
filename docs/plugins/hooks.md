@@ -184,6 +184,10 @@ decides whether to trust you.
 | `self.say(message)` | the status line; safe from a worker thread |
 | `self.mark(button, name)` | one of Podlibre's icons on a button of yours |
 | `self.working(title, total)` | a task in the Tasks tab, with progress and Stop |
+| `self.listen(clips, at=None, reveal=True)` | play in Podlibre's player: the open episode, or clips of your own |
+| `self.playhead()` | where that player is — `(files, ms, playing)` — or `None` |
+| `self.hush()` | pause it |
+| `self.colour(token)` | one of the theme's colours, for a widget you paint yourself |
 | `self.start(step)` | run a step yourself, on a thread |
 | `self.settings` | your own settings, kept between runs — or `None` |
 | `self.id`, `self.directory` | your folder name, and where your files are |
