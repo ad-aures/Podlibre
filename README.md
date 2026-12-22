@@ -59,7 +59,9 @@ later one plugs into. What works right now:
   finished afterwards rather than started again
 - **Keep shows as folders** you can move, copy and back up, each with its own database file
 - **Clean up a recording** — noise reduction, compression, peak and loudness normalisation, in
-  one pass that writes a new file and leaves the original as it was
+  one pass that writes a new file and leaves the original as it was. Hear half a minute through
+  the filters first, with level meters and a spectrum to show what they did, and start from a
+  preset or from a default of your own
 - **Work through the editing workflow** — sixteen activities in eight phases, each one knowing
   whether it is done by asking the data rather than by a flag that can lie
 - **Listen to an episode while you work** — a player in the drawer at the foot of the window:

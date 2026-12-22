@@ -700,9 +700,12 @@ several clips and a player plays one file, so they are a queue and the next star
 already in the show file, so nothing is decoded to draw it; when the decoder disagrees with a
 length, its answer replaces the guess. Opening an episode hands it to the player. Leaving one
 empties it, because a player going on playing an episode you have left says you are somewhere
-you are not. A page with a Play button on it — Import audio is the one that ships — hands the
-episode over rather than playing it itself: there is one player in the window, and two of them
-playing at once is two recordings at once.
+you are not. A page with a Play button on it hands the sound over rather than playing it itself:
+there is one player in the window, and two of them playing at once is two recordings at once.
+Two such pages ship. Import audio plays the episode. The audio filters play half a minute of it
+as the filters would leave it — a passage of their own, not the episode — and draw their meters
+at the place the player has reached, which is why they ask for the drawer to stay shut. See
+[Audio](../architecture/audio.md#listening-before-applying).
 
 **The artwork is the episode's own, or the podcast's.** Its own first, because an episode that
 has a picture has it for a reason; the podcast's when it has none, which is the usual case, since
