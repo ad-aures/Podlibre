@@ -56,6 +56,13 @@ GATE_DB = -40.0
 #: forty-five decibels above it.
 GATE_HEADROOM_DB = 12.0
 
+#: How quickly the compressor takes hold and lets go, in milliseconds.
+#: Five is inside a consonant, so a plosive is caught rather than let through
+#: and then squashed; a hundred is the length of a syllable, which is what
+#: makes the release follow the speech rather than pump against it.
+ATTACK_MS = 5.0
+RELEASE_MS = 100.0
+
 #: How far the steady background is pushed down by the spectral stage.
 #: Not to silence: a bed of very quiet hiss is what a recording sounds like,
 #: and a passage cut to digital black between words is the one artefact every
@@ -330,7 +337,8 @@ def _level(out: np.ndarray, shape: np.ndarray, hop: int) -> None:
 
 def reduce_noise(samples, rate: int, *, threshold_db: float | None = None,
                  ratio: float = 4.0,
-                 reduction_db: float = NOISE_DOWN_DB) -> np.ndarray:
+                 reduction_db: float = NOISE_DOWN_DB,
+                 highpass_hz: float = RUMBLE_HZ) -> np.ndarray:
     """Take the room out from under the words, then close the gaps.
 
     Three stages, in the order they have to go in. A high-pass first, because
@@ -345,13 +353,17 @@ def reduce_noise(samples, rate: int, *, threshold_db: float | None = None,
     the last -- which is exactly the recording somebody opens this step for.
     It is set from this recording's own floor, and never higher than
     :data:`GATE_DB`, so a loud room cannot push it up into the speech.
+
+    *highpass_hz* is where the rumble stops and the voice starts. Eighty
+    suits most voices; a deep one wants it lower, and a recording made beside
+    a road wants it higher and gives up a little chest to get it.
     """
     from pedalboard import HighpassFilter, NoiseGate, Pedalboard
 
     audio = _as_board_input(samples)
     board = Pedalboard([
-        HighpassFilter(cutoff_frequency_hz=RUMBLE_HZ),
-        HighpassFilter(cutoff_frequency_hz=RUMBLE_HZ),
+        HighpassFilter(cutoff_frequency_hz=highpass_hz),
+        HighpassFilter(cutoff_frequency_hz=highpass_hz),
     ])
     audio = board(audio, rate)
     # Measured before the spectral stage, not after. The point of the gate
@@ -375,20 +387,30 @@ def reduce_noise(samples, rate: int, *, threshold_db: float | None = None,
 
 
 def compress(samples, rate: int, *, threshold_db: float = -18.0,
-             ratio: float = 3.0) -> np.ndarray:
+             ratio: float = 3.0, attack_ms: float = ATTACK_MS,
+             release_ms: float = RELEASE_MS,
+             makeup_db: float = 0.0) -> np.ndarray:
     """Even out the difference between a shout and an aside.
 
     Gentle by the standards of music: speech that has been compressed hard is
     exhausting over an hour, and a podcast is an hour. 3:1 at -18 dBFS narrows
     the range without the result sounding processed.
-    """
-    from pedalboard import Compressor, Pedalboard
 
-    board = Pedalboard([
-        Compressor(threshold_db=threshold_db, ratio=ratio,
-                   attack_ms=5.0, release_ms=100.0),
-    ])
-    return board(_as_board_input(samples), rate)
+    *makeup_db* gives back the level the compressor took. It is followed by
+    the same brickwall limiter every other gain here is followed by, because
+    gain after a compressor is how a recording that never clipped is made to:
+    the loud parts were turned down by a ratio, and the make-up turns them
+    back up by a constant.
+    """
+    from pedalboard import BrickwallLimiter, Compressor, Gain, Pedalboard
+
+    stages = [Compressor(threshold_db=threshold_db, ratio=ratio,
+                         attack_ms=attack_ms, release_ms=release_ms)]
+    if makeup_db:
+        stages += [Gain(gain_db=makeup_db),
+                   BrickwallLimiter(ceiling_db=CEILING_DBFS, release_ms=100.0,
+                                    true_peak=True)]
+    return Pedalboard(stages)(_as_board_input(samples), rate)
 
 
 def normalise_peak(samples, *, ceiling_dbfs: float = CEILING_DBFS) -> np.ndarray:
@@ -441,6 +463,28 @@ def read(path: str):
 
     with AudioFile(path) as handle:
         return handle.read(handle.frames), int(handle.samplerate)
+
+
+def read_part(path: str, start_ms: int, length_ms: int):
+    """``(samples, rate)`` for one passage of a file, and nothing else of it.
+
+    For listening to what the filters would do before they do it: thirty
+    seconds is enough to hear, and decoding the hour around it to get them
+    is a wait before every try. Past the end, what is left is what comes
+    back -- an empty array, at the very end.
+    """
+    from pedalboard.io import AudioFile
+
+    with AudioFile(path) as handle:
+        rate = int(handle.samplerate)
+        start = min(max(0, int(start_ms * rate / 1000)), handle.frames)
+        handle.seek(start)
+        wanted = min(int(length_ms * rate / 1000), handle.frames - start)
+        if wanted <= 0:
+            # Asked for nothing, pedalboard takes it to mean the whole file
+            # and refuses.
+            return np.zeros((handle.num_channels, 0), dtype=np.float32), rate
+        return handle.read(wanted), rate
 
 
 def write(path: str, samples, rate: int) -> None:

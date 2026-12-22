@@ -303,6 +303,101 @@ class TestCompressing(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_AUDIO, "numpy or pedalboard is not installed")
+class TestSettingTheCompressor(unittest.TestCase):
+    """Its dials. Each is checked for doing what the word on it says: a
+    dial wired to the wrong parameter still turns, and still changes the
+    sound."""
+
+    def burst(self):
+        """Quiet, then suddenly loud: what an attack time is about."""
+        return np.concatenate([tone(0.5, -40.0), tone(0.5, -3.0)], axis=1)
+
+    def onset(self, audio) -> float:
+        """The peak in the first few milliseconds of the loud part."""
+        start = RATE // 2
+        return peak_db(np.asarray(audio)[:, start:start + RATE // 250])
+
+    def test_a_slow_attack_lets_the_start_of_a_word_through(self):
+        fast = filters.compress(self.burst(), RATE, threshold_db=-30.0,
+                                ratio=8.0, attack_ms=0.5)
+        slow = filters.compress(self.burst(), RATE, threshold_db=-30.0,
+                                ratio=8.0, attack_ms=80.0)
+        self.assertGreater(self.onset(slow), self.onset(fast) + 3.0)
+
+    def test_a_long_release_holds_the_level_down_afterwards(self):
+        """Loud then quiet: what follows a shout stays turned down for as
+        long as the release says."""
+        audio = np.concatenate([tone(0.5, -3.0), tone(0.5, -35.0)], axis=1)
+
+        def tail(release_ms: float) -> float:
+            after = filters.compress(audio, RATE, threshold_db=-30.0,
+                                     ratio=8.0, release_ms=release_ms)
+            start = RATE // 2 + RATE // 20
+            return rms_db(np.asarray(after)[:, start:start + RATE // 20])
+
+        self.assertLess(tail(1000.0), tail(20.0) - 3.0)
+
+    def test_make_up_gain_brings_everything_up_by_that_much(self):
+        soft = tone(2.0, -40.0)
+        plain = filters.compress(soft, RATE)
+        lifted = filters.compress(soft, RATE, makeup_db=6.0)
+        self.assertAlmostEqual(rms_db(lifted) - rms_db(plain), 6.0,
+                               delta=0.5)
+
+    def test_but_never_through_the_ceiling(self):
+        """Gain after a compressor is how a podcast gets clipped. The most
+        the dial gives, on something already loud, still ends under full
+        scale."""
+        loud = tone(2.0, -2.0)
+        lifted = filters.compress(loud, RATE, threshold_db=0.0,
+                                  makeup_db=18.0)
+        self.assertLessEqual(peak_db(lifted), filters.CEILING_DBFS + 0.5)
+
+    def test_with_no_make_up_gain_nothing_is_limited(self):
+        """The limiter is there for the gain. Without it the compressor is
+        the compressor it always was."""
+        soft = tone(1.0, -40.0)
+        self.assertAlmostEqual(
+            rms_db(filters.compress(soft, RATE, makeup_db=0.0)),
+            rms_db(soft), delta=1.0)
+
+    def test_the_timing_it_has_when_nobody_sets_it_is_for_speech(self):
+        """Fast enough to catch a consonant, slow enough not to pump."""
+        self.assertTrue(1.0 <= filters.ATTACK_MS <= 25.0)
+        self.assertTrue(50.0 <= filters.RELEASE_MS <= 250.0)
+
+
+@unittest.skipUnless(HAVE_AUDIO, "numpy or pedalboard is not installed")
+class TestSettingTheNoiseReduction(unittest.TestCase):
+    def noisy(self):
+        return speech(6.0) + hiss(6.0, -50.0)
+
+    def test_more_strength_takes_more_of_the_noise_out(self):
+        gaps = between_words(6.0)
+        light = filters.reduce_noise(self.noisy(), RATE, reduction_db=4.0)
+        heavy = filters.reduce_noise(self.noisy(), RATE, reduction_db=24.0)
+        self.assertLess(above(np.asarray(heavy)[:, when_talking(6.0)]),
+                        above(np.asarray(light)[:, when_talking(6.0)]) - 3.0)
+        self.assertLessEqual(rms_db(np.asarray(heavy)[:, gaps]),
+                             rms_db(np.asarray(light)[:, gaps]) + 0.5)
+
+    def test_the_low_cut_moves_with_its_dial(self):
+        """A hum at 120 Hz is under a cut at 200 and over one at 40."""
+        hum = tone(3.0, -20.0, hz=120.0)
+        kept = filters.reduce_noise(hum, RATE, highpass_hz=40.0,
+                                    reduction_db=0.0)
+        cut = filters.reduce_noise(hum, RATE, highpass_hz=200.0,
+                                   reduction_db=0.0)
+        self.assertLess(rms_db(cut), rms_db(kept) - 6.0)
+
+    def test_and_leaves_the_voice_above_it_alone(self):
+        voice = tone(3.0, -20.0, hz=1000.0)
+        cut = filters.reduce_noise(voice, RATE, highpass_hz=200.0,
+                                   reduction_db=0.0)
+        self.assertAlmostEqual(rms_db(cut), rms_db(voice), delta=1.5)
+
+
+@unittest.skipUnless(HAVE_AUDIO, "numpy or pedalboard is not installed")
 class TestNormalisingThePeak(unittest.TestCase):
     def test_a_quiet_recording_is_brought_up_to_the_ceiling(self):
         self.assertAlmostEqual(
