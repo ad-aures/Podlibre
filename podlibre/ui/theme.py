@@ -485,7 +485,9 @@ QMenu::separator {{
    tall with a two-pixel arrow at each end to scroll it by; as a list it is
    a box of ten with the scrollbar Podlibre draws everywhere else. */
 QComboBox {{ combobox-popup: 0; }}
-QComboBox QAbstractItemView {{
+/* The names a tag field completes from are a window of their own, not
+   inside any field, so they are named to be dressed the same. */
+QComboBox QAbstractItemView, QAbstractItemView#Suggestions {{
     background: {c['surface']};
     border: 1px solid {c['line']};
     border-radius: 8px;
@@ -494,7 +496,8 @@ QComboBox QAbstractItemView {{
        row is already filled with the accent; the dots only fray it. */
     outline: none;
 }}
-QComboBox QAbstractItemView::item {{
+QComboBox QAbstractItemView::item,
+QAbstractItemView#Suggestions::item {{
     padding: 5px 8px;
     border-radius: 6px;
     min-height: 20px;
@@ -502,11 +505,13 @@ QComboBox QAbstractItemView::item {{
 /* The value in force, which is what the list is opened to find. The accent
    itself rather than the soft ground a menu row lights up with: this one
    says "this is the answer" rather than "this is where the pointer is". */
-QComboBox QAbstractItemView::item:selected {{
+QComboBox QAbstractItemView::item:selected,
+QAbstractItemView#Suggestions::item:selected {{
     background: {c['accent']};
     color: {c['accent_text']};
 }}
-QComboBox QAbstractItemView::item:hover {{
+QComboBox QAbstractItemView::item:hover,
+QAbstractItemView#Suggestions::item:hover {{
     background: {c['accent_soft']};
     color: {c['text']};
 }}
