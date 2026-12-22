@@ -1,7 +1,7 @@
 # Italian strings for the Audio Filters plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: audio_filters 2.0.0\n"
+"Project-Id-Version: audio_filters 3.0.0\n"
 "Language: it\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -15,11 +15,17 @@ msgstr "Togliere il rumore, pareggiare il forte e il piano, e fissare il livello
 msgid "filter.reduce_noise.title"
 msgstr "Ridurre il rumore"
 
+msgid "filter.reduce_noise.short"
+msgstr "Rumore"
+
 msgid "filter.reduce_noise.hint"
 msgstr "Togliere il sibilo e il ronzio sotto la voce e fra le parole, e il rimbombo sotto."
 
 msgid "filter.compress.title"
 msgstr "Comprimere"
+
+msgid "filter.compress.short"
+msgstr "Compressore"
 
 msgid "filter.compress.hint"
 msgstr "Pareggiare la distanza fra un grido e un inciso."
@@ -27,11 +33,17 @@ msgstr "Pareggiare la distanza fra un grido e un inciso."
 msgid "filter.normalise_peak.title"
 msgstr "Normalizzare il picco"
 
+msgid "filter.normalise_peak.short"
+msgstr "Picco"
+
 msgid "filter.normalise_peak.hint"
 msgstr "Portare il momento più forte appena sotto il tetto. Non serve se si normalizza il volume, che finisce allo stesso tetto."
 
 msgid "filter.normalise_loudness.title"
 msgstr "Normalizzare il volume"
+
+msgid "filter.normalise_loudness.short"
+msgstr "Volume"
 
 msgid "filter.normalise_loudness.hint"
 msgstr "Portare tutto l'episodio al volume che gli hosting si aspettano."
@@ -39,11 +51,23 @@ msgstr "Portare tutto l'episodio al volume che gli hosting si aspettano."
 msgid "knob.reduction_db"
 msgstr "Intensità"
 
+msgid "knob.highpass_hz"
+msgstr "Taglio bassi"
+
 msgid "knob.threshold_db"
 msgstr "Soglia"
 
 msgid "knob.ratio"
 msgstr "Rapporto"
+
+msgid "knob.attack_ms"
+msgstr "Attacco"
+
+msgid "knob.release_ms"
+msgstr "Rilascio"
+
+msgid "knob.makeup_db"
+msgstr "Guadagno"
 
 msgid "knob.ceiling_dbfs"
 msgstr "Tetto"
@@ -55,10 +79,13 @@ msgid "screen.title"
 msgstr "Audio"
 
 msgid "screen.explanation"
-msgstr "Quali filtri applicare, e con quanta forza. Si applicano nell'ordine qui sotto, in una sola passata, sempre a partire dalla registrazione originale, e scrivono un file nuovo accanto a essa. Riapplicarli sostituisce quel file; l'originale non viene mai modificato."
+msgstr "Quattro filtri, nell'ordine in cui il suono li attraversa. Ascolta un passaggio prima di applicare qualcosa: la registrazione originale non viene mai modificata."
 
 msgid "screen.run"
-msgstr "Applica i filtri"
+msgstr "Applica all'episodio"
+
+msgid "screen.run.hint"
+msgstr "Passa i filtri attivi su tutto l'episodio, partendo dalla registrazione originale, e scrive un nuovo file accanto. Applicare di nuovo sostituisce quel file."
 
 msgid "screen.nothing_on"
 msgstr "Nessun filtro è attivo."
@@ -71,3 +98,126 @@ msgstr "Questo episodio non ha ancora audio."
 
 msgid "screen.applied"
 msgstr "Filtri applicati a {count} file."
+
+msgid "preset.label"
+msgstr "Preimpostazione"
+
+msgid "preset.custom"
+msgstr "Impostazioni personali"
+
+msgid "preset.mine"
+msgstr "La mia predefinita"
+
+msgid "preset.save"
+msgstr "Salva come predefinita"
+
+msgid "preset.save.hint"
+msgstr "Rende queste impostazioni il punto di partenza di un nuovo podcast. Restano su questo computer, non nel podcast."
+
+msgid "preset.saved"
+msgstr "Salvata come tua predefinita."
+
+msgid "preset.voice.title"
+msgstr "Voce — standard"
+
+msgid "preset.voice.hint"
+msgstr "Un compressore delicato e −16 LUFS: quello che serve alla maggior parte dei podcast parlati."
+
+msgid "preset.gentle.title"
+msgstr "Studio pulito — tocco leggero"
+
+msgid "preset.gentle.hint"
+msgstr "Per una registrazione già buona: quasi nessuna compressione."
+
+msgid "preset.noisy_room.title"
+msgstr "Stanza rumorosa"
+
+msgid "preset.noisy_room.hint"
+msgstr "Riduzione del rumore attiva, e taglio dei bassi più in alto."
+
+msgid "preset.interview.title"
+msgstr "Intervista — voci disuguali"
+
+msgid "preset.interview.hint"
+msgstr "Un compressore più deciso, per voci registrate a livelli diversi."
+
+msgid "preset.mono.title"
+msgstr "Voce mono (−19 LUFS)"
+
+msgid "preset.mono.hint"
+msgstr "Lo stesso volume di −16 LUFS in stereo, per un file a un solo canale."
+
+msgid "preset.broadcast.title"
+msgstr "Radiotelevisione (EBU R 128, −23 LUFS)"
+
+msgid "preset.broadcast.hint"
+msgstr "Il livello richiesto da radio e televisione."
+
+msgid "preset.loud.title"
+msgstr "Forte (−14 LUFS)"
+
+msgid "preset.loud.hint"
+msgstr "Per ascoltare dal telefono per strada, o tra una canzone e l'altra."
+
+msgid "preview.play"
+msgstr "Ascolta un passaggio"
+
+msgid "preview.play.hint"
+msgstr "Passa mezzo minuto nei filtri e lo riproduce. Nulla viene scritto nell'episodio."
+
+msgid "preview.bypass"
+msgstr "Bypass"
+
+msgid "preview.bypass.hint"
+msgstr "Ascolta il passaggio com'è stato registrato, per confrontare."
+
+msgid "preview.passage"
+msgstr "Passaggio"
+
+msgid "preview.passage.hint"
+msgstr "Quale mezzo minuto dell'episodio ascoltare."
+
+msgid "preview.title"
+msgstr "Anteprima — {title}"
+
+msgid "preview.task"
+msgstr "Elaborazione di un passaggio"
+
+msgid "preview.rendering"
+msgstr "Elaborazione…"
+
+msgid "preview.stale"
+msgstr "Le impostazioni sono cambiate da quando questo passaggio è stato elaborato."
+
+msgid "preview.none"
+msgstr "Premi riproduci per ascoltare un passaggio e vedere che cosa ne fanno i filtri."
+
+msgid "scope.before"
+msgstr "Prima"
+
+msgid "scope.after"
+msgstr "Dopo"
+
+msgid "scope.in"
+msgstr "IN"
+
+msgid "scope.out"
+msgstr "OUT"
+
+msgid "scope.reduction"
+msgstr "GR"
+
+msgid "scope.loudness"
+msgstr "LUFS"
+
+msgid "scope.curve.hint"
+msgstr "Che cosa fa il compressore: il livello in ingresso in basso, il livello in uscita sul lato."
+
+msgid "figure.loudness"
+msgstr "Volume (LUFS)"
+
+msgid "figure.peak"
+msgstr "Picco reale (dBTP)"
+
+msgid "figure.floor"
+msgstr "Rumore di fondo (dBFS)"
