@@ -169,7 +169,7 @@ msgid "preview.play"
 msgstr "Een passage beluisteren"
 
 msgid "preview.play.hint"
-msgstr "Een halve minuut door de filters halen en afspelen. Er wordt niets in de aflevering geschreven."
+msgstr "Een halve minuut door de filters halen en afspelen (spatiebalk). Er wordt niets in de aflevering geschreven."
 
 msgid "preview.rewind"
 msgstr "Terug naar het begin"
@@ -178,7 +178,7 @@ msgid "preview.rewind.hint"
 msgstr "Terug naar het begin van de passage, of van het deel dat op de golfvorm is gekozen."
 
 msgid "preview.wave.hint"
-msgstr "Klik om vanaf daar te luisteren. Sleep om een deel te kiezen en alleen dat te horen; het kruisje of Esc heft de keuze op."
+msgstr "Klik om vanaf daar te luisteren. Sleep om een deel te kiezen en het in een lus te horen; het kruisje of Esc heft de keuze op."
 
 msgid "preview.part"
 msgstr "deel {start} – {end}"

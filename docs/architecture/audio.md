@@ -128,9 +128,12 @@ honest way to judge a filter: the two files are the same length, so the swap is 
 restart. Clicking the wave plays from there.
 
 **Dragging on the wave keeps to one part of the passage**: a word that hisses, a breath, the one
-sentence a dial is being turned for. Play then starts at the start of the part and stops at its
-end, waiting there to play it again; it does not loop. Bypass, a click inside the part and a dial
-turned while listening all stay inside it. The part is let go of by the cross in its corner, by
+sentence a dial is being turned for. Play then starts at the start of the part and, at its end,
+goes round again until it is stopped: a part is chosen to hear the same words while a dial is
+turned, and that takes more than one hearing. The passage as a whole still plays once. Bypass, a
+click inside the part and a dial turned while listening all stay inside it. The page is what
+sends the player round, so a part left playing when the page is left runs on to the end of the
+passage and stops. The part is let go of by the cross in its corner, by
 **Escape** anywhere on the page, or by a click on the wave outside it, and it goes with the
 passage when the slider chooses another half minute. The page takes Escape only while there is a
 part to let go of, so the key still closes whatever else it closes.
@@ -139,6 +142,17 @@ The small button before Play goes **back to the start** — of the part when the
 passage when there is not. While something plays it plays from there; while nothing does it only
 moves the mark on the wave, and Play starts from it. Podlibre's player is moved by playing, so
 the page keeps that place itself until Play is pressed.
+
+**The space bar is Play and Stop** for as long as this page is the one showing, wherever the
+keyboard happens to be: on a dial, on the wave, in the number under a dial, in the sidebar. It is
+a shortcut of the window's rather than the button's own key, because a button takes Space only
+while it was the last thing clicked — after Bypass, Space was Bypass again, and after a click on
+the wave it was nothing. Three things follow from that. The buttons on the page are pressed with
+**Return** instead. Space pressed with the keyboard on a button elsewhere in the window, while
+this page is showing, plays the passage and does not press that button. And what a press does is
+decided by what the round button is showing, not by whether sound is coming out that instant:
+while a passage is being rendered for somebody who pressed Play, and in the moment the player
+takes to open a file, a second press is still a Stop.
 
 **Turning a dial while listening renders the passage again**, a third of a second after the hand
 is still, and carries on from the same word. With nobody listening nothing is rendered: a render

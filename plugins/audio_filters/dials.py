@@ -300,6 +300,15 @@ class Readout(QDoubleSpinBox):
         self.setStyleSheet("QDoubleSpinBox { border: none; "
                            "background: transparent; padding: 1px 0; }")
 
+    def event(self, event):
+        # A box that takes typing takes Space as typing, and keeps it from
+        # the page, where it is Play. A space is no part of a number.
+        if (event.type() == QEvent.Type.ShortcutOverride
+                and event.key() == Qt.Key.Key_Space):
+            event.ignore()
+            return False
+        return super().event(event)
+
     def fit(self) -> None:
         """Take the width of the longest figure, in the font it now has.
 

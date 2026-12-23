@@ -980,25 +980,77 @@ class TestOnePartOfThePassage(AudioPluginTestCase):
         self.plugin._tick()
         self.assertTrue(self.shell.playing)
 
-    def test_and_stops_there_waiting_at_its_start(self):
+    def test_and_at_its_end_goes_round_again(self):
         self.listen()
         self.plugin.wave.select(self.PART)
+        played = len(self.shell.played)
         self.shell.position = 3010
         self.plugin._tick()
-        self.assertFalse(self.shell.playing)
-        self.assertFalse(self.plugin._listening)
-        self.plugin._tick()
-        self.assertFalse(self.plugin.play_button.playing)
-        self.assertAlmostEqual(self.plugin.wave._head, 0.2, delta=0.001)
-
-    def test_play_again_is_the_part_again(self):
-        self.listen()
-        self.plugin.wave.select(self.PART)
-        self.shell.position = 3010
-        self.plugin._tick()
-        self.plugin.toggle_preview()
+        self.assertEqual(len(self.shell.played), played + 1)
         self.assertEqual(self.shell.played[-1]["at"], 1000)
         self.assertTrue(self.shell.playing)
+        self.assertTrue(self.plugin._listening)
+        self.plugin._tick()
+        self.assertTrue(self.plugin.play_button.playing)
+
+    def test_and_again_for_as_long_as_nobody_stops_it(self):
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        played = len(self.shell.played)
+        for _round in range(3):
+            self.shell.position = 3010
+            self.plugin._tick()
+            self.assertEqual(self.shell.position, 1000)
+        self.assertEqual(len(self.shell.played), played + 3)
+
+    def test_a_part_up_to_the_end_goes_round_before_the_player_runs_out(self):
+        """At the very end the player has stopped, and starting it again
+        is a click where there should be a loop."""
+        self.listen()
+        self.plugin.wave.select((0.6, 1.0))
+        self.shell.position = 4900
+        self.plugin._tick()
+        self.assertEqual(self.shell.played[-1]["at"], 3000)
+
+    def test_and_if_the_player_ran_out_first_it_goes_round_all_the_same(self):
+        self.listen()
+        self.plugin.wave.select((0.6, 1.0))
+        self.shell.position = 4000
+        self.plugin._tick()
+        self.shell.position, self.shell.playing = 5000, False
+        self.plugin._tick()
+        self.assertEqual(self.shell.played[-1]["at"], 3000)
+        self.assertTrue(self.shell.playing)
+
+    def test_stopped_inside_it_play_carries_on_from_there(self):
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        self.shell.position = 2000
+        self.plugin._tick()
+        self.stop()
+        self.assertFalse(self.shell.playing)
+        self.plugin.toggle_preview()
+        self.assertEqual(self.shell.played[-1]["at"], 2000)
+
+    def test_stopped_it_does_not_start_again_by_itself(self):
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        self.shell.position = 2990
+        self.stop()
+        self.shell.position = 3010          # where the player came to rest
+        self.plugin._tick()
+        self.assertFalse(self.shell.playing)
+
+    def test_the_passage_as_a_whole_plays_once(self):
+        self.listen()
+        self.plugin._tick()
+        played = len(self.shell.played)
+        self.shell.position, self.shell.playing = 5000, False
+        self.plugin._moved_at -= 5.0        # and it has stayed stopped
+        self.plugin._tick()
+        self.plugin._tick()
+        self.assertEqual(len(self.shell.played), played)
+        self.assertFalse(self.plugin._listening)
 
     def test_a_click_inside_it_is_heard_from_there(self):
         self.listen()
@@ -1075,7 +1127,179 @@ class TestOnePartOfThePassage(AudioPluginTestCase):
         self.assertEqual(self.plugin.passage_span.text(), whole)
 
 
+class TestTheSpaceBar(AudioPluginTestCase):
+    """Space is Play and Stop wherever the keyboard happens to be, and a
+    press is never lost or taken for its opposite."""
+
+    def space(self) -> None:
+        self.plugin._space.activated.emit()
+
+    def test_it_is_the_windows_and_not_one_buttons(self):
+        """A button takes Space only while it was the last thing clicked:
+        after Bypass, Space was Bypass again."""
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QKeySequence
+
+        space = self.plugin._space
+        self.assertEqual(space.key(), QKeySequence(Qt.Key.Key_Space))
+        self.assertEqual(space.context(), Qt.ShortcutContext.WindowShortcut)
+        # On the page, so Qt keeps it quiet while another page is showing.
+        self.assertIs(space.parent(), self.plugin.page)
+
+    def test_held_down_it_is_pressed_once(self):
+        self.assertFalse(self.plugin._space.autoRepeat())
+
+    def test_it_plays_and_it_stops_and_it_carries_on(self):
+        self.addCleanup(self.plugin._forget_the_passage)
+        self.space()
+        self.wait_for_the_passage()
+        self.assertTrue(self.shell.playing)
+        self.shell.position = 1800
+        self.space()
+        self.assertFalse(self.shell.playing)
+        self.space()
+        self.assertTrue(self.shell.playing)
+        self.assertEqual(self.shell.played[-1]["at"], 1800)
+
+    def test_pressed_again_while_it_renders_it_is_a_stop(self):
+        """Nothing is moving yet, and a second press still means Stop:
+        taken for Play, it started the render over and played anyway."""
+        self.addCleanup(self.plugin._forget_the_passage)
+        asked = self.plugin._asked
+        self.space()
+        self.assertTrue(self.plugin._busy)
+        self.space()
+        self.assertFalse(self.plugin._listening)
+        self.wait_for_the_passage()
+        self.assertEqual(self.shell.played, [])
+        self.assertEqual(self.plugin._asked, asked + 1)
+
+    def test_and_a_third_time_it_plays_what_was_already_being_rendered(self):
+        self.addCleanup(self.plugin._forget_the_passage)
+        asked = self.plugin._asked
+        self.space()
+        self.space()
+        self.space()
+        self.wait_for_the_passage()
+        self.assertEqual(len(self.shell.played), 1)
+        self.assertEqual(self.plugin._asked, asked + 1)  # not rendered twice
+
+    def test_unless_a_dial_was_turned_in_between(self):
+        self.addCleanup(self.plugin._forget_the_passage)
+        asked = self.plugin._asked
+        self.space()
+        self.space()
+        self.turn("compress", "ratio", 6.0)
+        self.space()
+        self.assertEqual(self.plugin._asked, asked + 2)
+        self.wait_for_the_passage()
+        self.assertTrue(self.shell.playing)
+        self.assertFalse(self.plugin._stale())
+
+    def test_while_it_renders_for_somebody_the_button_is_a_stop(self):
+        self.addCleanup(self.plugin._forget_the_passage)
+        self.space()
+        self.plugin._tick()
+        self.assertTrue(self.plugin.play_button.playing)
+        self.assertTrue(self.plugin.play_button.busy)
+        self.space()
+        self.plugin._tick()
+        self.assertFalse(self.plugin.play_button.playing)
+        self.wait_for_the_passage()
+
+    def test_pressed_while_the_player_opens_a_file_it_is_a_stop(self):
+        """Said to be stopped, and about to go on: a press taken for Play
+        there started the passage again instead of stopping it."""
+        self.listen()
+        played = len(self.shell.played)
+        self.shell.playing = False               # the file is being opened
+        self.space()
+        self.assertEqual(len(self.shell.played), played)
+        self.assertFalse(self.plugin._listening)
+
+    def test_but_a_player_that_never_started_does_not_swallow_a_press(self):
+        import time
+
+        self.listen()
+        played = len(self.shell.played)
+        self.shell.playing = False
+        self.plugin._moved_at = time.monotonic() - 5.0
+        self.space()
+        self.assertEqual(len(self.shell.played), played + 1)
+        self.assertTrue(self.shell.playing)
+
+    def test_the_button_and_the_key_never_disagree(self):
+        """What the button shows is what a press does."""
+        self.listen()
+        for playing in (True, False, True):
+            self.shell.playing = playing
+            self.plugin._moved_at = 0.0
+            self.plugin._listening = playing
+            self.plugin._tick()
+            shown = self.plugin.play_button.playing
+            self.space()
+            self.assertEqual(self.shell.playing, not shown)
+
+    def test_a_number_being_typed_does_not_keep_the_space_bar(self):
+        """A box that takes typing takes Space as typing."""
+        from PySide6.QtCore import QEvent, Qt
+        from PySide6.QtGui import QKeyEvent
+
+        box = self.plugin.controls[("compress", "ratio")].box
+        space = QKeyEvent(QEvent.Type.ShortcutOverride, Qt.Key.Key_Space,
+                          Qt.KeyboardModifier.NoModifier, " ")
+        space.ignore()
+        box.event(space)
+        self.assertFalse(space.isAccepted())
+        digit = QKeyEvent(QEvent.Type.ShortcutOverride, Qt.Key.Key_5,
+                          Qt.KeyboardModifier.NoModifier, "5")
+        digit.ignore()
+        box.event(digit)
+        self.assertTrue(digit.isAccepted())             # still typed
+
+    def test_every_button_on_the_page_is_pressed_by_return_instead(self):
+        """Space was how the keyboard pressed them."""
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QKeySequence, QShortcut
+
+        buttons = [self.plugin.rewind, self.plugin.play_button,
+                   self.plugin.bypass, self.plugin.save_default,
+                   self.plugin.run_button, *self.plugin.boxes.values()]
+        for button in buttons:
+            keys = {shortcut.key() for shortcut in button.findChildren(
+                        QShortcut)
+                    if shortcut.context()
+                    == Qt.ShortcutContext.WidgetShortcut}
+            self.assertEqual(keys, {QKeySequence(Qt.Key.Key_Return),
+                                    QKeySequence(Qt.Key.Key_Enter)})
+
+    def test_return_on_a_filters_switch_switches_it(self):
+        from PySide6.QtGui import QShortcut
+
+        switch = self.plugin.boxes["compress"]
+        was = switch.isChecked()
+        for pressed in switch.findChildren(QShortcut):      # Return, Enter
+            pressed.activated.emit()
+            self.assertNotEqual(switch.isChecked(), was)
+            was = switch.isChecked()
+
+    def test_with_no_audio_there_is_no_start_to_go_back_to(self):
+        self.plugin._measure_the_slider()
+        self.assertTrue(self.plugin.rewind.isEnabled())
+        for clip in self.show.clips(self.episode.id):
+            self.show.remove_clip(clip.id)
+        self.plugin._measure_the_slider()
+        self.assertFalse(self.plugin.rewind.isEnabled())
+        self.assertFalse(self.plugin.play_button.isEnabled())
+
+
 class TestGoingBackToTheStart(AudioPluginTestCase):
+    def setUp(self):
+        super().setUp()
+        # The page was built before it was given the episode, and a button
+        # that is greyed out is not pressed by a click.
+        self.plugin._measure_the_slider()
+
     def test_while_it_plays_it_plays_from_the_start(self):
         self.listen()
         self.shell.position = 3000

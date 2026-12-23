@@ -27,9 +27,10 @@ import time
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QKeySequence, QPainter, QPen, QShortcut
-from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout,
-                               QLabel, QPushButton, QScrollArea, QSizePolicy,
-                               QSlider, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QComboBox, QFrame,
+                               QGridLayout, QHBoxLayout, QLabel, QPushButton,
+                               QScrollArea, QSizePolicy, QSlider, QVBoxLayout,
+                               QWidget)
 
 from podlibre import fields as F
 from podlibre.plugin import Field, Plugin, Step
@@ -71,6 +72,10 @@ FRAME_MS = 33
 #: the moment it takes to open it, and a page that took that for somebody
 #: pressing Stop stopped listening every time a dial was turned.
 GRACE = 0.6
+#: How long before the end of the passage a part that runs up to it goes
+#: round again, in milliseconds: at the very end the player has stopped,
+#: and starting it again is a click where there should be a loop.
+LOOP_EARLY_MS = 120
 
 
 def written_as(source: str, suffix: str) -> str:
@@ -223,6 +228,9 @@ class AudioFiltersPlugin(Plugin):
         self._was_playing = False
         #: When the player was last known to be moving on this passage.
         self._moved_at = 0.0
+        #: Which passage is being rendered and with what settings, to
+        #: tell a rendering under way from the one Play would ask for.
+        self._wanted = None
         #: Where Play starts from next, in milliseconds into the passage,
         #: when that is not where the player stopped: sent back to the
         #: start, or to the start of the part just chosen. Podlibre's
@@ -276,6 +284,22 @@ class AudioFiltersPlugin(Plugin):
             Qt.ShortcutContext.WidgetWithChildrenShortcut)
         self._escape.activated.connect(lambda: self.wave.select(None))
         self._escape.setEnabled(False)
+
+        # The space bar is Play and Stop, as it is on every machine that
+        # plays sound. A shortcut of the window's and not the button's
+        # own key: a button takes Space only while it is the last thing
+        # clicked, so Space after Bypass was Bypass again, and Space after
+        # a click on the wave was nothing at all. Qt keeps a shortcut
+        # whose widget is hidden quiet, so this is Play only while this
+        # page is the one showing.
+        self._space = QShortcut(QKeySequence(Qt.Key.Key_Space), page)
+        self._space.setContext(Qt.ShortcutContext.WindowShortcut)
+        self._space.setAutoRepeat(False)    # held down, it is pressed once
+        self._space.activated.connect(self.toggle_preview)
+        # Which leaves the buttons here without a key, so Return is theirs.
+        for button in page.findChildren(QAbstractButton):
+            if button.focusPolicy() != Qt.FocusPolicy.NoFocus:
+                self._on_return(button)
 
         self.retranslate()
         self._fill()
@@ -563,6 +587,14 @@ class AudioFiltersPlugin(Plugin):
         self._followed()
         self._name_the_preset(values)
 
+    @staticmethod
+    def _on_return(button) -> None:
+        """Return and Enter press *button* while the keyboard is on it."""
+        for key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            pressed = QShortcut(QKeySequence(key), button)
+            pressed.setContext(Qt.ShortcutContext.WidgetShortcut)
+            pressed.activated.connect(button.click)
+
     def _enable(self, one: AFilter) -> None:
         """A filter that is off does not take numbers."""
         on = self.boxes[one.id].isChecked()
@@ -697,7 +729,8 @@ class AudioFiltersPlugin(Plugin):
         self.passage.setRange(0, max(0, total - preview.LENGTH_MS))
         self.passage.blockSignals(was)
         there = total > 0
-        for widget in (self.play_button, self.bypass, self.passage):
+        for widget in (self.rewind, self.play_button, self.bypass,
+                       self.passage):
             widget.setEnabled(there)
         self._say_where()
 
@@ -794,13 +827,23 @@ class AudioFiltersPlugin(Plugin):
             self._render()
 
     def toggle_preview(self) -> None:
-        """Play, or stop: what the round button does."""
+        """Play, or stop: what the round button and the space bar do.
+
+        Which of the two is decided by what the button is showing, not by
+        whether sound is coming out this instant: while a passage is being
+        rendered for somebody who pressed Play, and in the moment the
+        player takes to open a file, nothing is moving and a second press
+        still means Stop.
+        """
         heard = self._where()
-        if heard is not None and heard[1]:
+        if self._going(heard):
             self._listening = False
             self.hush()
             return
         self._listening = True
+        if self._busy and self._wanted == (self.passage.value(),
+                                           self.stored()):
+            return      # what is being rendered is what would be asked for
         if self._rendering is None or self._stale():
             self._render()
         else:
@@ -808,6 +851,24 @@ class AudioFiltersPlugin(Plugin):
             # goes back to the start if that has run out.
             self._play(self._cue if self._cue is not None
                        else heard[0] if heard is not None else 0)
+
+    def _going(self, heard, now: float | None = None) -> bool:
+        """Whether, as far as anybody at the page can tell, it is playing.
+
+        Moving; or about to, because the passage is being rendered for
+        whoever pressed Play; or between two files, said to be stopped and
+        about to go on -- only while the player still has this page's
+        passage, because handed anything else it has not paused, it has
+        left.
+        """
+        if heard is not None and heard[1]:
+            return True
+        if not self._listening:
+            return False
+        if self._busy:
+            return True
+        now = time.monotonic() if now is None else now
+        return heard is not None and now - self._moved_at < GRACE
 
     # ---- one part of the passage ------------------------------------------
     def _part(self):
@@ -875,6 +936,7 @@ class AudioFiltersPlugin(Plugin):
         self._asked += 1
         asked = self._asked
         self._busy = True
+        self._wanted = (start, values)
         self._say_where()
         tasks = self.tasks
 
@@ -1025,15 +1087,25 @@ class AudioFiltersPlugin(Plugin):
         playing = heard is not None and heard[1]
         if playing:
             self._moved_at = now
-        # Between two files: said to be stopped, and about to go on. Only
-        # while the player still has this page's passage -- handed anything
-        # else, it has not paused, it has left.
+        # Between two files: said to be stopped, and about to go on.
         between = (heard is not None and not playing and self._listening
                    and now - self._moved_at < GRACE)
         if self._busy:
             self.play_button.turn = (now * 320.0) % 360.0
             self.play_button.update()
-        self.play_button.show_as(playing or between, self._busy)
+        # The square whenever a press would stop it: `toggle_preview` asks
+        # the same question, so the button never shows one thing and does
+        # the other.
+        self.play_button.show_as(self._going(heard, now), self._busy)
+        part = self._part()
+        if (part is not None and not playing and self._was_playing
+                and self._listening and heard is not None
+                and heard[0] >= part[1] - 150):
+            # The part runs to the end of the passage and the player got
+            # there first: round again all the same, and at once -- asked
+            # before the wait below, which would be a silence in the loop.
+            self._play(part[0])
+            return
         if between:
             return                      # hold the frame that is drawn
 
@@ -1059,13 +1131,12 @@ class AudioFiltersPlugin(Plugin):
         self._was_playing = True
         analysis = self._rendering.analysis
         ms = self._smoothly(heard[0])
-        part = self._part()
-        if part is not None and ms >= part[1]:
-            # The end of the part: stop there, and wait at its start for
-            # whoever wants to hear it again.
-            self._listening = False
-            self._cue = part[0]
-            self.hush()
+        if part is not None and ms >= min(
+                part[1], self._rendering.length_ms - LOOP_EARLY_MS):
+            # The end of the part: round again, until somebody stops it.
+            # A part is chosen to hear the same words while a dial is
+            # turned, and that takes more than one hearing.
+            self._play(part[0])
             return
         at = analysis.reading_at(ms)
         before, after = analysis.before, analysis.after

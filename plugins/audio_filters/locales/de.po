@@ -169,7 +169,7 @@ msgid "preview.play"
 msgstr "Eine Passage anhören"
 
 msgid "preview.play.hint"
-msgstr "Eine halbe Minute durch die Filter schicken und abspielen. In die Episode wird nichts geschrieben."
+msgstr "Eine halbe Minute durch die Filter schicken und abspielen (Leertaste). In die Episode wird nichts geschrieben."
 
 msgid "preview.rewind"
 msgstr "Zurück zum Anfang"
@@ -178,7 +178,7 @@ msgid "preview.rewind.hint"
 msgstr "Zurück zum Anfang des Abschnitts oder des auf der Wellenform gewählten Teils."
 
 msgid "preview.wave.hint"
-msgstr "Klicken, um ab dort zu hören. Ziehen, um einen Teil zu wählen und nur diesen zu hören; das Kreuz oder Esc hebt die Auswahl auf."
+msgstr "Klicken, um ab dort zu hören. Ziehen, um einen Teil zu wählen und in Schleife zu hören; das Kreuz oder Esc hebt die Auswahl auf."
 
 msgid "preview.part"
 msgstr "Teil {start} – {end}"
