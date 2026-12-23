@@ -231,6 +231,14 @@ by convention — the same name as the Wayland `app_id` the window reports, whic
 window carry the right icon. Once released neither must change, because systems key a user's
 permissions and settings to them.
 
+## 🔏 Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
+[SignPath Foundation](https://signpath.org/). Podlibre 0.1.0 is not signed. Who may change
+the code, who approves a signed release and how the binary is built are in the
+[code signing policy](https://docs.podlibre.org/project/code-signing/); the privacy policy
+is at [podlibre.org/privacy](https://podlibre.org/privacy/).
+
 ## 🤝 Contributing
 
 The project is for podcasters, and it is meant to be contributed to by them. If you can read
