@@ -446,6 +446,17 @@ class TestApplyingAStep(AudioPluginTestCase):
         self.assertIsNotNone(value)
         self.assertAlmostEqual(float(value), filters_target(), delta=1.0)
 
+    def test_what_is_recorded_is_the_nearest_whole_number(self):
+        """A number field keeps whole numbers by cutting, so -17.7 handed
+        over as it was came back as -17: a unit louder than the truth."""
+        from audio_filters import loudness
+
+        self.only("normalise_loudness")
+        with mock.patch.object(loudness, "integrated", return_value=-17.68):
+            self.run_step()
+        self.assertEqual(
+            self.show.field(F.EPISODE, self.episode.id, "loudness_lufs"), -18)
+
     def test_a_task_is_registered_so_it_can_be_watched_and_stopped(self):
         self.only("compress")
         self.run_step()

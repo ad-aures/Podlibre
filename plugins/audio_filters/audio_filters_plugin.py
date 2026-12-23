@@ -1065,5 +1065,9 @@ class AudioFiltersPlugin(Plugin):
 
         measured = loudness.integrated(samples, rate)
         if measured is not None:
+            # To the nearest whole number here, because a number field
+            # keeps whole numbers and gets there by cutting: handed -17.7
+            # it kept -17, and the page said an episode was a unit louder
+            # than it was.
             show.set_field(F.EPISODE, self.episode_id, "loudness_lufs",
-                           round(measured, 1))
+                           round(measured))
