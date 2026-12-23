@@ -324,6 +324,25 @@ class TestTheMacBuild(unittest.TestCase):
             self.assertIn("`org.podlibre.podlibre`", handle.read())
 
 
+
+class TestTheWindowsBuild(unittest.TestCase):
+    """Windows shows a file's name and version under Properties, and a code
+    signing service refuses a file that does not carry them."""
+
+    def setUp(self):
+        with open(SPEC, encoding="utf-8") as handle:
+            self.spec = handle.read()
+
+    def test_the_file_says_what_it_is(self):
+        self.assertIn("StringStruct('ProductName', 'Podlibre')", self.spec)
+        self.assertIn("version=windows_properties()", self.spec)
+
+    def test_its_version_is_the_applications_own(self):
+        """Written once, in the package, or the two drift apart."""
+        for field in ("ProductVersion", "FileVersion"):
+            self.assertIn(f"StringStruct('{field}', __version__)", self.spec)
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -138,6 +138,34 @@ def icon_for_this_platform():
     return path if os.path.exists(path) else None
 
 
+def windows_properties():
+    """What Windows shows under Properties, and what a code signing service
+    checks before it signs: the product's name, and one version everywhere."""
+    if sys.platform != 'win32':
+        return None
+    from PyInstaller.utils.win32.versioninfo import (
+        FixedFileInfo, StringFileInfo, StringStruct, StringTable,
+        VarFileInfo, VarStruct, VSVersionInfo)
+    sys.path.insert(0, project_root)
+    from podlibre import __version__
+    numbers = tuple(int(part) for part in __version__.split('.')) + (0,)
+    return VSVersionInfo(
+        ffi=FixedFileInfo(filevers=numbers, prodvers=numbers),
+        kids=[
+            # 0409 and 04B0: American English, Unicode.
+            StringFileInfo([StringTable('040904B0', [
+                StringStruct('CompanyName', 'ad aures'),
+                StringStruct('FileDescription', 'Podlibre'),
+                StringStruct('FileVersion', __version__),
+                StringStruct('InternalName', 'podlibre'),
+                StringStruct('OriginalFilename', 'podlibre.exe'),
+                StringStruct('ProductName', 'Podlibre'),
+                StringStruct('ProductVersion', __version__),
+            ])]),
+            VarFileInfo([VarStruct('Translation', [0x0409, 0x04B0])]),
+        ])
+
+
 executable = dict(
     name='podlibre',
     debug=False,
@@ -154,6 +182,7 @@ executable = dict(
     codesign_identity=None,
     entitlements_file=None,
     icon=icon_for_this_platform(),
+    version=windows_properties(),
 )
 
 if sys.platform == 'darwin':

@@ -76,3 +76,4 @@ nav:
   - Project:
       - Roadmap: project/roadmap.md
       - Milestone 1: project/milestone-1.md
+      - Code signing policy: project/code-signing.md
