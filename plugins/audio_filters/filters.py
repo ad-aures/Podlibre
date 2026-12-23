@@ -56,6 +56,30 @@ GATE_DB = -40.0
 #: forty-five decibels above it.
 GATE_HEADROOM_DB = 12.0
 
+#: How near the target the loudness has to land before the gain is left
+#: alone: a tenth of a unit, which is what the EBU asks a meter to be within.
+CLOSE_ENOUGH_LU = 0.1
+
+#: How many times the gain may be tried. Each try is the whole episode
+#: through the limiter again -- about half a minute for an hour of audio --
+#: so this is a bound on waiting as much as on arithmetic. Three is what a
+#: recording with sharp peaks takes; five leaves room.
+MOST_TRIES = 5
+
+#: How far past the measured gain the limiter may be pushed to make up what
+#: it took back, in decibels. Up to here it is shaving consonants; much
+#: further and it is holding the whole programme down, which is heard as
+#: pumping. A recording that would need more is left short of the target,
+#: where the page shows it, rather than crushed to reach it.
+MOST_PUSH_DB = 6.0
+
+#: How quickly the compressor takes hold and lets go, in milliseconds.
+#: Five is inside a consonant, so a plosive is caught rather than let through
+#: and then squashed; a hundred is the length of a syllable, which is what
+#: makes the release follow the speech rather than pump against it.
+ATTACK_MS = 5.0
+RELEASE_MS = 100.0
+
 #: How far the steady background is pushed down by the spectral stage.
 #: Not to silence: a bed of very quiet hiss is what a recording sounds like,
 #: and a passage cut to digital black between words is the one artefact every
@@ -330,7 +354,8 @@ def _level(out: np.ndarray, shape: np.ndarray, hop: int) -> None:
 
 def reduce_noise(samples, rate: int, *, threshold_db: float | None = None,
                  ratio: float = 4.0,
-                 reduction_db: float = NOISE_DOWN_DB) -> np.ndarray:
+                 reduction_db: float = NOISE_DOWN_DB,
+                 highpass_hz: float = RUMBLE_HZ) -> np.ndarray:
     """Take the room out from under the words, then close the gaps.
 
     Three stages, in the order they have to go in. A high-pass first, because
@@ -345,13 +370,17 @@ def reduce_noise(samples, rate: int, *, threshold_db: float | None = None,
     the last -- which is exactly the recording somebody opens this step for.
     It is set from this recording's own floor, and never higher than
     :data:`GATE_DB`, so a loud room cannot push it up into the speech.
+
+    *highpass_hz* is where the rumble stops and the voice starts. Eighty
+    suits most voices; a deep one wants it lower, and a recording made beside
+    a road wants it higher and gives up a little chest to get it.
     """
     from pedalboard import HighpassFilter, NoiseGate, Pedalboard
 
     audio = _as_board_input(samples)
     board = Pedalboard([
-        HighpassFilter(cutoff_frequency_hz=RUMBLE_HZ),
-        HighpassFilter(cutoff_frequency_hz=RUMBLE_HZ),
+        HighpassFilter(cutoff_frequency_hz=highpass_hz),
+        HighpassFilter(cutoff_frequency_hz=highpass_hz),
     ])
     audio = board(audio, rate)
     # Measured before the spectral stage, not after. The point of the gate
@@ -375,20 +404,30 @@ def reduce_noise(samples, rate: int, *, threshold_db: float | None = None,
 
 
 def compress(samples, rate: int, *, threshold_db: float = -18.0,
-             ratio: float = 3.0) -> np.ndarray:
+             ratio: float = 3.0, attack_ms: float = ATTACK_MS,
+             release_ms: float = RELEASE_MS,
+             makeup_db: float = 0.0) -> np.ndarray:
     """Even out the difference between a shout and an aside.
 
     Gentle by the standards of music: speech that has been compressed hard is
     exhausting over an hour, and a podcast is an hour. 3:1 at -18 dBFS narrows
     the range without the result sounding processed.
-    """
-    from pedalboard import Compressor, Pedalboard
 
-    board = Pedalboard([
-        Compressor(threshold_db=threshold_db, ratio=ratio,
-                   attack_ms=5.0, release_ms=100.0),
-    ])
-    return board(_as_board_input(samples), rate)
+    *makeup_db* gives back the level the compressor took. It is followed by
+    the same brickwall limiter every other gain here is followed by, because
+    gain after a compressor is how a recording that never clipped is made to:
+    the loud parts were turned down by a ratio, and the make-up turns them
+    back up by a constant.
+    """
+    from pedalboard import BrickwallLimiter, Compressor, Gain, Pedalboard
+
+    stages = [Compressor(threshold_db=threshold_db, ratio=ratio,
+                         attack_ms=attack_ms, release_ms=release_ms)]
+    if makeup_db:
+        stages += [Gain(gain_db=makeup_db),
+                   BrickwallLimiter(ceiling_db=CEILING_DBFS, release_ms=100.0,
+                                    true_peak=True)]
+    return Pedalboard(stages)(_as_board_input(samples), rate)
 
 
 def normalise_peak(samples, *, ceiling_dbfs: float = CEILING_DBFS) -> np.ndarray:
@@ -407,25 +446,9 @@ def normalise_peak(samples, *, ceiling_dbfs: float = CEILING_DBFS) -> np.ndarray
     return audio * (10 ** (ceiling_dbfs / 20) / peak)
 
 
-def normalise_loudness(samples, rate: int, *, target_lufs: float = TARGET_LUFS,
-                       ceiling_dbfs: float = CEILING_DBFS) -> np.ndarray:
-    """Bring the whole episode to the loudness hosts expect.
-
-    The measurement is gated, so pauses do not drag it down -- see
-    :mod:`loudness`. A limiter follows the gain, because a quiet recording
-    brought up by twelve decibels would otherwise clip on its loudest consonant
-    and no amount of care in the measurement would save it.
-
-    Audio with no measurable loudness -- silence, or shorter than one 400 ms
-    block -- is returned untouched rather than being given the enormous gain
-    that "very quiet" would imply.
-    """
+def _levelled(audio, rate: int, gain_db: float, ceiling_dbfs: float):
+    """*audio* with *gain_db* applied and held under the ceiling."""
     from pedalboard import BrickwallLimiter, Gain, Pedalboard
-
-    audio = _as_board_input(samples)
-    gain_db = loudness.gain_towards(audio, rate, target_lufs)
-    if gain_db == 0.0:
-        return audio
 
     board = Pedalboard([
         Gain(gain_db=gain_db),
@@ -435,12 +458,94 @@ def normalise_loudness(samples, rate: int, *, target_lufs: float = TARGET_LUFS,
     return board(audio, rate)
 
 
+def normalise_loudness(samples, rate: int, *, target_lufs: float = TARGET_LUFS,
+                       ceiling_dbfs: float = CEILING_DBFS) -> np.ndarray:
+    """Bring the whole episode to the loudness hosts expect.
+
+    The measurement is gated, so pauses do not drag it down -- see
+    :mod:`loudness`. A limiter follows the gain, because a quiet recording
+    brought up by twelve decibels would otherwise clip on its loudest consonant
+    and no amount of care in the measurement would save it.
+
+    The limiter takes some of that gain back, and how much depends on the
+    recording: nothing from one with room above it, most of two units from
+    one with sharp peaks, which came out at -17.7 LUFS for a target of -16.
+    So the result is measured again and the gain raised by what is missing,
+    until it lands or :data:`MOST_PUSH_DB` says to stop. Every try starts
+    from the audio as it came in: limiting what was already limited would be
+    two limiters, and the second would be working on the first one's work.
+
+    Audio with no measurable loudness -- silence, or shorter than one 400 ms
+    block -- is returned untouched rather than being given the enormous gain
+    that "very quiet" would imply.
+    """
+    audio = _as_board_input(samples)
+    first = loudness.gain_towards(audio, rate, target_lufs)
+    if first == 0.0:
+        return audio
+
+    after = _levelled(audio, rate, first, ceiling_dbfs)
+    # With a decibel between its highest sample and the ceiling the limiter
+    # had nothing to do, and measuring the episode again would only say so.
+    # The decibel is for the peaks between samples, which it also holds.
+    reach = float(np.max(np.abs(audio))) * 10 ** (first / 20)
+    if reach <= 10 ** ((ceiling_dbfs - 1.0) / 20):
+        return after
+
+    gain, tried = first, []
+    for _ in range(MOST_TRIES - 1):
+        measured = loudness.integrated(after, rate)
+        if measured is None:
+            break
+        missing = target_lufs - measured
+        if missing <= CLOSE_ENOUGH_LU:
+            break
+        # What a decibel of gain is still worth, now that the limiter takes
+        # part of each one back: read off the last two tries. It only gets
+        # worth less as the gain goes up, so stepping by it falls short of
+        # the target and never past it.
+        worth = 1.0
+        if tried:
+            before_gain, before = tried[-1]
+            worth = (measured - before) / (gain - before_gain)
+        tried.append((gain, measured))
+        pushed = min(gain + missing / min(max(worth, 0.25), 1.0),
+                     first + MOST_PUSH_DB)
+        if pushed <= gain:
+            break
+        gain = pushed
+        after = _levelled(audio, rate, gain, ceiling_dbfs)
+    return after
+
+
 def read(path: str):
     """``(samples, rate)`` from any file pedalboard can decode."""
     from pedalboard.io import AudioFile
 
     with AudioFile(path) as handle:
         return handle.read(handle.frames), int(handle.samplerate)
+
+
+def read_part(path: str, start_ms: int, length_ms: int):
+    """``(samples, rate)`` for one passage of a file, and nothing else of it.
+
+    For listening to what the filters would do before they do it: thirty
+    seconds is enough to hear, and decoding the hour around it to get them
+    is a wait before every try. Past the end, what is left is what comes
+    back -- an empty array, at the very end.
+    """
+    from pedalboard.io import AudioFile
+
+    with AudioFile(path) as handle:
+        rate = int(handle.samplerate)
+        start = min(max(0, int(start_ms * rate / 1000)), handle.frames)
+        handle.seek(start)
+        wanted = min(int(length_ms * rate / 1000), handle.frames - start)
+        if wanted <= 0:
+            # Asked for nothing, pedalboard takes it to mean the whole file
+            # and refuses.
+            return np.zeros((handle.num_channels, 0), dtype=np.float32), rate
+        return handle.read(wanted), rate
 
 
 def write(path: str, samples, rate: int) -> None:

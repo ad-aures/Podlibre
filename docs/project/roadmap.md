@@ -46,9 +46,15 @@ had to know — see [Audio](../architecture/audio.md).
 | Documentation | | |
 
 Where this stands: the four filters are written and tested against the EBU's own conformance
-signals — see [Audio](../architecture/audio.md) — and ship as one plugin, now reachable: the
+signals — see [Audio](../architecture/audio.md) — and ship as one plugin, reachable since the
 bundled **Local audio** plugin imports a recording into an episode, which is the step they were
 all waiting for.
+
+The plugin's page is now a rack: a switch and a set of dials per filter, presets for the common
+cases and a default of one's own, and a Play button that renders half a minute through the
+filters to be heard — and seen, on level meters, a gain-reduction meter, a loudness meter and a
+spectrum — before anything is applied. It is on the `audio-filter` branch and has not been
+released.
 
 ## Milestone 3 — Transcription Plugins
 

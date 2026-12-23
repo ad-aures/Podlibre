@@ -1,7 +1,7 @@
 # English strings for the Audio Filters plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: audio_filters 2.0.0\n"
+"Project-Id-Version: audio_filters 3.0.0\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -15,11 +15,17 @@ msgstr "Take out the noise, even out the loud and the quiet, and set the level �
 msgid "filter.reduce_noise.title"
 msgstr "Reduce noise"
 
+msgid "filter.reduce_noise.short"
+msgstr "Noise"
+
 msgid "filter.reduce_noise.hint"
 msgstr "Take the hiss and hum out from under the voice as well as between the words, and the rumble under both."
 
 msgid "filter.compress.title"
 msgstr "Compress"
+
+msgid "filter.compress.short"
+msgstr "Compressor"
 
 msgid "filter.compress.hint"
 msgstr "Even out the difference between a shout and an aside."
@@ -27,11 +33,17 @@ msgstr "Even out the difference between a shout and an aside."
 msgid "filter.normalise_peak.title"
 msgstr "Normalise peak"
 
+msgid "filter.normalise_peak.short"
+msgstr "Peak"
+
 msgid "filter.normalise_peak.hint"
 msgstr "Bring the loudest moment up to just below the ceiling. Not needed when the loudness is normalised, which ends at the same ceiling."
 
 msgid "filter.normalise_loudness.title"
 msgstr "Normalise loudness"
+
+msgid "filter.normalise_loudness.short"
+msgstr "Loudness"
 
 msgid "filter.normalise_loudness.hint"
 msgstr "Bring the whole episode to the loudness podcast hosts expect."
@@ -39,11 +51,23 @@ msgstr "Bring the whole episode to the loudness podcast hosts expect."
 msgid "knob.reduction_db"
 msgstr "Strength"
 
+msgid "knob.highpass_hz"
+msgstr "Low cut"
+
 msgid "knob.threshold_db"
 msgstr "Threshold"
 
 msgid "knob.ratio"
 msgstr "Ratio"
+
+msgid "knob.attack_ms"
+msgstr "Attack"
+
+msgid "knob.release_ms"
+msgstr "Release"
+
+msgid "knob.makeup_db"
+msgstr "Make-up"
 
 msgid "knob.ceiling_dbfs"
 msgstr "Ceiling"
@@ -55,10 +79,13 @@ msgid "screen.title"
 msgstr "Audio"
 
 msgid "screen.explanation"
-msgstr "Which filters run, and how hard. They run in the order below, in one pass, always from the original recording, and write one new file beside it. Running them again replaces that file; the original is never changed."
+msgstr "Four filters, in the order the sound goes through them. Listen to a passage before applying anything: the original recording is never changed."
 
 msgid "screen.run"
-msgstr "Run filters"
+msgstr "Apply to the episode"
+
+msgid "screen.run.hint"
+msgstr "Run the filters that are on over the whole episode, from the original recording, and write one new file beside it. Applying again replaces that file."
 
 msgid "screen.nothing_on"
 msgstr "No filter is switched on."
@@ -71,3 +98,144 @@ msgstr "This episode has no audio yet."
 
 msgid "screen.applied"
 msgstr "Filters applied to {count} files."
+
+msgid "preset.label"
+msgstr "Preset"
+
+msgid "preset.custom"
+msgstr "Your own settings"
+
+msgid "preset.mine"
+msgstr "My default"
+
+msgid "preset.save"
+msgstr "Save as my default"
+
+msgid "preset.save.hint"
+msgstr "Make these settings what a new podcast starts with. They are kept on this computer, not in the podcast."
+
+msgid "preset.saved"
+msgstr "Saved as your default."
+
+msgid "preset.voice.title"
+msgstr "Voice — standard"
+
+msgid "preset.voice.hint"
+msgstr "A gentle compressor and −16 LUFS: what most spoken podcasts need."
+
+msgid "preset.gentle.title"
+msgstr "Clean studio — light touch"
+
+msgid "preset.gentle.hint"
+msgstr "For a recording that is already good: barely any compression."
+
+msgid "preset.noisy_room.title"
+msgstr "Noisy room"
+
+msgid "preset.noisy_room.hint"
+msgstr "Noise reduction on, and the rumble cut higher."
+
+msgid "preset.interview.title"
+msgstr "Interview — uneven voices"
+
+msgid "preset.interview.hint"
+msgstr "A firmer compressor, for voices recorded at different levels."
+
+msgid "preset.mono.title"
+msgstr "Mono voice (−19 LUFS)"
+
+msgid "preset.mono.hint"
+msgstr "The same loudness as −16 LUFS in stereo, for a file with one channel."
+
+msgid "preset.broadcast.title"
+msgstr "Broadcast (EBU R 128, −23 LUFS)"
+
+msgid "preset.broadcast.hint"
+msgstr "The level radio and television ask for."
+
+msgid "preset.loud.title"
+msgstr "Loud (−14 LUFS)"
+
+msgid "preset.loud.hint"
+msgstr "For listening on a phone in the street, or between songs."
+
+msgid "switch.on"
+msgstr "On"
+
+msgid "switch.off"
+msgstr "Off"
+
+msgid "preview.play"
+msgstr "Listen to a passage"
+
+msgid "preview.play.hint"
+msgstr "Render half a minute through the filters and play it (Space). Nothing is written to the episode."
+
+msgid "preview.rewind"
+msgstr "Back to the start"
+
+msgid "preview.rewind.hint"
+msgstr "Go back to the start of the passage, or of the part chosen on the wave."
+
+msgid "preview.wave.hint"
+msgstr "Click to hear from there. Drag to choose a part and hear it round and round; the cross or Esc lets go of it."
+
+msgid "preview.part"
+msgstr "part {start} – {end}"
+
+msgid "preview.bypass"
+msgstr "Bypass"
+
+msgid "preview.bypass.hint"
+msgstr "Hear the passage as it was recorded, to compare."
+
+msgid "preview.passage"
+msgstr "Passage"
+
+msgid "preview.passage.hint"
+msgstr "Which half minute of the episode to listen to."
+
+msgid "preview.title"
+msgstr "Preview — {title}"
+
+msgid "preview.task"
+msgstr "Rendering a passage"
+
+msgid "preview.rendering"
+msgstr "Rendering…"
+
+msgid "preview.stale"
+msgstr "The settings have changed since this passage was rendered."
+
+msgid "preview.none"
+msgstr "Press play to hear a passage and see what the filters do to it."
+
+msgid "scope.before"
+msgstr "Before"
+
+msgid "scope.after"
+msgstr "After"
+
+msgid "scope.in"
+msgstr "IN"
+
+msgid "scope.out"
+msgstr "OUT"
+
+msgid "scope.reduction"
+msgstr "GR"
+
+msgid "scope.loudness"
+msgstr "LUFS"
+
+msgid "scope.curve.hint"
+msgstr "What the compressor does: level in along the bottom, level out up the side."
+
+msgid "figure.loudness"
+msgstr "Loudness (LUFS)"
+
+msgid "figure.peak"
+msgstr "True peak (dBTP)"
+
+msgid "figure.floor"
+msgstr "Noise floor (dBFS)"

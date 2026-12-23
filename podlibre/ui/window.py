@@ -3338,7 +3338,8 @@ class MainWindow(QMainWindow):
         """
         self._hand_over.emit(job)
 
-    def play_episode(self, title: str, clips, folder: str = "") -> bool:
+    def play_episode(self, title: str, clips, folder: str = "", *,
+                     at: int | None = None, reveal: bool = True) -> bool:
         """Play an episode in the drawer's player, and open the drawer on it.
 
         What a plugin reaches through `Plugin.listen`. The clips are handed
@@ -3348,13 +3349,32 @@ class MainWindow(QMainWindow):
         One player, in one place. A page that played its own audio had to
         grow a Stop button, a task and a progress bar of its own, and two
         of them playing at once is two recordings at once.
+
+        *at* is where to start, in milliseconds: a page that swaps one
+        rendering of a passage for another wants to carry on from the same
+        word. Left out, it carries on from wherever the player already is
+        in those clips, which for clips it has not seen is the start.
+        *reveal* is whether the drawer opens. It does unless the page
+        asking draws the sound itself -- three hundred pixels of drawer
+        over a page of meters hides the thing the listening was for.
         """
         if not clips:
             return False
         self.player.set_episode(title, clips,
                                 self.cover_for(folder) if folder else None)
-        self.open_panel("player")
+        if at is not None:
+            self.player.seek(at)
+        if reveal:
+            self.open_panel("player")
         return self.player.play()
+
+    def playhead(self):
+        """Where the drawer's player is: see :meth:`Player.where`."""
+        return self.player.where()
+
+    def pause_player(self) -> None:
+        """Stop the drawer's player where it is."""
+        self.player.pause()
 
     def open_panel(self, key: str) -> None:
         """Open the drawer at the foot of the window on one of its tabs.

@@ -274,6 +274,105 @@ class TestMovingAbout(PlayerTestCase):
         self.assertGreater(half, 0.0)
 
 
+class TestSayingWhereItIs(PlayerTestCase):
+    """What a page reads to draw something about the sound: a cursor on a
+    wave, the needle of a meter."""
+
+    def test_with_nothing_loaded_there_is_no_position(self):
+        """None, not zero: zero is a place in an episode."""
+        self.assertIsNone(self.player.where())
+
+    def test_it_names_the_files_in_the_order_they_play(self):
+        one, two = self.clip(), self.clip()
+        self.player.set_episode("Two", [(one, 10_000), (two, 5_000)])
+        files, position, playing = self.player.where()
+        self.assertEqual(files, (one, two))
+        self.assertEqual(position, 0)
+        self.assertFalse(playing)
+
+    def test_the_position_is_across_all_of_them(self):
+        self.player.set_episode("Two", [(self.clip(), 10_000),
+                                        (self.clip(), 5_000)])
+        self.player.seek(12_000)
+        self.assertEqual(self.player.where()[1], self.player.position())
+        self.assertGreaterEqual(self.player.where()[1], 10_000)
+
+    def test_moving_is_what_the_player_itself_says(self):
+        self.player.set_episode("One", [(self.clip(), 1_000)])
+        with mock.patch.object(
+                self.player.player, "playbackState",
+                return_value=QMediaPlayer.PlaybackState.PlayingState):
+            self.assertTrue(self.player.where()[2])
+
+    def test_a_place_asked_for_while_a_file_opens_is_kept_until_it_has(self):
+        """A file still being opened cannot be sought, and the player does
+        not remember being asked: the clip started from its beginning."""
+        self.player.set_episode("One", [(self.clip(), 30_000)])
+        with mock.patch.object(
+                self.player.player, "mediaStatus",
+                return_value=QMediaPlayer.MediaStatus.LoadingMedia), \
+                mock.patch.object(self.player.player,
+                                  "setPosition") as moved:
+            self.player.seek(12_000)
+            moved.assert_not_called()
+            # Said to be there already, so a cursor drawn from it does not
+            # jump to the start and back.
+            self.assertEqual(self.player.where()[1], 12_000)
+            self.player._status_changed(QMediaPlayer.MediaStatus.LoadedMedia)
+            moved.assert_called_once_with(12_000)
+
+    def test_and_is_gone_to_once_and_not_again(self):
+        self.player.set_episode("One", [(self.clip(), 30_000)])
+        with mock.patch.object(
+                self.player.player, "mediaStatus",
+                return_value=QMediaPlayer.MediaStatus.LoadingMedia):
+            self.player.seek(12_000)
+        with mock.patch.object(self.player.player, "setPosition") as moved:
+            self.player._status_changed(QMediaPlayer.MediaStatus.LoadedMedia)
+            self.player._status_changed(QMediaPlayer.MediaStatus.BufferedMedia)
+        moved.assert_called_once_with(12_000)
+
+    def test_in_a_file_that_is_open_it_is_gone_to_at_once(self):
+        self.player.set_episode("One", [(self.clip(), 30_000)])
+        with mock.patch.object(
+                self.player.player, "mediaStatus",
+                return_value=QMediaPlayer.MediaStatus.LoadedMedia), \
+                mock.patch.object(self.player.player,
+                                  "setPosition") as moved:
+            self.player.seek(12_000)
+        moved.assert_called_once_with(12_000)
+
+    def test_another_episode_forgets_a_place_asked_for_in_the_last(self):
+        self.player.set_episode("One", [(self.clip(), 30_000)])
+        with mock.patch.object(
+                self.player.player, "mediaStatus",
+                return_value=QMediaPlayer.MediaStatus.LoadingMedia):
+            self.player.seek(12_000)
+        self.player.set_episode("Two", [(self.clip(), 30_000)])
+        with mock.patch.object(self.player.player, "setPosition") as moved:
+            self.player._status_changed(QMediaPlayer.MediaStatus.LoadedMedia)
+        moved.assert_not_called()
+
+    def test_pausing_stops_what_is_playing(self):
+        self.player.set_episode("One", [(self.clip(), 1_000)])
+        with mock.patch.object(
+                self.player.player, "playbackState",
+                return_value=QMediaPlayer.PlaybackState.PlayingState), \
+                mock.patch.object(self.player.player, "pause") as pause:
+            self.player.pause()
+        pause.assert_called_once_with()
+
+    def test_and_does_not_start_what_is_not(self):
+        """Why it is not `toggle`: a page finished with the player must
+        not set it going."""
+        self.player.set_episode("One", [(self.clip(), 1_000)])
+        with mock.patch.object(self.player.player, "play") as play, \
+                mock.patch.object(self.player.player, "pause") as pause:
+            self.player.pause()
+        play.assert_not_called()
+        pause.assert_not_called()
+
+
 class TestWhenItWillNotPlay(PlayerTestCase):
     def test_the_reason_is_said_rather_than_swallowed(self):
         said = []

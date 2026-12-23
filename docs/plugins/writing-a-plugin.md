@@ -153,6 +153,10 @@ so a row of bare words reads as a page from somewhere else. The names are the on
 — `wave`, `upload`, `rss`, `folder`, `file`, `play`, `stop`, `plus` — and the colour follows the
 theme, which can change while your page is on screen.
 
+A widget you paint yourself is out of the stylesheet's reach. Ask for its colours with
+`self.colour("accent")` inside `paintEvent`, so that it changes with the theme too. To play
+something, call `self.listen()`: there is one player, in the drawer, and it is Podlibre's.
+
 **Returning nothing is a complete plugin.** A plugin with no page runs its step when the step is
 opened, which is what an uploader or a converter wants to be.
 

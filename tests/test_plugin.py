@@ -188,12 +188,25 @@ class Window:
         self.tasks = TaskRegistry()
         self.said = []
         self.events = []
-        #: What was handed to Podlibre's player.
+        #: What was handed to Podlibre's player, and how it was asked for.
         self.played = []
+        self.asked = []
+        self.paused = 0
 
-    def play_episode(self, title, clips, folder=""):
+    def play_episode(self, title, clips, folder="", *, at=None,
+                     reveal=True):
         self.played.append((title, list(clips), folder))
+        self.asked.append((at, reveal))
         return bool(clips)
+
+    def playhead(self):
+        if not self.played:
+            return None
+        _title, clips, _folder = self.played[-1]
+        return tuple(path for path, _length in clips), self.asked[-1][0], True
+
+    def pause_player(self):
+        self.paused += 1
 
     def set_status(self, message):
         self.said.append(message)
@@ -255,6 +268,126 @@ class TestListeningToTheOpenEpisode(PluginTestCase):
         one = self.plugin()
         one.window = Bare()
         self.assertFalse(one.listen())
+
+
+class TestListeningToSomethingElse(PluginTestCase):
+    """A page may have something of its own worth hearing: what a step
+    would write, before it writes it. It still goes through the one player.
+    """
+
+    def plugin(self):
+        one = self.load("mood_plugin", A_WHOLE_PLUGIN)
+        one.episode_id = self.episode.id
+        return one
+
+    def test_clips_of_its_own_are_what_is_played(self):
+        self.show.add_clip(self.episode.id, "one.wav", 1000)
+        self.assertTrue(self.plugin().listen([("/tmp/try.wav", 400)],
+                                             title="A try"))
+        (title, clips, _folder), = self.window.played
+        self.assertEqual(title, "A try")
+        self.assertEqual(clips, [("/tmp/try.wav", 400)])
+
+    def test_and_none_of_its_own_plays_nothing(self):
+        """An empty list is not "the episode instead": the page asked for
+        its own and had none."""
+        self.show.add_clip(self.episode.id, "one.wav", 1000)
+        self.assertFalse(self.plugin().listen([]))
+        self.assertEqual(self.window.played, [])
+
+    def test_they_do_not_need_an_episode_to_be_open(self):
+        one = self.plugin()
+        one.episode_id = None
+        self.assertTrue(one.listen([("/tmp/try.wav", 400)]))
+
+    def test_it_can_start_part_of_the_way_in(self):
+        self.plugin().listen([("/tmp/try.wav", 4000)], at=1500)
+        self.assertEqual(self.window.asked, [(1500, True)])
+
+    def test_and_leave_the_drawer_shut(self):
+        """A page that draws the sound itself would have the drawer open
+        over what the listening was for."""
+        self.plugin().listen([("/tmp/try.wav", 4000)], reveal=False)
+        self.assertEqual(self.window.asked, [(None, False)])
+
+    def test_unless_told_otherwise_the_drawer_opens_and_nothing_is_sought(self):
+        """No place asked for is not "the start": an episode paused half
+        way through carries on from there."""
+        self.show.add_clip(self.episode.id, "one.wav", 1000)
+        self.plugin().listen()
+        self.assertEqual(self.window.asked, [(None, True)])
+
+
+class TestKnowingWhereThePlayerIs(PluginTestCase):
+    """For a page that draws something about what is playing."""
+
+    def plugin(self):
+        one = self.load("mood_plugin", A_WHOLE_PLUGIN)
+        one.episode_id = self.episode.id
+        return one
+
+    def test_nothing_loaded_is_none_and_not_zero(self):
+        self.assertIsNone(self.plugin().playhead())
+
+    def test_it_says_which_files_how_far_in_and_whether_it_moves(self):
+        one = self.plugin()
+        one.listen([("/tmp/try.wav", 4000)], at=1500)
+        self.assertEqual(one.playhead(), (("/tmp/try.wav",), 1500, True))
+
+    def test_a_page_can_stop_what_it_started(self):
+        one = self.plugin()
+        one.hush()
+        self.assertEqual(self.window.paused, 1)
+
+    def test_a_shell_with_no_player_has_no_playhead_and_nothing_to_stop(self):
+        class Bare:
+            """A shell with a show open and no player at all."""
+
+            current_show = self.show
+
+        one = self.plugin()
+        one.window = Bare()
+        self.assertIsNone(one.playhead())
+        one.hush()                                  # and does not raise
+
+
+class TestAskingForAThemeColour(unittest.TestCase):
+    """A widget a plugin paints itself is out of the stylesheet's reach."""
+
+    def test_a_token_comes_back_as_a_colour(self):
+        from podlibre.plugin import Plugin
+
+        colour = Plugin.colour("accent")
+        self.assertRegex(colour, r"^#[0-9a-fA-F]{6}$")
+
+    def test_every_token_a_theme_has_can_be_asked_for(self):
+        from podlibre.plugin import Plugin
+        from podlibre.ui import theme
+
+        for token in theme.palette(theme.in_force()):
+            self.assertTrue(Plugin.colour(token).startswith("#"), token)
+
+    def test_it_is_the_theme_in_force_and_not_one_kept(self):
+        """Asked at the moment of painting, so a change of theme reaches a
+        page already on screen."""
+        from podlibre import paths
+        from podlibre.plugin import Plugin
+        from podlibre.ui import theme
+
+        themes = theme.discover(paths.THEMES)
+        before = theme.in_force()
+        self.addCleanup(theme.use, before)
+        seen = set()
+        for one in ("light", "dark"):
+            theme.use(themes[one])
+            seen.add(Plugin.colour("window"))
+        self.assertEqual(len(seen), 2)
+
+    def test_a_token_no_theme_has_is_an_error_and_not_black(self):
+        from podlibre.plugin import Plugin
+
+        with self.assertRaises(KeyError):
+            Plugin.colour("no_such_colour")
 
 
 class TestWhatAPluginDoesNotHaveToWrite(PluginTestCase):

@@ -46,7 +46,8 @@ class Shell:
         #: What was handed to the window's player, in the order it went.
         self.played = []
 
-    def play_episode(self, title, clips, folder=""):
+    def play_episode(self, title, clips, folder="", *, at=None,
+                     reveal=True):
         self.played.append((title, list(clips), folder))
         return bool(clips)
 

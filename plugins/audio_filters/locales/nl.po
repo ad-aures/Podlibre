@@ -1,7 +1,7 @@
 # Dutch strings for the Audio Filters plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: audio_filters 2.0.0\n"
+"Project-Id-Version: audio_filters 3.0.0\n"
 "Language: nl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -15,11 +15,17 @@ msgstr "De ruis weghalen, hard en zacht gelijktrekken, en het niveau instellen �
 msgid "filter.reduce_noise.title"
 msgstr "Ruis verminderen"
 
+msgid "filter.reduce_noise.short"
+msgstr "Ruis"
+
 msgid "filter.reduce_noise.hint"
 msgstr "Het sissen en brommen onder de stem en tussen de woorden weghalen, en het gerommel eronder."
 
 msgid "filter.compress.title"
 msgstr "Comprimeren"
+
+msgid "filter.compress.short"
+msgstr "Compressor"
 
 msgid "filter.compress.hint"
 msgstr "Het verschil tussen een schreeuw en een terzijde gelijktrekken."
@@ -27,11 +33,17 @@ msgstr "Het verschil tussen een schreeuw en een terzijde gelijktrekken."
 msgid "filter.normalise_peak.title"
 msgstr "Piek normaliseren"
 
+msgid "filter.normalise_peak.short"
+msgstr "Piek"
+
 msgid "filter.normalise_peak.hint"
 msgstr "Het luidste moment tot net onder het plafond brengen. Niet nodig als de luidheid wordt genormaliseerd, die op hetzelfde plafond eindigt."
 
 msgid "filter.normalise_loudness.title"
 msgstr "Luidheid normaliseren"
+
+msgid "filter.normalise_loudness.short"
+msgstr "Luidheid"
 
 msgid "filter.normalise_loudness.hint"
 msgstr "De hele aflevering op de luidheid brengen die hosters verwachten."
@@ -39,11 +51,23 @@ msgstr "De hele aflevering op de luidheid brengen die hosters verwachten."
 msgid "knob.reduction_db"
 msgstr "Sterkte"
 
+msgid "knob.highpass_hz"
+msgstr "Laagafsnijding"
+
 msgid "knob.threshold_db"
 msgstr "Drempel"
 
 msgid "knob.ratio"
 msgstr "Verhouding"
+
+msgid "knob.attack_ms"
+msgstr "Attack"
+
+msgid "knob.release_ms"
+msgstr "Release"
+
+msgid "knob.makeup_db"
+msgstr "Opvulling"
 
 msgid "knob.ceiling_dbfs"
 msgstr "Plafond"
@@ -55,10 +79,13 @@ msgid "screen.title"
 msgstr "Audio"
 
 msgid "screen.explanation"
-msgstr "Welke filters worden toegepast, en hoe sterk. Ze worden in de onderstaande volgorde toegepast, in één keer, altijd op de oorspronkelijke opname, en schrijven één nieuw bestand ernaast. Opnieuw toepassen vervangt dat bestand; het origineel wordt nooit gewijzigd."
+msgstr "Vier filters, in de volgorde waarin het geluid erdoorheen gaat. Luister naar een passage voordat u iets toepast: de oorspronkelijke opname wordt nooit gewijzigd."
 
 msgid "screen.run"
-msgstr "Filters toepassen"
+msgstr "Toepassen op de aflevering"
+
+msgid "screen.run.hint"
+msgstr "De ingeschakelde filters over de hele aflevering laten lopen, vanaf de oorspronkelijke opname, en er een nieuw bestand naast schrijven. Opnieuw toepassen vervangt dat bestand."
 
 msgid "screen.nothing_on"
 msgstr "Er staat geen filter aan."
@@ -71,3 +98,144 @@ msgstr "Deze aflevering heeft nog geen audio."
 
 msgid "screen.applied"
 msgstr "Filters toegepast op {count} bestanden."
+
+msgid "preset.label"
+msgstr "Voorinstelling"
+
+msgid "preset.custom"
+msgstr "Eigen instellingen"
+
+msgid "preset.mine"
+msgstr "Mijn standaard"
+
+msgid "preset.save"
+msgstr "Opslaan als mijn standaard"
+
+msgid "preset.save.hint"
+msgstr "Deze instellingen het vertrekpunt van een nieuwe podcast maken. Ze blijven op deze computer, niet in de podcast."
+
+msgid "preset.saved"
+msgstr "Opgeslagen als uw standaard."
+
+msgid "preset.voice.title"
+msgstr "Stem — standaard"
+
+msgid "preset.voice.hint"
+msgstr "Een zachte compressor en −16 LUFS: wat de meeste gesproken podcasts nodig hebben."
+
+msgid "preset.gentle.title"
+msgstr "Schone studio — lichte hand"
+
+msgid "preset.gentle.hint"
+msgstr "Voor een opname die al goed is: nauwelijks compressie."
+
+msgid "preset.noisy_room.title"
+msgstr "Rumoerige kamer"
+
+msgid "preset.noisy_room.hint"
+msgstr "Ruisonderdrukking aan, en de laagafsnijding hoger gelegd."
+
+msgid "preset.interview.title"
+msgstr "Interview — ongelijke stemmen"
+
+msgid "preset.interview.hint"
+msgstr "Een stevigere compressor, voor stemmen die op verschillende niveaus zijn opgenomen."
+
+msgid "preset.mono.title"
+msgstr "Monostem (−19 LUFS)"
+
+msgid "preset.mono.hint"
+msgstr "Dezelfde luidheid als −16 LUFS in stereo, voor een bestand met één kanaal."
+
+msgid "preset.broadcast.title"
+msgstr "Omroep (EBU R 128, −23 LUFS)"
+
+msgid "preset.broadcast.hint"
+msgstr "Het niveau dat radio en televisie vragen."
+
+msgid "preset.loud.title"
+msgstr "Luid (−14 LUFS)"
+
+msgid "preset.loud.hint"
+msgstr "Voor luisteren op een telefoon op straat, of tussen twee liedjes."
+
+msgid "switch.on"
+msgstr "Aan"
+
+msgid "switch.off"
+msgstr "Uit"
+
+msgid "preview.play"
+msgstr "Een passage beluisteren"
+
+msgid "preview.play.hint"
+msgstr "Een halve minuut door de filters halen en afspelen (spatiebalk). Er wordt niets in de aflevering geschreven."
+
+msgid "preview.rewind"
+msgstr "Terug naar het begin"
+
+msgid "preview.rewind.hint"
+msgstr "Terug naar het begin van de passage, of van het deel dat op de golfvorm is gekozen."
+
+msgid "preview.wave.hint"
+msgstr "Klik om vanaf daar te luisteren. Sleep om een deel te kiezen en het in een lus te horen; het kruisje of Esc heft de keuze op."
+
+msgid "preview.part"
+msgstr "deel {start} – {end}"
+
+msgid "preview.bypass"
+msgstr "Bypass"
+
+msgid "preview.bypass.hint"
+msgstr "De passage horen zoals ze is opgenomen, om te vergelijken."
+
+msgid "preview.passage"
+msgstr "Passage"
+
+msgid "preview.passage.hint"
+msgstr "Welke halve minuut van de aflevering u beluistert."
+
+msgid "preview.title"
+msgstr "Voorbeeld — {title}"
+
+msgid "preview.task"
+msgstr "Een passage berekenen"
+
+msgid "preview.rendering"
+msgstr "Wordt berekend…"
+
+msgid "preview.stale"
+msgstr "De instellingen zijn gewijzigd sinds deze passage is berekend."
+
+msgid "preview.none"
+msgstr "Druk op afspelen om een passage te horen en te zien wat de filters ermee doen."
+
+msgid "scope.before"
+msgstr "Voor"
+
+msgid "scope.after"
+msgstr "Na"
+
+msgid "scope.in"
+msgstr "IN"
+
+msgid "scope.out"
+msgstr "OUT"
+
+msgid "scope.reduction"
+msgstr "GR"
+
+msgid "scope.loudness"
+msgstr "LUFS"
+
+msgid "scope.curve.hint"
+msgstr "Wat de compressor doet: het ingangsniveau onderlangs, het uitgangsniveau langs de zijkant omhoog."
+
+msgid "figure.loudness"
+msgstr "Luidheid (LUFS)"
+
+msgid "figure.peak"
+msgstr "Ware piek (dBTP)"
+
+msgid "figure.floor"
+msgstr "Ruisvloer (dBFS)"

@@ -58,6 +58,13 @@ def spoken(ms: int) -> str:
     return f"{minutes}:{seconds:02d}"
 
 
+#: The states in which a file has been named and cannot yet be sought, and
+#: the ones in which it can.
+STILL_OPENING = (QMediaPlayer.MediaStatus.LoadingMedia,)
+READY = (QMediaPlayer.MediaStatus.LoadedMedia,
+         QMediaPlayer.MediaStatus.BufferedMedia)
+
+
 def locate(lengths, ms: int) -> tuple[int, int]:
     """``(which clip, how far into it)`` for a point in the whole episode.
 
@@ -112,6 +119,9 @@ class Player(QWidget):
         #: ``[(path, length in ms), …]`` and where in them we are.
         self._clips: list = []
         self._at = 0
+        #: Where in the clip to go once it has opened, or None: a place
+        #: asked for while the file could not yet be sought.
+        self._wanted = None
         #: True while the slider is being dragged, so the player's own
         #: position does not fight the hand holding it.
         self._dragging = False
@@ -283,6 +293,7 @@ class Player(QWidget):
         self.player.stop()
         self._clips = clips
         self._at = 0
+        self._wanted = None
         self.scrub.setRange(0, self.length())
         self.total.setText(spoken(self.length()))
         self.elapsed.setText(spoken(0))
@@ -318,6 +329,34 @@ class Player(QWidget):
             self.player.play()
         return True
 
+    def pause(self) -> None:
+        """Stop where it is, to be carried on from there.
+
+        What a page that started something asks for when it is done with
+        it. Nothing happens when nothing is playing, which is why it is not
+        `toggle`: that would start what this meant to stop.
+        """
+        if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+            self.player.pause()
+
+    def where(self):
+        """``(the files, how far in, whether it is moving)``, or None.
+
+        The files in the order they play, as their paths; the position
+        across all of them, in milliseconds. None when nothing is loaded:
+        a position in nothing is not zero.
+
+        For a page that draws something *about* what is playing -- a meter,
+        a cursor -- and has to know where the sound is without being the
+        thing that makes it.
+        """
+        if not self._clips:
+            return None
+        playing = (self.player.playbackState()
+                   == QMediaPlayer.PlaybackState.PlayingState)
+        return (tuple(path for path, _length in self._clips),
+                self.position(), playing)
+
     def skip(self, by_ms: int) -> None:
         self.seek(self.position() + by_ms)
 
@@ -333,7 +372,14 @@ class Player(QWidget):
             self._load(index)
             if was_playing:
                 self.player.play()
-        self.player.setPosition(within)
+        if self.player.mediaStatus() in STILL_OPENING:
+            # A file that is still being opened cannot be sought, and the
+            # player does not remember being asked: it started the clip
+            # from its beginning. Kept, and done when the file is ready.
+            self._wanted = within
+        else:
+            self._wanted = None
+            self.player.setPosition(within)
         self._draw(self.before() + within)
 
     def set_speed(self, speed: float) -> None:
@@ -342,7 +388,14 @@ class Player(QWidget):
             self.speed.setCurrentIndex(self.speed.findData(speed))
 
     def position(self) -> int:
-        """Where we are in the whole episode, in milliseconds."""
+        """Where we are in the whole episode, in milliseconds.
+
+        Where it is about to be, while a file it was asked to seek into is
+        still opening: the player says zero until then, and anything drawn
+        from that would jump to the start of the clip and back.
+        """
+        if self._wanted is not None:
+            return self.before() + self._wanted
         return self.before() + self.player.position()
 
     def before(self) -> int:
@@ -352,6 +405,7 @@ class Player(QWidget):
     # ---- the plumbing ----------------------------------------------------
     def _load(self, index: int) -> None:
         self._at = index
+        self._wanted = None
         path, _length = self._clips[index]
         self.player.setSource(QUrl.fromLocalFile(path))
 
@@ -401,7 +455,14 @@ class Player(QWidget):
                                       else "player.play"))
 
     def _status_changed(self, status) -> None:
-        """One clip ended: start the next, or stop at the end of the last."""
+        """One clip ended: start the next, or stop at the end of the last.
+
+        And one clip opened: go to the place that was asked for while it
+        was still opening.
+        """
+        if status in READY and self._wanted is not None:
+            wanted, self._wanted = self._wanted, None
+            self.player.setPosition(wanted)
         if status != QMediaPlayer.MediaStatus.EndOfMedia:
             return
         if self._at + 1 < len(self._clips):

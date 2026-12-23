@@ -13,6 +13,7 @@ import math
 import os
 import sys
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -303,6 +304,101 @@ class TestCompressing(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_AUDIO, "numpy or pedalboard is not installed")
+class TestSettingTheCompressor(unittest.TestCase):
+    """Its dials. Each is checked for doing what the word on it says: a
+    dial wired to the wrong parameter still turns, and still changes the
+    sound."""
+
+    def burst(self):
+        """Quiet, then suddenly loud: what an attack time is about."""
+        return np.concatenate([tone(0.5, -40.0), tone(0.5, -3.0)], axis=1)
+
+    def onset(self, audio) -> float:
+        """The peak in the first few milliseconds of the loud part."""
+        start = RATE // 2
+        return peak_db(np.asarray(audio)[:, start:start + RATE // 250])
+
+    def test_a_slow_attack_lets_the_start_of_a_word_through(self):
+        fast = filters.compress(self.burst(), RATE, threshold_db=-30.0,
+                                ratio=8.0, attack_ms=0.5)
+        slow = filters.compress(self.burst(), RATE, threshold_db=-30.0,
+                                ratio=8.0, attack_ms=80.0)
+        self.assertGreater(self.onset(slow), self.onset(fast) + 3.0)
+
+    def test_a_long_release_holds_the_level_down_afterwards(self):
+        """Loud then quiet: what follows a shout stays turned down for as
+        long as the release says."""
+        audio = np.concatenate([tone(0.5, -3.0), tone(0.5, -35.0)], axis=1)
+
+        def tail(release_ms: float) -> float:
+            after = filters.compress(audio, RATE, threshold_db=-30.0,
+                                     ratio=8.0, release_ms=release_ms)
+            start = RATE // 2 + RATE // 20
+            return rms_db(np.asarray(after)[:, start:start + RATE // 20])
+
+        self.assertLess(tail(1000.0), tail(20.0) - 3.0)
+
+    def test_make_up_gain_brings_everything_up_by_that_much(self):
+        soft = tone(2.0, -40.0)
+        plain = filters.compress(soft, RATE)
+        lifted = filters.compress(soft, RATE, makeup_db=6.0)
+        self.assertAlmostEqual(rms_db(lifted) - rms_db(plain), 6.0,
+                               delta=0.5)
+
+    def test_but_never_through_the_ceiling(self):
+        """Gain after a compressor is how a podcast gets clipped. The most
+        the dial gives, on something already loud, still ends under full
+        scale."""
+        loud = tone(2.0, -2.0)
+        lifted = filters.compress(loud, RATE, threshold_db=0.0,
+                                  makeup_db=18.0)
+        self.assertLessEqual(peak_db(lifted), filters.CEILING_DBFS + 0.5)
+
+    def test_with_no_make_up_gain_nothing_is_limited(self):
+        """The limiter is there for the gain. Without it the compressor is
+        the compressor it always was."""
+        soft = tone(1.0, -40.0)
+        self.assertAlmostEqual(
+            rms_db(filters.compress(soft, RATE, makeup_db=0.0)),
+            rms_db(soft), delta=1.0)
+
+    def test_the_timing_it_has_when_nobody_sets_it_is_for_speech(self):
+        """Fast enough to catch a consonant, slow enough not to pump."""
+        self.assertTrue(1.0 <= filters.ATTACK_MS <= 25.0)
+        self.assertTrue(50.0 <= filters.RELEASE_MS <= 250.0)
+
+
+@unittest.skipUnless(HAVE_AUDIO, "numpy or pedalboard is not installed")
+class TestSettingTheNoiseReduction(unittest.TestCase):
+    def noisy(self):
+        return speech(6.0) + hiss(6.0, -50.0)
+
+    def test_more_strength_takes_more_of_the_noise_out(self):
+        gaps = between_words(6.0)
+        light = filters.reduce_noise(self.noisy(), RATE, reduction_db=4.0)
+        heavy = filters.reduce_noise(self.noisy(), RATE, reduction_db=24.0)
+        self.assertLess(above(np.asarray(heavy)[:, when_talking(6.0)]),
+                        above(np.asarray(light)[:, when_talking(6.0)]) - 3.0)
+        self.assertLessEqual(rms_db(np.asarray(heavy)[:, gaps]),
+                             rms_db(np.asarray(light)[:, gaps]) + 0.5)
+
+    def test_the_low_cut_moves_with_its_dial(self):
+        """A hum at 120 Hz is under a cut at 200 and over one at 40."""
+        hum = tone(3.0, -20.0, hz=120.0)
+        kept = filters.reduce_noise(hum, RATE, highpass_hz=40.0,
+                                    reduction_db=0.0)
+        cut = filters.reduce_noise(hum, RATE, highpass_hz=200.0,
+                                   reduction_db=0.0)
+        self.assertLess(rms_db(cut), rms_db(kept) - 6.0)
+
+    def test_and_leaves_the_voice_above_it_alone(self):
+        voice = tone(3.0, -20.0, hz=1000.0)
+        cut = filters.reduce_noise(voice, RATE, highpass_hz=200.0,
+                                   reduction_db=0.0)
+        self.assertAlmostEqual(rms_db(cut), rms_db(voice), delta=1.5)
+
+
+@unittest.skipUnless(HAVE_AUDIO, "numpy or pedalboard is not installed")
 class TestNormalisingThePeak(unittest.TestCase):
     def test_a_quiet_recording_is_brought_up_to_the_ceiling(self):
         self.assertAlmostEqual(
@@ -355,6 +451,87 @@ class TestNormalisingTheLoudness(unittest.TestCase):
 
     def test_the_target_is_what_hosts_expect(self):
         self.assertEqual(filters.TARGET_LUFS, -16.0)
+
+    # ---- when the limiter takes some of the gain back ---------------------
+    @staticmethod
+    def spiky(seconds: float = 12.0, dbfs: float = -34.0):
+        """A voice that is hard on a limiter: its harmonics in step, so
+        each cycle is one tall spike over very little, in syllables. They
+        fall off as a voice's do -- level with one another they make
+        something no limiter brings to the target inside its bound."""
+        t = np.arange(int(seconds * RATE)) / RATE
+        wave = sum(np.cos(2 * np.pi * 110 * k * t) / k ** 0.9
+                   for k in range(1, 30))
+        wave = wave * (0.2 + np.clip(np.sin(2 * np.pi * 2.5 * t), 0, None))
+        wave = wave / np.sqrt(np.mean(wave ** 2)) * 10 ** (dbfs / 20)
+        return np.tile(wave.astype(np.float32), (2, 1))
+
+    def tries(self, audio, **how):
+        """``(what came out, the gain of every try, what each try was given)``."""
+        real, gains, given = filters._levelled, [], []
+
+        def watched(samples, rate, gain_db, ceiling_dbfs):
+            gains.append(gain_db)
+            given.append(samples)
+            return real(samples, rate, gain_db, ceiling_dbfs)
+
+        with mock.patch.object(filters, "_levelled", watched):
+            after = filters.normalise_loudness(audio, RATE, **how)
+        return after, gains, given
+
+    def test_sharp_peaks_do_not_leave_it_short_of_the_target(self):
+        """The limiter took back most of two units and nobody measured
+        again: an episode asked for at -16 was published at -17.7."""
+        audio = self.spiky()
+        once = filters._levelled(
+            audio, RATE,
+            loudness.gain_towards(audio, RATE, filters.TARGET_LUFS),
+            filters.CEILING_DBFS)
+        self.assertLess(loudness.integrated(once, RATE),
+                        filters.TARGET_LUFS - 0.5)      # what it used to do
+
+        after = filters.normalise_loudness(audio, RATE)
+        self.assertAlmostEqual(loudness.integrated(after, RATE),
+                               filters.TARGET_LUFS, delta=0.2)
+
+    def test_and_it_still_does_not_clip(self):
+        after = filters.normalise_loudness(self.spiky(), RATE)
+        self.assertLessEqual(peak_db(after), filters.CEILING_DBFS + 0.1)
+
+    def test_it_comes_up_to_the_target_and_never_past_it(self):
+        after = filters.normalise_loudness(self.spiky(), RATE)
+        self.assertLessEqual(loudness.integrated(after, RATE),
+                             filters.TARGET_LUFS + filters.CLOSE_ENOUGH_LU)
+
+    def test_every_try_starts_from_the_audio_as_it_came_in(self):
+        """Limiting what was already limited would be two limiters."""
+        _after, gains, given = self.tries(self.spiky())
+        self.assertGreater(len(gains), 1)
+        self.assertTrue(all(samples is given[0] for samples in given))
+        self.assertEqual(gains, sorted(gains))
+
+    def test_a_recording_with_room_above_it_goes_through_once(self):
+        """Nothing for the limiter to do, so nothing to measure again: an
+        hour of audio is not read twice to be told so."""
+        with mock.patch.object(loudness, "integrated",
+                               wraps=loudness.integrated) as measured:
+            _after, gains, _given = self.tries(tone(20.0, -30.0, channels=2))
+        self.assertEqual(len(gains), 1)
+        self.assertEqual(measured.call_count, 1)        # to find the gain
+
+    def test_the_limiter_is_only_pushed_so_far(self):
+        """Clicks over near silence cannot be brought to -16 without being
+        flattened. Left short, where the page shows it, and not crushed."""
+        clicks = np.zeros((2, 10 * RATE), dtype=np.float32)
+        clicks[:, ::RATE // 4] = 0.5
+        clicks += (0.0005 * np.random.default_rng(1).standard_normal(
+            clicks.shape)).astype(np.float32)
+        after, gains, _given = self.tries(clicks)
+        self.assertLessEqual(len(gains), filters.MOST_TRIES)
+        self.assertLessEqual(max(gains) - gains[0],
+                             filters.MOST_PUSH_DB + 1e-9)
+        self.assertLess(loudness.integrated(after, RATE), filters.TARGET_LUFS)
+        self.assertLessEqual(peak_db(after), filters.CEILING_DBFS + 0.1)
 
 
 @unittest.skipUnless(HAVE_AUDIO, "numpy or pedalboard is not installed")
