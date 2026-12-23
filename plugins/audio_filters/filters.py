@@ -56,6 +56,23 @@ GATE_DB = -40.0
 #: forty-five decibels above it.
 GATE_HEADROOM_DB = 12.0
 
+#: How near the target the loudness has to land before the gain is left
+#: alone: a tenth of a unit, which is what the EBU asks a meter to be within.
+CLOSE_ENOUGH_LU = 0.1
+
+#: How many times the gain may be tried. Each try is the whole episode
+#: through the limiter again -- about half a minute for an hour of audio --
+#: so this is a bound on waiting as much as on arithmetic. Three is what a
+#: recording with sharp peaks takes; five leaves room.
+MOST_TRIES = 5
+
+#: How far past the measured gain the limiter may be pushed to make up what
+#: it took back, in decibels. Up to here it is shaving consonants; much
+#: further and it is holding the whole programme down, which is heard as
+#: pumping. A recording that would need more is left short of the target,
+#: where the page shows it, rather than crushed to reach it.
+MOST_PUSH_DB = 6.0
+
 #: How quickly the compressor takes hold and lets go, in milliseconds.
 #: Five is inside a consonant, so a plosive is caught rather than let through
 #: and then squashed; a hundred is the length of a syllable, which is what
@@ -429,6 +446,18 @@ def normalise_peak(samples, *, ceiling_dbfs: float = CEILING_DBFS) -> np.ndarray
     return audio * (10 ** (ceiling_dbfs / 20) / peak)
 
 
+def _levelled(audio, rate: int, gain_db: float, ceiling_dbfs: float):
+    """*audio* with *gain_db* applied and held under the ceiling."""
+    from pedalboard import BrickwallLimiter, Gain, Pedalboard
+
+    board = Pedalboard([
+        Gain(gain_db=gain_db),
+        BrickwallLimiter(ceiling_db=ceiling_dbfs, release_ms=100.0,
+                         true_peak=True),
+    ])
+    return board(audio, rate)
+
+
 def normalise_loudness(samples, rate: int, *, target_lufs: float = TARGET_LUFS,
                        ceiling_dbfs: float = CEILING_DBFS) -> np.ndarray:
     """Bring the whole episode to the loudness hosts expect.
@@ -438,23 +467,55 @@ def normalise_loudness(samples, rate: int, *, target_lufs: float = TARGET_LUFS,
     brought up by twelve decibels would otherwise clip on its loudest consonant
     and no amount of care in the measurement would save it.
 
+    The limiter takes some of that gain back, and how much depends on the
+    recording: nothing from one with room above it, most of two units from
+    one with sharp peaks, which came out at -17.7 LUFS for a target of -16.
+    So the result is measured again and the gain raised by what is missing,
+    until it lands or :data:`MOST_PUSH_DB` says to stop. Every try starts
+    from the audio as it came in: limiting what was already limited would be
+    two limiters, and the second would be working on the first one's work.
+
     Audio with no measurable loudness -- silence, or shorter than one 400 ms
     block -- is returned untouched rather than being given the enormous gain
     that "very quiet" would imply.
     """
-    from pedalboard import BrickwallLimiter, Gain, Pedalboard
-
     audio = _as_board_input(samples)
-    gain_db = loudness.gain_towards(audio, rate, target_lufs)
-    if gain_db == 0.0:
+    first = loudness.gain_towards(audio, rate, target_lufs)
+    if first == 0.0:
         return audio
 
-    board = Pedalboard([
-        Gain(gain_db=gain_db),
-        BrickwallLimiter(ceiling_db=ceiling_dbfs, release_ms=100.0,
-                         true_peak=True),
-    ])
-    return board(audio, rate)
+    after = _levelled(audio, rate, first, ceiling_dbfs)
+    # With a decibel between its highest sample and the ceiling the limiter
+    # had nothing to do, and measuring the episode again would only say so.
+    # The decibel is for the peaks between samples, which it also holds.
+    reach = float(np.max(np.abs(audio))) * 10 ** (first / 20)
+    if reach <= 10 ** ((ceiling_dbfs - 1.0) / 20):
+        return after
+
+    gain, tried = first, []
+    for _ in range(MOST_TRIES - 1):
+        measured = loudness.integrated(after, rate)
+        if measured is None:
+            break
+        missing = target_lufs - measured
+        if missing <= CLOSE_ENOUGH_LU:
+            break
+        # What a decibel of gain is still worth, now that the limiter takes
+        # part of each one back: read off the last two tries. It only gets
+        # worth less as the gain goes up, so stepping by it falls short of
+        # the target and never past it.
+        worth = 1.0
+        if tried:
+            before_gain, before = tried[-1]
+            worth = (measured - before) / (gain - before_gain)
+        tried.append((gain, measured))
+        pushed = min(gain + missing / min(max(worth, 0.25), 1.0),
+                     first + MOST_PUSH_DB)
+        if pushed <= gain:
+            break
+        gain = pushed
+        after = _levelled(audio, rate, gain, ceiling_dbfs)
+    return after
 
 
 def read(path: str):

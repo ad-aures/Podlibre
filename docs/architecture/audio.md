@@ -202,7 +202,7 @@ file.
 | Reduce noise | Two high-pass stages, then spectral subtraction, then a gate | 80 Hz, 12 dB/octave; 14 dB down; gate at the measured floor + 12 dB, 4:1 | strength, 0 to 30 dB; low cut, 20 to 200 Hz |
 | Compress | A compressor, gentle by the standards of music | −18 dBFS, 3:1, attack 5 ms, release 100 ms, no make-up | threshold, ratio, attack, release, make-up |
 | Normalise peak | Scale so the peak sits below the ceiling | −1 dBFS | ceiling |
-| Normalise loudness | Measured gain, then a brickwall limiter | −16 LUFS, ceiling −1 dBFS | target, ceiling |
+| Normalise loudness | Measured gain, then a brickwall limiter, measured again until it lands | −16 LUFS, ceiling −1 dBFS | target, ceiling |
 
 ### Compressing
 
@@ -270,6 +270,15 @@ measurable on the same recording.
 
 **One high-pass stage is 6 dB per octave**, which leaves a 30 Hz rumble only 9 dB down. Two stages
 give the 12 dB per octave speech wants.
+
+**The limiter takes some of the gain back, so the result is measured again.** A gain worked out
+from the recording brings it to the target only if nothing happens afterwards, and the limiter
+happens afterwards: a recording with sharp peaks, asked for at −16 LUFS, came out at −17.7. The
+gain is now raised by what is missing and tried again, always from the audio as it came in, until
+the loudness is within a tenth of a unit. It stops at 6 dB past the first gain: beyond that the
+limiter is holding the whole programme down, and an episode left a little short, where the page
+shows it, is better than one that pumps. A recording with room above it is not measured twice;
+one that needs the tries costs about half a minute more per hour of audio for each.
 
 **The limiter after the gain is a brickwall limiter, not a "limiter".** pedalboard's `Limiter` is
 loudness-maximising and adds makeup gain: putting it after a measured gain overshot the target by

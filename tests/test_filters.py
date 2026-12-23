@@ -13,6 +13,7 @@ import math
 import os
 import sys
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -450,6 +451,87 @@ class TestNormalisingTheLoudness(unittest.TestCase):
 
     def test_the_target_is_what_hosts_expect(self):
         self.assertEqual(filters.TARGET_LUFS, -16.0)
+
+    # ---- when the limiter takes some of the gain back ---------------------
+    @staticmethod
+    def spiky(seconds: float = 12.0, dbfs: float = -34.0):
+        """A voice that is hard on a limiter: its harmonics in step, so
+        each cycle is one tall spike over very little, in syllables. They
+        fall off as a voice's do -- level with one another they make
+        something no limiter brings to the target inside its bound."""
+        t = np.arange(int(seconds * RATE)) / RATE
+        wave = sum(np.cos(2 * np.pi * 110 * k * t) / k ** 0.9
+                   for k in range(1, 30))
+        wave = wave * (0.2 + np.clip(np.sin(2 * np.pi * 2.5 * t), 0, None))
+        wave = wave / np.sqrt(np.mean(wave ** 2)) * 10 ** (dbfs / 20)
+        return np.tile(wave.astype(np.float32), (2, 1))
+
+    def tries(self, audio, **how):
+        """``(what came out, the gain of every try, what each try was given)``."""
+        real, gains, given = filters._levelled, [], []
+
+        def watched(samples, rate, gain_db, ceiling_dbfs):
+            gains.append(gain_db)
+            given.append(samples)
+            return real(samples, rate, gain_db, ceiling_dbfs)
+
+        with mock.patch.object(filters, "_levelled", watched):
+            after = filters.normalise_loudness(audio, RATE, **how)
+        return after, gains, given
+
+    def test_sharp_peaks_do_not_leave_it_short_of_the_target(self):
+        """The limiter took back most of two units and nobody measured
+        again: an episode asked for at -16 was published at -17.7."""
+        audio = self.spiky()
+        once = filters._levelled(
+            audio, RATE,
+            loudness.gain_towards(audio, RATE, filters.TARGET_LUFS),
+            filters.CEILING_DBFS)
+        self.assertLess(loudness.integrated(once, RATE),
+                        filters.TARGET_LUFS - 0.5)      # what it used to do
+
+        after = filters.normalise_loudness(audio, RATE)
+        self.assertAlmostEqual(loudness.integrated(after, RATE),
+                               filters.TARGET_LUFS, delta=0.2)
+
+    def test_and_it_still_does_not_clip(self):
+        after = filters.normalise_loudness(self.spiky(), RATE)
+        self.assertLessEqual(peak_db(after), filters.CEILING_DBFS + 0.1)
+
+    def test_it_comes_up_to_the_target_and_never_past_it(self):
+        after = filters.normalise_loudness(self.spiky(), RATE)
+        self.assertLessEqual(loudness.integrated(after, RATE),
+                             filters.TARGET_LUFS + filters.CLOSE_ENOUGH_LU)
+
+    def test_every_try_starts_from_the_audio_as_it_came_in(self):
+        """Limiting what was already limited would be two limiters."""
+        _after, gains, given = self.tries(self.spiky())
+        self.assertGreater(len(gains), 1)
+        self.assertTrue(all(samples is given[0] for samples in given))
+        self.assertEqual(gains, sorted(gains))
+
+    def test_a_recording_with_room_above_it_goes_through_once(self):
+        """Nothing for the limiter to do, so nothing to measure again: an
+        hour of audio is not read twice to be told so."""
+        with mock.patch.object(loudness, "integrated",
+                               wraps=loudness.integrated) as measured:
+            _after, gains, _given = self.tries(tone(20.0, -30.0, channels=2))
+        self.assertEqual(len(gains), 1)
+        self.assertEqual(measured.call_count, 1)        # to find the gain
+
+    def test_the_limiter_is_only_pushed_so_far(self):
+        """Clicks over near silence cannot be brought to -16 without being
+        flattened. Left short, where the page shows it, and not crushed."""
+        clicks = np.zeros((2, 10 * RATE), dtype=np.float32)
+        clicks[:, ::RATE // 4] = 0.5
+        clicks += (0.0005 * np.random.default_rng(1).standard_normal(
+            clicks.shape)).astype(np.float32)
+        after, gains, _given = self.tries(clicks)
+        self.assertLessEqual(len(gains), filters.MOST_TRIES)
+        self.assertLessEqual(max(gains) - gains[0],
+                             filters.MOST_PUSH_DB + 1e-9)
+        self.assertLess(loudness.integrated(after, RATE), filters.TARGET_LUFS)
+        self.assertLessEqual(peak_db(after), filters.CEILING_DBFS + 0.1)
 
 
 @unittest.skipUnless(HAVE_AUDIO, "numpy or pedalboard is not installed")
