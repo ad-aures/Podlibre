@@ -853,6 +853,99 @@ class TestListeningToAPassage(AudioPluginTestCase):
         self.assertEqual(self.shell.played, [])
 
 
+class TestWhatIsHeardIsWhatIsWritten(AudioPluginTestCase):
+    """The passage that is played and the file Apply writes come out of the
+    same chain with the same settings. The recording here is shorter than a
+    passage, so the two are the whole of it and can be laid side by side."""
+
+    def switch(self, *on) -> None:
+        from audio_filters.audio_filters_plugin import FILTERS
+
+        self.show.set_plugin_settings("audio_filters", {
+            one.id: {"on": one.id in on,
+                     **{knob.key: knob.default for knob in one.knobs}}
+            for one in FILTERS})
+        self.plugin.show_changed()
+
+    def heard_and_written(self):
+        from audio_filters import filters
+
+        self.listen()
+        heard, _rate = filters.read(self.plugin._rendering.filtered)
+        self.run_step()
+        clip, = self.show.clips(self.episode.id)
+        written, _rate = filters.read(clip.path)
+        return np.asarray(heard), np.asarray(written)
+
+    def same(self, *on) -> None:
+        self.switch(*on)
+        heard, written = self.heard_and_written()
+        self.assertEqual(heard.shape, written.shape)
+        # Two steps of a 16-bit file: each was rounded on its way to disk.
+        self.assertLess(float(np.max(np.abs(heard - written))), 2 / 32768)
+
+    def differs(self, *on) -> None:
+        """A filter that is on is in what is heard."""
+        from audio_filters import filters
+
+        self.switch(*on)
+        self.listen()
+        recorded, _rate = filters.read(self.absolute)
+        heard, _rate = filters.read(self.plugin._rendering.filtered)
+        self.assertGreater(float(np.max(np.abs(
+            np.asarray(heard) - np.asarray(recorded)))), 0.001)
+
+    def test_noise_reduction_alone(self):
+        self.same("reduce_noise")
+
+    def test_the_compressor_alone(self):
+        self.same("compress")
+
+    def test_peak_normalisation_alone(self):
+        self.same("normalise_peak")
+
+    def test_loudness_normalisation_alone(self):
+        self.same("normalise_loudness")
+
+    def test_all_four_together(self):
+        self.same("reduce_noise", "compress", "normalise_peak",
+                  "normalise_loudness")
+
+    def test_noise_reduction_is_in_what_is_heard(self):
+        self.differs("reduce_noise")
+
+    def test_the_compressor_is_in_what_is_heard(self):
+        from audio_filters import filters
+
+        # With its threshold under the recording: at the default one this
+        # quiet take never reaches it, and a compressor that has nothing
+        # to do rightly does nothing.
+        self.only("compress", threshold_db=-50.0)
+        self.plugin.show_changed()
+        self.listen()
+        recorded, _rate = filters.read(self.absolute)
+        heard, _rate = filters.read(self.plugin._rendering.filtered)
+        self.assertGreater(float(np.max(np.abs(
+            np.asarray(heard) - np.asarray(recorded)))), 0.001)
+
+    def test_peak_normalisation_is_in_what_is_heard(self):
+        self.differs("normalise_peak")
+
+    def test_loudness_normalisation_is_in_what_is_heard(self):
+        self.differs("normalise_loudness")
+
+    def test_with_every_filter_off_what_is_heard_is_the_recording(self):
+        from audio_filters import filters
+
+        self.switch()
+        self.listen()
+        recorded, _rate = filters.read(self.absolute)
+        heard, _rate = filters.read(self.plugin._rendering.filtered)
+        self.assertLess(float(np.max(np.abs(np.asarray(heard)
+                                            - np.asarray(recorded)))),
+                        2 / 32768)
+
+
 class TestChangingASettingWhileListening(AudioPluginTestCase):
     def test_with_nobody_listening_nothing_is_rendered(self):
         """A render is a task. One per turn of a dial with nobody
