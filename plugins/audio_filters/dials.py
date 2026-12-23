@@ -625,6 +625,51 @@ class Transport(QAbstractButton):
             painter.drawPath(shape)
 
 
+class Rewind(QAbstractButton):
+    """Back to the start: the bar and the arrow every player draws for it.
+
+    Smaller than Play and not filled, because it is not the thing to press:
+    it is what is reached for after Play, to hear the same words again.
+    """
+
+    SIDE = 30
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+
+    def sizeHint(self) -> QSize:
+        return QSize(self.SIDE + 6, self.SIDE + 6)
+
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        live = self.isEnabled()
+        centre = QPointF(self.width() / 2, self.height() / 2)
+        radius = self.SIDE / 2
+
+        painter.setBrush(ink("sunk") if self.isDown() else ink("surface"))
+        painter.setPen(QPen(ink("focus") if self.hasFocus() else ink("line"),
+                            1.6 if self.hasFocus() else 1.2))
+        painter.drawEllipse(centre, radius, radius)
+
+        mark = ink("text") if live else ink("text_faint")
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(mark)
+        reach = radius * 0.36
+        painter.drawRoundedRect(QRectF(centre.x() - reach - 2.2,
+                                       centre.y() - reach, 2.4, 2 * reach),
+                                1, 1)
+        shape = QPainterPath()
+        shape.moveTo(centre.x() + reach, centre.y() - reach)
+        shape.lineTo(centre.x() - reach + 1.4, centre.y())
+        shape.lineTo(centre.x() + reach, centre.y() + reach)
+        shape.closeSubpath()
+        painter.drawPath(shape)
+
+
 class Module(QFrame):
     """One filter's panel: its switch along the top, its dials underneath.
 

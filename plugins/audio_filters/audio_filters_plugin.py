@@ -26,7 +26,7 @@ import threading
 import time
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import QPainter, QPen
+from PySide6.QtGui import QKeySequence, QPainter, QPen, QShortcut
 from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout,
                                QLabel, QPushButton, QScrollArea, QSizePolicy,
                                QSlider, QVBoxLayout, QWidget)
@@ -36,7 +36,7 @@ from podlibre.plugin import Field, Plugin, Step
 
 from . import chain, presets
 from .chain import ALONE, FILTERS, TOGETHER, AFilter, Knob     # noqa: F401
-from .dials import Control, Lamp, Module, Power, Transport, ink
+from .dials import Control, Lamp, Module, Power, Rewind, Transport, ink
 from .scopes import Bridge, Curve, Figures, Spectrum, Wave
 
 #: The one step all four filters are part of. It matches the step Podlibre
@@ -223,6 +223,12 @@ class AudioFiltersPlugin(Plugin):
         self._was_playing = False
         #: When the player was last known to be moving on this passage.
         self._moved_at = 0.0
+        #: Where Play starts from next, in milliseconds into the passage,
+        #: when that is not where the player stopped: sent back to the
+        #: start, or to the start of the part just chosen. Podlibre's
+        #: player is moved by playing, so until Play is pressed the place
+        #: is kept here and drawn from here.
+        self._cue = None
         #: What the page holds with no podcast open, when there is nowhere
         #: to keep it.
         self._loose = None
@@ -261,6 +267,15 @@ class AudioFiltersPlugin(Plugin):
         self._patience.setSingleShot(True)
         self._patience.setInterval(PATIENCE_MS)
         self._patience.timeout.connect(self._render_again)
+
+        # Escape lets go of the part chosen on the wave, from anywhere on
+        # the page. Only while there is one: a shortcut that is always on
+        # would take the key from whatever else Escape closes.
+        self._escape = QShortcut(QKeySequence(Qt.Key.Key_Escape), page)
+        self._escape.setContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self._escape.activated.connect(lambda: self.wave.select(None))
+        self._escape.setEnabled(False)
 
         self.retranslate()
         self._fill()
@@ -305,6 +320,7 @@ class AudioFiltersPlugin(Plugin):
         self.spectrum = Spectrum()
         self.wave = Wave()
         self.wave.sought.connect(self._seek_in_passage)
+        self.wave.chosen.connect(self._part_chosen)
         self.bridge = Bridge()
         self.figures = Figures()
 
@@ -323,7 +339,10 @@ class AudioFiltersPlugin(Plugin):
         return row
 
     def _build_transport(self):
-        """Play, bypass, and which half minute of the episode."""
+        """Back to the start, play, bypass, and which half minute of the
+        episode."""
+        self.rewind = Rewind()
+        self.rewind.clicked.connect(self.back_to_start)
         self.play_button = Transport()
         self.play_button.clicked.connect(self.toggle_preview)
         self.bypass = Lamp()
@@ -348,6 +367,7 @@ class AudioFiltersPlugin(Plugin):
 
         row = QHBoxLayout()
         row.setSpacing(10)
+        row.addWidget(self.rewind)
         row.addWidget(self.play_button)
         row.addWidget(self.bypass)
         row.addSpacing(8)
@@ -431,6 +451,9 @@ class AudioFiltersPlugin(Plugin):
         self.bypass.updateGeometry()
         self.play_button.setToolTip(self.t("preview.play.hint"))
         self.play_button.setAccessibleName(self.t("preview.play"))
+        self.rewind.setToolTip(self.t("preview.rewind.hint"))
+        self.rewind.setAccessibleName(self.t("preview.rewind"))
+        self.wave.setToolTip(self.t("preview.wave.hint"))
         self.passage_label.setText(self.t("preview.passage"))
         self.passage.setToolTip(self.t("preview.passage.hint"))
         for one in FILTERS:
@@ -697,6 +720,7 @@ class AudioFiltersPlugin(Plugin):
         self._asked += 1
         self._busy = False
         self._listening = False
+        self._cue = None
         heard = self._where()
         if heard is not None and heard[1]:
             self.hush()
@@ -718,8 +742,15 @@ class AudioFiltersPlugin(Plugin):
         total = sum(clip.duration_ms for clip in self._clips())
         start = self.passage.value()
         end = min(total, start + preview.LENGTH_MS)
-        self.passage_span.setText(f"{clock(start)} – {clock(end)}"
-                                  if total else "")
+        span = f"{clock(start)} – {clock(end)}" if total else ""
+        part = self._part()
+        if span and part is not None:
+            # In the episode's own time, like the passage beside it: the
+            # part is somewhere to come back to in the editor.
+            span += "   ·   " + self.t(
+                "preview.part", start=clock(start + part[0]),
+                end=clock(start + part[1]))
+        self.passage_span.setText(span)
         if not total:
             said = self.t("screen.no_audio") if self.episode_id else ""
         elif self._busy:
@@ -773,8 +804,54 @@ class AudioFiltersPlugin(Plugin):
         if self._rendering is None or self._stale():
             self._render()
         else:
-            # From where it stopped; `_play` goes to the top if it ran out.
-            self._play(heard[0] if heard is not None else 0)
+            # From where it was sent, or from where it stopped; `_play`
+            # goes back to the start if that has run out.
+            self._play(self._cue if self._cue is not None
+                       else heard[0] if heard is not None else 0)
+
+    # ---- one part of the passage ------------------------------------------
+    def _part(self):
+        """``(from, to)`` in milliseconds into the passage for the part
+        chosen on the wave, or None when all of it plays."""
+        rendering, chosen = self._rendering, self.wave.selection
+        if rendering is None or chosen is None:
+            return None
+        return (int(chosen[0] * rendering.length_ms),
+                int(chosen[1] * rendering.length_ms))
+
+    def _bounds(self) -> tuple:
+        """Where playing starts and where it stops: the part, or all of
+        the passage."""
+        part = self._part()
+        if part is not None:
+            return part
+        return 0, self._rendering.length_ms if self._rendering else 0
+
+    def _part_chosen(self, part) -> None:
+        """A part was dragged out on the wave, or let go of."""
+        self._escape.setEnabled(part is not None)
+        self._say_where()
+        if part is None or self._rendering is None:
+            return
+        # Chosen to be heard: from its start, now if something is
+        # playing and at the next Play if not.
+        first = self._bounds()[0]
+        heard = self._where()
+        if heard is not None and heard[1]:
+            self._play(first)
+        else:
+            self._cue = first
+
+    def back_to_start(self) -> None:
+        """To the start of what plays: the part, or the passage."""
+        if self._rendering is None:
+            return
+        first = self._bounds()[0]
+        heard = self._where()
+        if (heard is not None and heard[1]) or self._listening:
+            self._play(first)
+        else:
+            self._cue = first
 
     def _render(self) -> None:
         """Render the passage on a worker thread, as a task.
@@ -850,12 +927,18 @@ class AudioFiltersPlugin(Plugin):
         # carries on from the same word -- unless it is another passage.
         heard = self._where()
         last = self._rendering
-        carry_on = (heard is not None and last is not None
-                    and last.start_ms == rendering.start_ms)
+        same = last is not None and last.start_ms == rendering.start_ms
+        carry_on = heard is not None and same
+        if not same:
+            # Another half minute: a part of the last one is a part of
+            # nothing now.
+            self.wave.select(None)
+            self._cue = None
         self._rendering = rendering
         self._show_the_passage()
         if self._listening:
-            self._play(heard[0] if carry_on else 0)
+            self._play(self._cue if self._cue is not None
+                       else heard[0] if carry_on else 0)
         if last is not None:
             last.forget()
         self._say_where()
@@ -882,8 +965,10 @@ class AudioFiltersPlugin(Plugin):
         rendering = self._rendering
         if rendering is None:
             return
-        if at >= rendering.length_ms - 250:
-            at = 0                      # it had run out: from the top
+        first, last = self._bounds()
+        if not first <= at < last - min(250, (last - first) // 2):
+            at = first          # outside what plays, or run out: its start
+        self._cue = None
         path = (rendering.original if self.bypass.isChecked()
                 else rendering.filtered)
         title = ""
@@ -964,14 +1049,24 @@ class AudioFiltersPlugin(Plugin):
                                        analysis.before.mean_spectrum,
                                        analysis.after.mean_spectrum)
                 self.curve.dot(None)
-            self.wave.head(None if heard is None
-                           else heard[0] / max(1, self._rendering.length_ms))
+            at = self._cue if self._cue is not None and self._rendering \
+                else None if heard is None else heard[0]
+            self.wave.head(None if at is None
+                           else at / max(1, self._rendering.length_ms))
             self.bridge.settle()
             return
 
         self._was_playing = True
         analysis = self._rendering.analysis
         ms = self._smoothly(heard[0])
+        part = self._part()
+        if part is not None and ms >= part[1]:
+            # The end of the part: stop there, and wait at its start for
+            # whoever wants to hear it again.
+            self._listening = False
+            self._cue = part[0]
+            self.hush()
+            return
         at = analysis.reading_at(ms)
         before, after = analysis.before, analysis.after
         taken = None if analysis.reduction is None else analysis.reduction[at]

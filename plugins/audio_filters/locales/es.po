@@ -171,6 +171,18 @@ msgstr "Escuchar un pasaje"
 msgid "preview.play.hint"
 msgstr "Pasar medio minuto por los filtros y reproducirlo. No se escribe nada en el episodio."
 
+msgid "preview.rewind"
+msgstr "Volver al principio"
+
+msgid "preview.rewind.hint"
+msgstr "Volver al principio del pasaje, o de la parte elegida en la forma de onda."
+
+msgid "preview.wave.hint"
+msgstr "Haz clic para escuchar desde ahí. Arrastra para elegir una parte y escuchar solo esa; la cruz o Esc la anula."
+
+msgid "preview.part"
+msgstr "parte {start} – {end}"
+
 msgid "preview.bypass"
 msgstr "Bypass"
 

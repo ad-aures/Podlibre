@@ -946,6 +946,181 @@ class TestWhatIsHeardIsWhatIsWritten(AudioPluginTestCase):
                         2 / 32768)
 
 
+class TestOnePartOfThePassage(AudioPluginTestCase):
+    """A part dragged out on the wave is all that plays, until it is let go
+    of. The recording here is five seconds, so a fifth of it is a second."""
+
+    PART = (0.2, 0.6)               # from 1000 ms to 3000 ms
+
+    def stop(self) -> None:
+        self.plugin.toggle_preview()
+        self.plugin._tick()
+
+    def test_chosen_while_it_plays_it_is_heard_from_its_start_at_once(self):
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        self.assertEqual(self.shell.played[-1]["at"], 1000)
+        self.assertTrue(self.shell.playing)
+
+    def test_chosen_while_stopped_it_waits_for_play(self):
+        self.listen()
+        self.stop()
+        played = len(self.shell.played)
+        self.plugin.wave.select(self.PART)
+        self.assertEqual(len(self.shell.played), played)    # not a sound
+        self.plugin._tick()
+        self.assertAlmostEqual(self.plugin.wave._head, 0.2, delta=0.001)
+        self.plugin.toggle_preview()
+        self.assertEqual(self.shell.played[-1]["at"], 1000)
+
+    def test_it_plays_up_to_the_end_of_the_part(self):
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        self.shell.position = 2900
+        self.plugin._tick()
+        self.assertTrue(self.shell.playing)
+
+    def test_and_stops_there_waiting_at_its_start(self):
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        self.shell.position = 3010
+        self.plugin._tick()
+        self.assertFalse(self.shell.playing)
+        self.assertFalse(self.plugin._listening)
+        self.plugin._tick()
+        self.assertFalse(self.plugin.play_button.playing)
+        self.assertAlmostEqual(self.plugin.wave._head, 0.2, delta=0.001)
+
+    def test_play_again_is_the_part_again(self):
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        self.shell.position = 3010
+        self.plugin._tick()
+        self.plugin.toggle_preview()
+        self.assertEqual(self.shell.played[-1]["at"], 1000)
+        self.assertTrue(self.shell.playing)
+
+    def test_a_click_inside_it_is_heard_from_there(self):
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        self.plugin.wave.sought.emit(0.5)
+        self.assertEqual(self.shell.played[-1]["at"], 2500)
+
+    def test_nothing_starts_outside_it(self):
+        """Bypass, or a dial turned, hands the player the place it had
+        reached; a place outside the part is the part's start."""
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        self.shell.position = 4200
+        self.plugin.bypass.setChecked(True)
+        self.assertEqual(self.shell.played[-1]["at"], 1000)
+
+    def test_a_dial_turned_while_listening_keeps_the_part(self):
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        self.shell.position = 1800
+        self.turn("compress", "ratio", 6.0)
+        self.plugin._render_again()
+        self.wait_for_the_passage()
+        self.assertEqual(self.plugin.wave.selection, self.PART)
+        self.assertEqual(self.shell.played[-1]["at"], 1800)
+
+    def test_another_half_minute_lets_go_of_it(self):
+        """A part of the last passage is a part of nothing in the next."""
+        import dataclasses
+
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        self.stop()
+        # As if the passage on the page had been another half minute.
+        self.plugin._rendering = dataclasses.replace(
+            self.plugin._rendering, start_ms=30_000)
+        self.plugin.toggle_preview()
+        self.wait_for_the_passage()
+        self.assertIsNone(self.plugin.wave.selection)
+        self.assertEqual(self.shell.played[-1]["at"], 0)
+
+    def test_another_episode_lets_go_of_it(self):
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        self.plugin._new_episode()
+        self.assertIsNone(self.plugin.wave.selection)
+        self.assertIsNone(self.plugin._part())
+
+    def test_let_go_of_the_whole_passage_plays_again(self):
+        self.listen()
+        self.plugin.wave.select(self.PART)
+        self.plugin.wave.select(None)
+        self.assertIsNone(self.plugin._part())
+        self.shell.position = 3500
+        self.plugin._tick()
+        self.assertTrue(self.shell.playing)         # past where it ended
+
+    def test_escape_lets_go_of_it_from_anywhere_on_the_page(self):
+        self.listen()
+        self.assertFalse(self.plugin._escape.isEnabled())
+        self.plugin.wave.select(self.PART)
+        self.assertTrue(self.plugin._escape.isEnabled())
+        self.plugin._escape.activated.emit()
+        self.assertIsNone(self.plugin.wave.selection)
+        # And gives the key back: Escape closes other things too.
+        self.assertFalse(self.plugin._escape.isEnabled())
+
+    def test_the_page_says_which_part_in_the_episodes_own_time(self):
+        self.listen()
+        whole = self.plugin.passage_span.text()
+        self.plugin.wave.select(self.PART)
+        self.assertIn("part 0:01 – 0:03", self.plugin.passage_span.text())
+        self.plugin.wave.select(None)
+        self.assertEqual(self.plugin.passage_span.text(), whole)
+
+
+class TestGoingBackToTheStart(AudioPluginTestCase):
+    def test_while_it_plays_it_plays_from_the_start(self):
+        self.listen()
+        self.shell.position = 3000
+        self.plugin.rewind.click()
+        self.assertEqual(self.shell.played[-1]["at"], 0)
+        self.assertTrue(self.shell.playing)
+
+    def test_of_the_part_when_there_is_one(self):
+        self.listen()
+        self.plugin.wave.select((0.2, 0.6))
+        self.shell.position = 2400
+        self.plugin.rewind.click()
+        self.assertEqual(self.shell.played[-1]["at"], 1000)
+
+    def test_while_stopped_it_goes_there_and_makes_no_sound(self):
+        self.listen()
+        self.shell.position = 3000
+        self.plugin.toggle_preview()
+        self.plugin._tick()
+        played = len(self.shell.played)
+        self.plugin.rewind.click()
+        self.assertEqual(len(self.shell.played), played)
+        self.assertFalse(self.shell.playing)
+        self.plugin._tick()
+        self.assertEqual(self.plugin.wave._head, 0.0)
+
+    def test_and_play_then_starts_from_there(self):
+        self.listen()
+        self.shell.position = 3000
+        self.plugin.toggle_preview()
+        self.plugin.rewind.click()
+        self.plugin.toggle_preview()
+        self.assertEqual(self.shell.played[-1]["at"], 0)
+
+    def test_with_nothing_rendered_there_is_no_start_to_go_to(self):
+        self.plugin.rewind.click()
+        self.assertEqual(self.shell.played, [])
+
+    def test_it_says_what_it_is_to_whoever_cannot_see_it(self):
+        self.assertEqual(self.plugin.rewind.accessibleName(),
+                         "Back to the start")
+        self.assertTrue(self.plugin.rewind.toolTip())
+        self.assertTrue(self.plugin.wave.toolTip())
+
+
 class TestChangingASettingWhileListening(AudioPluginTestCase):
     def test_with_nobody_listening_nothing_is_rendered(self):
         """A render is a task. One per turn of a dial with nobody

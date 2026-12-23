@@ -127,6 +127,19 @@ the sound is drawn on this page and the drawer would open over the dials being t
 honest way to judge a filter: the two files are the same length, so the swap is a seek and not a
 restart. Clicking the wave plays from there.
 
+**Dragging on the wave keeps to one part of the passage**: a word that hisses, a breath, the one
+sentence a dial is being turned for. Play then starts at the start of the part and stops at its
+end, waiting there to play it again; it does not loop. Bypass, a click inside the part and a dial
+turned while listening all stay inside it. The part is let go of by the cross in its corner, by
+**Escape** anywhere on the page, or by a click on the wave outside it, and it goes with the
+passage when the slider chooses another half minute. The page takes Escape only while there is a
+part to let go of, so the key still closes whatever else it closes.
+
+The small button before Play goes **back to the start** — of the part when there is one, of the
+passage when there is not. While something plays it plays from there; while nothing does it only
+moves the mark on the wave, and Play starts from it. Podlibre's player is moved by playing, so
+the page keeps that place itself until Play is pressed.
+
 **Turning a dial while listening renders the passage again**, a third of a second after the hand
 is still, and carries on from the same word. With nobody listening nothing is rendered: a render
 is a task — it is on the Tasks tab like everything slow, with a Stop button — and one per turn of
@@ -151,7 +164,7 @@ frame, and the clock that redraws them runs only while the page is on screen.
 | IN and OUT | per channel: the level averaged over 300 ms, as a needle would, with the peak held above it |
 | GR | what the compressor alone is taking off, measured either side of it, make-up gain left out |
 | LUFS | momentary loudness (400 ms), against a mark at the target |
-| The wave | the passage as recorded and as filtered, and where the player is in it |
+| The wave | the passage as recorded and as filtered, where the player is in it, and the part being kept to |
 | The compressor's curve | level in against level out, drawn from the threshold and ratio as they are turned, with a dot at the level going in |
 | The figures | before and after, for the passage: integrated loudness, true peak, noise floor |
 

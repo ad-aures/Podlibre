@@ -588,27 +588,47 @@ class Wave(Scope):
 
     The original behind, the filtered over it. A compressor shows here as
     nothing else shows it: the tall parts come down and the short ones come
-    up. Clicking is how to hear a particular moment again.
+    up. Clicking is how to hear a particular moment again, and dragging is
+    how to keep to one part of it: a word that hisses, a breath, the one
+    sentence a setting is being turned for.
     """
 
     #: Somebody clicked: how far along, from 0 to 1.
     sought = Signal(float)
+    #: A part was chosen or let go of: ``(from, to)`` in the same terms, or
+    #: None.
+    chosen = Signal(object)
+
+    #: How far a press has to travel before it is a drag and not a click
+    #: with an unsteady hand, in pixels; and the least a part can be wide.
+    DRAG = 5
+    #: The cross that lets go of the part, across.
+    CROSS = 14
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._before = None
         self._after = None
         self._head = None
+        #: The part that is kept to, ``(from, to)`` from 0 to 1, or None.
+        self.selection = None
+        self._pressed = None        # where the button went down, in pixels
+        self._drawing = None        # the part while it is being dragged out
         self.setMinimumSize(260, 54)
         self.setSizePolicy(QSizePolicy.Policy.Expanding,
                            QSizePolicy.Policy.Fixed)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+        # Clicked, it takes the keys, so that Escape lets go of the part
+        # from here as it does from anywhere else on the page.
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
 
     def sizeHint(self) -> QSize:
         return QSize(520, 58)
 
     def clear(self) -> None:
         self._before = self._after = self._head = None
+        self._pressed = self._drawing = None
+        self.select(None)
         self.update()
 
     def rest(self, before, after) -> None:
@@ -622,11 +642,86 @@ class Wave(Scope):
             self._head = share
             self.update()
 
+    def select(self, part) -> None:
+        """Keep to *part*, ``(from, to)`` from 0 to 1, or to all of it."""
+        if part is not None:
+            low, high = sorted(min(max(float(edge), 0.0), 1.0)
+                               for edge in part)
+            part = (low, high) if high > low else None
+        if part != self.selection:
+            self.selection = part
+            self.update()
+            self.chosen.emit(part)
+
+    # ---- where things are ------------------------------------------------
+    def _inner(self) -> QRectF:
+        return QRectF(self.rect()).adjusted(8, 0, -8, 0)
+
+    def _share(self, x: float) -> float:
+        inner = self._inner()
+        return min(max((x - inner.left()) / inner.width(), 0.0), 1.0)
+
+    def cross(self) -> QRectF | None:
+        """Where the cross is drawn, or None with no part chosen.
+
+        In the part's top corner; beside it when the part is too narrow to
+        hold a cross and leave anything of itself to be seen.
+        """
+        if self.selection is None:
+            return None
+        inner = self._inner()
+        left = inner.left() + inner.width() * self.selection[0]
+        right = inner.left() + inner.width() * self.selection[1]
+        side = self.CROSS
+        x = right - side - 3 if right - left >= side + 10 else right + 3
+        x = min(max(x, 2.0), self.width() - side - 2.0)
+        return QRectF(x, 5, side, side)
+
+    # ---- the hand --------------------------------------------------------
     def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and self._after:
-            inner = QRectF(self.rect()).adjusted(8, 0, -8, 0)
-            share = (event.position().x() - inner.left()) / inner.width()
-            self.sought.emit(min(max(share, 0.0), 1.0))
+        if event.button() != Qt.MouseButton.LeftButton or not self._after:
+            return
+        cross = self.cross()
+        if cross is not None and cross.adjusted(-3, -3, 3, 3).contains(
+                event.position()):
+            self.select(None)
+            return
+        self._pressed = event.position().x()
+
+    def mouseMoveEvent(self, event):
+        if self._pressed is None:
+            return
+        x = event.position().x()
+        if self._drawing is None and abs(x - self._pressed) < self.DRAG:
+            return
+        self._drawing = tuple(sorted((self._share(self._pressed),
+                                      self._share(x))))
+        self.update()
+
+    def mouseReleaseEvent(self, event):
+        if event.button() != Qt.MouseButton.LeftButton \
+                or self._pressed is None:
+            return
+        pressed, drawn = self._pressed, self._drawing
+        self._pressed = self._drawing = None
+        if drawn is not None and (
+                (drawn[1] - drawn[0]) * self._inner().width() >= self.DRAG):
+            self.select(drawn)
+            return
+        self.update()
+        # A click. Outside the part it lets go of it, as it does in every
+        # editor: the part was where to listen, and this says elsewhere.
+        share = self._share(pressed)
+        if self.selection is not None and not (
+                self.selection[0] <= share <= self.selection[1]):
+            self.select(None)
+        self.sought.emit(share)
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape and self.selection is not None:
+            self.select(None)
+            return
+        super().keyPressEvent(event)
 
     def _shape(self, inner: QRectF, edges) -> QPainterPath:
         low, high = edges
@@ -666,11 +761,48 @@ class Wave(Scope):
         painter.setBrush(ink("accent", 190))
         painter.drawPath(self._shape(inner, self._after))
 
+        part = self._drawing or self.selection
+        if part is not None:
+            left = inner.left() + inner.width() * part[0]
+            right = inner.left() + inner.width() * part[1]
+            # What is not kept to steps back, so that the part is what is
+            # left standing; then the part itself, edged.
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(ink("sunk", 170))
+            painter.drawRect(QRectF(box.left() + 1, box.top() + 1,
+                                    left - box.left() - 1, box.height() - 2))
+            painter.drawRect(QRectF(right, box.top() + 1,
+                                    box.right() - right - 1,
+                                    box.height() - 2))
+            painter.setBrush(ink("accent", 34))
+            painter.drawRect(QRectF(left, box.top() + 1, right - left,
+                                    box.height() - 2))
+            painter.setPen(QPen(ink("accent"), 1.4))
+            for x in (left, right):
+                painter.drawLine(QPointF(x, box.top() + 2),
+                                 QPointF(x, box.bottom() - 2))
+
         if self._head is not None:
             x = inner.left() + inner.width() * self._head
             painter.setPen(QPen(ink("text"), 1.6))
             painter.drawLine(QPointF(x, box.top() + 3),
                              QPointF(x, box.bottom() - 3))
+
+        cross = None if self._drawing else self.cross()
+        if cross is not None:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(ink("accent"))
+            painter.drawEllipse(cross)
+            stroke = QPen(ink("accent_text"), 1.6)
+            stroke.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(stroke)
+            arm = cross.width() * 0.2
+            centre = cross.center()
+            painter.drawLine(centre + QPointF(-arm, -arm),
+                             centre + QPointF(arm, arm))
+            painter.drawLine(centre + QPointF(-arm, arm),
+                             centre + QPointF(arm, -arm))
 
 
 class Curve(Scope):

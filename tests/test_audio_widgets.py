@@ -27,7 +27,7 @@ from PySide6.QtWidgets import QApplication                    # noqa: E402
 
 from audio_filters import chain                               # noqa: E402
 from audio_filters.dials import (Control, Dial, Lamp, Module,  # noqa: E402
-                                 Power, Transport, blend, ink)
+                                 Power, Rewind, Transport, blend, ink)
 from audio_filters.scopes import (Bridge, Curve, Figures,     # noqa: E402
                                   Spectrum, Wave, formatted)
 from podlibre import paths                                    # noqa: E402
@@ -381,6 +381,169 @@ class TestWritingAFigure(unittest.TestCase):
         self.assertEqual(len(formatted(-16.04)), len("−16.0"))
         self.assertEqual(formatted(-16.04)[-1], "0")
         self.assertEqual(formatted(3.0, 0), "3")
+
+
+class TestChoosingAPartOfTheWave(WidgetTestCase):
+    """Dragging keeps to one part of the passage; the cross, Escape or a
+    click elsewhere lets go of it."""
+
+    def wave(self) -> Wave:
+        """One that is 400 across inside its margins: a pixel is a 400th."""
+        wave = Wave()
+        wave.resize(416, 58)
+        wave.rest(([-0.5] * 400, [0.5] * 400), ([-0.5] * 400, [0.5] * 400))
+        return wave
+
+    def drag(self, wave, start: int, end: int) -> None:
+        QTest.mousePress(wave, Qt.MouseButton.LeftButton,
+                         pos=QPoint(start, 30))
+        QTest.mouseMove(wave, QPoint((start + end) // 2, 30))
+        QTest.mouseMove(wave, QPoint(end, 30))
+        QTest.mouseRelease(wave, Qt.MouseButton.LeftButton,
+                           pos=QPoint(end, 30))
+
+    def test_dragging_chooses_the_part_between(self):
+        wave = self.wave()
+        chosen, sought = self.heard(wave.chosen), self.heard(wave.sought)
+        self.drag(wave, 108, 308)
+        self.assertEqual(len(chosen), 1)
+        self.assertAlmostEqual(chosen[0][0], 0.25, delta=0.01)
+        self.assertAlmostEqual(chosen[0][1], 0.75, delta=0.01)
+        self.assertEqual(wave.selection, chosen[0])
+        self.assertEqual(sought, [])            # a drag is not a click
+
+    def test_from_either_end(self):
+        wave = self.wave()
+        self.drag(wave, 308, 108)
+        self.assertAlmostEqual(wave.selection[0], 0.25, delta=0.01)
+        self.assertAlmostEqual(wave.selection[1], 0.75, delta=0.01)
+
+    def test_past_the_edge_it_stops_at_the_edge(self):
+        wave = self.wave()
+        self.drag(wave, 208, 415)
+        self.assertEqual(wave.selection[1], 1.0)
+
+    def test_an_unsteady_click_is_still_a_click(self):
+        wave = self.wave()
+        sought = self.heard(wave.sought)
+        self.drag(wave, 208, 210)
+        self.assertIsNone(wave.selection)
+        self.assertAlmostEqual(sought[0], 0.5, delta=0.01)
+
+    def test_a_click_inside_the_part_is_heard_from_there(self):
+        wave = self.wave()
+        self.drag(wave, 108, 308)
+        sought = self.heard(wave.sought)
+        QTest.mouseClick(wave, Qt.MouseButton.LeftButton,
+                         pos=QPoint(208, 30))
+        self.assertIsNotNone(wave.selection)
+        self.assertAlmostEqual(sought[0], 0.5, delta=0.01)
+
+    def test_a_click_outside_it_lets_go_of_it(self):
+        wave = self.wave()
+        self.drag(wave, 108, 308)
+        chosen, sought = self.heard(wave.chosen), self.heard(wave.sought)
+        QTest.mouseClick(wave, Qt.MouseButton.LeftButton,
+                         pos=QPoint(368, 30))
+        self.assertIsNone(wave.selection)
+        self.assertEqual(chosen, [None])
+        self.assertAlmostEqual(sought[0], 0.9, delta=0.01)
+
+    def test_the_cross_lets_go_of_it_and_is_not_a_click_on_the_wave(self):
+        wave = self.wave()
+        self.drag(wave, 108, 308)
+        chosen, sought = self.heard(wave.chosen), self.heard(wave.sought)
+        QTest.mouseClick(wave, Qt.MouseButton.LeftButton,
+                         pos=wave.cross().center().toPoint())
+        self.assertIsNone(wave.selection)
+        self.assertEqual(chosen, [None])
+        self.assertEqual(sought, [])
+
+    def test_the_cross_is_in_the_corner_of_the_part(self):
+        wave = self.wave()
+        self.assertIsNone(wave.cross())
+        self.drag(wave, 108, 308)
+        cross = wave.cross()
+        self.assertGreater(cross.left(), 108)
+        self.assertLess(cross.right(), 308)
+
+    def test_beside_a_part_too_narrow_to_hold_it_and_still_in_sight(self):
+        wave = self.wave()
+        self.drag(wave, 200, 212)
+        self.assertGreaterEqual(wave.cross().left(), 212)
+        self.drag(wave, 396, 408)                 # against the right edge
+        self.assertLessEqual(wave.cross().right(), wave.width())
+
+    def test_escape_lets_go_of_it(self):
+        wave = self.wave()
+        self.drag(wave, 108, 308)
+        chosen = self.heard(wave.chosen)
+        self.press(wave, Qt.Key.Key_Escape)
+        self.assertIsNone(wave.selection)
+        self.assertEqual(chosen, [None])
+
+    def test_with_nothing_chosen_escape_is_left_to_whoever_wants_it(self):
+        wave = self.wave()
+        event = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Escape,
+                          Qt.KeyboardModifier.NoModifier)
+        wave.keyPressEvent(event)
+        self.assertFalse(event.isAccepted())
+
+    def test_clearing_the_wave_lets_go_of_it_too(self):
+        wave = self.wave()
+        self.drag(wave, 108, 308)
+        chosen = self.heard(wave.chosen)
+        wave.clear()
+        self.assertIsNone(wave.selection)
+        self.assertEqual(chosen, [None])
+
+    def test_a_part_can_be_given_and_is_put_in_order_inside_the_wave(self):
+        wave = self.wave()
+        wave.select((0.9, -0.5))
+        self.assertEqual(wave.selection, (0.0, 0.9))
+        wave.select((0.4, 0.4))                   # nothing is not a part
+        self.assertIsNone(wave.selection)
+
+    def test_saying_the_same_part_twice_is_said_once(self):
+        wave = self.wave()
+        chosen = self.heard(wave.chosen)
+        wave.select((0.2, 0.6))
+        wave.select((0.2, 0.6))
+        self.assertEqual(len(chosen), 1)
+
+    def test_with_nothing_rendered_there_is_nothing_to_choose(self):
+        wave = Wave()
+        wave.resize(416, 58)
+        self.drag(wave, 108, 308)
+        self.assertIsNone(wave.selection)
+
+    def test_it_draws_chosen_and_while_choosing_in_both_themes(self):
+        themes = theme.discover(paths.THEMES)
+        before = theme.in_force()
+        self.addCleanup(theme.use, before)
+        for name in ("light", "dark"):
+            theme.use(themes[name])
+            wave = self.wave()
+            plain = wave.grab().toImage()
+            QTest.mousePress(wave, Qt.MouseButton.LeftButton,
+                             pos=QPoint(108, 30))
+            QTest.mouseMove(wave, QPoint(308, 30))
+            choosing = wave.grab().toImage()
+            QTest.mouseRelease(wave, Qt.MouseButton.LeftButton,
+                               pos=QPoint(308, 30))
+            chosen = wave.grab().toImage()
+            self.assertNotEqual(choosing, plain)
+            self.assertNotEqual(chosen, choosing)     # the cross
+
+    def test_the_button_back_to_the_start_draws_and_says_it_was_pressed(self):
+        button = Rewind()
+        pressed = self.heard(button.clicked)
+        self.drawn(button)
+        button.setEnabled(False)
+        self.drawn(button)
+        button.setEnabled(True)
+        button.click()
+        self.assertEqual(len(pressed), 1)
 
 
 class TestTheInstruments(WidgetTestCase):
