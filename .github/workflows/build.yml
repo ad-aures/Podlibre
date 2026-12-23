@@ -1,0 +1,53 @@
+# Builds the Windows binary on GitHub, from the mirror of the repository on
+# Codeberg. A code signing service signs only what it can see being built
+# from the source, and Codeberg's own CI is not one it can watch.
+#
+# Runs for a version tag, by hand from the Actions tab, and when this file
+# changes, so a change to it is tried at once.
+name: build
+
+on:
+  push:
+    tags: ['v*']
+    branches: [main, dev]
+    paths: ['.github/workflows/build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Dependencies
+        run: python -m pip install -r requirements-build.txt
+
+      - name: Build
+        run: pyinstaller --noconfirm podlibre.spec
+
+      - name: Verify the binary
+        run: PYTHON="$(command -v python)" bash tools/verify-binary.sh dist/podlibre
+
+      - name: The name and version Windows shows for the file
+        shell: pwsh
+        run: |
+          $said = (Get-Item dist\podlibre.exe).VersionInfo
+          $said | Format-List ProductName, ProductVersion, FileVersion, CompanyName
+          if ($said.ProductName -ne 'Podlibre') { throw 'The file does not say it is Podlibre.' }
+          if (-not $said.ProductVersion) { throw 'The file carries no version.' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: podlibre-windows-x86_64
+          path: dist/podlibre.exe
+          if-no-files-found: error
