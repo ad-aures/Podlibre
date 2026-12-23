@@ -273,6 +273,7 @@ class TagField(QWidget):
         completer.setCompletionMode(
             QCompleter.CompletionMode.PopupCompletion)
         completer.activated.connect(self._add)
+        completer.popup().setObjectName("Suggestions")
         self._line.setCompleter(completer)
 
         # The tags in a row of their own, so emptying them is `_clear` --

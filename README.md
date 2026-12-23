@@ -215,6 +215,14 @@ or catalogue that was not bundled, state written beside the executable where a o
 build deletes it on exit. The script checks each of those against the binary it just built
 and exits non-zero if any of them fail.
 
+A Linux binary starts only on systems at least as recent as the one that built it. The
+published one is built in a Debian 12 container, which needs podman or docker:
+
+```shell
+bash tools/build-linux.sh
+bash tools/verify-binary.sh dist/podlibre
+```
+
 The same spec builds on Windows and macOS, on a machine of that kind. Icons for all three
 platforms are in the repository — `podlibre.svg` and the `podlibre.icns` generated from it,
 `favicon.svg`, its simplified form for small sizes, and the `favicon.ico` generated from that —

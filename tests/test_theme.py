@@ -758,6 +758,26 @@ class TestWhatDropsDown(unittest.TestCase):
             box.hidePopup()
             self.assertEqual(drawn, theme["surface"], name)
 
+    def test_and_so_is_the_list_of_names_under_a_tag_field(self):
+        """Light words on the white the system gives an unstyled list is
+        what the categories were in the dark theme."""
+        from podlibre.ui.fields_editor import TagField
+
+        for name, theme in T.discover(SHIPPED).items():
+            field = TagField(("Arts", "Business", "Comedy"))
+            self.addCleanup(field.deleteLater)
+            listed = field._line.completer().popup()
+            # On the list for the reason given for the menu above.
+            listed.setStyleSheet(T.stylesheet(theme))
+            listed.resize(220, 120)
+            listed.show()
+            self.addCleanup(listed.hide)
+            self.app.processEvents()
+            image = listed.grab().toImage()
+            drawn = image.pixelColor(image.width() // 2, 3).name()
+            listed.hide()
+            self.assertEqual(drawn, theme["surface"], name)
+
     def test_and_it_is_a_list_rather_than_a_menu(self):
         """A hundred and ten podcast categories as a menu are a column
         eight hundred pixels tall, scrolled by a two-pixel arrow at either
