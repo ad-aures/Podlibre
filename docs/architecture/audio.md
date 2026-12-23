@@ -48,7 +48,10 @@ the episode deletes both the original and the filtered copy.
 ![The audio page while a passage plays: the spectrum before and after, the meters, and the rack of four filters](../assets/screenshots/audio.png)
 
 A rack: one panel per filter, left to right in the order the sound goes through them, each with
-a lit switch and its own dials. Above the rack are the instruments and the Play button — see
+a switch and its own dials. A filter that is in has a lit switch, the word *On* under its name and
+a line of the accent along the top of its panel; one that is out says *Off*, and its panel sinks
+back behind a broken outline with its dials dimmed. The state is written as well as lit so that
+reading it does not depend on telling two colours apart. Above the rack are the instruments and the Play button — see
 [Listening before applying](#listening-before-applying). Under it, one button that applies the
 filters that are on to the whole episode.
 

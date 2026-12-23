@@ -283,6 +283,48 @@ class TestTheSwitches(WidgetTestCase):
         short, long = Power("EQ"), Power("Normalise loudness")
         self.assertGreater(long.sizeHint().width(), short.sizeHint().width())
 
+    def test_it_says_in_a_word_whether_it_is_on(self):
+        """A lamp alone asks you to know what lit looks like here."""
+        switch = Power("Compress")
+        switch.set_words("On", "Off")
+        self.assertEqual(switch.word(), "Off")
+        switch.setChecked(True)
+        self.assertEqual(switch.word(), "On")
+
+    def test_the_word_is_drawn_and_changes_what_is_drawn(self):
+        switch = Power("Compress")
+        switch.resize(switch.sizeHint())
+        bare = self.drawn(switch)
+        switch.set_words("On", "Off")
+        switch.resize(switch.sizeHint())
+        off = self.drawn(switch)
+        switch.setChecked(True)
+        on = self.drawn(switch)
+        self.assertNotEqual(off, bare)
+        self.assertNotEqual(on, off)
+
+    def test_switching_does_not_change_its_size(self):
+        """Or turning one filter off would move the three beside it."""
+        switch = Power("EQ")
+        switch.set_words("Activo", "Apagado")
+        off = switch.sizeHint()
+        switch.setChecked(True)
+        self.assertEqual(switch.sizeHint(), off)
+
+    def test_it_is_wide_enough_for_a_word_longer_than_its_name(self):
+        short = Power("EQ")
+        short.set_words("On", "Off")
+        long = Power("EQ")
+        long.set_words("Switched on", "Switched off")
+        self.assertGreater(long.sizeHint().width(), short.sizeHint().width())
+
+    def test_a_panel_that_is_out_does_not_look_like_one_that_is_in(self):
+        panel = Module()
+        panel.resize(200, 120)
+        lit = self.drawn(panel)
+        panel.set_lit(False)
+        self.assertNotEqual(self.drawn(panel), lit)
+
     def test_the_bypass_lamp_is_a_switch_too(self):
         lamp = Lamp("Bypass")
         self.assertTrue(lamp.isCheckable())

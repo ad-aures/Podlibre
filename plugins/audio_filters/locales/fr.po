@@ -159,6 +159,12 @@ msgstr "Fort (−14 LUFS)"
 msgid "preset.loud.hint"
 msgstr "Pour une écoute au téléphone dans la rue, ou entre deux chansons."
 
+msgid "switch.on"
+msgstr "Actif"
+
+msgid "switch.off"
+msgstr "Coupé"
+
 msgid "preview.play"
 msgstr "Écouter un passage"
 

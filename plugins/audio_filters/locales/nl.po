@@ -159,6 +159,12 @@ msgstr "Luid (−14 LUFS)"
 msgid "preset.loud.hint"
 msgstr "Voor luisteren op een telefoon op straat, of tussen twee liedjes."
 
+msgid "switch.on"
+msgstr "Aan"
+
+msgid "switch.off"
+msgstr "Uit"
+
 msgid "preview.play"
 msgstr "Een passage beluisteren"
 

@@ -384,33 +384,65 @@ class Control(QWidget):
 
 
 class Power(QAbstractButton):
-    """What switches a filter in and out: a lamp with its name beside it.
+    """What switches a filter in and out: a lamp, its name, and the word.
 
     A checkbox says "this is chosen". This says "this is running", which is
     what a filter in a chain is, and is lit when it is -- so the row of
     four can be read from across the room as which ones the sound passes
     through.
+
+    The word under the name says the same thing in letters. A lamp alone
+    asks whoever is looking to know what lit looks like on this page, and
+    to tell two colours apart; "on" and "off" ask neither.
     """
 
     LAMP = 20
 
     def __init__(self, text: str = "", parent=None):
         super().__init__(parent)
+        #: What is written under the name while it is in, and while it is
+        #: out. Empty until the page says them in its language.
+        self.words = ("", "")
         self.setCheckable(True)
         self.setText(text)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
 
+    def set_words(self, on: str, off: str) -> None:
+        if (on, off) != self.words:
+            self.words = (on, off)
+            self.updateGeometry()
+            self.update()
+
+    def word(self) -> str:
+        """The one that is true now."""
+        return self.words[0 if self.isChecked() else 1]
+
     def _font(self) -> QFont:
         return sized(self.font(), 1.0, bold=True)
 
+    def _small(self) -> QFont:
+        font = sized(self.font(), 0.74, bold=True)
+        font.setCapitalization(QFont.Capitalization.AllUppercase)
+        font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 112)
+        return font
+
     def sizeHint(self) -> QSize:
         wide = QFontMetricsF(self._font()).horizontalAdvance(self.text())
-        return QSize(round(self.LAMP + 14 + wide + 4), self.LAMP + 10)
+        tall = self.LAMP + 10
+        if any(self.words):
+            small = QFontMetricsF(self._small())
+            # Room for the longer of the two, so that switching a filter
+            # does not move the ones beside it.
+            wide = max(wide, *(small.horizontalAdvance(word)
+                               for word in self.words))
+            tall = max(tall, round(QFontMetricsF(self._font()).height()
+                                   + small.height() + 4))
+        return QSize(round(self.LAMP + 14 + wide + 4), tall)
 
     def minimumSizeHint(self) -> QSize:
-        return QSize(self.LAMP + 10, self.LAMP + 10)
+        return QSize(self.LAMP + 10, self.sizeHint().height())
 
     def paintEvent(self, _event):
         painter = QPainter(self)
@@ -443,13 +475,23 @@ class Power(QAbstractButton):
         painter.drawLine(QPointF(centre.x(), centre.y() - mark - 1.2),
                          QPointF(centre.x(), centre.y() - 0.4))
 
+        left = self.LAMP + 14
+        across = self.width() - left
+        name = QRectF(left, 0, across, self.height())
+        if self.word():
+            tall = QFontMetricsF(self._font()).height()
+            small = QFontMetricsF(self._small()).height()
+            top = (self.height() - tall - small) / 2
+            name = QRectF(left, top, across, tall)
+            painter.setFont(self._small())
+            painter.setPen(ink("accent") if on else ink("text_faint"))
+            painter.drawText(QRectF(left, top + tall, across, small),
+                             Qt.AlignmentFlag.AlignVCenter
+                             | Qt.AlignmentFlag.AlignLeft, self.word())
         painter.setFont(self._font())
         painter.setPen(ink("text") if on else ink("text_dim"))
-        painter.drawText(
-            QRectF(self.LAMP + 14, 0, self.width() - self.LAMP - 14,
-                   self.height()),
-            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-            self.text())
+        painter.drawText(name, Qt.AlignmentFlag.AlignVCenter
+                         | Qt.AlignmentFlag.AlignLeft, self.text())
 
 
 class Lamp(QAbstractButton):
@@ -589,7 +631,11 @@ class Module(QFrame):
     Drawn here rather than by the stylesheet because it has two states the
     sheet knows nothing about. A filter that is in sits on the surface with
     a line of the accent along its top edge; one that is out sinks back
-    into the page, so the chain reads as the panels that stand forward.
+    into the page behind a broken outline, so the chain reads as the
+    panels that stand forward.
+
+    The outline is what carries it. Surface against sunk is a few points
+    of grey, lost on a dim screen; whole against broken is a shape.
     """
 
     def __init__(self, parent=None):
@@ -607,13 +653,16 @@ class Module(QFrame):
         box = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         shape = QPainterPath()
         shape.addRoundedRect(box, 12, 12)
-        painter.fillPath(shape, ink("surface") if self.lit
-                         else blend("surface", "sunk", 0.35))
+        painter.fillPath(shape, ink("surface") if self.lit else ink("sunk"))
         if self.lit:
             painter.save()
             painter.setClipPath(shape)
             painter.fillRect(QRectF(box.left(), box.top(), box.width(), 3),
                              ink("accent"))
             painter.restore()
-        painter.setPen(QPen(ink("line"), 1.0))
+            painter.setPen(QPen(ink("line"), 1.0))
+        else:
+            broken = QPen(ink("text_faint"), 1.0)
+            broken.setDashPattern([4.0, 4.0])
+            painter.setPen(broken)
         painter.drawPath(shape)

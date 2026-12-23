@@ -159,6 +159,12 @@ msgstr "Loud (−14 LUFS)"
 msgid "preset.loud.hint"
 msgstr "For listening on a phone in the street, or between songs."
 
+msgid "switch.on"
+msgstr "On"
+
+msgid "switch.off"
+msgstr "Off"
+
 msgid "preview.play"
 msgstr "Listen to a passage"
 

@@ -483,6 +483,15 @@ class TestTheRack(AudioPluginTestCase):
         self.assertEqual(self.plugin.rack.modules,
                          [self.plugin.modules[one.id] for one in FILTERS])
 
+    def test_every_switch_says_on_or_off_in_words(self):
+        from audio_filters.audio_filters_plugin import FILTERS
+
+        for one in FILTERS:
+            switch = self.plugin.boxes[one.id]
+            self.assertEqual(switch.words, ("On", "Off"))
+            self.assertEqual(switch.word(),
+                             "On" if switch.isChecked() else "Off")
+
     def test_a_filter_that_is_out_is_drawn_as_out(self):
         self.assertFalse(self.plugin.modules["reduce_noise"].lit)
         self.assertTrue(self.plugin.modules["compress"].lit)

@@ -439,6 +439,8 @@ class AudioFiltersPlugin(Plugin):
             # cannot see the panel: four filters side by side have room
             # for a noun each and not for a sentence.
             self.boxes[one.id].setText(self.t(f"filter.{one.id}.short"))
+            self.boxes[one.id].set_words(self.t("switch.on"),
+                                         self.t("switch.off"))
             self.boxes[one.id].setAccessibleName(
                 self.t(f"filter.{one.id}.title"))
             self.boxes[one.id].setToolTip(said)
